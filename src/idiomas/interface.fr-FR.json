@@ -6601,5 +6601,11 @@
  "Tabelas como grade: Tabela1.dr e Tabela1.dr.Preço nas fórmulas, Congelar cabeçalho com a faixa de tipos e colunas ligadas a outra tabela (↗).": "Tableaux comme grilles : Tableau1.dr et Tableau1.dr.Prix dans les formules, Figer l’en-tête avec la bande des types et des colonnes liées à un autre tableau (↗).",
  "Grupos de abas na barra lateral (Vendas/2026) e a lista das pastas abertas com a memória de cada uma.": "Groupes de feuilles dans la barre latérale (Ventes/2026) et la liste des classeurs ouverts avec la mémoire de chacun.",
  "Não achei \"{origem}\": use Tabela.dr.Coluna, como Clientes.dr.Nome": "« {origem} » introuvable : utilisez Tableau.dr.Colonne, comme Clients.dr.Nom",
- "\"{valor}\" não está em {origem}": "« {valor} » n’est pas dans {origem}"
+ "\"{valor}\" não está em {origem}": "« {valor} » n’est pas dans {origem}",
+ "Barra lateral, fórmula =SQL, várias listas e eixo X em vários níveis": "Barre latérale, formule =SQL, plusieurs listes et axe X à plusieurs niveaux",
+ "Fórmula, abas e comandos numa barra ao lado, com mais altura para os dados.": "Formule, feuilles et commandes dans une barre latérale, plus de hauteur pour les données.",
+ "Fórmula =SQL": "Formule =SQL",
+ "SELECT … FROM … WHERE … GROUP BY dentro da planilha, sem servidor nem internet.": "SELECT … FROM … WHERE … GROUP BY dans la feuille, sans serveur ni internet.",
+ "Várias listas": "Plusieurs listes",
+ "Uma lista suspensa com várias listas nomeadas; =CATEGORIA diz de qual veio o valor.": "Une liste déroulante avec plusieurs listes nommées ; =CATEGORY indique de quelle liste vient la valeur."
 }

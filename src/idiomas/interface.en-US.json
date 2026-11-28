@@ -6601,5 +6601,11 @@
  "Tabelas como grade: Tabela1.dr e Tabela1.dr.Preço nas fórmulas, Congelar cabeçalho com a faixa de tipos e colunas ligadas a outra tabela (↗).": "Tables as grids: Table1.dr and Table1.dr.Price in formulas, Freeze header with the type band and columns linked to another table (↗).",
  "Grupos de abas na barra lateral (Vendas/2026) e a lista das pastas abertas com a memória de cada uma.": "Sheet groups in the sidebar (Sales/2026) and the list of open workbooks with each one's memory.",
  "Não achei \"{origem}\": use Tabela.dr.Coluna, como Clientes.dr.Nome": "Could not find \"{origem}\": use Table.dr.Column, like Customers.dr.Name",
- "\"{valor}\" não está em {origem}": "\"{valor}\" is not in {origem}"
+ "\"{valor}\" não está em {origem}": "\"{valor}\" is not in {origem}",
+ "Barra lateral, fórmula =SQL, várias listas e eixo X em vários níveis": "Sidebar, =SQL formula, several lists and a multi-level X axis",
+ "Fórmula, abas e comandos numa barra ao lado, com mais altura para os dados.": "Formula, sheets and commands in a side bar, with more height for your data.",
+ "Fórmula =SQL": "=SQL formula",
+ "SELECT … FROM … WHERE … GROUP BY dentro da planilha, sem servidor nem internet.": "SELECT … FROM … WHERE … GROUP BY inside the sheet, with no server and no internet.",
+ "Várias listas": "Several lists",
+ "Uma lista suspensa com várias listas nomeadas; =CATEGORIA diz de qual veio o valor.": "One dropdown with several named lists; =CATEGORY tells which list a value came from."
 }

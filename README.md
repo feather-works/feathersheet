@@ -57,6 +57,22 @@ macro took 25 s.
 The same window opens by itself the first time after an update (and in the
 Help menu, under *What's new*).
 
+### New in v0.4.1
+
+- **Sidebar interface** (*Settings ▸ Appearance ▸ Interface*): formula, sheets and commands in a bar on the left or right, freeing height for data. The formula panel expands into a multi-line editor and shows nested formulas indented (#177).
+- **`=SQL()`**: `SELECT … FROM … WHERE … GROUP BY … ORDER BY … LIMIT` over a range, another sheet or a table, inside the workbook with no server. A short form also works: `sum Amount from A1:C100 where Account = 'Cash'` (#183).
+- **Several named lists in one dropdown**: the arrow shows the list names, then the items, with Back and search; `=CATEGORY(B8)` tells which list a value came from (#176).
+- **Multi-level X axis** on charts: group the axis by more than one column (*Data ▸ X axis ▸ Add level*).
+- **Tables as grids**: `Table1.dr`, `Table1.dr.Price`, `Table1.header`/`.last`/`.footer` in formulas; *Freeze header* with a column-type row; columns linked to another table with a jump to the source row (#182).
+- **Sort & filter in tabs**, with a **Filter range** tab: down to the last row, N rows before it (to leave a footer out) or a fixed row (#175).
+- **Fixed-reference button** beside fx, the F4 for mouse users (`$A$1`, `$A1`, `A$1`) (#178); right-click the fill handle ▸ **Pull to** a typed cell (#181).
+- **Sheet groups** in the sidebar (Sales/2026), group by letter, and the list of open workbooks with each one's memory (#179).
+- **Several shapes at once**: Ctrl+click to drag, delete or group them together.
+- **FeatherQuery with large sources**: CSV, Parquet and database tables read in chunks (database filters become `WHERE` on the server), sorting on disk (20 million rows with 233 MB), Cancel while loading, Power Query-style column filter and context menu; *Data ▸ Refresh All* refreshes every saved query.
+- **F1 Help with screenshots** of the program in every *How to use* topic, in the chosen language.
+- **Privacy:** "Notify me of new versions" is off by default; without it the app never goes online by itself.
+- Also: *Data ▸ Original order* puts rows back where they were before sorting; typing in an open dropdown filters it; a simpler Insert menu (#180).
+
 ### New in v0.4.0
 
 - **Macro recorder** (*Macros ▸ Run ▸ Record macro*): what you do becomes a macro, like Excel's recorder. Typing, pasting, formatting, widths and inserting or deleting rows are written as code; with *Relative references* the macro works from whatever cell is active when it runs. The status bar shows "● Recording" with Stop.

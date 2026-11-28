@@ -6601,5 +6601,11 @@
  "Tabelas como grade: Tabela1.dr e Tabela1.dr.Preço nas fórmulas, Congelar cabeçalho com a faixa de tipos e colunas ligadas a outra tabela (↗).": "Tablas como cuadrícula: Tabla1.dr y Tabla1.dr.Precio en las fórmulas, Inmovilizar encabezado con la franja de tipos y columnas vinculadas a otra tabla (↗).",
  "Grupos de abas na barra lateral (Vendas/2026) e a lista das pastas abertas com a memória de cada uma.": "Grupos de hojas en la barra lateral (Ventas/2026) y la lista de libros abiertos con la memoria de cada uno.",
  "Não achei \"{origem}\": use Tabela.dr.Coluna, como Clientes.dr.Nome": "No encontré \"{origem}\": use Tabla.dr.Columna, como Clientes.dr.Nombre",
- "\"{valor}\" não está em {origem}": "\"{valor}\" no está en {origem}"
+ "\"{valor}\" não está em {origem}": "\"{valor}\" no está en {origem}",
+ "Barra lateral, fórmula =SQL, várias listas e eixo X em vários níveis": "Barra lateral, fórmula =SQL, varias listas y eje X de varios niveles",
+ "Fórmula, abas e comandos numa barra ao lado, com mais altura para os dados.": "Fórmula, hojas y comandos en una barra lateral, con más altura para los datos.",
+ "Fórmula =SQL": "Fórmula =SQL",
+ "SELECT … FROM … WHERE … GROUP BY dentro da planilha, sem servidor nem internet.": "SELECT … FROM … WHERE … GROUP BY dentro de la hoja, sin servidor ni internet.",
+ "Várias listas": "Varias listas",
+ "Uma lista suspensa com várias listas nomeadas; =CATEGORIA diz de qual veio o valor.": "Una lista desplegable con varias listas con nombre; =CATEGORIA indica de cuál vino el valor."
 }

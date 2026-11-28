@@ -11,10 +11,13 @@ pub use feather_ui::novidades::Versao;
 pub const VERSOES: &[Versao] = &[
     Versao {
         numero: "0.4.1",
-        data: "25/11/2026",
-        resumo: "Eixo X em vários níveis, várias formas de uma vez e FeatherQuery leve",
+        data: "28/11/2026",
+        resumo: "Barra lateral, fórmula =SQL, várias listas e eixo X em vários níveis",
         ilustracao: Ilustracao::Atualizacao,
         destaques: &[
+            ("layout-sidebar", "Barra lateral", "Fórmula, abas e comandos numa barra ao lado, com mais altura para os dados."),
+            ("database", "Fórmula =SQL", "SELECT … FROM … WHERE … GROUP BY dentro da planilha, sem servidor nem internet."),
+            ("list", "Várias listas", "Uma lista suspensa com várias listas nomeadas; =CATEGORIA diz de qual veio o valor."),
             ("chart-bar", "Eixo X em vários níveis", "Agrupe o eixo por mais de uma coluna, como no Power BI (Dados ▸ Eixo X ▸ Adicionar nível)."),
             ("pointer", "Várias formas de uma vez", "Ctrl+clique junta formas: arraste, exclua ou agrupe todas juntas."),
             ("database", "FeatherQuery com abas grandes", "Milhões de linhas leves: prévia no editor e Fechar e Carregar em segundo plano."),

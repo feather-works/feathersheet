@@ -2,7 +2,16 @@
 
 > **Decisão atual (12/10/2026):** não desenvolver nem manter o frontend TypeScript/Tauri. A interface oficial é Rust/Iced; uma interface web futura utilizará os motores Rust via WebAssembly. A UI TS histórica está em `descarte/feathersheet/legacy-frontend/src/`. Entradas antigas neste documento servem como referência de migração, não como estado vigente.
 
-## Depois da v0.4.0 (para a 0.4.1)
+## Depois da v0.4.1 (para a 0.4.2)
+
+(nada ainda)
+
+## v0.4.1 — 28/11/2026
+
+Lançada a pedido (28/11): versão 0.4.1, `VERSOES` com 6 destaques (barra lateral, =SQL, várias listas, eixo X em vários
+níveis, várias formas, FeatherQuery com abas grandes), README "New in v0.4.1", feather-ui v0.3.17 e feather-charts
+v0.3.6 por tag (sem `[patch]`), issues #175–#183 do fadi123go respondidas e fechadas. A feather-io v0.2.1 ainda puxa a
+feather-charts v0.3.4 (duas versões no build). Carregar abas sob demanda (#179 fase 2) ficou no ROADMAP.
 
 - **O que faltava das issues do fadi123go (28/11/2026)**:
   - **#182 modelo de grade sobre as Tabelas**: `Workbook::resolver_dr` (`Tabela.dr`, `.dr.Preço`/`.dr.2`/`.dr.F`) e
