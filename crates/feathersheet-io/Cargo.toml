@@ -11,7 +11,7 @@ edition = "2021"
 # a regra "portar é traduzir, não melhorar" existe para evitar.
 [dependencies]
 feather-io = { git = "https://github.com/feather-works/feather-io", tag = "v0.2.1" }
-feather-charts = { git = "https://github.com/feather-works/feather-charts", tag = "v0.3.5" }
+feather-charts = { git = "https://github.com/feather-works/feather-charts", tag = "v0.3.6" }
 feather-draw = { git = "https://github.com/feather-works/feather-draw", tag = "v0.1.1" }
 # O nome `prstGeom` de cada forma do catálogo, para gravar as formas no .xlsx (a mesma tag do app).
 feather-shapes = { git = "https://github.com/feather-works/feather-shapes", tag = "v0.1.2" }

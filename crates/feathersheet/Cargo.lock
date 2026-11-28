@@ -2148,7 +2148,18 @@ dependencies = [
 
 [[package]]
 name = "feather-charts"
+version = "0.3.4"
+source = "git+https://github.com/feather-works/feather-charts?tag=v0.3.4#2480ff40c5ba384e6b1fb791b6fb0e0bb839acc2"
+dependencies = [
+ "feather-draw",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "feather-charts"
 version = "0.3.6"
+source = "git+https://github.com/feather-works/feather-charts?tag=v0.3.6#b948fe89878f2fceb6ab446bb32f55443da91bf3"
 dependencies = [
  "feather-draw",
  "serde",
@@ -2173,7 +2184,7 @@ name = "feather-io"
 version = "0.2.1"
 source = "git+https://github.com/feather-works/feather-io?tag=v0.2.1#36adc9ff897a753166dac702cb2c3a3f793db5d1"
 dependencies = [
- "feather-charts",
+ "feather-charts 0.3.4",
  "feather-draw",
  "feather-image",
  "feather-tables",
@@ -2209,7 +2220,8 @@ source = "git+https://github.com/feather-works/feather-io?tag=v0.2.1#36adc9ff897
 
 [[package]]
 name = "feather-ui"
-version = "0.3.16"
+version = "0.3.17"
+source = "git+https://github.com/feather-works/feather-ui.git?tag=v0.3.17#bbced800d231f35b5319ae84192e87d09e5b5ade"
 dependencies = [
  "pelicano",
  "windows-sys 0.59.0",
@@ -2224,7 +2236,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "embed-resource",
- "feather-charts",
+ "feather-charts 0.3.6",
  "feather-draw",
  "feather-image",
  "feather-macros",
@@ -2274,7 +2286,7 @@ dependencies = [
  "calamine",
  "cbc",
  "cfb",
- "feather-charts",
+ "feather-charts 0.3.6",
  "feather-draw",
  "feather-io",
  "feather-shapes",

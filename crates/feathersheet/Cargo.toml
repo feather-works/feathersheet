@@ -14,8 +14,8 @@ path = "src/main.rs"
 pelicano = { version = "0.1.34", features = ["highlighter"] }
 # Idioma do sistema na primeira abertura (já vinha como dependência indireta).
 sys-locale = "0.3"
-feather-charts = { git = "https://github.com/feather-works/feather-charts", tag = "v0.3.5" }
-feather-ui = { git = "https://github.com/feather-works/feather-ui.git", tag = "v0.3.16" }
+feather-charts = { git = "https://github.com/feather-works/feather-charts", tag = "v0.3.6" }
+feather-ui = { git = "https://github.com/feather-works/feather-ui.git", tag = "v0.3.17" }
 feather-draw = { git = "https://github.com/feather-works/feather-draw", tag = "v0.1.1" }
 # Formas, ícones e SmartArt comuns da suíte (camada de objetos soltos, app/objetos).
 feather-shapes = { git = "https://github.com/feather-works/feather-shapes", tag = "v0.1.2" }
@@ -102,10 +102,3 @@ opt-level = 3
 [build-dependencies]
 # Ícone e nome do .exe do Windows (build.rs).
 embed-resource = "3"
-
-# Provisório (eixo X em vários níveis): trocar pela tag v0.3.6 da feather-charts antes de lançar.
-[patch."https://github.com/feather-works/feather-charts"]
-feather-charts = { path = "../../../feather-charts" }
-# Provisório (Ajuda F1 com fotos, `Linha::Imagem`): trocar pela tag da feather-ui antes de lançar.
-[patch."https://github.com/feather-works/feather-ui.git"]
-feather-ui = { path = "../../../.wt/feather-ui-ajuda" }
