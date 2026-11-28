@@ -210,10 +210,23 @@ pub(crate) fn pattern_check(raw: &str) -> bool {
 pub type MemoEstilos = std::collections::HashMap<(usize, u32, u32),
     Option<std::rc::Rc<(EstiloParcial, crate::celulas::style::Style)>>>;
 
+/// A linha `first + i` da área (colunas `c0..=c1`) era a linha `origem[i]` antes de classificar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrdemOriginal { pub first: u32, pub c0: u32, pub c1: u32, pub origem: Vec<u32> }
+
 #[derive(Default)]
 pub struct Sheet {
+    /// "Várias listas" da validação (#176), já decodificadas pelo app (o motor não lê o JSON do `va`):
+    /// as áreas e os grupos, para a CATEGORIA(). Só na memória.
+    pub listas_nomeadas: Vec<(Vec<Rect>, Vec<crate::operacoes::validation::GrupoLista>)>,
+    /// Classificação temporária (#182): de onde veio cada linha da área desde a primeira classificação.
+    /// Só na memória; inserir/excluir linhas ou colunas, mover/deslocar células, desfazer e excluir
+    /// repetidas esquecem (senão a volta misturaria as linhas).
+    pub ordem_original: Option<OrdemOriginal>,
     pub name: String,
     pub tab_color: Option<String>,
+    /// Grupo no gerenciador de abas (#179), `Vendas/2026` (a barra separa os subgrupos). Só no `.fshz`.
+    pub grupo: Option<String>,
     /// Aba oculta no rodapé; os dados e referências continuam acessíveis.
     pub oculta: bool,
     /// Só fórmula mora aqui — célula literal vai para [`Self::data`].
@@ -375,6 +388,9 @@ pub struct Sheet {
 impl Sheet {
     pub fn new(name: impl Into<String>) -> Self {
         Self {
+            ordem_original: None,
+            listas_nomeadas: Vec::new(),
+            grupo: None,
             name: name.into(),
             tab_color: None,
             oculta: false,
@@ -1798,6 +1814,7 @@ impl Sheet {
 
     pub fn insert_rows(&mut self, at: u32, count: u32) {
         self.rastro.borrow_mut().desconhecer();
+        self.ordem_original = None;
         if count == 0 {
             return;
         }
@@ -1853,6 +1870,7 @@ impl Sheet {
 
     pub fn delete_rows(&mut self, at: u32, count: u32) {
         self.rastro.borrow_mut().desconhecer();
+        self.ordem_original = None;
         if count == 0 {
             return;
         }
@@ -1913,6 +1931,7 @@ impl Sheet {
 
     pub fn insert_cols(&mut self, at: u32, count: u32) {
         self.rastro.borrow_mut().desconhecer();
+        self.ordem_original = None;
         if count == 0 {
             return;
         }
@@ -1964,6 +1983,7 @@ impl Sheet {
 
     pub fn delete_cols(&mut self, at: u32, count: u32) {
         self.rastro.borrow_mut().desconhecer();
+        self.ordem_original = None;
         if count == 0 {
             return;
         }
@@ -2211,6 +2231,10 @@ pub(crate) fn le_de_fora(node: &Node, propria: &str) -> bool {
     let mut fora = false;
     node.walk(&mut |n| match n {
         Node::Name(_) => fora = true,
+        // A referência mora no texto da consulta (`FROM Dados!A:D`) ou na validação (CATEGORIA).
+        Node::Call { name, args } if name.eq_ignore_ascii_case("SQL")
+            && matches!(args.first(), Some(Node::Str(t)) if t.contains('!')) => fora = true,
+        Node::Call { name, .. } if name.eq_ignore_ascii_case("CATEGORY") || name.eq_ignore_ascii_case("CATEGORIA") => fora = true,
         Node::Ref { sheet: Some(s), .. } | Node::Range { sheet: Some(s), .. } if s.to_lowercase() != propria => {
             fora = true;
         }
@@ -2258,6 +2282,32 @@ impl<'a> SheetCtx<'a> {
 }
 
 impl<'a> EvalContext for SheetCtx<'a> {
+    fn categoria_da_lista(&self, row: u32, col: u32, sheet: Option<&str>) -> Option<String> {
+        let aba = self.alvo_derramado(sheet)?;
+        let (_, grupos) = aba.listas_nomeadas.iter().find(|(areas, _)| areas.iter().any(|r| r.contains(row, col)))?;
+        let valor = crate::celulas::values::to_text(&aba.get_value_em(row, col, self.host));
+        let valor = valor.trim();
+        if valor.is_empty() { return None; }
+        let ctx = SheetCtx { sheet: aba, host: self.host, ultima: Default::default() };
+        grupos.iter().filter(|g| !g.separador).find(|g| match g.itens_literais() {
+            Some(itens) => itens.iter().any(|i| i.eq_ignore_ascii_case(valor)),
+            None => {
+                let corpo = g.fonte.trim().trim_start_matches('=');
+                let rect = match crate::formula::parser::parse_formula(corpo) {
+                    Ok(Node::Range { r0, c0, r1, c1, sheet }) => Some(Rect { r0, c0, r1, c1, sheet }),
+                    Ok(Node::Ref { row, col, sheet }) => Some(Rect { r0: row, c0: col, r1: row, c1: col, sheet }),
+                    Ok(Node::Name(n)) => ctx.resolve_name(&n),
+                    _ => None,
+                };
+                let mut achou = false;
+                if let Some(r) = rect {
+                    ctx.for_each_in_range(&r, &mut |v, _, _| achou |= crate::celulas::values::to_text(v).trim().eq_ignore_ascii_case(valor));
+                }
+                achou
+            }
+        }).map(|g| g.nome.clone())
+    }
+
     fn get_value(&self, row: u32, col: u32, sheet: Option<&str>) -> Value {
         match self.alvo_derramado(sheet) {
             Some(aba) => aba.get_value_em(row, col, self.host),

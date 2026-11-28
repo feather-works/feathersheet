@@ -1053,6 +1053,29 @@ fn boletim_configurar_series_copiar_e_pizza_por_situacao() {
         assert!(!a.graficos.svgs.borrow().is_empty());
     }
 
+    /// Eixo X em vários níveis (Power BI): + Adicionar nível, trocar a ordem pela lista, salvar e reabrir.
+    #[test]
+    fn eixo_x_em_varios_niveis() {
+        let mut a = App::default();
+        let _ = a.update(Msg::Colar("Linha\tBloco\tValor\nL1\tA\t1\nL2\tA\t2\nL1\tB\t3".into()));
+        let _ = a.evento_grafico(Evento::Rapido(Some(TipoUi::Colunas)));
+        let _ = a.evento_grafico(Evento::CategoriaColuna(Some(1)));
+        let _ = a.evento_grafico(Evento::AdicionarNivelX);
+        // A coluna nova (Linha, a de texto que sobrou) entra por dentro; trocar o de fora por ela inverte a ordem.
+        assert_eq!((a.graficos.niveis_x.clone(), a.graficos.coluna_categoria), (vec![1], 0));
+        let _ = a.evento_grafico(Evento::NivelX(0, Some(0)));
+        assert_eq!((a.graficos.niveis_x.clone(), a.graficos.coluna_categoria), (vec![0], 1));
+        assert_eq!(a.series_da_origem().len(), 1, "as duas colunas do eixo não viram série");
+        let sep = feather_charts::SEP_NIVEL;
+        assert_eq!(feathersheet_core::grafico::chart::SEP_NIVEL, sep, "motor e desenho usam o mesmo separador");
+        assert!(a.graficos.svg.as_ref().is_some_and(|s| s.contains("rotulo-x-nivel") && !s.contains(sep)), "{}", a.graficos.mensagem);
+        let v = feathersheet_io::graficos_salvos::listar(&a.workbook.aba(0).unwrap().sheet).unwrap().remove(0);
+        assert_eq!(v["categoryLevels"], serde_json::json!([0]));
+        // O × do nível de fora volta a um nível só.
+        let _ = a.evento_grafico(Evento::NivelX(0, None));
+        assert!(a.graficos.niveis_x.is_empty() && a.graficos.coluna_categoria == 1);
+    }
+
     #[test]
     fn icones_da_faixa_criam_o_tipo_e_recomendados_le_os_dados() {
         let mut app = App::default();

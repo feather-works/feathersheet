@@ -25,6 +25,15 @@ fn indice(tabelas: &[Json], id: &str) -> Option<usize> {
     tabelas.iter().position(|t| t["id"].as_str() == Some(id))
 }
 
+/// O tipo da coluna `rel` (relativa à tabela) no JSON da tabela `id` (#182): `"numero"`, `"ligada:…"`.
+pub(in crate::app) fn definir_tipo_coluna(w: &mut Workbook, aba: usize, id: &str, rel: u32, valor: &str) -> Result<(), String> {
+    let mut lista = listar(&w.aba(aba).ok_or(tr!("Aba ausente."))?.sheet)?;
+    let i = indice(&lista, id).ok_or(tr!("Tabela não encontrada."))?;
+    if !lista[i]["tipos"].is_object() { lista[i]["tipos"] = json!({}); }
+    lista[i]["tipos"][rel.to_string()] = json!(valor);
+    salvar(w, aba, &lista)
+}
+
 fn salvar(w: &mut Workbook, aba: usize, tabelas: &[Json]) -> Result<(), String> {
     let raw = serde_json::to_string(tabelas).map_err(|e| e.to_string())?;
     let viva = w.aba_mut(aba).ok_or(tr!("Aba ausente."))?;

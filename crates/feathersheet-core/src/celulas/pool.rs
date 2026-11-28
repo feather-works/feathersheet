@@ -32,7 +32,7 @@ fn deve_internar(texto: &str) -> bool {
         || texto.encode_utf16().take(MAX_INTERN_UTF16 + 1).count() <= MAX_INTERN_UTF16
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct StringPool {
     // O índice reverso e a tabela compartilham a MESMA alocação por texto.
     // Antes havia dois Strings/duas cópias para cada valor único.

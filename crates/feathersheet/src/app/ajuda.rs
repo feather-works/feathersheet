@@ -19,23 +19,110 @@ const TOPICOS: &[&str] = &[
     "comentarios", "desenhar", "impressao", "dados", "macros", "vba",
     "arquivos", "config",
 ];
+/// As fotos dos tópicos de "Como usar", uma por língua (pt, en, es, fr), feitas por
+/// `scripts/ajuda_fotos.sh` (modo de captura, 960×600, 256 cores). Faltar uma não compila.
+macro_rules! fotos {
+    ($($t:literal),* $(,)?) => { &[$(($t, [
+        include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ajuda_fotos/pt-BR/", $t, ".png")) as &[u8],
+        include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ajuda_fotos/en-US/", $t, ".png")),
+        include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ajuda_fotos/es-ES/", $t, ".png")),
+        include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ajuda_fotos/fr-FR/", $t, ".png")),
+    ])),*] };
+}
+const FOTOS: &[(&str, [&[u8]; 4])] = fotos!(
+    "comecar", "formulas", "preencher", "abas", "formatar", "tabelas",
+    "celulas", "auditoria", "previsao", "vinculos", "objetos", "graficos",
+    "comentarios", "desenhar", "impressao", "dados", "featherquery", "macros", "vba",
+    "arquivos", "config",
+    "fq-obter", "fq-transformar", "fq-salvas", "fq-editor", "fq-atalhos",
+    "fq-faixa-inicio", "fq-faixa-transformar", "fq-faixa-adicionar", "fq-faixa-exibir",
+);
+
+/// A legenda da foto de cada cartão da seção FeatherQuery (chave dos dicionários).
+const LEGENDAS_FQ: &[(&str, &str)] = &[
+    ("fq-obter", "Obter dados ▸ Arquivo: Excel, FeatherSheet, CSV, JSON, Parquet, SQLite ou uma pasta inteira."),
+    ("fq-transformar", "Agrupar por, com a prévia do resultado antes de confirmar a etapa."),
+    ("fq-salvas", "Dependências: de onde cada consulta lê e para onde escreve."),
+    ("fq-editor", "O Editor avançado com o script das etapas e a lista de métodos."),
+    ("fq-atalhos", "A setinha do cabeçalho abre o filtro pela lista de valores."),
+    ("fq-faixa-inicio", "A aba Página Inicial da faixa do FeatherQuery."),
+    ("fq-faixa-transformar", "A aba Transformar da faixa do FeatherQuery."),
+    ("fq-faixa-adicionar", "A aba Adicionar Coluna da faixa do FeatherQuery."),
+    ("fq-faixa-exibir", "A aba Exibir da faixa do FeatherQuery."),
+];
+/// A seção FeatherQuery (como a de Macros): a visão geral com a foto, um tópico por assunto
+/// (`comoUsar.featherquery`: cada linha sem "• " depois da primeira abre um tópico) e um por
+/// aba da faixa, com o que faz cada botão (`descricoes::FAIXA`, o mesmo texto das dicas).
+fn topicos_featherquery(json: &Value, lingua: usize) -> Vec<Topico> {
+    let fq = &json["ajuda"]["comoUsar"]["featherquery"];
+    let corpo: Vec<&str> = fq["corpo"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    let mut linhas = corpo.first().map(|l| vec![Linha::Texto((*l).to_owned())]).unwrap_or_default();
+    if let Some((_, png)) = FOTOS.iter().find(|(t, _)| *t == "featherquery") {
+        linhas.push(Linha::Imagem { png: png[lingua.min(3)], legenda: fq["legenda"].as_str().unwrap_or_default().to_owned() });
+    }
+    // Ids fixos (a ordem dos assuntos é a mesma nas quatro línguas): o ícone de cada cartão sai deles.
+    const ASSUNTOS: [&str; 5] = ["fq-obter", "fq-transformar", "fq-grandes", "fq-salvas", "fq-editor"];
+    const ABAS: [&str; 4] = ["fq-faixa-inicio", "fq-faixa-transformar", "fq-faixa-adicionar", "fq-faixa-exibir"];
+    let mut topicos = vec![Topico { id: "fq-visao".into(), titulo: tr!("Visão geral").to_owned(), linhas }];
+    for l in corpo.iter().skip(1) {
+        match l.strip_prefix("• ") {
+            Some(item) => if let Some(t) = topicos.last_mut() { t.linhas.push(Linha::Marcador(item.to_owned())) },
+            None => topicos.push(Topico {
+                id: ASSUNTOS.get(topicos.len() - 1).map_or_else(|| format!("fq-{}", topicos.len()), |s| (*s).to_owned()),
+                titulo: l.trim_end_matches([':', ' ', '\u{a0}']).to_owned(),
+                linhas: Vec::new(),
+            }),
+        }
+    }
+    for (i, (aba, botoes)) in super::openquery_ui::descricoes::FAIXA.iter().enumerate() {
+        let nome = |r: &str| tr!(r).replace('\n', " ").replace(" ▾", "");
+        topicos.push(Topico {
+            id: ABAS.get(i).map_or_else(|| format!("fq-faixa-{i}"), |s| (*s).to_owned()),
+            titulo: crate::trf!("Faixa: {}", tr!(aba)),
+            linhas: botoes.iter().map(|(r, d)| Linha::Marcador(format!("{}: {}", nome(r), tr!(d)))).collect(),
+        });
+    }
+    // Os atalhos do editor (despacho_teclado: F1, F2, Ctrl+Z/Y, Esc; botão direito em janela.rs).
+    topicos.push(Topico {
+        id: "fq-atalhos".into(),
+        titulo: tr!("Atalhos").to_owned(),
+        linhas: [
+            (tr!("Ajuda do FeatherQuery"), "F1"),
+            (tr!("Renomear a coluna selecionada"), "F2"),
+            (tr!("Desfazer e refazer a etapa"), "Ctrl+Z / Ctrl+Y"),
+            (tr!("Fechar o assistente aberto ou o editor"), "Esc"),
+            (tr!("Ações da coluna (no cabeçalho)"), tr!("Botão direito")),
+            (tr!("Filtrar pela lista de valores"), tr!("Setinha do cabeçalho")),
+        ].into_iter().map(|(d, t)| Linha::Atalho { descricao: d.to_owned(), tecla: t.to_owned() }).collect(),
+    });
+    // A foto de cada cartão, depois da primeira linha.
+    for t in topicos.iter_mut().skip(1) {
+        let (Some((_, png)), Some((_, legenda))) = (FOTOS.iter().find(|(f, _)| *f == t.id), LEGENDAS_FQ.iter().find(|(f, _)| *f == t.id)) else { continue };
+        // Nas abas da faixa a foto vem antes da lista de botões.
+        let onde = if t.id.starts_with("fq-faixa") { 0 } else { t.linhas.len().min(1) };
+        t.linhas.insert(onde, Linha::Imagem { png: png[lingua.min(3)], legenda: tr!(legenda).to_owned() });
+    }
+    topicos
+}
 fn tr(root: &Value, secao: &str, key: &str) -> String {
     root[secao][key].as_str().unwrap_or(key).to_owned()
 }
-fn topicos_uso(json: &Value) -> Vec<Topico> {
+/// `lingua`: 0 pt, 1 en, 2 es, 3 fr (a foto de cada tópico, depois da primeira linha).
+fn topicos_uso(json: &Value, lingua: usize) -> Vec<Topico> {
     TOPICOS.iter().map(|id| {
         let topic = &json["ajuda"]["comoUsar"][*id];
-        Topico {
-            id:(*id).into(),
-            titulo:topic["titulo"].as_str().unwrap_or(id).into(),
-            linhas:topic["corpo"].as_array().into_iter().flatten()
-                .filter_map(Value::as_str).map(|l| {
-                    match l.strip_prefix("• ") {
-                        Some(item) => Linha::Marcador(item.to_owned()),
-                        None => Linha::Texto(l.to_owned()),
-                    }
-                }).collect(),
+        let mut linhas: Vec<Linha> = topic["corpo"].as_array().into_iter().flatten()
+            .filter_map(Value::as_str).map(|l| {
+                match l.strip_prefix("• ") {
+                    Some(item) => Linha::Marcador(item.to_owned()),
+                    None => Linha::Texto(l.to_owned()),
+                }
+            }).collect();
+        if let Some((_, png)) = FOTOS.iter().find(|(t, _)| t == id) {
+            let legenda = topic["legenda"].as_str().unwrap_or_default().to_owned();
+            linhas.insert(linhas.len().min(1), Linha::Imagem { png: png[lingua.min(3)], legenda });
         }
+        Topico { id:(*id).into(), titulo:topic["titulo"].as_str().unwrap_or(id).into(), linhas }
     }).collect()
 }
 fn topicos_funcoes(json: &Value, idioma: &str) -> Vec<Topico> {
@@ -94,9 +181,10 @@ fn construir(idioma:&str) -> Catalogo {
         proximo:tr(&json["ajuda"],"rotulos","proximo"),
         nesta_secao:tr(&json["ajuda"],"rotulos","nestaSecao"),
         secoes:vec![
-            secao(&json,"uso",topicos_uso(&json)),
+            secao(&json,"uso",topicos_uso(&json, ["pt","en","es","fr"].iter().position(|l| idioma.starts_with(l)).unwrap_or(0))),
             secao(&json,"funcoes",topicos_funcoes(&json, idioma)),
             secao(&json,"macros",ajuda_macros::montar(&json)),
+            secao(&json,"featherquery",topicos_featherquery(&json, ["pt","en","es","fr"].iter().position(|l| idioma.starts_with(l)).unwrap_or(0))),
             secao(&json,"atalhos",ajuda_atalhos::montar(&json)),
         ],
     }
@@ -144,6 +232,7 @@ pub fn markdown(c: &Catalogo) -> String {
                     Linha::Marcador(x) => md.push_str(&format!("- {x}\n")),
                     Linha::Atalho { descricao, tecla } => md.push_str(&format!("- **{tecla}**: {descricao}\n")),
                     Linha::Exemplo(x) => md.push_str(&format!("```\n{x}\n```\n\n")),
+                    Linha::Imagem { legenda, .. } => md.push_str(&format!("*{legenda}*\n\n")),
                 }
             }
         }
@@ -189,6 +278,39 @@ pub fn primeiro_exemplo(estado: &Estado) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// A seção FeatherQuery tem a visão geral com foto, os tópicos por assunto e todos os
+    /// botões da faixa, cada um com descrição.
+    #[test] fn secao_featherquery_tem_assuntos_e_todos_os_botoes() {
+        let json: Value = serde_json::from_str(JSON_PT).unwrap();
+        let t = topicos_featherquery(&json, 0);
+        assert!(t[0].linhas.iter().any(|l| matches!(l, Linha::Imagem { .. })));
+        let titulos: Vec<&str> = t.iter().map(|x| x.titulo.as_str()).collect();
+        assert!(titulos.contains(&"Obter dados") && titulos.contains(&"Dados grandes"), "{titulos:?}");
+        let botoes: usize = super::super::openquery_ui::descricoes::FAIXA.iter().map(|(_, b)| b.len()).sum();
+        let listados: usize = t.iter().filter(|x| x.id.starts_with("fq-faixa"))
+            .map(|x| x.linhas.iter().filter(|l| matches!(l, Linha::Marcador(_))).count()).sum();
+        assert!(t.iter().filter(|x| x.id != "fq-grandes").all(|x| x.linhas.iter().any(|l| matches!(l, Linha::Imagem { .. }))),
+            "todo cartão (menos Dados grandes) tem foto");
+        assert_eq!(listados, botoes);
+        assert!(t.iter().all(|x| !x.linhas.is_empty()), "nenhum tópico vazio");
+    }
+
+    /// Toda foto da Ajuda abre, e todo tópico com foto tem legenda nas quatro línguas.
+    #[test] fn fotos_da_ajuda_abrem_e_tem_legenda() {
+        for (topico, pngs) in FOTOS {
+            assert!(TOPICOS.contains(topico) || topico.starts_with("fq-") || *topico == "featherquery", "{topico}");
+            assert!(!topico.starts_with("fq-") || LEGENDAS_FQ.iter().any(|(f, _)| f == topico), "{topico} sem legenda");
+            for png in pngs { assert!(pelicano::Image::from_png(png).is_some(), "{topico}"); }
+        }
+        for origem in [JSON_PT, JSON_EN, JSON_ES, JSON_FR] {
+            let json: Value = serde_json::from_str(origem).unwrap();
+            for (topico, _) in FOTOS.iter().filter(|(t, _)| !t.starts_with("fq-")) {
+                assert!(json["ajuda"]["comoUsar"][*topico]["legenda"].as_str().is_some_and(|l| !l.is_empty()), "{topico}");
+            }
+            let uso = topicos_uso(&json, 1);
+            assert!(uso.iter().all(|t| t.linhas.iter().any(|l| matches!(l, Linha::Imagem { .. }))));
+        }
+    }
     #[test] fn markdown_tem_todas_as_secoes_e_os_exemplos() {
         let c = construir("pt-BR");
         let md = markdown(&c);
@@ -200,22 +322,22 @@ mod tests {
     #[test] fn ambos_os_idiomas_carregam_guia_completo() {
         for idioma in ["pt-BR","en-US","es-ES","fr-FR"] {
             let c=construir(idioma);
-            assert_eq!(c.secoes.len(),4);
+            assert_eq!(c.secoes.len(),5);
             // Todo tópico de "Como usar" existe no JSON do idioma (não cai no id).
             for t in &c.secoes[0].topicos { assert!(!t.linhas.is_empty(),"{idioma}: {}",t.titulo); }
             assert_eq!(c.secoes[2].topicos.len(),15);
-            assert_eq!(c.secoes[3].topicos.len(),2);
+            assert_eq!(c.secoes[4].topicos.len(),2);
         }
     }
     #[test] fn migracao_cobre_quatro_secoes_todas_as_funcoes_e_macros() {
         let cat=construir("pt-BR");
         assert_eq!(cat.secoes.iter().map(|s|s.id.as_str()).collect::<Vec<_>>(),
-            ["uso","funcoes","macros","atalhos"]);
+            ["uso","funcoes","macros","featherquery","atalhos"]);
         assert_eq!(cat.secoes[0].topicos.len(),20);
         // Um tópico por categoria do catálogo de funções do motor.
         assert_eq!(cat.secoes[1].topicos.len(),CATEGORIES.len());
         assert_eq!(cat.secoes[2].topicos.len(),15);
-        assert_eq!(cat.secoes[3].topicos.len(),2);
+        assert_eq!(cat.secoes[4].topicos.len(),2);
         // Cada função consta do catálogo compilado no core, não da lista TS.
         for (_,nomes) in CATEGORIES {
             for nome in *nomes {assert!(help_for(nome).is_some(),"{nome}");}

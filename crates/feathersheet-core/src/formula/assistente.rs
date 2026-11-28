@@ -219,15 +219,25 @@ pub fn accepts_reference(texto: &str, cursor: usize) -> bool {
         return false;
     }
     let l = letras(texto);
-    let antes: String = pedaco(&l, 0, cursor);
-    let antes = antes.trim_end();
+    let cru: String = pedaco(&l, 0, cursor);
+    let antes = cru.trim_end();
     if antes.is_empty() || antes == "=" {
         return true;
     }
     if aspas_sem_escape(antes) % 2 == 1 {
-        return false;
+        return depois_de_from_no_sql(&cru);
     }
     antes.ends_with(['=', '+', '-', '*', '/', '^', '&', '<', '>', '(', ',', ';', ':'])
+}
+
+/// Dentro do texto de `=SQL("SELECT * FROM `, logo depois de FROM ou JOIN, o clique na grade escreve o
+/// intervalo no texto (#183): a consulta lê o FROM como referência.
+fn depois_de_from_no_sql(cru: &str) -> bool {
+    let Some(abre) = cru.rfind('"') else { return false };
+    let ultima = cru.trim_end().rsplit(|c: char| c.is_whitespace() || c == '"').next().unwrap_or("");
+    cru[..abre].trim_end().to_uppercase().ends_with("SQL(")
+        && cru.ends_with(char::is_whitespace)
+        && (ultima.eq_ignore_ascii_case("FROM") || ultima.eq_ignore_ascii_case("JOIN"))
 }
 
 fn aspas_sem_escape(t: &str) -> usize {
@@ -454,7 +464,7 @@ pub fn toggle_reference(texto: &str, cursor: usize) -> Option<String> {
 
 /// A letra sem acento, só para comparar grafias (`normalize('NFD')` sem as
 /// marcas).
-fn sem_acento(c: char) -> char {
+pub fn sem_acento(c: char) -> char {
     const DE: &str = "ÀÁÂÃÄÅàáâãäåÇçÈÉÊËèéêëÌÍÎÏìíîïÑñÒÓÔÕÖòóôõöÙÚÛÜùúûüÝýÿ";
     const PARA: &str = "AAAAAAaaaaaaCcEEEEeeeeIIIIiiiiNnOOOOOoooooUUUUuuuuYyy";
     match DE.chars().position(|d| d == c) {
@@ -609,6 +619,11 @@ mod testes {
         assert!(accepts_reference("=SOMA(A1;", 9));
         assert!(!accepts_reference("=SOMA(A1", 8), "no meio de uma referência");
         assert!(!accepts_reference("=12", 3));
+        assert!(accepts_reference("=SQL(\"SELECT * FROM ", 20), "FROM dentro da consulta");
+        assert!(accepts_reference("=sql(\"select * from ", 20));
+        assert!(!accepts_reference("=SQL(\"SELECT * FROM", 19), "colado no FROM");
+        assert!(!accepts_reference("=SQL(\"SELECT ", 13));
+        assert!(!accepts_reference("=CONCAT(\"de FROM ", 18), "só no SQL");
         assert!(!accepts_reference("=\"texto", 7));
         assert!(!accepts_reference("texto", 5));
     }

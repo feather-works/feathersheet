@@ -294,6 +294,21 @@ impl Sheet {
         self.rastro.borrow_mut().desconhecer();
     }
 
+    /// Leva para esta aba, vazia, os valores de `outra` (montada numa thread de fundo pelo
+    /// FeatherQuery, #172): dados colunares, textos, avulsas e limites. Nome, cálculo, estilos
+    /// e o resto desta aba ficam.
+    pub fn receber_valores_de(&mut self, outra: Sheet) -> Result<(), String> {
+        if !self.is_empty() {
+            return Err(crate::tr!("A aba de destino não está vazia").into());
+        }
+        self.data = outra.data;
+        self.pool = outra.pool;
+        self.cells = outra.cells;
+        (self.min_row, self.max_row, self.min_col, self.max_col) = (outra.min_row, outra.max_row, outra.min_col, outra.max_col);
+        self.terminar_carga();
+        Ok(())
+    }
+
     /// Carga do `.fshz`: uma coluna inteira de números, direto nos blocos.
     /// Era um `set_cell_valor` por célula — 6 milhões de chamadas na
     /// Planilha Pesada, cada uma acertando limites e procurando a coluna.

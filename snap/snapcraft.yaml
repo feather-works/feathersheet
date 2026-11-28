@@ -9,10 +9,10 @@ description: |
   JavaScript macros, and accepts formulas in English or Portuguese.
   Everything runs on your machine: no account, no login, no telemetry.
 license: GPL-3.0-only
-website: https://github.com/feather-works/feathersheet
+website: https://maragon.dev
 issues: https://github.com/feather-works/feathersheet/issues
 source-code: https://github.com/feather-works/feathersheet
-contact: https://github.com/feather-works/feathersheet/issues
+contact: mailto:contato@maragon.dev
 icon: pacote/icones/feathersheet-512.png
 grade: stable
 confinement: strict

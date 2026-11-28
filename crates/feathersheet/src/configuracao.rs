@@ -111,6 +111,11 @@ pub struct Configuracao {
     pub mcp_cursor: bool,
     /// Modo micro (#68): com a faixa recolhida, menus e pesquisa vão para a barra de título.
     pub faixa_micro: bool,
+    /// Configurações ▸ Aparência ▸ Interface (#177): barra lateral no lugar da faixa.
+    pub barra_lateral: bool,
+    /// Largura do painel da barra lateral (arrastando a borda) e o lado dela.
+    pub largura_lateral: f32,
+    pub lateral_direita: bool,
     /// O arquivo de preferências já existia ao abrir (não é instalação nova).
     /// Não é gravado.
     #[serde(skip)]
@@ -171,7 +176,7 @@ impl Default for Configuracao {
             faixa_recolhida: false, faixa_aba: "inicio".into(), linhas_visiveis: 28, colunas_visiveis: 12, zoom: 100, zoom_minimo: 50, zoom_maximo: 200,
             fonte_grade: "sans".into(), tamanho_fonte_grade: 13,
             realce_eixos: true, grade_limitada: false, linhas_grade: true, barra_formulas: true,
-            mostrar_formulas: false, calculo_manual: false, funcoes_recentes: Vec::new(), fontes_recentes: Vec::new(), auto_salvar: false, intervalo_auto_salvar: 15, recuperacao_automatica: true, procurar_atualizacoes: true, ultima_procura_atualizacao: 0,
+            mostrar_formulas: false, calculo_manual: false, funcoes_recentes: Vec::new(), fontes_recentes: Vec::new(), auto_salvar: false, intervalo_auto_salvar: 15, recuperacao_automatica: true, procurar_atualizacoes: false, ultima_procura_atualizacao: 0,
             limite_memoria_gb: 6,
             nucleos: 0,
             atalhos: std::collections::BTreeMap::new(),
@@ -195,6 +200,9 @@ impl Default for Configuracao {
             mcp_so_leitura: false,
             mcp_cursor: false,
             faixa_micro: false,
+            barra_lateral: false,
+            largura_lateral: 300.0,
+            lateral_direita: false,
             existia: false,
         }
     }

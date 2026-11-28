@@ -28,7 +28,7 @@ const MAGIC_ARROW: &[u8; 4] = b"FSH2";
 
 // -------------------------------------------------------- o que chega do disco
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct ColunaMetaLida {
     f: String,
@@ -50,7 +50,7 @@ struct ErroMetaLida {
     detail: Option<String>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct CelulaAvulsaMetaLida {
     k: u64,
@@ -61,12 +61,14 @@ struct CelulaAvulsaMetaLida {
 
 /// Espelha `LivroMetaLida::s` — os campos batem com `CompactSheet` do
 /// `fshz.ts`.
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct AbaMetaLida {
     n: String,
     #[serde(default)]
     tc: Option<String>,
+    #[serde(default)]
+    gr: Option<String>,
     #[serde(default, alias = "oculta", alias = "hidden")]
     oc: bool,
     /// Largura padrão das colunas da aba, em pixels (Formatar ▾ → Largura padrão).
@@ -225,6 +227,7 @@ pub struct ColunasProntas {
 pub struct AbaLida {
     pub n: String,
     pub tc: Option<String>,
+    pub gr: Option<String>,
     pub oc: bool,
     pub wp: Option<u32>,
     /// Medida de antes de ocultar (ver `AbaBruta::dh`).
@@ -463,6 +466,7 @@ fn montar_aba_lida_com_pool(aba: AbaMetaLida, estilos: &std::sync::Arc<Vec<Json>
     Ok(AbaLida {
         n: aba.n,
         tc: aba.tc,
+        gr: aba.gr,
         oc: aba.oc,
         wp: aba.wp,
         dh: aba.dh,
@@ -549,10 +553,13 @@ fn ler_bloco<R: Read>(leitor: &mut R, len: usize) -> std::io::Result<Vec<u8>> {
 }
 
 fn ler_fluxo<R: Read>(origem: R, versao: u32) -> Result<PastaLida, String> {
-    ler_fluxo_com(origem, versao, false)
+    ler_fluxo_com(origem, versao, false, None).map(|(p, _)| p)
 }
 
-fn ler_fluxo_com<R: Read>(origem: R, versao: u32, compacto: bool) -> Result<PastaLida, String> {
+/// `previa`: só as primeiras linhas de cada aba ficam (o resto é descomprimido e jogado fora);
+/// devolve também as linhas que cada aba tem de verdade.
+/// O gzip aberto e os metadados lidos (o leitor fica no começo dos blocos Arrow).
+fn ler_cabecalho<R: Read>(origem: R, versao: u32) -> Result<(BufReader<GzDecoder<R>>, LivroMetaLida), String> {
     let mut leitor = BufReader::new(GzDecoder::new(origem));
     let mut tamanho = [0; 4];
     leitor.read_exact(&mut tamanho).map_err(|e| feathersheet_core::trf!("Cabeçalho FSH3 inválido: {e}"))?;
@@ -573,10 +580,22 @@ fn ler_fluxo_com<R: Read>(origem: R, versao: u32, compacto: bool) -> Result<Past
     if declaradas > crate::arrow_fluxo::MAX_CELULAS_DECLARADAS {
         return Err(feathersheet_core::trf!("O arquivo declara células demais ({declaradas} no total)."));
     }
+    Ok((leitor, livro))
+}
+
+fn ler_fluxo_com<R: Read>(origem: R, versao: u32, compacto: bool, previa: Option<u32>) -> Result<(PastaLida, Vec<u32>), String> {
+    let (mut leitor, livro) = ler_cabecalho(origem, versao)?;
     let mut deslocamento = 0usize;
     let tabela = std::sync::Arc::new(livro.t);
     let mut sheets = Vec::with_capacity(livro.s.len());
-    for aba in livro.s {
+    let mut totais = Vec::with_capacity(livro.s.len());
+    for mut aba in livro.s {
+        totais.push(aba.len.unwrap_or(0));
+        if let Some(max) = previa {
+            aba.len = aba.len.map(|n| n.min(max));
+            aba.c.retain(|c| feathersheet_core::celulas::refs::key_row(c.k) < max);
+            aba.st.retain(|(k, _)| feathersheet_core::celulas::refs::key_row(*k) < max);
+        }
         let mut colunas = ColunasArrow::default();
         let mut pool = None;
         if let Some((off, len)) = aba.ar {
@@ -594,7 +613,69 @@ fn ler_fluxo_com<R: Read>(origem: R, versao: u32, compacto: bool) -> Result<Past
     if leitor.read(&mut extra).map_err(|e| feathersheet_core::trf!("Compressão FSH3 inválida: {e}"))? != 0 {
         return Err(feathersheet_core::tr!("Dados extras no fim do FSH3").into());
     }
-    Ok(PastaLida { v: versao, a: livro.a, names: livro.names, es: livro.es, pr: livro.pr, mc: livro.mc, ex: livro.ex, fm: livro.fm, tm: livro.tm, vb: livro.vb, sheets })
+    Ok((PastaLida { v: versao, a: livro.a, names: livro.names, es: livro.es, pr: livro.pr, mc: livro.mc, ex: livro.ex, fm: livro.fm, tm: livro.tm, vb: livro.vb, sheets }, totais))
+}
+
+/// A prévia do FeatherQuery (#172): só as primeiras `max_linhas` de cada aba de um `.fshz`
+/// (FSH3), sem o resto na memória, e quantas linhas cada aba tem. `None` para o formato
+/// antigo (FSH2), que só se lê inteiro.
+pub fn ler_fshz_previa(path: &std::path::Path, max_linhas: u32) -> Result<Option<(PastaLida, Vec<u32>)>, String> {
+    let mut arquivo = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut magic = [0; 4];
+    arquivo.read_exact(&mut magic).map_err(|e| e.to_string())?;
+    if &magic != b"FSH3" { return Ok(None); }
+    ler_fluxo_com(arquivo, 3, true, Some(max_linhas)).map(Some)
+}
+
+/// A carga do FeatherQuery (#172): a aba `nome_aba` de um `.fshz` (FSH3) lida lote a lote, cada
+/// lote gravado (64 mil linhas ou mais) como uma pasta de uma aba só, linhas a partir de 0,
+/// entregue a `emitir(primeira linha do lote, linhas do lote, pasta)`: a memória fica no tamanho de um lote.
+/// Só valores: estilos ficam de fora. `false` (nada lido) para o que só se lê inteiro: FSH2,
+/// aba com fórmula (a fórmula olharia linhas de fora do lote) e lotes de mais de 262 mil linhas.
+pub fn ler_fshz_em_lotes(path: &std::path::Path, nome_aba: &str,
+    emitir: &mut dyn FnMut(u32, u32, feathersheet_core::planilha::workbook::Workbook) -> Result<(), String>) -> Result<bool, String> {
+    use crate::arrow_fluxo::ColunaArrow;
+    use feathersheet_core::celulas::refs::{key, key_col, key_row};
+    let mut arquivo = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut magic = [0; 4];
+    arquivo.read_exact(&mut magic).map_err(|e| e.to_string())?;
+    if &magic != b"FSH3" { return Ok(false); }
+    let (mut leitor, livro) = ler_cabecalho(arquivo, 3)?;
+    let Some(aba) = livro.s.iter().find(|a| a.n == nome_aba) else { return Err(feathersheet_core::tr!("A aba de origem não existe").into()) };
+    let com_formula = !aba.pat.is_empty() || aba.c.iter().any(|c| c.v.starts_with('='))
+        || aba.cols.iter().flatten().any(|c| c.k == "fx");
+    let Some((off, len)) = aba.ar.filter(|_| !com_formula) else { return Ok(false) };
+    // Os blocos das abas de antes: só descomprimidos.
+    std::io::copy(&mut leitor.by_ref().take(off as u64), &mut std::io::sink()).map_err(|e| e.to_string())?;
+    let tabela = std::sync::Arc::new(livro.t);
+    let mut modelo = aba.clone();
+    let mut avulsas = std::mem::take(&mut modelo.c);
+    avulsas.sort_by_key(|c| key_row(c.k));
+    (modelo.st, modelo.sf, modelo.rs, modelo.cs, modelo.ss) = Default::default();
+    // Os textos de cada coluna ficam aqui; o lote leva só os que usa.
+    let dicionarios: Vec<Option<Vec<String>>> = modelo.cols.iter_mut().flatten().map(|c| c.d.take()).collect();
+    let lidos = crate::arrow_fluxo::ler_lotes(&mut leitor, len, aba.len.unwrap_or(0), &mut |linha0, mut colunas| {
+        let n = colunas.values().next().map_or(0, |c| match c { ColunaArrow::Float(v, _) => v.len(), ColunaArrow::Int(v, _) => v.len(), _ => 0 });
+        let (r0, r1) = (linha0 as u32, (linha0 + n) as u32);
+        let mut lote = modelo.clone();
+        lote.len = Some(n as u32);
+        let de = avulsas.partition_point(|c| key_row(c.k) < r0);
+        let ate = avulsas.partition_point(|c| key_row(c.k) < r1);
+        lote.c = avulsas[de..ate].iter().map(|c| CelulaAvulsaMetaLida { k: key(key_row(c.k) - r0, key_col(c.k)), v: c.v.clone(), s: None }).collect();
+        for (col, dict) in lote.cols.iter_mut().flatten().zip(&dicionarios) {
+            let (Some(dict), Some(ColunaArrow::Int(indices, bitmap))) = (dict, colunas.get_mut(&col.f)) else { continue };
+            let local = crate::fshz_write::dicionario_local(indices, bitmap, |id| dict.get(id as usize).map(String::as_str).unwrap_or_default());
+            col.d = Some(local.into_iter().map(str::to_owned).collect());
+        }
+        let lida = montar_aba_lida(lote, &tabela, colunas)?;
+        let pasta = PastaLida { v: 3, a: 0, names: None, es: None, pr: None, mc: None, ex: None, fm: None, tm: None, vb: None, sheets: vec![lida] };
+        emitir(r0, n as u32, crate::para_workbook::para_workbook_soltando(pasta))
+    });
+    match lidos {
+        // Só no primeiro lote (os lotes de um arquivo têm o mesmo tamanho, menos o último).
+        Err(e) if e == crate::arrow_fluxo::LOTE_GRANDE => Ok(false),
+        outro => outro.map(|_| true),
+    }
 }
 
 /// Os planos de leitura em blocos das colunas de número e texto da aba; os textos
@@ -695,7 +776,7 @@ pub fn ler_fshz_arquivo_compacto(path: &std::path::Path) -> Result<PastaLida, St
     let mut arquivo = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let mut magic = [0; 4];
     arquivo.read_exact(&mut magic).map_err(|e| e.to_string())?;
-    if &magic == b"FSH3" { return ler_fluxo_com(crate::progresso::Contador(arquivo), 3, true); }
+    if &magic == b"FSH3" { return ler_fluxo_com(crate::progresso::Contador(arquivo), 3, true, None).map(|(p, _)| p); }
     ler_fshz_arquivo(path)
 }
 
@@ -767,6 +848,7 @@ mod testes {
         AbaBruta {
             n: nome.into(),
             tc: None,
+            gr: None,
             oc: false,
             wp: None,
             dh: Vec::new(),
@@ -911,7 +993,7 @@ mod testes {
         let bytes = crate::fshz_write::gerar_fshz2(&pasta).unwrap();
         assert_eq!(&bytes[..4], b"FSH3");
         let antiga = crate::para_workbook::para_workbook_soltando(ler_fshz(&bytes).unwrap());
-        let mut compacta = crate::para_workbook::para_workbook_soltando(ler_fluxo_com(&bytes[4..], 3, true).unwrap());
+        let mut compacta = crate::para_workbook::para_workbook_soltando(ler_fluxo_com(&bytes[4..], 3, true, None).unwrap().0);
         assert_eq!(compacta.compactar_colunas().0, 0,
             "os blocos cheios já vêm compactados");
         for r in [0u32, 1, 3, 65_535, 65_536, 100_000, 149_999] {
@@ -921,6 +1003,71 @@ mod testes {
         }
         let (a, b) = (antiga.aba(0).unwrap().sheet.used_rect(), compacta.aba(0).unwrap().sheet.used_rect());
         assert_eq!((a.r0, a.c0, a.r1, a.c1), (b.r0, b.c0, b.r1, b.c1));
+    }
+
+    /// #172: a prévia lê só as primeiras linhas (o resto nem chega às colunas) e diz o total.
+    #[test]
+    fn previa_le_so_as_primeiras_linhas() {
+        let linhas = 150_000u32;
+        let bitmap = bitmap_de(&vec![true; linhas as usize]);
+        let mut aba = aba_vazia("Dados");
+        aba.linhas = linhas;
+        aba.colunas_num = vec![ColunaNumBruta { col: 0, values: (0..linhas).map(f64::from).collect(), bitmap: bitmap.clone(), blocos: None }];
+        aba.colunas_txt = vec![ColunaTxtBruta { col: 1, blocos: None, indices: (0..linhas as i32).map(|r| r % 2).collect(), bitmap,
+            dict: vec!["a".into(), "b".into()] }];
+        aba.avulsas = vec![CelulaAvulsaBruta { k: feathersheet_core::celulas::refs::key(5, 2), v: "perto".into(), estilo: None },
+            CelulaAvulsaBruta { k: feathersheet_core::celulas::refs::key(140_000, 2), v: "longe".into(), estilo: None }];
+        let pasta = PastaBruta { a: 0, names: None, es: None, pr: None, mc: None, ex: None, fm: None, tm: None, vb: None, sheets: vec![aba] };
+        let dir = std::env::temp_dir().join(format!("fshz_previa_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let caminho = dir.join("p.fshz");
+        std::fs::write(&caminho, crate::fshz_write::gerar_fshz2(&pasta).unwrap()).unwrap();
+        let (lida, totais) = ler_fshz_previa(&caminho, 1001).unwrap().expect("FSH3");
+        let wb = crate::para_workbook::para_workbook_soltando(lida);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(totais, vec![linhas]);
+        let usado = wb.aba(0).unwrap().sheet.used_rect();
+        assert_eq!((usado.r1, usado.c1), (1000, 2));
+        assert_eq!((wb.valor(0, 1000, 0), wb.valor(0, 1000, 1)), (feathersheet_core::celulas::values::Value::Number(1000.0), feathersheet_core::celulas::values::Value::Text("a".into())));
+        assert_eq!(wb.valor(0, 5, 2), feathersheet_core::celulas::values::Value::Text("perto".into()));
+    }
+
+    /// #172: lida lote a lote, a segunda aba dá as mesmas células que a pasta aberta inteira
+    /// (números, textos pelo dicionário, células avulsas na linha certa do lote).
+    #[test]
+    fn em_lotes_igual_a_abrir_inteiro() {
+        use feathersheet_core::celulas::refs::key;
+        let linhas = 150_000u32;
+        let bitmap = bitmap_de(&(0..linhas).map(|r| r % 7 != 3).collect::<Vec<_>>());
+        let mut dados = aba_vazia("Dados");
+        dados.linhas = linhas;
+        dados.colunas_num = vec![ColunaNumBruta { col: 0, values: (0..linhas).map(f64::from).collect(), bitmap: bitmap.clone(), blocos: None }];
+        // Largas o bastante para o gravador cortar em lotes de 64 mil linhas.
+        for c in 3..131 { dados.colunas_num.push(ColunaNumBruta { col: c, values: vec![1.0; linhas as usize], bitmap: bitmap.clone(), blocos: None }); }
+        dados.colunas_txt = vec![ColunaTxtBruta { col: 1, blocos: None, indices: (0..linhas as i32).map(|r| r % 1000).collect(), bitmap,
+            dict: (0..1000).map(|i| format!("t{i}")).collect() }];
+        dados.avulsas = vec![CelulaAvulsaBruta { k: key(5, 2), v: "perto".into(), estilo: None },
+            CelulaAvulsaBruta { k: key(140_000, 2), v: "longe".into(), estilo: None }];
+        let mut antes = aba_vazia("Antes");
+        antes.linhas = 10;
+        antes.colunas_num = vec![ColunaNumBruta { col: 0, values: vec![1.0; 10], bitmap: bitmap_de(&[true; 10]), blocos: None }];
+        let pasta = PastaBruta { a: 0, names: None, es: None, pr: None, mc: None, ex: None, fm: None, tm: None, vb: None, sheets: vec![antes, dados] };
+        let dir = std::env::temp_dir().join(format!("fshz_lotes_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let caminho = dir.join("l.fshz");
+        std::fs::write(&caminho, crate::fshz_write::gerar_fshz2(&pasta).unwrap()).unwrap();
+        let inteira = crate::para_workbook::para_workbook_soltando(ler_fshz_arquivo(&caminho).unwrap());
+        let (mut lotes, mut vistas) = (0, 0u32);
+        assert!(ler_fshz_em_lotes(&caminho, "Dados", &mut |r0, n, wb| {
+            lotes += 1;
+            assert_eq!(r0, vistas);
+            for r in 0..n { for c in 0..3 { assert_eq!(wb.valor(0, r, c), inteira.valor(1, r0 + r, c), "linha {} col {c}", r0 + r); } }
+            vistas += n;
+            Ok(())
+        }).unwrap());
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(vistas, linhas);
+        assert!(lotes >= 2, "{lotes} lote(s)");
     }
 
     #[test]

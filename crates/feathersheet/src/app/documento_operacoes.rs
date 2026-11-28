@@ -73,6 +73,7 @@ impl App {
         self.lista_aberta = false;
         self.lista_coluna = None;
         self.lista_pagina = 0;
+        self.lista_busca.clear(); self.lista_grupo = None; self.lista_propria = false;
         let r = r.min(MAX_ROWS - 1);
         let c = c.min(MAX_COLS - 1);
         let mescla = self.workbook.aba(self.folha)
@@ -181,9 +182,8 @@ impl App {
         if !self.editor_formula.referencia_faixa(&mut self.edicao, ancora, ponto, outra.as_deref()) {
             return None;
         }
-        // shortcut: o text_input do pelicano não recebe a posição do cursor por Task: ele fica onde
-        // estava. Melhorar quando o pelicano tiver mover cursor por id.
-        Some(Task::focus("feathersheet.fx"))
+        // O cursor vai para depois da referência (digitar "+" continua a fórmula).
+        Some(crate::campo_fx::posicionar(self.editor_formula.posicao(&self.edicao)))
     }
 
     pub(super) fn area_selecionada(&self) -> Rect {

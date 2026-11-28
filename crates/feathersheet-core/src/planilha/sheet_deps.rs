@@ -62,6 +62,11 @@ const VOLATILE_KEYWORDS: &[&str] = &[
     "DESLOC",
     "INDIRECT",
     "INDIRETO",
+    // O FROM em texto (#183) não entra no grafo.
+    "SQL",
+    // A lista sai da validação, não de uma referência da fórmula.
+    "CATEGORY",
+    "CATEGORIA",
     "CELL",
     "CÉL",
     "INFO",

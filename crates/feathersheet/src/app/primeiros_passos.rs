@@ -5,7 +5,7 @@
 //! mensagens; aqui só moram os "Seus dados" (autor e organização).
 use super::*;
 use super::comentarios_ui::autor_do_sistema;
-use super::configuracoes_ui::{amostras_acento, linha, linhas_salvamento, lista_idioma, opcoes_grade, opcoes_tema};
+use super::configuracoes_ui::{amostras_acento, linha, linha_avisar_versao, linhas_salvamento, lista_idioma, opcoes_grade, opcoes_tema};
 use feather_ui::consulta::{self, Ilustracao};
 
 /// Os passos, na ordem: título e ícone da lateral.
@@ -302,6 +302,8 @@ impl App {
                     consulta::cartao("settings", tr!("Configurações"),
                         tr!("Todas as preferências, incluindo atalhos do teclado."), Some(Msg::Configuracoes)),
                 ], 2),
+                linha_avisar_versao(self),
+                consulta::apagado(tr!("Ligado, o app pergunta ao GitHub qual é a versão mais nova; nada sobre você ou suas planilhas é enviado. Desligado, ele não usa a internet sozinho."), 11.5),
             ].spacing(17).into(),
         }
     }

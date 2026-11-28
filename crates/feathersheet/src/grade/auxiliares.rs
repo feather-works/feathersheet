@@ -8,6 +8,7 @@ impl Grade<'_> {
     /// Itens da lista suspensa da célula ativa: a validação manda; sem ela,
     /// os valores da coluna pedidos com Alt+↓.
     pub(super) fn opcoes_lista(&self) -> Option<Vec<String>> {
+        if self.lista_propria || !self.lista_busca.is_empty() { return Some(self.lista_filtrada.to_vec()); }
         self.opcoes_validacao().or_else(|| self.opcoes_coluna.map(<[String]>::to_vec))
     }
 

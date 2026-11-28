@@ -17,6 +17,16 @@ impl App {
             Msg::Objetos(evento) => self.evento_objetos(evento),
             Msg::Caneta(ajuste) => self.ajustar_caneta(ajuste),
             Msg::CongelarAplicar(acao) => self.aplicar_congelamento(acao),
+            Msg::TipoColuna(e) => self.evento_tipo_coluna(e),
+            Msg::CongelarCabecalhoTabela => {
+                if let Some(area) = tabelas::sob_celula(&self.workbook, self.folha, self.linha, self.coluna).and_then(|t| tabelas::area_de(&t)) {
+                    let (linhas, colunas) = self.congelamento_atual();
+                    // De novo no mesmo: descongela as linhas.
+                    let alvo = if linhas == area.r0 + 1 { 0 } else { area.r0 + 1 };
+                    self.definir_congelamento(alvo, colunas);
+                }
+                Task::none()
+            }
             Msg::LinkEditar => self.editar_link(),
             Msg::LinkFechar => { self.link_modal = None; Task::none() }
             Msg::Dimensao(evento) => self.evento_dimensao(evento),
@@ -448,10 +458,8 @@ impl App {
                     let mut nova = self.edicao.clone();
                     nova.insert_str(indice, &format!("{nome}("));
                     let edicao = self.update(Msg::Editar(nova));
-                    // shortcut: o text_input do pelicano não recebe a posição do cursor por Task
-                    // (ia para depois do "nome("); fica onde estava. Melhorar quando houver mover cursor por id.
-                    let _ = posicao;
-                    Task::batch([edicao, Task::focus("feathersheet.fx")])
+                    // O cursor vai para depois do "nome(".
+                    Task::batch([edicao, crate::campo_fx::posicionar(posicao + nome.chars().count() + 1)])
                 } else {
                     self.update(Msg::Digitar(format!("={nome}(")))
                 }
@@ -483,25 +491,7 @@ impl App {
                 self.config.gravar();
                 Task::none()
             }
-            Msg::GradeCrescer(linha) => {
-                let (r, c) = self.ponta_da_selecao_para_a_grade();
-                if let (Some((lr, lc)), Some(aba)) = (self.limite_da_grade(self.folha, r, c), self.workbook.aba(self.folha)) {
-                    // O limite vem da ponta da seleção sem coluna/linha inteira: os dois eixos cabem no extra.
-                    // A próxima linha/coluna oculta não aparece: anda até a primeira visível.
-                    let s = &aba.sheet;
-                    let novo = if linha {
-                        let mut r = lr + 1;
-                        while r < MAX_ROWS - 1 && s.linha_oculta(r) { r += 1; }
-                        (r, lc)
-                    } else {
-                        let mut c = lc + 1;
-                        while c < MAX_COLS - 1 && s.coluna_oculta(c) { c += 1; }
-                        (lr, c)
-                    };
-                    self.grade_extra.insert(aba.id, novo);
-                }
-                Task::none()
-            }
+            Msg::GradeCrescer(linha) => { self.crescer_grade(linha, 1); Task::none() }
             Msg::GradeLimitada(v) => {
                 self.config.grade_limitada = v;
                 self.config.gravar();
@@ -1299,6 +1289,89 @@ impl App {
                             let json = serde_json::to_string(&vec![regra]).unwrap_or_default();
                             self.workbook.editar(self.folha, |s| s.va = Some(json));
                             let _ = self.update(Msg::ValidacaoListaAlternar);
+                            // FEATHERSHEET_CAPTURAR_LISTA_BUSCA=pre: como se tivesse digitado com a lista aberta.
+                            if let Ok(b) = std::env::var("FEATHERSHEET_CAPTURAR_LISTA_BUSCA") { self.lista_busca = b; self.filtrar_lista(); }
+                        }
+                        // FEATHERSHEET_CAPTURAR_TIPOS=1 (#182): duas tabelas, cabeçalho congelado, um tipo e uma coluna ligada.
+                        if std::env::var_os("FEATHERSHEET_CAPTURAR_TIPOS").is_some() {
+                            use tipos_coluna::{Evento as T, Tipo};
+                            let _ = self.update(Msg::Colar("Customer\tCity\nAnna\tBoston\nBen\tDenver\nCarla\tAustin".into()));
+                            let _ = self.update(Msg::IrPara("A1".into()));
+                            let _ = self.update(Msg::TabelaAbrir);
+                            let _ = self.update(Msg::TabelaConfirmar);
+                            let clientes = tabelas::sob_celula(&self.workbook, self.folha, 0, 0)
+                                .and_then(|t| t["nome"].as_str().map(str::to_owned)).unwrap_or_default();
+                            let _ = self.update(Msg::IrPara("E1".into()));
+                            let _ = self.update(Msg::Colar("Product\tPrice\tBuyer\nNail\t2.5\tAnna\nHammer\t40\tBen\nSaw\t25\tCarla".into()));
+                            let _ = self.update(Msg::IrPara("E1".into()));
+                            let _ = self.update(Msg::TabelaAbrir);
+                            let _ = self.update(Msg::TabelaConfirmar);
+                            let _ = self.update(Msg::CongelarCabecalhoTabela);
+                            for (c, tipo) in [(4, Tipo::Texto), (5, Tipo::Numero)] {
+                                let _ = self.update(Msg::TipoColuna(T::Abrir(c)));
+                                let _ = self.update(Msg::TipoColuna(T::Escolher(tipo)));
+                                let _ = self.update(Msg::TipoColuna(T::Aplicar));
+                            }
+                            let _ = self.update(Msg::TipoColuna(T::Abrir(6)));
+                            let _ = self.update(Msg::TipoColuna(T::Escolher(Tipo::Ligada)));
+                            let _ = self.update(Msg::TipoColuna(T::Origem(format!("{clientes}.dr.Customer"))));
+                            // `_TIPOS=dialogo` deixa a caixinha aberta na foto.
+                            if std::env::var("FEATHERSHEET_CAPTURAR_TIPOS").as_deref() != Ok("dialogo") {
+                                let _ = self.update(Msg::TipoColuna(T::Aplicar));
+                            }
+                            let _ = self.update(Msg::IrPara("H6".into()));
+                            let _ = self.update(Msg::Editar(format!("=SUM({}.dr.Price)", tabelas::sob_celula(&self.workbook, self.folha, 0, 4)
+                                .and_then(|t| t["nome"].as_str().map(str::to_owned)).unwrap_or_default())));
+                            let _ = self.update(Msg::Confirmar);
+                        }
+                        // FEATHERSHEET_CAPTURAR_LATERAL=formula|abas|comandos (#177): a interface com barra lateral.
+                        if let Ok(aba) = std::env::var("FEATHERSHEET_CAPTURAR_LATERAL") {
+                            self.config.barra_lateral = true;
+                            self.ler_pastas_abertas();
+                            self.aba_lateral = match aba.as_str() {
+                                "abas" => lateral::AbaLateral::Abas,
+                                // Exemplo com grupos e subgrupos para a foto do painel (#179).
+                                "abas:exemplo" => {
+                                    let _ = self.workbook.renomear_aba(0, "Summary");
+                                    for (nome, grupo) in [("January", Some("Sales/2026")), ("February", Some("Sales/2026")),
+                                        ("Customers", Some("Sales")), ("Nails", Some("Stock")), ("Screws", Some("Stock"))] {
+                                        let i = self.workbook.criar_aba(nome);
+                                        if let Some(a) = self.workbook.aba_mut(i) { a.sheet.grupo = grupo.map(str::to_owned); }
+                                    }
+                                    self.abas_recolhidas.insert("/Stock".into());
+                                    let _ = self.update(Msg::AbasPainel(lateral::EventoAbas::Editar(1)));
+                                    lateral::AbaLateral::Abas
+                                }
+                                // `menu:4` = Formatar; `menu:4:2` já com o terceiro item aberto.
+                                m if m.starts_with("menu:") => {
+                                    let n: Vec<usize> = m[5..].split(':').filter_map(|x| x.parse().ok()).collect();
+                                    if n.len() > 1 { self.lateral_expandidos.insert(n.clone()); }
+                                    lateral::AbaLateral::Menu(n.first().copied().unwrap_or(0))
+                                }
+                                _ => lateral::AbaLateral::Formula,
+                            };
+                        }
+                        // FEATHERSHEET_CAPTURAR_LISTAS='Pregos:Prego 2cm;Prego 5cm|-|Martelos:Martelo' (#176): várias
+                        // listas na célula (`-` = separador) e a seta aberta; com _GRUPO=1, já no primeiro grupo.
+                        if let Ok(texto) = std::env::var("FEATHERSHEET_CAPTURAR_LISTAS") {
+                            use feathersheet_core::operacoes::validation::{GrupoLista, QuandoValidacao, Regra, Validacao};
+                            let grupos = texto.split('|').map(|g| match g.split_once(':') {
+                                Some((nome, fonte)) => GrupoLista { nome: nome.into(), fonte: fonte.into(), separador: false },
+                                None => GrupoLista { separador: true, ..Default::default() },
+                            }).collect();
+                            let regra = Validacao {
+                                ranges: vec![feathersheet_core::celulas::refs::Rect::cell(self.linha, self.coluna)],
+                                regra: Regra::Listas { grupos }, quando: QuandoValidacao::Recusar, mensagem: None, mensagens: Default::default(),
+                            };
+                            let json = serde_json::to_string(&vec![regra]).unwrap_or_default();
+                            self.workbook.editar(self.folha, |s| s.va = Some(json));
+                            if std::env::var_os("FEATHERSHEET_CAPTURAR_SEM_SETA").is_none() {
+                                let _ = self.update(Msg::ValidacaoListaAlternar);
+                                if std::env::var_os("FEATHERSHEET_CAPTURAR_GRUPO").is_some() {
+                                    let primeiro = self.opcoes_lista_ativa().into_iter().next().unwrap_or_default();
+                                    let _ = self.update(Msg::ValidacaoListaEscolher(primeiro));
+                                }
+                            }
                         }
                         // FEATHERSHEET_CAPTURAR_ABRIR_LISTA=1 abre a lista da validação que já existe na célula.
                         if std::env::var_os("FEATHERSHEET_CAPTURAR_ABRIR_LISTA").is_some() {
@@ -1347,13 +1420,18 @@ impl App {
                         if let Ok(modo) = std::env::var("FEATHERSHEET_CAPTURAR_GRAFICO") {
                             return self.preparar_captura_grafico(&modo);
                         }
-                        // FEATHERSHEET_CAPTURAR_AJUDA=SOMA abre a Ajuda F1 buscando essa função
+                        // FEATHERSHEET_CAPTURAR_AJUDA=SOMA abre a Ajuda F1 buscando essa função; `uso:dados` (seção:tópico), o tópico
                         // (ou macro) e fotografa a janela dela; `SOMA+copiado` simula também o
                         // clique em Copiar no primeiro exemplo (mostra o retorno "Copiado").
                         if let Ok(pedido) = std::env::var("FEATHERSHEET_CAPTURAR_AJUDA") {
                             let (busca, copiado) = pedido.split_once("+copiado").map_or((pedido.as_str(), false), |(b, _)| (b, true));
-                            ajuda::abrir_funcao(&mut self.ajuda_estado, busca);
-                            ajuda::abrir_pagina_da_busca(&mut self.ajuda_estado);
+                            // `uso:dados` ou `featherquery:fq-visao`: a seção e o tópico.
+                            if let Some((secao, topico)) = busca.split_once(':') {
+                                self.ajuda_estado.abrir(ajuda::modelo(), secao, Some(topico));
+                            } else {
+                                ajuda::abrir_funcao(&mut self.ajuda_estado, busca);
+                                ajuda::abrir_pagina_da_busca(&mut self.ajuda_estado);
+                            }
                                                         if copiado {
                                 if let Some(texto) = ajuda::primeiro_exemplo(&self.ajuda_estado) {
                                     self.ajuda_estado.copiado = Some(texto);
@@ -1373,7 +1451,7 @@ impl App {
                             let _ = self.update(Msg::CondicionalAdicionar);
                             return self.update(Msg::CondicionalNovaRegra);
                         }
-                        // FEATHERSHEET_CAPTURAR_JANELA=openquery[:etapa|avancado|menu|digitar|tabela|web|banco]: dados de exemplo no FeatherQuery,
+                        // FEATHERSHEET_CAPTURAR_JANELA=openquery[:etapa|avancado|script|menu|digitar|tabela|web|banco|transformar|adicionar|exibir]: dados de exemplo no FeatherQuery,
                         // com o modal da etapa aberto (agrupar, personalizada, condicional, dividir…).
                         if let Some(resto) = std::env::var("FEATHERSHEET_CAPTURAR_JANELA").ok().and_then(|j| j.strip_prefix("openquery").map(str::to_owned)) {
                             for (r, l) in [["Cliente", "UF", "Preço", "Qtd"], ["  ana silva ", "SP", "10", "3"], ["Bruno", "", "2,5", "4"],
@@ -1382,7 +1460,7 @@ impl App {
                             }
                             let _ = self.update(Msg::IrPara("A1:D5".into()));
                             let tarefa = self.evento_openquery_janela(openquery_ui::Evento::AbrirCom(Box::new(openquery_ui::Evento::CarregarSelecao)));
-                            if let Some(aba) = match resto.as_str() { ":transformar" => Some(openquery_ui::AbaFaixa::Transformar), ":adicionar" => Some(openquery_ui::AbaFaixa::Adicionar), _ => None } {
+                            if let Some(aba) = match resto.as_str() { ":transformar" => Some(openquery_ui::AbaFaixa::Transformar), ":adicionar" => Some(openquery_ui::AbaFaixa::Adicionar), ":exibir" => Some(openquery_ui::AbaFaixa::Exibir), _ => None } {
                                 let _ = self.evento_openquery(openquery_ui::Evento::Aba(aba));
                             } else if resto == ":dependencias" {
                                 let _ = self.evento_openquery(openquery_ui::Evento::Carregar);
@@ -1404,6 +1482,11 @@ impl App {
                                 let _ = self.evento_openquery(openquery_ui::Evento::MostrarWeb);
                             } else if resto == ":banco" {
                                 let _ = self.evento_openquery(openquery_ui::Evento::MostrarBanco);
+                            } else if resto == ":script" {
+                                // Para a Ajuda: duas etapas de verdade e o script delas, sem erro.
+                                let _ = self.evento_openquery(openquery_ui::Evento::Adicionar("distintas"));
+                                let _ = self.evento_openquery(openquery_ui::Evento::Adicionar("indice"));
+                                let _ = self.evento_openquery(openquery_ui::Evento::AbrirEditorAvancado);
                             } else if resto == ":avancado" {
                                 let _ = self.evento_openquery(openquery_ui::Evento::AbrirEditorAvancado);
                                 let _ = self.evento_openquery(openquery_ui::Evento::AplicarEditorAvancado);
@@ -1840,6 +1923,24 @@ impl App {
                 self.config.gravar();
                 Task::none()
             }
+            Msg::BarraLateral(v) => { self.config.barra_lateral = v; self.config.gravar(); Task::none() }
+            Msg::Lateral(aba) => { self.escolher_lateral(aba); Task::none() }
+            Msg::ExpandirFx => {
+                if !self.editor_formula.ativo {
+                    self.editor_formula.ativo = true;
+                    self.editor_formula.origem = Some((self.folha, self.linha, self.coluna));
+                    self.editor_formula.posicionar(&self.edicao, self.edicao.chars().count());
+                }
+                // Já com quebras (Alt+Enter), cada argumento do SE numa linha fica como está.
+                let conteudo = pelicano::Content::with_text(&self.edicao);
+                conteudo.go_to_line(usize::MAX);
+                self.multilinha = Some(conteudo);
+                crate::campo_fx::focar_multilinha()
+            }
+            Msg::LateralDireita(v) => { self.config.lateral_direita = v; self.config.gravar(); Task::none() }
+            Msg::LateralBorda(b) => { self.arrastar_borda_lateral(b); Task::none() }
+            Msg::AbasPainel(e) => self.evento_painel_abas(e),
+            Msg::LateralExpandir(c) => { if !self.lateral_expandidos.remove(&c) { self.lateral_expandidos.insert(c); } Task::none() }
             Msg::FaixaMicro => {
                 self.config.faixa_micro = !self.config.faixa_micro;
                 // Ligar o micro já recolhe a faixa: senão nada mudaria na tela.

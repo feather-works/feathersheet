@@ -13,7 +13,8 @@ mod limites;
 mod fluxo;
 mod extras;
 pub use extras::traduzir_formula;
-pub use fluxo::executar_query_em_fluxo;
+pub use fluxo::{executar_query_em_fluxo, suporta as passo_por_linha};
+// `AgrupamentoEmFluxo` mora aqui embaixo (usa o `Grupos` e as regras do `agrupar`).
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Tabela {
@@ -206,7 +207,7 @@ fn bool_ou_nulo<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error
 /// Quantas linhas o passo `limite` deixa passar, como o `primeiras` do
 /// `query.ts`: negativo é 0, e fração arredonda para cima (ele para quando já
 /// viu `n` ou mais).
-fn linhas_do_limite(quantas: f64) -> usize {
+pub(crate) fn linhas_do_limite(quantas: f64) -> usize {
     if quantas.is_nan() || quantas <= 0.0 {
         0
     } else {
@@ -266,6 +267,29 @@ static VAZIO: Value = Value::Empty;
 
 /// `l[c] ?? null` sem copiar: o ordenar compara milhões de vezes, e clonar
 /// um texto a cada comparação era alocação à toa.
+/// Ordem total, como a do Power Query: vazio (null) primeiro, depois número, texto, lógico e
+/// erro. O `compare_exato` sozinho não serve: o vazio vale 0 para número e "" para texto, e o
+/// erro empata com tudo — o `sort` do Rust pode entrar em pânico numa coluna misturada.
+fn comparar_para_classificar(a: &Value, b: &Value) -> Ordering {
+    let classe = |v: &Value| match v { Value::Empty => 0, Value::Number(_) => 1, Value::Text(_) => 2, Value::Bool(_) => 3, Value::Error(_) => 4 };
+    match (a, b) {
+        (Value::Error(x), Value::Error(y)) => x.code.as_str().cmp(y.code.as_str()),
+        _ if classe(a) != classe(b) => classe(a).cmp(&classe(b)),
+        _ => compare_exato(a, b).unwrap_or(Ordering::Equal),
+    }
+}
+
+/// A ordem do Classificar (a mesma na memória e no ordenar com disco).
+pub(crate) fn comparar_linhas(a: &[Value], b: &[Value], por: &[ChaveOrdenacao]) -> Ordering {
+    for chave in por {
+        let n = comparar_para_classificar(celula_ref(a, chave.col), celula_ref(b, chave.col));
+        if n != Ordering::Equal {
+            return if chave.desc.unwrap_or(false) { n.reverse() } else { n };
+        }
+    }
+    Ordering::Equal
+}
+
 fn celula_ref(l: &[Value], c: usize) -> &Value {
     l.get(c).unwrap_or(&VAZIO)
 }
@@ -526,15 +550,7 @@ fn aplicar_passo(t: Tabela, passo: &Passo, fontes: &HashMap<String, Tabela>) -> 
         Passo::Ordenar { por } => {
             let mut linhas = t.linhas;
             // O `sort` do JavaScript é estável, e o `sort_by` também.
-            linhas.sort_by(|a, b| {
-                for chave in por {
-                    let n = compare_exato(celula_ref(a, chave.col), celula_ref(b, chave.col)).unwrap_or(Ordering::Equal);
-                    if n != Ordering::Equal {
-                        return if chave.desc.unwrap_or(false) { n.reverse() } else { n };
-                    }
-                }
-                Ordering::Equal
-            });
+            linhas.sort_by(|a, b| comparar_linhas(a, b, por));
             Tabela { cabecalho: t.cabecalho, linhas }
         }
         Passo::Distintas { cols } => {
@@ -796,6 +812,128 @@ fn agrupar(t: Tabela, por: &[usize], agregar: &[Agregado]) -> Tabela {
         })
         .collect();
     Tabela { cabecalho, linhas }
+}
+
+/// O teste de uma etapa de filtro sobre uma linha que se lê célula a célula (`ler(coluna)`):
+/// quem lê a fonte olha só as colunas do filtro e lê a linha inteira só quando ela passa
+/// (#172: o filtro de 4 milhões × 131 colunas lia as 524 milhões de células). `None`: não é filtro.
+pub type TesteDeLinha = Box<dyn Fn(&dyn Fn(usize) -> Value) -> bool>;
+
+pub fn teste_de_filtro(p: &Passo) -> Option<TesteDeLinha> {
+    match p {
+        Passo::Filtrar { col, criterio } => {
+            let (col, aceita) = (*col, make_predicate(criterio));
+            Some(Box::new(move |ler| aceita(&ler(col))))
+        }
+        Passo::FiltrarVarias { condicoes, ou } => {
+            let testes: Vec<(usize, Box<dyn Fn(&Value) -> bool>)> = condicoes.iter()
+                .map(|(c, criterio)| (*c, Box::new(make_predicate(criterio)) as Box<dyn Fn(&Value) -> bool>)).collect();
+            let ou = *ou;
+            Some(Box::new(move |ler| testes.is_empty() || if ou { testes.iter().any(|(c, t)| t(&ler(*c))) }
+                else { testes.iter().all(|(c, t)| t(&ler(*c))) }))
+        }
+        Passo::FiltrarValores { col, valores } => {
+            let aceitos: HashSet<String> = valores.iter().map(string_js).collect();
+            let col = *col;
+            Some(Box::new(move |ler| aceitos.contains(&string_js(&ler(col)))))
+        }
+        _ => None,
+    }
+}
+
+/// #172: o Agrupar sem guardar as linhas: cada grupo tem só um acumulador por conta, então a
+/// memória vai com o número de grupos, não com o de linhas (10 bilhões de linhas que viram 100
+/// indicadores cabem). Mesmas regras do [`agrupar`]: o que conta como número, a soma na ordem das
+/// linhas, primeiro e último. Distintos e mediana ainda guardam os valores de cada grupo.
+pub struct AgrupamentoEmFluxo {
+    cabecalho: Vec<String>,
+    por: Vec<usize>,
+    agregar: Vec<Agregado>,
+    grupos: Grupos<(Vec<Value>, Vec<Acumulador>)>,
+}
+
+#[derive(Default)]
+struct Acumulador {
+    numeros: u64,
+    soma: f64,
+    maximo: f64,
+    minimo: f64,
+    preenchidos: u64,
+    distintos: Option<HashSet<String>>,
+    valores: Option<Vec<f64>>,
+    primeiro: Option<Value>,
+    ultimo: Option<Value>,
+}
+
+impl AgrupamentoEmFluxo {
+    /// `Some` quando `passo` é um Agrupar; `cabecalho` é o da tabela que chega a ele.
+    pub fn novo(cabecalho: &[String], passo: &Passo) -> Option<Self> {
+        let Passo::Agrupar { por, agregar } = passo else { return None };
+        Some(Self { cabecalho: cabecalho.to_vec(), por: por.clone(), agregar: agregar.clone(), grupos: Grupos::novo() })
+    }
+
+    pub fn somar(&mut self, l: &[Value]) {
+        let (por, agregar) = (&self.por, &self.agregar);
+        let (_, acums) = self.grupos.achar_ou(chave_das(l, por), || (
+            por.iter().map(|&c| celula(l, c)).collect(),
+            agregar.iter().map(|a| Acumulador {
+                maximo: f64::NEG_INFINITY, minimo: f64::INFINITY,
+                distintos: (a.como == Agregacao::Distintos).then(HashSet::new),
+                valores: (a.como == Agregacao::Mediana).then(Vec::new),
+                ..Default::default()
+            }).collect(),
+        ));
+        for (a, acc) in agregar.iter().zip(acums.iter_mut()) {
+            let v = celula_ref(l, a.col);
+            if acc.primeiro.is_none() { acc.primeiro = Some(v.clone()); }
+            if a.como == Agregacao::Ultimo { acc.ultimo = Some(v.clone()); }
+            let preenchido = !matches!(v, Value::Empty) && !matches!(v, Value::Text(s) if s.is_empty());
+            if preenchido {
+                acc.preenchidos += 1;
+                if let Some(d) = &mut acc.distintos { d.insert(chave_de(v)); }
+            }
+            if preenchido && !matches!(v, Value::Bool(_)) {
+                if let Ok(n) = to_number(v) {
+                    acc.numeros += 1;
+                    acc.soma += n;
+                    acc.maximo = acc.maximo.max(n);
+                    acc.minimo = acc.minimo.min(n);
+                    if let Some(vs) = &mut acc.valores { vs.push(n); }
+                }
+            }
+        }
+    }
+
+    pub fn tabela(self) -> Tabela {
+        let t = Tabela { cabecalho: self.cabecalho, linhas: Vec::new() };
+        let mut cabecalho: Vec<String> = self.por.iter().map(|&c| nome_da_coluna(&t, c)).collect();
+        for a in &self.agregar {
+            cabecalho.push(a.nome.clone().unwrap_or_else(|| crate::trf!("{} de {}", a.como.rotulo(), nome_da_coluna(&t, a.col))));
+        }
+        let agregar = self.agregar;
+        let linhas = self.grupos.itens.into_iter().map(|(mut linha, acums)| {
+            linha.extend(agregar.iter().zip(acums).map(|(a, acc)| match a.como {
+                Agregacao::Contagem => Value::Number(acc.numeros as f64),
+                Agregacao::ContarValores => Value::Number(acc.preenchidos as f64),
+                Agregacao::Distintos => Value::Number(acc.distintos.map_or(0, |d| d.len()) as f64),
+                Agregacao::Primeiro => acc.primeiro.unwrap_or(Value::Empty),
+                Agregacao::Ultimo => acc.ultimo.unwrap_or(Value::Empty),
+                _ if acc.numeros == 0 => if a.como == Agregacao::Soma { Value::Number(0.0) } else { Value::Empty },
+                Agregacao::Soma => Value::Number(acc.soma),
+                Agregacao::Media => Value::Number(acc.soma / acc.numeros as f64),
+                Agregacao::Maximo => Value::Number(acc.maximo),
+                Agregacao::Minimo => Value::Number(acc.minimo),
+                Agregacao::Mediana => {
+                    let mut o = acc.valores.unwrap_or_default();
+                    o.sort_by(|x, y| x.partial_cmp(y).unwrap_or(Ordering::Equal));
+                    let meio = o.len() / 2;
+                    Value::Number(if o.len() % 2 == 0 { (o[meio - 1] + o[meio]) / 2.0 } else { o[meio] })
+                }
+            }));
+            linha
+        }).collect();
+        Tabela { cabecalho, linhas }
+    }
 }
 
 fn pivotar(t: Tabela, campo_linha: &[usize], campo_coluna: &[usize], valores: &[Agregado]) -> Tabela {

@@ -101,7 +101,7 @@ impl App {
         let base: Element<'_, Msg> = container(estrutura).padding(8)
             .style(ide::estilo_fundo_editor(escuro))
             .height(Length::FILL).width(Length::FILL).into();
-        // Modais da janela: etapa (nova ou pela engrenagem) e "Carregar em…".
+        // Modais da janela: etapa (nova ou pela engrenagem) e "Fechar e Carregar Para…".
         let cartao: Option<Element<'_, Msg>> = if let Some(m) = &e.modal {
             Some(etapa::painel(m, &e.erro_modal))
         } else if let Some(mapa) = &e.dependencias {
@@ -279,24 +279,26 @@ impl App {
             let ligado = ao_abrir.contains(id);
             let item = pelicano::mouse_area(ide::item_arvore(nome, "table", recuo, Some(om(Evento::EditarSalva(id.clone()))), atual))
                 .on_right_press(om(Evento::AcoesConsulta(Some(id.clone()))));
-            row![
-                item,
-                dica(button(feather_ui::icones::icone("clock", 15.0)).padding([5, 7])
-                    .on_press(om(Evento::AoAbrir(id.clone()))).style(ide::estilo_botao_ide(ligado)),
-                    if ligado { tr!("Atualiza ao abrir o arquivo (clique para desligar)") }
-                    else { tr!("Atualizar ao abrir o arquivo") }),
-                botao_so_icone("refresh", tr!("Atualizar o resultado desta consulta"),
-                    Evento::AtualizarSalva(id.clone())),
-                botao_so_icone("dots-vertical", tr!("Renomear ou mover para pasta"), Evento::AcoesConsulta(Some(id.clone()))),
-                botao_so_icone("x", tr!("Desvincular consulta (os valores da aba permanecem)"),
-                    Evento::PedirExclusao(id.clone())),
-            ].align(pelicano::Align::Center).into()
+            // Como o painel Consultas do Power Query: o nome com espaço, o resto no menu.
+            let relogio = ligado.then(|| dica(button(feather_ui::icones::icone("clock", 15.0)).padding([5, 7])
+                .on_press(om(Evento::AoAbrir(id.clone()))).style(ide::estilo_botao_ide(true)),
+                tr!("Atualiza ao abrir o arquivo (clique para desligar)")));
+            row![item]
+                .push_maybe(relogio)
+                .push(botao_so_icone("refresh", tr!("Atualizar o resultado desta consulta"),
+                    Evento::AtualizarSalva(id.clone())))
+                .push(botao_so_icone("menu-2", tr!("Renomear ou mover para pasta"), Evento::AcoesConsulta(Some(id.clone()))))
+                .align(pelicano::Align::Center).into()
         };
         let acoes = |id: &String| -> Option<Element<'a, Msg>> {
             let (aberta, nova) = e.acoes_consulta.as_ref()?;
             if aberta != id { return None; }
+            let ligado = ao_abrir.contains(id);
             let mut col = column![
                 ide::botao(tr!("Renomear"), Some(om(Evento::PedirRenomear(id.clone()))), false),
+                // Destacado quando ligado (o relógio na linha mostra o mesmo).
+                ide::botao(tr!("Atualizar ao abrir o arquivo"), Some(om(Evento::AoAbrir(id.clone()))), ligado),
+                ide::botao(tr!("Desvincular"), Some(om(Evento::PedirExclusao(id.clone()))), false),
                 legenda_oq(tr!("Mover para pasta")),
             ].spacing(ESPACO_PEQUENO);
             let mut destinos = column![].spacing(2);
@@ -516,7 +518,7 @@ impl App {
         }
         if e.origem_aba.starts_with("Banco: ") {
             centro = centro.push(row![
-                legenda_oq(tr!("Banco de dados • Atualizar fonte relê a tabela (pede a senha se ela não foi lembrada).")),
+                legenda_oq(tr!("Banco de dados • Atualizar visualização relê a tabela (pede a senha se ela não foi lembrada).")),
                 ide::botao_icone(tr!("Reler o banco e manter etapas"), "refresh", Some(om(Evento::ReimportarBanco)), false),
             ].spacing(ESPACO_MEDIO).align(pelicano::Align::Center));
         }
@@ -533,9 +535,12 @@ impl App {
     /// Barra de expressão e prévia tabular com números de linhas, tipos e seleção.
     fn previa_openquery<'a>(&'a self, e: &'a Estado, escuro: bool) -> Element<'a, Msg> {
         let visual = e.tabela_visual();
+        // Como o Power Query: o código da etapa vista (sem etapa, a linha da fonte).
         let descricao = match e.passo_previa.filter(|i| *i < e.passos.len()) {
+            Some(_) if !e.codigo_previa.is_empty() => e.codigo_previa.clone(),
             Some(i) => trf!("Etapa {}: {}", i + 1, passo_rotulo(&e.passos[i])),
-            None => trf!("Fonte: {}", e.origem_aba),
+            None if e.origem_aba.is_empty() => String::new(),
+            None => script::linha_da_fonte(&e.origem_aba).trim().replace('\n', " "),
         };
         let barra_fx = container(row![
             text("ƒx").size(16).font(negrito()).color(ide::cor_acento()),
@@ -580,17 +585,22 @@ impl App {
             let tipo = dica(button(text(codigo_tipo(estat.codigo(), formatos.get(nome))).size(10).font(negrito()).color(cor))
                 .padding([4, 5]).style(ide::estilo_botao_ide(e.menu_tipo == Some(c)))
                 .on_press(om(Evento::MenuTipo(Some(c), None))), tr!("Tipo de dados"));
-            let titulo = button(column![
+            // Como no Power Query: a setinha filtra pela lista de valores; o botão direito abre o menu da coluna.
+            // mouse_area e não botão: o botão segura o soltar, e o arrastar precisa dele na coluna de chegada.
+            let titulo = dica(pelicano::mouse_area(container(column![
                 text(nome.clone()).size(TAM_TEXTO).font(negrito()).ellipsis(),
                 text(estat.resumo()).size(9).color(ide::cor_secundaria(escuro)).ellipsis(),
             ].spacing(2))
-                .width(Length::FILL).padding([8, 7])
-                .style(ide::estilo_botao_ide(selecionada))
-                .on_press(om(Evento::Coluna(c)));
-            let seta = button(feather_ui::icones::icone("chevron-down", 14.0))
+                .width(Length::FILL).height(Length::FILL).padding([8, 7])
+                .style(ide::estilo_celula_propriedade(escuro, selecionada)))
+                .on_press(om(Evento::Coluna(c)))
+                .on_release(om(Evento::SoltarColuna(c)))
+                .on_right_press(om(Evento::MenuColuna(Some(c)))), &estat.perfil());
+            let seta = pelicano::mouse_area(dica(button(feather_ui::icones::icone("chevron-down", 14.0))
                 .padding([8, 6]).height(Length::FILL)
                 .style(ide::estilo_botao_ide(e.menu_coluna == Some(c)))
-                .on_press(om(Evento::MenuColuna(Some(c))));
+                .on_press(om(Evento::FiltrarColuna(c))), tr!("Filtrar (botão direito: mais ações da coluna)")))
+                .on_right_press(om(Evento::MenuColuna(Some(c))));
             cabecalho = cabecalho.push(container(row![container(tipo).padding([0, 2]).height(Length::FILL).align_y(pelicano::Align::Center), titulo, seta].height(Length::FILL))
                 .width(largura).height(Length::Fixed(ALTURA_CABECALHO_PREVIA)));
         }
@@ -742,10 +752,30 @@ impl App {
         let secundaria = ide::cor_secundaria(escuro);
         let erros = if e.erro.is_empty() { 0 } else { 1 };
         container(row![
-            text(trf!("{} colunas", visual.cabecalho.len())).size(11),
-            text(trf!("{} linhas", visual.linhas.len())).size(11),
-            text(trf!("Fonte: {}", e.origem_aba)).size(10).color(secundaria),
+            // Como o rodapé do Power Query: "13 COLUNAS, 999+ LINHAS" e o aviso do perfil pela prévia.
+            // Sem fonte ainda (carregando): nada de "0 COLUNAS, 0 LINHAS".
+            text(match e.previa_de {
+                _ if visual.cabecalho.is_empty() => String::new(),
+                Some(_) => trf!("{} COLUNAS, {}+ LINHAS", visual.cabecalho.len(), inteiro(visual.linhas.len() as u64)),
+                None => trf!("{} COLUNAS, {} LINHAS", visual.cabecalho.len(), inteiro(visual.linhas.len() as u64)),
+            }).size(11).font(negrito()),
+            text(e.previa_de.map(|total| trf!("Perfil das colunas com base nas {} primeiras linhas; a fonte tem {}",
+                inteiro(u64::from(LINHAS_PREVIA_EDITOR)), inteiro(total as u64))).unwrap_or_default())
+                .size(10).color(secundaria),
+            text(if e.origem_aba.is_empty() { String::new() } else { trf!("Fonte: {}", e.origem_aba) }).size(10).color(secundaria),
             Space::new(Length::FILL, 0.0),
+            // #172: a leitura roda fora da janela; sem isto nada dizia que estava carregando.
+            text(match &e.processando {
+                Some(p) => match p.lidas.load(Ordering::Relaxed) {
+                    0 => tr!("Processando: abrindo a fonte…").to_owned(),
+                    n => trf!("Processando: {} de {} linhas lidas…", inteiro(n), inteiro(p.total as u64)),
+                },
+                None if e.importacao_pendente.is_some() => tr!("Carregando a fonte…").to_owned(),
+                None => String::new(),
+            }).size(11).font(negrito()),
+        ]
+        .push_maybe(e.processando.is_some().then(|| ide::botao(tr!("Cancelar"), Some(om(Evento::CancelarCarga)), false)))
+        .push(row![
             ide::botao_icone(&trf!("Erros ({erros})"), "bug",
                 Some(om(Evento::PainelInferior(0))), e.painel_inferior_aberto && e.painel_inferior == 0),
             ide::botao_icone(tr!("Colunas"), "columns",
@@ -756,10 +786,15 @@ impl App {
                 .size(11).color(if e.erro.is_empty() {
                     pelicano::Color::rgb8(34, 138, 91)
                 } else { cor_erro() }),
-        ].spacing(10).align(pelicano::Align::Center))
+        ].spacing(10).align(pelicano::Align::Center)).spacing(10).align(pelicano::Align::Center))
             .padding([3, 10]).width(Length::FILL)
             .style(ide::estilo_cabecalho(escuro)).into()
     }
+}
+
+/// Número inteiro com o separador de milhar da língua (o mesmo da barra de status).
+fn inteiro(n: u64) -> String {
+    crate::app::barra_status::formatar_inteiro(n)
 }
 
 /// Barra de menus: as abas da antiga faixa viram menus da janela.
@@ -788,18 +823,26 @@ fn botao_ribbon(
         text(rotulo).size(11).align_x(pelicano::Align::Center),
     ].align(pelicano::Align::Center).spacing(7);
     // Largura pelo rótulo: com 76 px fixos a faixa passava de 1000 px de janela.
-    button(conteudo).padding([9, 8]).height(Length::Fixed(80.0))
-        .on_press(om(evento)).style(ide::estilo_botao_ide(ativo)).into()
+    com_descricao(rotulo, button(conteudo).padding([9, 8]).height(Length::Fixed(80.0))
+        .on_press(om(evento)).style(ide::estilo_botao_ide(ativo)).into())
+}
+
+/// A dica com o que o botão faz (`descricoes::FAIXA`), como as do Excel.
+fn com_descricao(rotulo: &str, botao: Element<'static, Msg>) -> Element<'static, Msg> {
+    match super::descricoes::descricao(rotulo) {
+        Some(texto) => dica(botao, texto),
+        None => botao,
+    }
 }
 
 /// Botão pequeno (ícone 16 + texto ao lado), empilhado ao lado dos grandes.
 fn botao_pequeno(rotulo: &'static str, icone: &'static str, cor: &'static str, evento: Evento) -> Element<'static, Msg> {
-    button(row![
+    com_descricao(rotulo, button(row![
         feather_ui::icones::icone_colorido(icone, 16.0, cor),
         text(rotulo).size(11),
     ].spacing(6).align(pelicano::Align::Center))
         .padding([4, 7])
-        .on_press(om(evento)).style(ide::estilo_botao_ide(false)).into()
+        .on_press(om(evento)).style(ide::estilo_botao_ide(false)).into())
 }
 
 /// Até três botões pequenos, um embaixo do outro.
@@ -829,9 +872,9 @@ fn barra_faixa<'a>(e: &Estado, escuro: bool) -> Element<'a, Msg> {
     let grupos = match e.aba_faixa {
         AbaFaixa::Inicio => vec![
             grupo_ribbon(tr!("FECHAR"), vec![
-                botao_ribbon(tr!("Salvar e\ncarregar"), "device-floppy", VERDE, Evento::Carregar, false),
+                botao_ribbon(tr!("Fechar e\nCarregar"), "device-floppy", VERDE, Evento::Carregar, false),
                 pilha(vec![
-                    p(tr!("Carregar em…"), "file-export", AZUL, Evento::AbrirDestino),
+                    p(tr!("Fechar e Carregar Para…"), "file-export", AZUL, Evento::AbrirDestino),
                     p(tr!("Fechar"), "x", VERMELHO, Evento::Fechar),
                 ]),
             ], escuro),
@@ -848,7 +891,7 @@ fn barra_faixa<'a>(e: &Estado, escuro: bool) -> Element<'a, Msg> {
                 ]),
             ], escuro),
             grupo_ribbon(tr!("CONSULTA"), vec![
-                botao_ribbon("Atualizar\nfonte", "refresh", VERDE, Evento::AtualizarFonte, false),
+                botao_ribbon(tr!("Atualizar\nvisualização"), "refresh", VERDE, Evento::AtualizarFonte, false),
                 pilha(vec![
                     p(tr!("Editor avançado"), "code", ROXO, Evento::AbrirEditorAvancado),
                     p(tr!("Desfazer"), "arrow-back-up", AZUL, Evento::Desfazer(true)),
@@ -966,7 +1009,7 @@ fn barra_faixa<'a>(e: &Estado, escuro: bool) -> Element<'a, Msg> {
                     Evento::Dependencias(true), e.dependencias.is_some()),
             ], escuro),
             grupo_ribbon(tr!("PRÉVIA"), vec![
-                botao_ribbon("Fonte\ninicial", "table", VERDE,
+                botao_ribbon(tr!("Fonte\ninicial"), "table", VERDE,
                     Evento::Prever(None), e.passo_previa.is_none()),
                 botao_ribbon(tr!("Ver dados"), "table", AZUL, Evento::AbaCentro(0), !e.mostrar_manual),
                 botao_ribbon(tr!("Editor\navançado"), "code", ROXO, Evento::AbrirEditorAvancado, e.editor_avancado.is_some()),
@@ -1241,7 +1284,7 @@ fn painel_consultas_pq<'a>(lista: &'a [(String, String)]) -> Element<'a, Msg> {
         .painel()
 }
 
-/// "Carregar em…": modal com o destino do resultado.
+/// "Fechar e Carregar Para…": modal com o destino do resultado.
 /// Exibir ▸ Dependências: de onde cada consulta lê e para onde escreve.
 fn painel_dependencias<'a>(mapa: &'a [(String, Vec<String>, String)]) -> Element<'a, Msg> {
     let chip = |t: String, icone: &'static str| -> Element<'a, Msg> {
@@ -1295,7 +1338,7 @@ fn painel_destino<'a>(e: &'a Estado) -> Element<'a, Msg> {
         ].spacing(2));
     }
     container(column![
-        titulo_oq(tr!("Carregar em…")),
+        titulo_oq(tr!("Fechar e Carregar Para…")),
         opcoes,
         row![
             Space::new(Length::FILL, 0.0),
@@ -1386,6 +1429,44 @@ mod testes {
         let e = app.openquery.as_ref().unwrap();
         assert_eq!(e.passos.len(), 1);
         assert_eq!(e.resultado.linhas.len(), 4);
+    }
+
+    /// Como no Power Query: arrastar o cabeçalho de uma coluna e soltar sobre outra muda a ordem.
+    #[test]
+    fn arrastar_cabecalho_reordena() {
+        let mut app = com_fonte();
+        let antes = app.openquery.as_ref().unwrap().resultado.cabecalho.clone();
+        let _ = app.evento_openquery_janela(Evento::Coluna(0));
+        let _ = app.evento_openquery_janela(Evento::SoltarColuna(2));
+        let e = app.openquery.as_ref().unwrap();
+        assert_eq!(e.resultado.cabecalho[2], antes[0]);
+        assert_eq!(e.passos.len(), 1);
+        // Clique simples (soltar na mesma coluna) não cria etapa.
+        let _ = app.evento_openquery_janela(Evento::Coluna(1));
+        let _ = app.evento_openquery_janela(Evento::SoltarColuna(1));
+        assert_eq!(app.openquery.as_ref().unwrap().passos.len(), 1);
+    }
+
+    /// Como no Power Query: ver uma etapa põe o código dela na barra ƒx.
+    #[test]
+    fn ver_etapa_mostra_o_codigo_dela() {
+        let mut app = com_fonte();
+        let _ = app.evento_openquery_janela(Evento::Adicionar("distintas"));
+        let _ = app.evento_openquery_janela(Evento::Adicionar("indice"));
+        let _ = app.evento_openquery_janela(Evento::Prever(Some(0)));
+        let e = app.openquery.as_ref().unwrap();
+        assert!(e.codigo_previa.starts_with("fonte.") && e.codigo_previa.contains("Duplicadas"), "{}", e.codigo_previa);
+        let _ = app.view_openquery();
+    }
+
+    /// Como no Power Query: a setinha do cabeçalho abre o filtro da coluna na lista de valores.
+    #[test]
+    fn setinha_do_cabecalho_abre_o_filtro_pela_lista_de_valores() {
+        let mut app = com_fonte();
+        let _ = app.evento_openquery_janela(Evento::FiltrarColuna(1));
+        let e = app.openquery.as_ref().unwrap();
+        let m = e.modal.as_ref().expect("o filtro abriu");
+        assert_eq!((m.tipo, m.filtro_lista, m.col, e.menu_coluna), ("filtrar", true, 1, None));
     }
 
     #[test]

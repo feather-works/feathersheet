@@ -1,15 +1,27 @@
 //! "Inserir linhas acima/abaixo…" e "Inserir colunas à esquerda/direita…": uma caixa pede quantas
 //! (ideia do fadi123go na #164). Vem preenchida com o tamanho da seleção, como o Excel insere.
+//! A mesma caixa serve ao botão direito no "+" da grade limitada (cresce N, #180) e na alça de
+//! preencher ("Puxar até", pede a célula de destino, #181).
 use super::*;
 
 const ID_CAMPO: &str = "feathersheet.inserir-varias";
 const MAXIMO: u32 = 10_000;
 
 #[derive(Debug, Clone)]
-pub enum Evento { Abrir(Estrutura, bool), Lado(bool), Valor(String), Aplicar, Fechar }
+pub enum Evento {
+    Abrir(Estrutura, bool),
+    /// Botão direito no "+" do fim da grade limitada: a grade cresce N linhas (`true`) ou colunas (#180).
+    Crescer(bool),
+    /// Botão direito na alça de preencher: pede a célula até onde puxar (#181).
+    PuxarAte,
+    Lado(bool), Valor(String), Aplicar, Fechar,
+}
 
 #[derive(Debug, Clone)]
-pub(super) struct Estado { pub acao: Estrutura, pub depois: bool, pub valor: String, pub erro: bool }
+pub(super) struct Estado { pub acao: Estrutura, pub depois: bool, pub valor: String, pub erro: bool, pub modo: Modo }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Modo { Inserir, Crescer, PuxarAte }
 
 fn ler(texto: &str) -> Option<u32> {
     texto.trim().parse::<u32>().ok().filter(|n| (1..=MAXIMO).contains(n))
@@ -23,13 +35,40 @@ impl App {
                 let a = self.area_selecionada();
                 let n = if acao == Estrutura::InserirColuna { a.c1 - a.c0 + 1 } else { a.r1 - a.r0 + 1 };
                 self.contexto = None;
-                self.inserir_varias = Some(Estado { acao, depois, valor: n.min(MAXIMO).to_string(), erro: false });
+                self.inserir_varias = Some(Estado { acao, depois, valor: n.min(MAXIMO).to_string(), erro: false, modo: Modo::Inserir });
+                return Task::focus(ID_CAMPO);
+            }
+            Evento::Crescer(linha) => {
+                let acao = if linha { Estrutura::InserirLinha } else { Estrutura::InserirColuna };
+                self.inserir_varias = Some(Estado { acao, depois: true, valor: "1".into(), erro: false, modo: Modo::Crescer });
+                return Task::focus(ID_CAMPO);
+            }
+            Evento::PuxarAte => {
+                if !self.confirmar() { return Task::none(); }
+                let a = self.area_selecionada();
+                let valor = endereco_area(&Rect::new(a.r1, a.c1, a.r1, a.c1));
+                self.inserir_varias = Some(Estado { acao: Estrutura::InserirLinha, depois: true, valor, erro: false, modo: Modo::PuxarAte });
                 return Task::focus(ID_CAMPO);
             }
             Evento::Lado(d) => if let Some(e) = &mut self.inserir_varias { e.depois = d; },
             Evento::Valor(v) => if let Some(e) = &mut self.inserir_varias { e.valor = v; e.erro = false; },
             Evento::Aplicar => if let Some(e) = self.inserir_varias.clone() {
+                if e.modo == Modo::PuxarAte {
+                    match feathersheet_core::celulas::refs::parse_cell_ref(e.valor.trim()) {
+                        Some((r, c)) => {
+                            self.inserir_varias = None;
+                            let destino = feathersheet_core::operacoes::fill::fill_target(&self.area_selecionada(), r, c);
+                            return self.update(Msg::PreencherAlca(destino));
+                        }
+                        None => if let Some(e) = &mut self.inserir_varias { e.erro = true; },
+                    }
+                    return Task::none();
+                }
                 match ler(&e.valor) {
+                    Some(n) if e.modo == Modo::Crescer => {
+                        self.inserir_varias = None;
+                        self.crescer_grade(e.acao == Estrutura::InserirLinha, n);
+                    }
                     Some(n) => { self.inserir_varias = None; self.inserir_menu_n(e.acao, e.depois, n); }
                     None => if let Some(e) = &mut self.inserir_varias { e.erro = true; },
                 }
@@ -41,6 +80,7 @@ impl App {
 
     pub(super) fn sobrepor_inserir_varias<'a>(&'a self, base: Element<'a, Msg>) -> Element<'a, Msg> {
         let Some(s) = &self.inserir_varias else { return base };
+        if s.modo == Modo::PuxarAte { return self.sobrepor_puxar_ate(s, base); }
         let coluna = s.acao == Estrutura::InserirColuna;
         let (titulo, antes, depois) = if coluna {
             (tr!("Inserir colunas"), tr!("À esquerda"), tr!("À direita"))
@@ -56,8 +96,8 @@ impl App {
             .padding(9).width(Length::Fixed(120.0));
         let mut painel = pelicano::column![
             row![text(tr!("Quantas")).size(13), campo].spacing(12).align(pelicano::Align::Center),
-            lado,
         ].spacing(10);
+        if s.modo == Modo::Inserir { painel = painel.push(lado); }
         if s.erro {
             painel = painel.push(text(trf!("Digite um número inteiro de 1 a {MAXIMO}.")).size(12).color(COR_ERRO()));
         }
@@ -71,8 +111,69 @@ impl App {
     }
 }
 
+impl App {
+    /// Grade limitada: `n` linhas (`linha`) ou colunas visíveis a mais, a partir da borda de agora.
+    pub(super) fn crescer_grade(&mut self, linha: bool, n: u32) {
+        let (r, c) = self.ponta_da_selecao_para_a_grade();
+        let (Some((mut lr, mut lc)), Some(aba)) = (self.limite_da_grade(self.folha, r, c), self.workbook.aba(self.folha))
+            else { return };
+        // O limite vem da ponta da seleção sem coluna/linha inteira: os dois eixos cabem no extra.
+        // Linha/coluna oculta não aparece nem conta: anda até a próxima visível.
+        let s = &aba.sheet;
+        for _ in 0..n {
+            if linha {
+                if lr >= MAX_ROWS - 1 { break; }
+                lr += 1;
+                while lr < MAX_ROWS - 1 && s.linha_oculta(lr) { lr += 1; }
+            } else {
+                if lc >= MAX_COLS - 1 { break; }
+                lc += 1;
+                while lc < MAX_COLS - 1 && s.coluna_oculta(lc) { lc += 1; }
+            }
+        }
+        self.grade_extra.insert(aba.id, (lr, lc));
+    }
+
+    fn sobrepor_puxar_ate<'a>(&'a self, s: &'a Estado, base: Element<'a, Msg>) -> Element<'a, Msg> {
+        let campo = text_input("A100", &s.valor).id(ID_CAMPO)
+            .on_input(|v| Msg::InserirVarias(Evento::Valor(v)))
+            .on_submit(Msg::InserirVarias(Evento::Aplicar))
+            .padding(9).width(Length::Fixed(120.0));
+        let mut painel = pelicano::column![
+            row![text(tr!("Até a célula")).size(13), campo].spacing(12).align(pelicano::Align::Center),
+        ].spacing(10);
+        if s.erro {
+            painel = painel.push(text(tr!("Digite uma célula, como A100.")).size(12).color(COR_ERRO()));
+        }
+        self.dialogo(tr!("Puxar até"), painel)
+            .icone("arrows-vertical")
+            .largura(380.0)
+            .ao_fechar(Msg::InserirVarias(Evento::Fechar))
+            .secundario(tr!("Cancelar"), Some(Msg::InserirVarias(Evento::Fechar)))
+            .primario("OK", Some(Msg::InserirVarias(Evento::Aplicar)))
+            .sobre(base)
+    }
+}
+
 #[cfg(test)]
 mod testes {
+    #[test]
+    fn puxar_ate_preenche_ate_a_celula_digitada() {
+        let mut app = App::default();
+        app.workbook.escrever_celula(0, 0, 0, "=ROW()*2".into());
+        let _ = app.update(Msg::Selecionar(0, 0));
+        let _ = app.update(Msg::InserirVarias(Evento::PuxarAte));
+        let _ = app.update(Msg::InserirVarias(Evento::Valor("xyz".into())));
+        let _ = app.update(Msg::InserirVarias(Evento::Aplicar));
+        assert!(app.inserir_varias.as_ref().is_some_and(|e| e.erro), "célula inválida é recusada");
+        let _ = app.update(Msg::InserirVarias(Evento::Valor("a5".into())));
+        let _ = app.update(Msg::InserirVarias(Evento::Aplicar));
+        assert!(app.inserir_varias.is_none());
+        let sheet = &app.workbook.aba(0).unwrap().sheet;
+        assert!(!sheet.get_raw(4, 0).is_empty(), "a fórmula desceu até A5");
+        assert!(sheet.get_raw(5, 0).is_empty());
+    }
+
     use super::*;
 
     #[test]

@@ -127,6 +127,16 @@ mod testes {
     }
 
     #[test]
+    fn deslocar_celulas_esquece_a_ordem_original_da_classificacao() {
+        let mut w = pasta(&[(0, 0, "3"), (1, 0, "1"), (2, 0, "2")]);
+        w.editar(0, |s| crate::operacoes::ops::sort_range(s, Rect::new(0, 0, 2, 0),
+            &[crate::operacoes::ops::SortKey { col: 0, ascending: true }], false));
+        assert!(w.aba(0).unwrap().sheet.ordem_original.is_some());
+        w.inserir_celulas(0, Rect::new(1, 0, 1, 0), Deslocamento::Vertical).unwrap();
+        assert!(w.aba(0).unwrap().sheet.ordem_original.is_none(), "a volta desalinharia as linhas");
+    }
+
+    #[test]
     fn excluir_para_cima_puxa_e_referencia_excluida_vira_ref() {
         let mut w = pasta(&[(0, 0, "1"), (1, 0, "2"), (2, 0, "3"), (0, 2, "=A2"), (1, 2, "=A3*10")]);
         w.excluir_celulas(0, Rect::new(1, 0, 1, 0), Deslocamento::Vertical).unwrap();

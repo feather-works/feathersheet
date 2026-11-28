@@ -188,6 +188,10 @@ pub enum Evento {
     Serie(String),
     /// Aba Configurar: coluna das categorias (`None` = sem categorias).
     CategoriaColuna(Option<u32>),
+    /// Eixo X em vários níveis: troca a coluna do nível `i` (de fora para dentro; o último é o de dentro), ou o tira.
+    NivelX(usize, Option<u32>),
+    /// "+ Adicionar nível": a coluna nova entra como nível de dentro.
+    AdicionarNivelX,
     /// Mostrar/ocultar a série de origem `n`.
     SerieVisivel(u32, bool),
     /// Conta da série `n` (`None` = não resumir: vale para todas).
@@ -372,6 +376,8 @@ pub(super) struct Estado {
     pub(super) resumo_obrigatorio: bool,
     /// Coluna (ou linha) das categorias, relativa ao começo do intervalo.
     coluna_categoria: u32,
+    /// Eixo X em vários níveis: as colunas de fora (a mais de fora primeiro); a de dentro é `coluna_categoria`.
+    niveis_x: Vec<u32>,
     /// Séries ocultas, pela ordem de origem (sem a coluna de categoria).
     ocultas: Vec<u32>,
     /// Linha 3D: as colunas de X, Y, Z e descrição; `None` = as do motor.
@@ -410,6 +416,16 @@ pub(super) struct Estado {
     mensagem: String,
 }
 impl Estado {
+    /// Os níveis de fora do eixo X que valem agora: só com categorias e séries em colunas.
+    pub(super) fn niveis_x_ativos(&self) -> &[u32] {
+        if self.categorias && self.colunas { &self.niveis_x } else { &[] }
+    }
+
+    /// A coluna `k` (relativa ao intervalo) está no eixo X (de dentro ou de fora) e não vira série.
+    pub(super) fn e_eixo_x(&self, k: u32) -> bool {
+        self.categorias && (k == self.coluna_categoria || self.niveis_x_ativos().contains(&k))
+    }
+
     /// A série `n` (ordem de origem) tem texto: só pode ser contada.
     pub(super) fn serie_texto(&self, n: u32) -> bool {
         self.tipos.as_ref().is_some_and(|(_, t)| t.texto.contains(&n))
@@ -927,6 +943,7 @@ impl App {
             .find(|&i| self.workbook.aba(i).is_some_and(|a| Some(a.id) == g.aba_id))
             .map(|i| self.workbook.versao(i));
         let chave = format!("{:?}|{versao:?}|{}|{}|{}|{}|{}", g.aba_id, g.intervalo.trim(), g.colunas, g.cabecalho, g.categorias, g.coluna_categoria);
+        let chave = format!("{chave}|{:?}", g.niveis_x);
         if g.tipos.as_ref().is_some_and(|(c, _)| *c == chave) {
             return;
         }
@@ -1079,6 +1096,7 @@ impl App {
                 has_headers: self.graficos.cabecalho,
                 has_category_labels: self.graficos.categorias,
                 category_column_index: Some(self.graficos.coluna_categoria),
+                category_levels: self.graficos.niveis_x_ativos().to_vec(),
                 aggregate: self.graficos.agrupar,
                 aggregate_fn: Some(AggregateFn::Sum),
                 aggregate_by_series: self.graficos.contas.clone(),
@@ -1099,7 +1117,7 @@ impl App {
                 ordenar_papeis(&mut dados, config.tipo, &config.style.hidden_series, &self.graficos.aparencia.papeis);
                 self.graficos.series = dados.series.iter().enumerate()
                     .map(|(i,s)| format!("{} — {}",i+1,s.name)).collect();
-                self.graficos.painel.categorias = dados.categories.clone();
+                self.graficos.painel.categorias = dados.categories.iter().map(|c| feather_charts::categoria_legivel(c)).collect();
                 let medida = |s: &str, padrao: f32| s.trim().replace(',', ".").parse::<f32>().ok()
                     .filter(|v| v.is_finite()).unwrap_or(padrao).clamp(120., 3200.);
                 let (w, h) = (medida(&self.graficos.aparencia.largura, 480.), medida(&self.graficos.aparencia.altura, 300.));
@@ -1741,9 +1759,38 @@ impl App {
                 self.graficos.serie = Some(s);
                 self.editar_ao_vivo(None);
             }
+            Evento::NivelX(i, c) => {
+                let mut todos = self.graficos.niveis_x.clone();
+                todos.push(self.graficos.coluna_categoria);
+                match c {
+                    // Escolher a coluna de outro nível troca os dois de lugar (é assim que se muda a ordem).
+                    Some(c) if i < todos.len() => match todos.iter().position(|&k| k == c) {
+                        Some(j) => todos.swap(i, j),
+                        None => todos[i] = c,
+                    },
+                    None if i < todos.len() && todos.len() > 1 => { todos.remove(i); }
+                    _ => return Task::none(),
+                }
+                self.trocar_niveis_x(todos);
+            }
+            Evento::AdicionarNivelX => {
+                let n = self.rotulos_do_intervalo().len() as u32;
+                let mut todos = self.graficos.niveis_x.clone();
+                todos.push(self.graficos.coluna_categoria);
+                // A primeira coluna de texto ainda fora dos níveis; sem nenhuma, a primeira livre.
+                let tipos = self.series_de_texto();
+                let livres: Vec<u32> = (0..n).filter(|k| !todos.contains(k)).collect();
+                let ordem = |k: u32| (0..k).filter(|j| !todos.contains(j)).count() as u32;
+                let Some(&nova) = livres.iter().find(|&&k| tipos.texto.contains(&ordem(k))).or(livres.first()) else {
+                    return Task::none();
+                };
+                todos.push(nova);
+                self.trocar_niveis_x(todos);
+            }
             Evento::CategoriaColuna(c) => {
                 let g = &mut self.graficos;
                 g.categorias = c.is_some();
+                if c.is_none() { g.niveis_x.clear(); }
                 if let Some(c) = c {
                     // As séries contam sem a coluna de categoria: trocar a
                     // categoria muda a ordem, então mostrar e contas recomeçam.
@@ -1937,6 +1984,29 @@ impl App {
 
     /// Com intervalo de várias áreas, as colunas do meio viram séries ocultas, na numeração
     /// que o desenho usa agora (sem resumir, o motor pula a série sem número).
+    /// Troca os níveis do eixo X (de fora para dentro; o último é o de dentro). As séries contam sem as colunas
+    /// do eixo: mudou o conjunto, mostrar e contas recomeçam (como em `CategoriaColuna`).
+    fn trocar_niveis_x(&mut self, mut todos: Vec<u32>) {
+        let Some(dentro) = todos.pop() else { return };
+        let g = &mut self.graficos;
+        let mut antes = g.niveis_x.clone();
+        antes.push(g.coluna_categoria);
+        antes.sort_unstable();
+        let mut depois = todos.clone();
+        depois.push(dentro);
+        depois.sort_unstable();
+        if antes != depois {
+            g.ocultas.clear();
+            g.contas.clear();
+            g.aparencia.nomes_origem.clear();
+            g.aparencia.papeis.clear();
+        }
+        g.categorias = true;
+        g.coluna_categoria = dentro;
+        g.niveis_x = todos;
+        self.editar_ao_vivo(None);
+    }
+
     fn ocultar_colunas_fora(&mut self) {
         let fora = colunas_fora_do_intervalo(&self.graficos.intervalo);
         let Some(r) = retangulo_do_intervalo(&self.graficos.intervalo) else { return };
@@ -1946,7 +2016,7 @@ impl App {
         let (mut ordem_todas, mut ordem) = (0u32, 0u32);
         let mut ocultas = Vec::new();
         for k in 0..=(r.c1 - r.c0) {
-            if g.categorias && k == g.coluna_categoria { continue; }
+            if g.e_eixo_x(k) { continue; }
             if todas || !tipos.sem_numero.contains(&ordem_todas) {
                 if fora.contains(&(r.c0 + k)) { ocultas.push(ordem); }
                 ordem += 1;

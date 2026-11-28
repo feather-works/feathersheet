@@ -253,6 +253,11 @@ pub(super) fn dependencias(w: &Workbook) -> Vec<(String, Vec<String>, String)> {
 }
 
 /// A consulta é recalculada sempre que o arquivo abre (o "Atualizar ao abrir o arquivo" do Excel).
+/// A fonte era um arquivo grande: a consulta guarda só o cabeçalho dela, não as linhas (#172).
+pub(super) fn fonte_grande(reg: &Json) -> bool {
+    reg["_feather"]["fonteGrande"].as_bool() == Some(true)
+}
+
 pub(super) fn atualiza_ao_abrir(reg: &Json) -> bool {
     reg["_feather"]["atualizarAoAbrir"].as_bool() == Some(true)
 }

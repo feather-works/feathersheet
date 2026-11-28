@@ -1290,6 +1290,18 @@ fn validacoes_xml(sheet: &Sheet) -> String {
                 ("list", None, area, None)
             }
             Regra::Formula { formula } => ("list", None, formula_to_excel(formula), None),
+            // Várias listas (#176) não existem no Excel: vira uma lista só. Com itens escritos, todos juntos;
+            // com fonte em fórmula, a do primeiro grupo (as outras se perdem no .xlsx).
+            Regra::Listas { grupos } => {
+                let grupos: Vec<_> = grupos.iter().filter(|g| !g.separador).collect();
+                match grupos.iter().map(|g| g.itens_literais()).collect::<Option<Vec<_>>>() {
+                    Some(itens) => ("list", None, literal_excel(&itens.concat().join(",")), None),
+                    None => match grupos.iter().find(|g| g.itens_literais().is_none()) {
+                        Some(g) => ("list", None, formula_to_excel(&g.fonte), None),
+                        None => continue,
+                    },
+                }
+            }
             Regra::Numero { op, a, b, inteiro } => {
                 let operador = match op {
                     NumeroOp::Entre => "between",

@@ -1289,3 +1289,28 @@ fn cadeia_entre_abas_de_dois_saltos_recalcula() {
     assert_eq!(w.valor(1, 0, 1), Value::Number(70.0));
     assert_eq!(w.valor(0, 0, 0), Value::Number(140.0));
 }
+
+#[test]
+fn modelo_dr_das_tabelas_colunas_e_linhas() {
+    let mut w = Workbook::new();
+    for (r, (a, b)) in [("Produto", "Preço"), ("Prego", "2"), ("Martelo", "40"), ("Serrote", "25")].iter().enumerate() {
+        w.escrever_celula(0, r as u32, 0, (*a).into());
+        w.escrever_celula(0, r as u32, 1, (*b).into());
+    }
+    w.aba_mut(0).unwrap().sheet.tb = Some(r#"[{"id":"t1","nome":"Vendas","area":{"r0":0,"c0":0,"r1":3,"c1":1},"temCabecalho":true,"filtros":[]}]"#.into());
+    let casos = [
+        ("=SOMA(Vendas.dr.Preço)", Value::Number(67.0)),
+        ("=SOMA(Vendas.dr.2)", Value::Number(67.0)),
+        ("=SOMA(Vendas.dr.B)", Value::Number(67.0)),
+        ("=CONT.VALORES(Vendas.dr)", Value::Number(6.0)),
+        ("=PROCV(\"Martelo\";Vendas.dr;2;FALSO)", Value::Number(40.0)),
+        ("=Vendas.cabecalho", Value::Number(1.0)),
+        ("=Vendas.ultima", Value::Number(4.0)),
+        ("=Vendas.rodapé", Value::Number(5.0)),
+        ("=MÉDIA(Vendas.dr.Preço)", Value::Number(67.0 / 3.0)),
+    ];
+    for (f, esperado) in casos {
+        w.escrever_celula(0, 9, 4, f.into());
+        assert_eq!(w.valor(0, 9, 4), esperado, "{f}");
+    }
+}

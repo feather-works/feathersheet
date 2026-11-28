@@ -328,6 +328,8 @@ static FUNCOES: &[(&str, FnImpl)] = &[
     ("COUNTBYCOLOR", super::fn_cor::fn_countbycolor),
 
     ("REGEXMATCH", regex::fn_regexmatch),
+    ("SQL", super::fn_sql::fn_sql),
+    ("CATEGORY", fn_referencia::fn_categoria),
     ("REGEXEXTRACT", regex::fn_regexextract),
     ("REGEXREPLACE", regex::fn_regexreplace),
 
@@ -586,6 +588,7 @@ static ALIASES: &[(&str, &str)] = &[
     // Lote de 18/10/2026.
     ("DESLOC", "OFFSET"),
     ("INDIRETO", "INDIRECT"),
+    ("CATEGORIA", "CATEGORY"),
     ("AJUSTARINTERVALO", "TRIMRANGE"),
     ("ÁREAS", "AREAS"),
     ("FÓRMULATEXTO", "FORMULATEXT"),
@@ -1181,6 +1184,7 @@ static ALIASES: &[(&str, &str)] = &[
 /// derramamento se perde. Era a nota mais repetida do `CLAUDE.md`, e continua
 /// valendo do lado Rust.
 static DINAMICAS: &[&str] = &[
+    "SQL",
     "OFFSET",
     "INDIRECT",
     "TRIMRANGE",

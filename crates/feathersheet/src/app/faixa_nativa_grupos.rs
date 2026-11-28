@@ -340,6 +340,8 @@ impl App {
                     self.faixa_pilha(vec![
                         menu(tr!("Fontes Recentes"), "history", "fontes_recentes"),
                         menu(tr!("Conexões Existentes"), "link", "conexoes"),
+                        self.faixa_pequeno(tr!("Atualizar Tudo"), "refresh",
+                            Some(Msg::OpenQuery(EventoOpenQuery::AtualizarTudo)), false),
                     ]),
                 ])));
                 grupos.push(self.faixa_grupo(tr!("Classificar e filtrar"), self.faixa_linha(vec![
@@ -354,6 +356,13 @@ impl App {
                     self.faixa_pilha(vec![
                         self.faixa_pequeno(tr!("Avançado"), "filter",
                             Some(Msg::FiltroAvancado(filtro_avancado_ui::Evento::Abrir)), self.filtro_avancado.is_some()),
+                        // Desfaz as classificações da área, mesmo com edições depois (#182).
+                        self.faixa_pequeno(tr!("Ordem original"), "arrow-back-up",
+                            self.workbook.aba(self.folha).and_then(|a| a.sheet.ordem_original.as_ref())
+                                .map(|_| Msg::OrdemOriginal), false),
+                        self.faixa_pequeno(tr!("Manter ordem"), "lock",
+                            self.workbook.aba(self.folha).and_then(|a| a.sheet.ordem_original.as_ref())
+                                .map(|_| Msg::OrdemPermanente), false),
                     ]),
                 ])));
                 grupos.push(self.faixa_grupo(tr!("Ferramentas de dados"), self.faixa_linha(vec![
@@ -578,6 +587,11 @@ impl App {
                             self.faixa_pequeno(tr!("Linha de totais"),"sum",
                                 Some(Msg::TabelaAcao(tabelas::Acao::Totais)),
                                 t["mostrarTotais"]==true),
+                        ]),
+                        self.faixa_linha(vec![
+                            self.faixa_pequeno(tr!("Congelar cabeçalho"),"layout-align-top",
+                                Some(Msg::CongelarCabecalhoTabela),
+                                tabelas::area_de(&t).is_some_and(|a| self.congelamento_atual().0 == a.r0 + 1)),
                         ]),
                     ])));
                     // Igual ao TS: um botão abre o menu suspenso (CRIAR TABELA +

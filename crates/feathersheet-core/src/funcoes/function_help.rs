@@ -89,7 +89,7 @@ pub static CATEGORIES: &[(&str, &[&str])] = &[
         &[
             "VLOOKUP", "HLOOKUP", "XLOOKUP", "INDEX", "MATCH", "CHOOSE", "ROW", "COLUMN", "ROWS",
             "COLUMNS", "LOOKUP", "XMATCH", "ADDRESS", "HYPERLINK", "ISREF",
-            "OFFSET", "INDIRECT", "TRIMRANGE", "AREAS", "FORMULATEXT", "ISFORMULA", "SHEET", "SHEETS", "CELL", "INFO", "GETPIVOTDATA",
+            "OFFSET", "INDIRECT", "TRIMRANGE", "AREAS", "FORMULATEXT", "ISFORMULA", "SHEET", "SHEETS", "CELL", "INFO", "GETPIVOTDATA", "SQL", "CATEGORY",
         ],
     ),
     (

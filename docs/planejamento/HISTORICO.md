@@ -4,6 +4,217 @@
 
 ## Depois da v0.4.0 (para a 0.4.1)
 
+- **O que faltava das issues do fadi123go (28/11/2026)**:
+  - **#182 modelo de grade sobre as Tabelas**: `Workbook::resolver_dr` (`Tabela.dr`, `.dr.Preço`/`.dr.2`/`.dr.F`) e
+    `linha_da_tabela` (`.cabecalho`/`.ultima`/`.rodape`, também `.header`/`.last`/`.footer`, como número via
+    `formula_do_nome`). Bug antigo achado: `extrair_tabelas_de_tb` cortava o JSON em cada `{` e perdia a tabela com
+    `"nome"` antes de `"area"` (`objetos_de_topo`). Design da Tabela ▸ Congelar cabeçalho (`Msg::CongelarCabecalhoTabela`).
+    Faixa de tipos sem número sob o cabeçalho congelado (`grade/banda_tipos.rs`: espaço depois das congeladas em
+    `congelado::faixas(extra)`, desenho, clique) e `app/tipos_coluna.rs` (tipo → validação + `numFmt`; `tipos` no JSON
+    da tabela; "Ligada a" = lista `=Clientes.dr.Nome` com busca e ↗ que vai à linha de origem). "Manter ordem"
+    (`Msg::OrdemPermanente`). Captura `_TIPOS=1|dialogo`. Testes `modelo_dr_das_tabelas_colunas_e_linhas`,
+    `tipo_vira_validacao_formato_e_coluna_ligada_vai_a_origem`.
+    Limites: "Linhas de rodapé: N" não entrou (o rodapé é o que vem logo depois dos dados; inserir ali já estica a
+    tabela); a faixa só aparece com o cabeçalho congelado.
+  - **#179 fase 1**: `Sheet::grupo` (`gr` no .fshz, passa pelo `enxugar`; não vai ao .xlsx); painel Abas em árvore
+    (`painel_abas`, `ramo_de_abas`), "Agrupar por letra", caixa do grupo + área usada (botão direito), "Pastas
+    abertas" lendo o registro dos vínculos (`canal::abertos`, `memoria_do_processo` = RssAnon). Só a pasta desta
+    janela tem o x (fechar a de outra janela daqui perderia o que não foi salvo). Carregar sob demanda: no ROADMAP.
+  - **#178**: o botão A1 liga/desliga e a lista ao lado escolhe `$A$1`, `$A1` ou `A$1` (`tipo_trava`, `Msg::TipoTrava`).
+  - ROADMAP: SQL feito, modo SQL experimental, #182, #179 e a nota do "ambiente work" (local ou VPS, internet não é o foco).
+- **Interface com barra lateral (#177, 28/11/2026)**: Configurações ▸ Aparência ▸ Interface: Faixa | Barra lateral
+  (`config.barra_lateral`). `app/lateral.rs`: trilho de ícones (Fórmula, Abas e os menus do `menu_nativo::catalogo`)
+  e painel de 300 px que recolhe no mesmo ícone. Fórmula: endereço e fx na largura toda + "Estrutura"
+  (`formula_indentada`, um argumento por linha). Comandos em lista (ícone, nome, atalho; submenu abre no lugar,
+  `lateral_expandidos`); item sem `evento_menu` fica fora. A 1ª versão empilhava os grupos da faixa: o usuário achou
+  feio (grupos são horizontais), trocada pela lista. No alto fica só Menu, Imprimir e a pesquisa.
+  Captura `_LATERAL=formula|abas|menu:4[:3]`. Testes `interface_lateral_*`, `se_aninhado_*`.
+  Borda arrastável (cursor ↔, `lateral::Borda`, `config.largura_lateral`, gravada ao soltar) e lado
+  (`config.lateral_direita`, Configurações ▸ Aparência ▸ Lado da barra lateral), a pedido do usuário.
+  Conferência com as issues: no alto Copiar, Colar e o botão A1/$ (pedido do fadi); as guias saem do rodapé e
+  o nome da aba ativa vai para a barra de status (`texto_celula_abas`); "Expandir para editar" (`Msg::ExpandirFx`)
+  abre o fx em várias linhas ocupando o painel. #175: "Intervalo do filtro…" também no popup do AutoFiltro.
+- **SQL: apontar o FROM com o mouse e #REF! guardado (#183, 28/11/2026)**: dentro de `=SQL("… FROM `, o clique e o
+  arrasto na grade escrevem o intervalo (`accepts_reference` → `depois_de_from_no_sql`). E a barra fx lia a célula com
+  `sheet.get_value` (sem a pasta): a âncora de matriz que lê outra aba pelo texto (SQL com `!` no FROM, CATEGORIA)
+  calculava #REF! e guardava. `le_de_fora` passa a vê-las (cálculo provisório) e `garantir_derramamentos` sem a pasta
+  não marca como garantido enquanto houver âncora pendente. Testes `sql_aponta_o_from_arrastando_na_grade`,
+  `from_com_aba_entre_aspas_simples_le_a_outra_aba`.
+- **Várias listas na validação e CATEGORIA (#176, 28/11/2026)**: `Regra::Listas { grupos: Vec<GrupoLista> }` (nome,
+  fonte `=…` ou itens com `;`, separador). `Workbook::grupos_da_lista`; validar aceita qualquer item. Seta em dois níveis
+  (`montar_lista_navegavel`/`navegar_lista`: nomes com " ›", separador, "← Voltar"); a busca procura em todas.
+  `=CATEGORIA(B8)`/`CATEGORY`: o motor não lê o `va`, então o app passa os grupos decodificados para
+  `Sheet::listas_nomeadas` (`sincronizar_listas_nomeadas`, no fim de cada `update`, só quando o `va` muda) e o
+  `SheetCtx::categoria_da_lista` procura (volátil; o cálculo paralelo devolve ao serial). No .xlsx vira uma lista só.
+  Editor no diálogo de Validação (`editor_de_grupos`). Testes `varias_listas_*` (motor, app, formulário);
+  capturas `_LISTAS='Pregos:a;b|-|Martelos:c'` (+`_GRUPO=1`) e `_DIALOGO=validacao_listas`.
+  O ícone `arrow-down` da feather-ui sai errado em botão pequeno: trocado por `chevron-down` aqui e no Classificar.
+- **Classificar e filtrar em abas (#175, 28/11/2026)**: `classificar.rs` ganhou `aba` (Classificar | Filtrar |
+  Intervalo do filtro, `abas_classificar_filtrar`, também no topo do Filtro avançado; trocar de aba troca de diálogo).
+  Intervalo: até a última linha com dados nas colunas da área, N antes dela, ou linha fixa (`aplicar_intervalo`):
+  tabela usa `redimensionar`, AutoFiltro é desligado e religado na área nova. Vale na hora do OK (shortcut anotado).
+  Teste `aba_intervalo_deixa_o_rodape_fora_do_autofiltro_e_troca_com_o_filtro_avancado`; `_DIALOGO=classificar_intervalo`.
+- **=SQL (#183, 28/11/2026)**: `funcoes/fn_sql.rs`, sem dependência. `SELECT [DISTINCT] … FROM … WHERE … GROUP BY …
+  ORDER BY … LIMIT`, agregadas SUM/COUNT/AVG/MIN/MAX (e SOMA/CONT/MEDIA), LIKE, IN, IS NULL, contas. FROM: intervalo,
+  outra aba, nome/tabela, ou `t1`/`?` (intervalos passados depois); coluna pelo título (sem acento/maiúscula) ou `#3`;
+  coluna inteira para na `ultima_linha_usada`. Forma curta do fadi123go (sem SELECT): `sum Valor where …` devolve o
+  número, `Preco where …` o primeiro que casa. Em `DINAMICAS` (derrama), voláteis (`sheet_deps`, o FROM em texto não
+  entra no grafo) e `FORA_DO_EXCEL` (o aviso do .xlsx lista). Testes `fn_sql::testes` (5). Ajuda F1 em Fórmulas.
+- **Pedidos do fadi123go, os pequenos (28/11/2026)**: #180, o menu da letra e do número de linha ficou só com
+  "Inserir colunas…"/"Inserir linhas…" (a caixa já tem o lado); botão direito no "+" da grade limitada abre a mesma
+  caixa em `Modo::Crescer` (cresce N de uma vez). #178, botão "A1" ao lado de fx (`botao_travas`,
+  `Msg::TrocarTravas`): troca o modo na ordem do F4, trava a referência sob o cursor, e as apontadas por clique
+  entram com `EditorFormula::travas` (sobrevive ao `encerrar`; "A:A" fica sem cifrão). #181, botão direito na
+  alça abre "Puxar até" (`Modo::PuxarAte`, `fill_target` até a célula digitada). Tudo em `app/inserir_varias.rs`.
+  Testes `grade_limitada_tem_minimo_e_cresce_com_dados_selecao_e_mais`, `botao_cifrao_trava_a_apontada_e_a_proxima`,
+  `puxar_ate_preenche_ate_a_celula_digitada`.
+- **#176 e #182 do fadi123go (28/11/2026)**: lista suspensa com busca, digitar com ela aberta filtra
+  (`App::lista_busca`, `Grade::lista_busca`, `lista_suspensa::filtrar` sem maiúsculas nem acentos; a linha da busca
+  é desenhada no topo da lista, `cabeca_da_lista`). Teste `digitar_com_a_lista_aberta_filtra_os_itens`;
+  `FEATHERSHEET_CAPTURAR_LISTA_BUSCA=pre` fotografa. Classificação temporária: `Sheet::ordem_original` (só na
+  memória) compõe as permutações de `permutar_linhas` da mesma área; `voltar_ordem_original` aplica a inversa num
+  Ctrl+Z. Inserir/excluir linhas, desfazer/refazer uma permutação e Excluir repetidas esquecem. Botão Dados ▸
+  Classificar e filtrar ▸ Ordem original (apagado sem ordem guardada). Testes
+  `voltar_a_ordem_original_depois_de_duas_classificacoes_e_uma_edicao` (motor) e
+  `ordem_original_volta_depois_de_classificar`. Recusados por velocidade/privacidade/offline: #179 (nuvem, usuários),
+  #177 (segunda interface), #183 (segunda linguagem de fórmulas); #175 e o resto da #182 já são a Tabela.
+- **Auditoria de 28/11/2026 (correções)**: `ordem_original` também some em `insert_cols`/`delete_cols` e em
+  `Workbook::mover_intervalo` (coluna inserida no meio ou "Inserir células ▸ para baixo" desalinhavam a volta;
+  testes no motor e `deslocar_celulas_esquece_a_ordem_original_da_classificacao`). F4 e o botão A1 usam o mesmo
+  `EditorFormula::travar`. A busca da lista é filtrada uma vez por tecla (`App::lista_filtrada`,
+  `Grade::lista_filtrada`), não a cada quadro. "+" com N usa `crescer_grade(linha, n)` de uma vez.
+  **Privacidade**: `procurar_atualizacoes` nasce `false`; o último passo dos Primeiros passos oferece o interruptor
+  (`linha_avisar_versao`, o mesmo das Configurações). Quem já tinha preferências gravadas mantém o que escolheu.
+- **Ajuda F1 com fotos (25/11/2026)**: cada um dos 20 tópicos de "Como usar" mostra uma foto do app na língua da
+  interface, depois da primeira linha, com legenda (`ajuda.comoUsar.<tópico>.legenda`, quatro línguas). Fotos em
+  `crates/feathersheet/ajuda_fotos/<língua>/<tópico>.png` (960×600, 256 cores, 5,4 MB as 80), feitas por
+  `scripts/ajuda_fotos.sh` (modo de captura, perfil limpo, autor "Ana"; `SO="abas dados"` refaz só alguns) e
+  embutidas em `app/ajuda.rs` (`FOTOS`; faltar uma não compila). Linha nova `feather_ui::ajuda::Linha::Imagem`
+  (worktree `GitHub/.wt/feather-ui-ajuda`, ramo `ajuda-imagens`, `[patch]` provisório: trocar pela tag antes de
+  lançar). `FEATHERSHEET_CAPTURAR_AJUDA=uso:dados` fotografa a Ajuda num tópico. Teste
+  `fotos_da_ajuda_abrem_e_tem_legenda`. Tela mudou: rodar o script e conferir as fotos.
+- **Ajuda F1: seção FeatherQuery, como a de Macros (25/11/2026)**: o tópico "Ferramentas de dados" tinha um item de
+  4.223 caracteres sobre o FeatherQuery. Agora "Ferramentas de dados" fica com localizar, duplicados, dividir texto,
+  validação (foto do diálogo) e subtotal, e o FeatherQuery virou seção (`topicos_featherquery` em `app/ajuda.rs`):
+  visão geral com foto, um tópico por assunto (as linhas sem "• " de `comoUsar.featherquery` abrem tópico: Obter
+  dados, Transformar, Dados grandes, Consultas salvas, Editor avançado e Power Query) e um por aba da faixa com cada
+  botão e o que faz. As descrições moram em `openquery_ui/descricoes.rs` (`FAIXA`) e são também a dica de cada botão
+  da faixa (`com_descricao`). Teste `todo_botao_da_faixa_tem_descricao_traduzida` (todo botão da faixa tem
+  descrição, nas três línguas) e `secao_featherquery_tem_assuntos_e_todos_os_botoes`. "Fonte\ninicial" não passava
+  pelo `tr!`. `_AJUDA=featherquery:fq-visao` fotografa a seção.
+  Depois: a seção abre em cartões (como Funções) com ids fixos e ícone próprio (`fq-visao`, `fq-obter`…,
+  `icone_topico` na feather-ui), cartão "Atalhos" do editor, e F1 dentro do editor abre a Ajuda nessa seção
+  (`despacho_teclado`, teste `f1_no_editor_abre_a_ajuda_do_featherquery`).
+  Foto em todo cartão (menos Dados grandes): `LEGENDAS_FQ` + `FOTOS` `fq-*`, capturas `openquery:menu|agrupar|
+  dependencias|script|filtrar_lista|transformar|adicionar|exibir` (`:script` e `:exibir` novos); a faixa sai recortada
+  (`RECORTE=x,y,l,a` no `scripts/ajuda_fotos.sh`). 116 fotos, 7,0 MB.
+- FeatherQuery ("faça tudo", 25/11): **Cancelar** no rodapé durante a carga em fundo (`Processando.parar`, a leitura
+  confere a cada lote; nada é gravado; CSV 817 MB cancelado no meio, app em 262 MB); **barra ƒx com o código da etapa**
+  vista (`codigo_previa`, linha do `script::gerar`); **Parquet aos pedaços** (`ParquetEmLotes`, prévia = 1º lote, carga
+  lote a lote; 3M linhas em 1,1 s, pico 121 MB; teste `em_lotes_igual_a_leitura_inteira`); erro do limite de linhas
+  diz o que fazer; **Dados ▸ Atualizar Tudo** (`atualizar_consultas(false)`, teste `atualizar_tudo_atualiza_as_consultas_salvas`);
+  **banco grande**: editor só com a prévia (`sql_previa`, `OrigemGrande::Banco`) e os filtros do começo viram `WHERE`
+  (`banco::dobrar`: número em coluna numérica, igualdade de texto com `LOWER`; resto roda aqui). PostgreSQL 300 mil
+  linhas: 26 ms com WHERE × 144 ms lendo tudo, mesmas 12.000 linhas (teste ignorado `banco_grande_previa_e_where`).
+  Fonte do Mesclar/Acrescentar lida inteira na thread de fundo (`ler_item(.., inteira)`), não mais na da janela.
+  Perfil da coluna na dica do título (`Estatistica::perfil`: válidos/vazios/erros, distintos e exclusivos na amostra).
+  **Arrastar o cabeçalho** reordena (`arrasto` + `SoltarColuna` → `mover_para`); o título virou `mouse_area` porque o
+  botão segurava o soltar. Conferido ao vivo (track_id para a 3ª posição). "Tipo alterado" automático ficou de fora:
+  aqui a fonte já entra com tipo (CSV/Parquet/banco), a etapa seria só enfeite.
+  **Classificar com disco** (`consulta/ordenar_em_disco.rs`, só std): blocos de 4M células ordenados e gravados em
+  temporários, junção por heap estável; entra no `executar_linhas_para_aba` quando depois do Ordenar só há etapas de
+  linha. 20M linhas → 100 (Ordenar + Limite) em 19 s, pico 233 MB, temporários apagados. A ordem do Classificar virou
+  total como a do Power Query (vazio, número, texto, lógico, erro): a antiga podia dar pânico em coluna misturada (#174).
+  `.fshz` com fórmula continua aberto inteiro na carga (a fórmula precisa da pasta para calcular).
+  Teste no app (25/11): Parquet 3M → prévia 151 MB, Classificar decrescente + Fechar e Carregar 3M linhas em 4,4 s
+  (pico 1,3 GB = a aba de saída), ordem conferida no topo e no fim. PostgreSQL pelo formulário: prévia `LIMIT 1000`,
+  carga com `WHERE "regiao" IN ('Sul')` no log do servidor, 60.000 linhas. Daí: o filtro da lista (`FiltrarValores`,
+  o mais usado) também vira `IN (...)`, e todas as etapas rodam de novo aqui (o WHERE só corta; MySQL/SQL Server
+  comparam sem maiúscula). Atualizar Tudo e ↻ não releem fonte de fora da pasta (regra: nada de leitura silenciosa
+  de caminho do disco; banco pede senha): mensagem agora cita arquivo ou banco. Dica do perfil não aparece na foto
+  do MCP (o pelicano só desenha dica com cursor real), nem a dos botões da faixa.
+  **Os N do topo**: Classificar seguido de Manter primeiras (até 1 milhão) usa `OrdenacaoEmDisco::com_limite`: guarda
+  até 2N, ordena e corta em N (estável), sem disco. 20M linhas → 100: 19 s/233 MB → 6,1 s/4 MB.
+  Bancos de verdade (contêineres locais, 300 mil linhas, teste ignorado `banco_grande_previa_e_where` com filtro por
+  condição e pela lista/IN): PostgreSQL 16 28 ms × 145 ms, MariaDB 11 58 × 112, SQL Server 2022 36 × 229 (WHERE ×
+  ler tudo), mesmas linhas nos três. MySQL de verdade (Oracle) não testado: só a MariaDB.
+- **"=", seta e "+" davam "=+F11" (#173; 25/11/2026)**: depois de apontar a referência (seta, Shift+seta, clique, F4,
+  cabeçalho, função da lista) o campo fx só ganhava o foco e o caret ficava depois do "="; agora os sete lugares usam
+  `campo_fx::posicionar` (o mesmo do Tab da sugestão). Conferido no app com o roteiro: seta, várias setas, Shift+seta,
+  segunda referência, dentro de SOMA( e cinco repetições sem pausa entre as teclas.
+- **FeatherQuery com fontes grandes, como o Power Query (#172; 25/11/2026)**: importar o `planilha-4M-EA.fshz`
+  (4 M linhas × 131 colunas) subia a 25 GB sem aviso. Agora:
+  - **Prévia**: o editor trabalha nas primeiras 1000 linhas (`LINHAS_PREVIA_EDITOR`). Aba desta pasta: `ler_previa`.
+    `.fshz`: `fshz_read::ler_fshz_previa` lê só os primeiros lotes Arrow de cada aba (o resto é descomprimido e
+    jogado fora) e devolve o total de linhas; CSV: `csv_workbook::importar_csv_tsv_previa` lê as primeiras linhas e só
+    conta o resto. Rodapé como o do Power Query: "131 COLUNAS, 1.000+ LINHAS · Perfil das colunas com base nas 1.000
+    primeiras linhas; a fonte tem 4.000.000". Medido: 4M `.fshz` 179 MB / 5 s (era 25 GB); CSV de 817 MB 170 MB / 1,8 s.
+  - **Carregar**: `FonteGrande` (pasta aberta ou arquivo a reabrir) e, para consulta nova em aba nova:
+    só colunas (escolher/ordenar/renomear) → `sheet_query::preparar_copia` copia os blocos colunares (Arc,
+    sem duplicar; formato por faixa com `styles.inserir_faixa`): 1M × 13 de 6,7 s/2 GB para 0,5 s/137 MB; o resto →
+    `sheet_query::executar_para_aba` numa thread de fundo (`carga_em_fundo_openquery`, barra "Processando: N de M
+    linhas lidas…"): etapas de linha uma linha por vez direto na aba, filtros do começo olham só a coluna
+    (`teste_de_filtro`; 4M × 131 com filtro de 126 s para 11,7 s), Agrupar com acumuladores por grupo
+    (`AgrupamentoEmFluxo`, memória pelo nº de grupos), e só depois de uma etapa global vira tabela. Arquivo só com
+    a prévia é aberto inteiro na thread ao carregar (+1,2 GB no 4M, o tamanho de abrir).
+  - **Consulta salva sobre arquivo grande** guarda só o cabeçalho (`_feather.fonteGrande`) e recusa atualizar sem
+    reimportar (antes, rodaria vazia e apagaria o resultado anterior célula a célula, 524 M de `apply`, travando a
+    janela); `Sheet::limpar_area` apaga em bloco. Leitura com a vigia de memória (`ler_intervalo_vigiado`).
+  - Testes: `vigia_interrompe_a_leitura`, `copia_de_colunas_igual_a_leitura`, `executar_para_aba_igual_ao_caminho_da_tabela`
+    (todas as contas do Agrupar), `previa_le_so_as_primeiras_linhas` (io), `previa_le_o_comeco_e_conta_o_resto` (io),
+    `aba_grande_edita_na_previa_e_carrega_inteira` (app); medição `medir_memoria_featherquery` (ignorado).
+  - **CSV aos pedaços no carregar**: `csv_workbook::CsvEmLotes` (pedaços de 16.384 registros, corte só entre
+    registros, cada pedaço importado como a importação inteira) + `sheet_query::executar_linhas_para_aba` (qualquer
+    fonte de linhas). CSV de 817 MB (spotify, 1,18 M linhas × 83) filtrado: 4,7 s, pico 270 MB; sem etapa: 14,6 s e
+    o resultado de 1,6 GB. Teste `em_lotes_igual_a_importacao_inteira` (io).
+  - **Agrupar sobre o CSV grande** (por artista, 69.414 grupos): 8,8 s, pico 369 MB.
+  - **Nomes como os do Power Query**: "Fechar e Carregar", "Fechar e Carregar Para…", "Atualizar visualização" (o
+    "Atualizar fonte" não passava pelo `tr!`); Ajuda F1 (`dados`) reescrita nas quatro línguas.
+  - **"↻" da consulta salva em segundo plano**: `AtualizarSalva` usa a mesma carga em fundo (`instalar_resultado_grande`
+    reaproveita id, aba e área de antes, apaga a área com `limpar_area` e recusa se a aba tem dados fora dela).
+    1M × 13: 1,9 s, pico 526 MB, a mesma aba. Teste `limpar_area_deixa_a_aba_vazia_para_o_resultado_novo` (core).
+  - **Painel Consultas como o do Power Query**: a linha mostra só o nome, o "↻" e o menu (o relógio só quando
+    "Atualizar ao abrir" está ligado); ligar/desligar e Desvincular foram para o menu. O ícone "dots-vertical" não
+    existia (aparecia "+"): teste `icones_dos_botoes_do_editor_existem`.
+  - **`.fshz` lote a lote no carregar**: `fshz_read::ler_fshz_em_lotes` (cada `RecordBatch` gravado vira uma pasta de
+    uma aba, montada pelo mesmo `montar_aba_lida`; o lote leva só os textos do dicionário que usa) numa thread que
+    entrega um lote por vez pelo canal (`carregar_fshz_em_lotes`; CSV e `.fshz` dividem `carregar_em_lotes`).
+    Arquivo de 4M × 131 gravado pela versão de hoje (lotes de 64 mil linhas): ler tudo 78 MB/9,7 s; filtro "H*"
+    12,5 s, pico +330 MB (antes 19 s e 1,6 GB). Fica inteiro: aba com fórmula, FSH2 e arquivo antigo com lote de
+    mais de 262 mil linhas (`MAX_LINHAS_POR_LOTE`; o `planilha-4M-EA.fshz` de outubro é um lote só — salvar de
+    novo resolve). Teste `em_lotes_igual_a_abrir_inteiro` (io).
+  - **Só as colunas que a consulta usa** (como o Power Query): filtros do começo + Agrupar/Escolher colunas leem só
+    as colunas citadas (`sheet_query::colunas_usadas`; linha vazia nelas ainda conta se tem algo nas outras). Agrupar
+    4M × 131 por uma coluna (1.000 grupos, soma 4.000.000 conferida): 88 s → 11 s no arquivo antigo (aberto inteiro,
+    pico 1,8 GB); no regravado em lotes, 11,2 s e pico 330 MB. Rodapé sem "0 COLUNAS, 0 LINHAS" enquanto carrega.
+  - Teste como usuário (25/11, app + roteiro MCP): CSV de 817 MB no editor 1,2 s/180 MB; filtro "Love*" carregado
+    4,3 s/389 MB (6.671 linhas); 4M no editor 314 MB. Diferença do Power Query anotada: a setinha do cabeçalho abre o
+    menu da coluna; no Power Query abre o painel de filtro (o menu é no botão direito). Feito: a setinha abre o
+    Filtrar já em "Por lista de valores" da coluna (`Evento::FiltrarColuna`), o botão direito no título ou na setinha
+    abre o menu; Ajuda F1 nas quatro línguas. Teste `setinha_do_cabecalho_abre_o_filtro_pela_lista_de_valores`
+    (o roteiro não tem clique direito: o botão direito não foi conferido ao vivo).
+  - Resta: atualizar consulta salva e
+    "Aba atual" ainda passam pela tabela inteira (com a vigia); XLSX sem prévia leve. (26/11: a prévia do CSV
+    respeita aspas: quebra de linha dentro delas não corta a prévia nem conta no total.)
+
+- **Eixo X em vários níveis, como o Power BI (25/11/2026)**: `ChartConfig::category_levels` (colunas de fora, a mais
+  de fora primeiro; a de dentro segue em `category_column_index`; `categoryLevels` no JSON só quando há). O motor junta
+  os níveis com `SEP_NIVEL` (U+001F) e `agrupar_niveis` deixa juntos os pontos de cada grupo; resumir junta pela
+  combinação. feather-charts (`formatado.rs`): rótulo de dentro no eixo e uma faixa por nível de fora com traços;
+  barras deitadas e dicas usam `categoria_legivel` (" › "). Painel: uma lista por nível, × tira, "+ Adicionar nível",
+  escolher a coluna de outro nível troca os dois. `.xlsx` sai com o rótulo unido e valores literais
+  (`shortcut:` no `xlsx_write_graficos.rs`; sem `multiLvlStrRef`). Fica de fora: drill do Power BI, séries em linhas.
+  **`[patch]` local da feather-charts no `crates/feathersheet/Cargo.toml`: lançar a v0.3.6 e trocar pela tag.**
+  Testes: `eixo_x_em_dois_niveis` (core), `eixo_x_em_dois_niveis_mostra_o_de_dentro_e_uma_faixa_do_de_fora`
+  (feather-charts), `eixo_x_em_varios_niveis` (app), `eixo_x_em_niveis_sai_em_rotulo_unido_e_xml_valido` (io).
+
+- **Seleção de várias formas (#171; 25/11/2026)**: Ctrl+clique junta como o Shift+clique (camada `objetos/camada.rs`);
+  arrastar uma das marcadas leva a seleção inteira e os grupos dela (`App::formas_que_movem_com`, também nas setas);
+  Delete exclui todas num Ctrl+Z; "Agrupar" do botão direito deixou de ser "Em breve". Teste
+  `selecao_de_varias_move_e_exclui_junto`. Durante o arraste só a forma puxada se desenha andando (as outras pulam ao
+  soltar, como já era no grupo). Fica de fora: laço de seleção (Selecionar objetos do Excel). Novidade a pôr em
+  `VERSOES` quando a 0.4.1 ganhar a entrada dela.
+
 ## v0.4.0 (24/11/2026)
 
 Lançada a pedido ("Lançar 0.4.0 inteira", 24/11): versão 0.4.0 no `Cargo.toml`, `VERSOES` com 6 destaques (gravar

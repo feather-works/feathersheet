@@ -63,6 +63,61 @@ pub fn ler_parquet_arquivo(caminho: &Path) -> Result<Workbook, String> {
     Ok(pasta)
 }
 
+/// O Parquet lido aos pedaços (#172, a prévia e a carga do FeatherQuery): cada lote vira uma
+/// pasta de uma aba ("Dados"), o primeiro com o cabeçalho na linha 1, os outros a partir da
+/// linha 1 também sem cabeçalho (linha 0 vazia não existe: começam na 0). As datas em texto
+/// seguem a ordem (dia/mês ou mês/dia) que o primeiro lote mostrou. Sem o teto de linhas da
+/// aba: as etapas da consulta decidem o tamanho do resultado.
+pub struct ParquetEmLotes {
+    leitor: parquet::arrow::arrow_reader::ParquetRecordBatchReader,
+    nomes: Vec<String>,
+    ordem_datas: Option<Vec<Option<bool>>>,
+    /// Linhas do arquivo (dos metadados), sem contar o cabeçalho.
+    pub total: u64,
+}
+
+impl ParquetEmLotes {
+    pub fn abrir(caminho: &Path, por_lote: usize) -> Result<Self, String> {
+        let arquivo = std::fs::File::open(caminho)
+            .map_err(|e| feathersheet_core::trf!("Não consegui abrir {}: {e}", caminho.display()))?;
+        let construtor = ParquetRecordBatchReaderBuilder::try_new(arquivo)
+            .map_err(|e| feathersheet_core::trf!("Não é um arquivo Parquet válido: {e}"))?;
+        let meta = construtor.metadata().clone();
+        if meta.row_groups().iter().flat_map(|g| g.columns()).any(|c| matches!(c.compression(), Compression::ZSTD(_))) {
+            return Err(feathersheet_core::tr!("Este .parquet usa compressão Zstandard, que o FeatherSheet ainda não lê. Grave-o com Snappy (padrão do pandas e do DuckDB) ou sem compressão.").into());
+        }
+        let total = u64::try_from(meta.file_metadata().num_rows()).unwrap_or(0);
+        let nomes = construtor.schema().fields().iter().map(|f| f.name().clone()).collect();
+        let leitor = construtor.with_batch_size(por_lote.max(1)).build()
+            .map_err(|e| feathersheet_core::trf!("Não consegui ler o Parquet: {e}"))?;
+        Ok(Self { leitor, nomes, ordem_datas: None, total })
+    }
+
+    /// O próximo lote; `None` no fim.
+    pub fn proximo(&mut self) -> Result<Option<Workbook>, String> {
+        let Some(lote) = self.leitor.next() else { return Ok(None) };
+        let lote = lote.map_err(|e| feathersheet_core::trf!("Erro ao ler o Parquet: {e}"))?;
+        let mut pasta = Workbook::new();
+        pasta.renomear_aba(0, "Dados");
+        let aba = &mut pasta.aba_mut(0).ok_or_else(|| feathersheet_core::tr!("pasta sem aba"))?.sheet;
+        let primeiro = self.ordem_datas.is_none();
+        let inicio = u32::from(primeiro);
+        if primeiro {
+            for (c, nome) in self.nomes.iter().enumerate() { aba.set_cell_valor(0, c as u32, Value::Text(nome.clone())); }
+        }
+        let mut datas = vec![Datas::default(); lote.num_columns()];
+        for (c, coluna) in lote.columns().iter().enumerate() {
+            gravar_coluna(aba, inicio, c as u32, coluna.as_ref(), &mut datas[c])?;
+        }
+        let ordem = self.ordem_datas.get_or_insert_with(|| datas.iter().map(Datas::ordem).collect());
+        let fim = inicio + lote.num_rows() as u32;
+        for (c, o) in ordem.iter().enumerate() {
+            if let Some(dia_primeiro) = o { converter_datas_de(aba, c as u32, inicio, fim, *dia_primeiro); }
+        }
+        Ok(Some(pasta))
+    }
+}
+
 /// O que uma coluna de texto mostrou até agora: se todo valor é `n/n/aaaa` e em qual
 /// ordem (dia/mês ou mês/dia) todos são datas que existem.
 #[derive(Clone)]
@@ -117,8 +172,12 @@ fn partes_da_data(s: &str) -> Option<(u32, u32, i32)> {
 
 /// Troca o texto da coluna pela data (número com formato de data), na ordem achada.
 fn converter_datas(aba: &mut feathersheet_core::planilha::sheet::Sheet, col: u32, fim: u32, dia_primeiro: bool) {
+    converter_datas_de(aba, col, 1, fim, dia_primeiro);
+}
+
+fn converter_datas_de(aba: &mut feathersheet_core::planilha::sheet::Sheet, col: u32, inicio: u32, fim: u32, dia_primeiro: bool) {
     use feathersheet_core::celulas::estilo_parcial::Campo;
-    for r in 1..fim {
+    for r in inicio..fim {
         let Value::Text(t) = aba.get_value(r, col) else { continue };
         if let Some((a, b, ano)) = partes_da_data(&t) {
             let (dia, mes) = if dia_primeiro { (a, b) } else { (b, a) };
@@ -237,6 +296,37 @@ mod testes {
         assert_eq!(s.get_value(2, 1), Value::Number(20.0));
         assert_eq!(s.get_value(3, 1), Value::Empty);
         assert_eq!(s.get_value(2, 2), Value::Number(-2.25));
+    }
+
+    /// #172: lido aos pedaços, o Parquet dá as mesmas células que a leitura inteira.
+    #[test]
+    fn em_lotes_igual_a_leitura_inteira() {
+        let esquema = Arc::new(Schema::new(vec![
+            Field::new("NOME", DataType::Utf8, true),
+            Field::new("VALOR", DataType::Float64, true),
+        ]));
+        let n = 10_000;
+        let lote = RecordBatch::try_new(esquema.clone(), vec![
+            Arc::new(StringArray::from((0..n).map(|i| (i % 7 != 0).then(|| format!("n{i}"))).collect::<Vec<_>>())),
+            Arc::new(Float64Array::from((0..n).map(|i| Some(i as f64 / 4.0)).collect::<Vec<_>>())),
+        ]).unwrap();
+        let dir = std::env::temp_dir().join(format!("teste-parquet-lotes-{}.parquet", std::process::id()));
+        let mut w = parquet::arrow::ArrowWriter::try_new(std::fs::File::create(&dir).unwrap(), esquema, None).unwrap();
+        w.write(&lote).unwrap();
+        w.close().unwrap();
+        let inteira = ler_parquet_arquivo(&dir).unwrap();
+        let mut lotes = ParquetEmLotes::abrir(&dir, 3_000).unwrap();
+        assert_eq!(lotes.total, n as u64);
+        let (mut r, mut quantos) = (0u32, 0);
+        while let Some(wb) = lotes.proximo().unwrap() {
+            let s = &wb.aba(0).unwrap().sheet;
+            let linhas = if quantos == 0 { 3_001 } else { (n as u32 + 1 - r).min(3_000) };
+            for i in 0..linhas { for c in 0..2 { assert_eq!(s.get_value(i, c), inteira.aba(0).unwrap().sheet.get_value(r + i, c), "linha {}", r + i); } }
+            r += linhas;
+            quantos += 1;
+        }
+        let _ = std::fs::remove_file(&dir);
+        assert_eq!((r, quantos), (n as u32 + 1, 4));
     }
 
     /// Coluna de datas em texto vira data de verdade, na ordem que o conteúdo mostra:

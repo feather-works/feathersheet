@@ -152,6 +152,12 @@ impl DataTable {
 
     /// Carga do `.fshz` em blocos: a coluna já montada (e compactada) entra inteira.
     /// Os ids de texto já são do pool da aba.
+    /// Cópia dos blocos da coluna `col` (números e ids de texto), para levar a outra aba
+    /// junto com o pool de textos desta.
+    pub fn clonar_coluna(&self, col: u32) -> (Option<ChunkedFloatColumn>, Option<ChunkedInt32Column>) {
+        self.columns.get(&col).map_or((None, None), |e| (e.float_col.clone(), e.text_col.clone()))
+    }
+
     pub fn instalar_coluna(&mut self, col: u32, num: Option<ChunkedFloatColumn>, txt: Option<ChunkedInt32Column>) {
         let max = num.as_ref().map_or(-1, |c| c.max_row).max(txt.as_ref().map_or(-1, |c| c.max_row));
         if max < 0 { return; }

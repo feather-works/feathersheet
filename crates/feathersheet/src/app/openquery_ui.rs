@@ -38,6 +38,7 @@ mod banco;
 mod vinculo;
 mod manual;
 mod janela;
+pub(crate) mod descricoes;
 mod script;
 mod power_query;
 mod qualidade;
@@ -120,7 +121,9 @@ pub enum Evento {
     /// Navegador: as planilhas e tabelas do arquivo escolhido.
     ItensLidos(u64, Vec<importador::Item>, String),
     /// A opção escolhida, lida inteira em segundo plano (origem já com " ▸ nome").
-    ItemLido(u64, Result<(Tabela, Formatos), String>, String),
+    ItemLido(u64, Result<(Tabela, Formatos, Option<importador::FonteGrande>), String>, String),
+    /// A consulta rodada em fundo sobre a fonte grande terminou (#172).
+    CargaPronta(u64, CargaPronta),
     SelecionarTabelaWeb(usize),
     ConfirmarTabelaWeb,
     CancelarSelecaoWeb,
@@ -205,6 +208,14 @@ pub enum Evento {
     EditarPasso(usize),
     /// ▾ do cabeçalho: menu da coluna (`None` fecha).
     MenuColuna(Option<usize>),
+    /// Soltou o botão sobre o cabeçalho desta coluna (fim do arrastar).
+    SoltarColuna(usize),
+    /// Para a carga em segundo plano (botão Cancelar do rodapé).
+    CancelarCarga,
+    /// Dados ▸ Atualizar Tudo: todas as consultas salvas da pasta.
+    AtualizarTudo,
+    /// A setinha do cabeçalho: o filtro da coluna pela lista de valores (como no Power Query).
+    FiltrarColuna(usize),
     /// Posição do mouse sobre o cabeçalho, para o menu abrir onde foi o clique.
     Ponteiro(f32, f32),
     Modificadores(pelicano::Modifiers),
@@ -225,6 +236,17 @@ pub enum Evento {
 
 pub(super) struct Estado {
     fonte: Tabela,
+    /// Fonte que é aba da pasta grande demais: o editor trabalha nas primeiras
+    /// [`LINHAS_PREVIA_EDITOR`] linhas (como o Power Query) e aqui fica quantas a aba tem.
+    /// Carregar relê a aba inteira (`fonte_inteira`). #172
+    previa_de: Option<usize>,
+    /// Com `previa_de`, a fonte que é planilha de um arquivo de fora (a aba da pasta é `origem_aba`).
+    fonte_externa: Option<importador::FonteGrande>,
+    /// Consulta salva sobre arquivo grande: a pasta guarda só o cabeçalho, as linhas estão no
+    /// arquivo. Até "Reimportar arquivo", executar daria um resultado vazio (e apagaria o anterior).
+    linhas_fora: bool,
+    /// Carga em fundo andando (#172): a barra mostra as linhas lidas.
+    processando: Option<Processando>,
     fontes: HashMap<String, Tabela>,
     origem_aba: String,
     origem: Rect,
@@ -282,6 +304,8 @@ pub(super) struct Estado {
     pastas_vazias: Vec<String>,
     assistente: Option<assistentes::Estado>,
     passo_previa: Option<usize>,
+    /// A linha do script da etapa vista (a barra ƒx, como o código da etapa no Power Query).
+    codigo_previa: String,
     tabela_previa: Option<Tabela>,
     importacao_pendente: Option<u64>,
     importacao_preservar: bool,
@@ -300,6 +324,9 @@ pub(super) struct Estado {
     erro_modal: String,
     /// Colunas selecionadas (Ctrl/Shift+clique); `coluna` é a última clicada.
     selecionadas: Vec<usize>,
+    /// Arrastar o cabeçalho (como no Power Query): a coluna apertada e onde soltar.
+    arrasto: Option<usize>,
+    mover_para: usize,
     modificadores: pelicano::Modifiers,
     menu_coluna: Option<usize>,
     menu_tipo: Option<usize>,
@@ -389,18 +416,67 @@ fn empilhar(passos: &mut Vec<Passo>, passo: Passo, total: usize) {
 }
 
 /// Monta a tabela inteira da opção escolhida no Navegador fora da thread da janela.
-fn ler_item(ticket: u64, item: importador::Item, origem: String) -> Task<Msg> {
+/// `inteira`: fonte adicional (mesclar, acrescentar), que entra inteira — lida aqui também, fora da janela.
+fn ler_item(ticket: u64, item: importador::Item, origem: String, inteira: bool) -> Task<Msg> {
     Task::perform(async move {
-        tokio::task::spawn_blocking(move || item.ler())
+        tokio::task::spawn_blocking(move || match item.ler_para_editor()? {
+            (_, f, Some(g)) if inteira => Ok((g.ler()?, f, None)),
+            lido => Ok(lido),
+        })
             .await.unwrap_or_else(|e| Err(trf!("Falha no importador: {e}")))
     }, move |resultado| Msg::OpenQuery(Evento::ItemLido(ticket, resultado, origem)))
 }
 
 /// O recorte pela área usada, a leitura de valores calculados e o descarte
 /// de linhas vazias pertencem ao motor Rust (reutilizável via WASM).
+/// Carga em fundo andando: o ticket (respostas velhas são ignoradas), as linhas lidas até agora
+/// (a thread escreve, a barra lê) e o total da fonte.
+pub(super) struct Processando {
+    pub(super) ticket: u64,
+    pub(super) lidas: std::sync::Arc<AtomicU64>,
+    pub(super) total: usize,
+    /// Cancelar: a leitura confere a cada linha e para (o resultado que chegar é ignorado).
+    pub(super) parar: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+/// O resultado da carga em fundo (a aba montada fora), levado pela mensagem.
+#[derive(Clone)]
+pub struct CargaPronta(std::sync::Arc<std::sync::Mutex<Option<Result<(feathersheet_core::planilha::sheet::Sheet, Rect), String>>>>);
+
+impl CargaPronta {
+    fn nova(r: Result<(feathersheet_core::planilha::sheet::Sheet, Rect), String>) -> Self {
+        Self(std::sync::Arc::new(std::sync::Mutex::new(Some(r))))
+    }
+    fn tirar(&self) -> Result<(feathersheet_core::planilha::sheet::Sheet, Rect), String> {
+        self.0.lock().ok().and_then(|mut g| g.take()).unwrap_or_else(|| Err(tr!("Arquivo indisponível").into()))
+    }
+}
+
+impl std::fmt::Debug for CargaPronta {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("CargaPronta") }
+}
+
+/// Linhas da prévia do editor quando a fonte é uma aba grande (o Power Query usa 1000).
+pub(super) const LINHAS_PREVIA_EDITOR: u32 = 1000;
+
+/// A prévia do editor: a aba inteira se couber em [`LINHAS_PREVIA_EDITOR`], senão as
+/// primeiras linhas e o total de linhas da área (pela área usada; linhas vazias contam).
+fn ler_previa(wb: &Workbook, aba: usize, area: Rect) -> Result<(Tabela, Option<usize>), String> {
+    let a = area.normalized();
+    let fim = wb.aba(aba).map_or(a.r1, |x| a.r1.min(x.sheet.used_rect().r1));
+    let total = fim.saturating_sub(a.r0) as usize;
+    if total <= LINHAS_PREVIA_EDITOR as usize {
+        return Ok((ler_tabela(wb, aba, area)?, None));
+    }
+    let corte = Rect::new(a.r0, a.c0, a.r0 + LINHAS_PREVIA_EDITOR, a.c1);
+    Ok((ler_tabela(wb, aba, corte)?, Some(total)))
+}
+
+/// A leitura respeita o limite de memória das Configurações (#172: 25 GB numa aba de 4 milhões de linhas).
 fn ler_tabela(wb: &Workbook, aba: usize, area: Rect) -> Result<Tabela, String> {
-    feathersheet_core::consulta::sheet_query::ler_intervalo(
-        wb, aba, area, true, u64::MAX,
+    let mut vigia = feathersheet_io::memoria::Vigia::new(tr!("A leitura da fonte do FeatherQuery"), 4096);
+    feathersheet_core::consulta::sheet_query::ler_intervalo_vigiado(
+        wb, aba, area, true, u64::MAX, &mut || vigia.tique(),
     )
 }
 
@@ -423,7 +499,7 @@ impl Estado {
     fn novo(fonte: Tabela, origem_aba: String, origem: Rect) -> Self {
         let resultado = fonte.clone();
         Self {
-            fonte, fontes: HashMap::new(), origem_aba, origem,
+            fonte, previa_de: None, fonte_externa: None, linhas_fora: false, processando: None, fontes: HashMap::new(), origem_aba, origem,
             nome: tr!("Consulta").into(), destino_modo: DestinoModo::NovaAba,
             coluna: 0, coluna_numero: "1".into(),
             filtro: String::new(),
@@ -439,7 +515,7 @@ impl Estado {
             edicao: None, salvas: Vec::new(), exclusao_pendente: None, renomeando: None,
             acoes_consulta: None, pastas_recolhidas: Default::default(), pastas_vazias: Vec::new(),
             assistente: None,
-            passo_previa: None, tabela_previa: None,
+            passo_previa: None, codigo_previa: String::new(), tabela_previa: None,
             importacao_pendente: None, importacao_preservar: false, importar_como_fonte: false,
             entrada_manual: Content::with_text("Coluna1;Coluna2\nValor;10"),
             mostrar_manual: false,
@@ -452,7 +528,7 @@ impl Estado {
             acao_parametros: None,
             modal: None,
             erro_modal: String::new(),
-            selecionadas: vec![0],
+            selecionadas: vec![0], arrasto: None, mover_para: 0,
             modificadores: pelicano::Modifiers::default(),
             menu_coluna: None,
             menu_tipo: None,
@@ -525,6 +601,11 @@ impl Estado {
         Ok(trocar)
     }
 
+    /// A fonte é um arquivo grande: a consulta salva guarda só o cabeçalho dele.
+    fn fonte_grande(&self) -> bool {
+        self.fonte_externa.is_some() || self.linhas_fora
+    }
+
     fn recalcular(&mut self) {
         // Recusa explosões de cardinalidade ANTES de alocar o resultado.
         let tabela = match script::gerar(&self.origem_aba, &self.fonte, &self.passos, &self.fontes) {
@@ -534,6 +615,11 @@ impl Estado {
             }
             Err(erro) => { self.erro = erro; return; }
         };
+        // #172: o resultado é uma segunda cópia da fonte; passou do limite, não fica com ela.
+        if let Err(erro) = feathersheet_io::memoria::verificar(tr!("A execução da consulta")) {
+            self.erro = erro;
+            return;
+        }
         self.coluna = self.coluna.min(tabela.cabecalho.len().saturating_sub(1));
         self.coluna_numero = (self.coluna + 1).to_string();
         let n = tabela.cabecalho.len();
@@ -597,6 +683,8 @@ impl Estado {
                 Ok(t) => {
                     self.tabela_previa = Some(t);
                     self.passo_previa = Some(i);
+                    self.codigo_previa = script::gerar(&self.origem_aba, &self.fonte, &self.passos[..=i], &self.fontes)
+                        .ok().and_then(|(s, _)| s.lines().last().map(str::to_owned)).unwrap_or_default();
                     self.erro.clear();
                 }
                 Err(e) => self.erro = e,
@@ -689,8 +777,9 @@ impl Estado {
             "promover" => Passo::PromoverCabecalho,
             "transpor" => Passo::Transpor,
             "duplicar" => Passo::DuplicarColuna { col, nome: None },
-            "mover_esquerda" | "mover_direita" | "mover_inicio" | "mover_fim" => {
+            "mover_esquerda" | "mover_direita" | "mover_inicio" | "mover_fim" | "mover_para" => {
                 let destino = match tipo {
+                    "mover_para" => self.mover_para.min(total.saturating_sub(1)),
                     "mover_esquerda" => col.saturating_sub(1),
                     "mover_direita" => (col + 1).min(total.saturating_sub(1)),
                     "mover_inicio" => 0,
@@ -770,10 +859,12 @@ impl App {
     /// Põe a área `area` da aba `aba` como fonte da consulta aberta (tabela ou intervalo).
     fn carregar_fonte_openquery(&mut self, aba: usize, area: Rect, nome: &str) {
         let Some(origem_aba) = self.workbook.aba(aba).map(|a| a.sheet.name.clone()) else { return };
-        match ler_tabela(&self.workbook, aba, area.clone()) {
-            Ok(fonte) => if let Some(e) = &mut self.openquery {
+        match ler_previa(&self.workbook, aba, area.clone()) {
+            Ok((fonte, previa_de)) => if let Some(e) = &mut self.openquery {
                 e.formatos = formatos_da_fonte(&self.workbook, aba, &area, &fonte.cabecalho);
                 e.fonte = fonte;
+                e.previa_de = previa_de;
+                e.fonte_externa = None;
                 e.rolagem = (0.0, 0.0, e.rolagem.2, e.rolagem.3);
                 e.origem_aba = origem_aba;
                 e.origem = area;
@@ -1091,7 +1182,7 @@ impl App {
                     let origem = format!("{} ▸ {}", std::mem::take(&mut e.origem_web_pendente), item.nome);
                     e.limpar_previa_web();
                     e.importacao_pendente = Some(ticket);
-                    return ler_item(ticket, item, origem);
+                    return ler_item(ticket, item, origem, e.importar_como_fonte);
                 }
                 // Move sem clonar a tabela (até 160 mil células).
                 let fonte = e.tabelas_web.swap_remove(indice);
@@ -1122,10 +1213,19 @@ impl App {
                     }
                 } else {
                     e.selecionadas = vec![col];
+                    e.arrasto = Some(col);
                 }
                 e.coluna = col;
                 e.coluna_numero = (col + 1).to_string();
                 e.menu_coluna = None;
+            },
+            // shortcut: soltar fora do cabeçalho deixa o arrasto guardado até o próximo clique numa coluna.
+            Evento::SoltarColuna(destino) => if let Some(e) = &mut self.openquery {
+                if let Some(origem) = e.arrasto.take().filter(|o| *o != destino) {
+                    e.coluna = origem;
+                    e.mover_para = destino;
+                    e.adicionar("mover_para");
+                }
             },
             Evento::MenuColuna(col) => if let Some(e) = &mut self.openquery {
                 // Abrir o menu numa coluna fora da seleção seleciona só ela.
@@ -1136,6 +1236,18 @@ impl App {
                 }
                 e.menu_coluna = col;
                 e.submenu = None;
+            },
+            Evento::FiltrarColuna(c) => {
+                let _ = self.evento_openquery(Evento::MenuColuna(Some(c)));
+                let _ = self.evento_openquery(Evento::Adicionar("filtrar"));
+                return self.evento_openquery(Evento::Etapa(etapa::Evento::FiltroLista(true)));
+            }
+            Evento::AtualizarTudo => self.atualizar_consultas(false),
+            Evento::CancelarCarga => if let Some(e) = &mut self.openquery {
+                if let Some(p) = e.processando.take() {
+                    p.parar.store(true, Ordering::Relaxed);
+                    self.status = tr!("FeatherQuery: carga cancelada; nada foi gravado.").into();
+                }
             },
             Evento::Submenu(i) => if let Some(e) = &mut self.openquery { e.submenu = i; },
             Evento::Ponteiro(x, y) => if let Some(e) = &mut self.openquery { e.ponteiro = (x, y); },
@@ -1206,11 +1318,11 @@ impl App {
             Evento::Duplicar | Evento::Referenciar | Evento::ReferenciarSalva(_) => {
                 let id = match &evento { Evento::ReferenciarSalva(id) => Some(id.clone()), _ => self.openquery.as_ref().and_then(|e| e.edicao.clone()) };
                 let Some(id) = id else {
-                    if let Some(e) = &mut self.openquery { e.erro = tr!("Salve a consulta primeiro (Salvar e carregar ou Carregar em…)").into(); }
+                    if let Some(e) = &mut self.openquery { e.erro = tr!("Salve a consulta primeiro (Fechar e Carregar ou Fechar e Carregar Para…)").into(); }
                     return Task::none();
                 };
                 let feito = if matches!(evento, Evento::Duplicar) {
-                    self.duplicar_consulta(&id).map(|nome| trf!("FeatherQuery: '{nome}' criada como conexão; use Carregar em… para escolher o destino"))
+                    self.duplicar_consulta(&id).map(|nome| trf!("FeatherQuery: '{nome}' criada como conexão; use Fechar e Carregar Para… para escolher o destino"))
                 } else {
                     self.referenciar_consulta(&id).map(|()| tr!("FeatherQuery: consulta nova sobre o resultado da outra; acrescente as etapas e salve").to_string())
                 };
@@ -1452,11 +1564,13 @@ impl App {
                 };
                 let area = self.openquery.as_ref().map(|e| e.origem.clone())
                     .unwrap_or_else(|| Rect::new(0, 0, 0, 0));
-                let resultado = ler_tabela(&self.workbook, indice, area);
+                let resultado = ler_previa(&self.workbook, indice, area);
                 if let Some(e) = &mut self.openquery {
                     match resultado {
-                        Ok(tabela) => {
+                        Ok((tabela, previa_de)) => {
                             e.fonte = tabela;
+                            e.previa_de = previa_de;
+                            e.fonte_externa = None;
                             e.recalcular();
                         },
                         Err(erro) => e.erro = erro,
@@ -1474,6 +1588,8 @@ impl App {
                         let linhas = fonte.linhas.len();
                         let colunas = fonte.cabecalho.len();
                         e.fonte = fonte;
+                        e.previa_de = None;
+                        e.fonte_externa = None;
                         e.rolagem = (0.0, 0.0, e.rolagem.2, e.rolagem.3);
                         e.origem_aba = "Entrada manual".into();
                         e.origem = Rect::new(0, 0, linhas as u32, colunas.saturating_sub(1) as u32);
@@ -1612,7 +1728,7 @@ impl App {
                     let item = itens.swap_remove(i);
                     // O banco guarda sempre o item (a tabela ou o SQL): é dele que a fonte é relida.
                     let origem = if itens.is_empty() && !e.importacao_preservar && !origem.starts_with("Banco: ") { origem } else { format!("{origem} ▸ {}", item.nome) };
-                    return ler_item(ticket, item, origem);
+                    return ler_item(ticket, item, origem, e.importar_como_fonte);
                 }
                 e.tabelas_web = itens.iter().map(|i| i.previa.clone()).collect();
                 e.itens_arquivo = itens;
@@ -1623,12 +1739,19 @@ impl App {
                 self.status = trf!("FeatherQuery: {} planilhas e tabelas no arquivo; escolha qual importar", e.tabelas_web.len());
             }
             Evento::ItemLido(ticket, resultado, origem) => {
-                let (resultado, formatos) = match resultado {
-                    Ok((t, f)) => (Ok((t, origem)), Some(f)),
-                    Err(erro) => (Err(erro), None),
+                let (resultado, formatos, grande) = match resultado {
+                    Ok((t, f, g)) => (Ok((t, origem.clone())), Some(f), g),
+                    Err(erro) => (Err(erro), None, None),
                 };
                 let tarefa = self.evento_openquery(Evento::ArquivoLido(ticket, resultado));
-                if let (Some(f), Some(e)) = (formatos, &mut self.openquery) { e.formatos = f; }
+                if let Some(e) = &mut self.openquery {
+                    if let Some(f) = formatos { e.formatos = f; }
+                    // Só quando a fonte principal passou a ser esta (o ArquivoLido aceitou).
+                    if let Some(g) = grande.filter(|_| e.origem_aba == origem && e.erro.is_empty()) {
+                        e.previa_de = Some(g.total);
+                        e.fonte_externa = Some(g);
+                    }
+                }
                 return tarefa;
             }
             Evento::ArquivoLido(ticket, resultado) => {
@@ -1672,6 +1795,9 @@ impl App {
                         editor.banco = None;
                         editor.limpar_previa_web();
                         editor.fonte = fonte;
+                        editor.previa_de = None;
+                        editor.fonte_externa = None;
+                        editor.linhas_fora = false;
                         editor.rolagem = (0.0, 0.0, editor.rolagem.2, editor.rolagem.3);
                         editor.origem_aba = origem.clone();
                         if let Some(url) = origem.strip_prefix("Web: ") {
@@ -1696,7 +1822,11 @@ impl App {
                 }
             },
             Evento::EditarSalva(id) => { self.abrir_consulta_salva(&id); },
-            Evento::AtualizarSalva(id) => self.atualizar_consulta_salva(&id),
+            // Fonte grande: atualiza em segundo plano (o editor mostra o andamento).
+            Evento::AtualizarSalva(id) => if self.abrir_consulta_salva(&id) {
+                if let Some(tarefa) = self.carga_em_fundo_openquery() { return tarefa; }
+                self.concluir_openquery();
+            },
             Evento::AoAbrir(id) => {
                 let ligado = !registro::buscar(&self.workbook, &id).is_ok_and(|s| registro::atualiza_ao_abrir(&s.dados));
                 match registro::marcar_ao_abrir(&mut self.workbook, &id, ligado) {
@@ -1848,7 +1978,10 @@ impl App {
             Evento::Carregar => if self.openquery.as_ref()
                 .is_some_and(|e| e.destino_modo == DestinoModo::ApenasConexao) {
                 self.salvar_conexao_openquery();
+            } else if let Some(tarefa) = self.carga_em_fundo_openquery() {
+                return tarefa;
             } else { self.concluir_openquery(); },
+            Evento::CargaPronta(ticket, carga) => self.carga_pronta_openquery(ticket, carga),
         }
         Task::none()
     }

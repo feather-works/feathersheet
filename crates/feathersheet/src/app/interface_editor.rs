@@ -13,7 +13,7 @@ const INICIO_MICRO: f32 = 234.0;
 const LARGURA_TITULO_MICRO: f32 = 88.0;
 /// À direita da pesquisa no modo micro: Expandir faixa, Configurações e a margem.
 const DIREITA_MICRO: f32 = 37.0 * 2.0 + 4.0 + 12.0;
-use pelicano::column;
+use pelicano::column; use pelicano::tooltip; use pelicano::TooltipPosition;
 
 /// Editor nativo Iced com cursores e quebras de linha em uma única célula.
 fn editor_multilinha<'a>(conteudo: &'a pelicano::Content,
@@ -132,7 +132,8 @@ impl App {
                 column![
                     text(tr!("Alt+Enter: nova linha  •  Enter: confirmar  •  Esc: cancelar"))
                         .size(11).color(COR_TEXTO_MUTED()),
-                    editor_multilinha(conteudo, 14.0, 105.0),
+                    // Na barra lateral o editor toma o painel (#177).
+                    editor_multilinha(conteudo, 14.0, if self.config.barra_lateral { 420.0 } else { 105.0 }),
                 ].spacing(4).into()
             } else { Space::new(0.0, 0).into() }
         } else { Space::new(0.0, 0).into() };
@@ -160,16 +161,24 @@ impl App {
                 &self.edicao
             ).into(),
         };
-        let editor=column![
+        let confirmar = button(feather_ui::icones::icone("circle-check", 16.0).color(pelicano::Color::WHITE))
+            .padding([6, 9]).style(estilo_botao_primario).on_press(Msg::Confirmar);
+        // Na barra lateral (#177) o fx ocupa a largura toda, embaixo do endereço.
+        let editor = if self.config.barra_lateral && !self.faixa_micro() { column![
+            row![end.width(Length::FILL), confirmar].spacing(6).align(pelicano::Align::Center),
+            row![text("fx").size(16).color(COR_AZUL_ACENTO()), campo_fx].spacing(6).align(pelicano::Align::Center),
+            expansao,
+        ].spacing(6) } else { column![
             row![
                 end, text("fx").size(16).color(COR_AZUL_ACENTO()),
+                self.botao_travas(),
                 campo_fx,
                 button(feather_ui::icones::icone("circle-check", 16.0)
                     .color(pelicano::Color::WHITE))
                     .padding([6, 9]).style(estilo_botao_primario).on_press(Msg::Confirmar)
             ].spacing(8).align(pelicano::Align::Center),
             expansao,
-        ].padding([7,12]).spacing(3);
+        ].padding([7,12]).spacing(3) };
         // O painel fica imediatamente abaixo de fx, sobre a grade. Antes,
         // a assinatura era enviada só à barra de status, fora do campo de visão.
         let mut assistente: Option<Element<'_, Msg>> = None;
@@ -350,7 +359,8 @@ impl App {
                 .spacing(5).height(Length::FILL).align(pelicano::Align::Center),
         ).on_right_press(Msg::BarraStatus(barra_status::Evento::Abrir));
         let rodape = row![
-            self.view_abas(),
+            // Na barra lateral as abas moram no painel Abas (#177); o rodapé mostra o nome da ativa.
+            if self.config.barra_lateral && !self.faixa_micro() { Space::new(Length::FILL, 0.0).into() } else { self.view_abas() },
             // Aviso temporário ao lado das guias (antes cobria as abas).
             self.view_aviso_abas().unwrap_or_else(|| Space::new(0, 0.0).into()),
             self.view_progresso_abertura(),
@@ -410,9 +420,12 @@ impl App {
         let centro = self.sobrepor_tabela_dados(centro);
         let centro = self.sobrepor_minigrafico(centro);
         let centro = self.sobrepor_cenarios(centro);
-        let editor_visivel: Element<'_, Msg> = if self.mostrar_fx {
-            container(editor).style(estilo_container_topo).into()
-        } else { Space::new(0.0, 0).into() };
+        let lateral = self.config.barra_lateral && !micro;
+        let (editor_visivel, painel_lateral): (Element<'_, Msg>, Option<Element<'_, Msg>>) = if lateral {
+            (Space::new(0.0, 0).into(), Some(self.view_lateral(editor.into())))
+        } else if self.mostrar_fx {
+            (container(editor).style(estilo_container_topo).into(), None)
+        } else { (Space::new(0.0, 0).into(), None) };
         let corpo = column![
             editor_visivel,
             self.view_faixa_salvamento(),
@@ -420,20 +433,51 @@ impl App {
             self.com_graficos_salvos(centro),
             container(rodape).style(estilo_rodape),
         ].height(Length::FILL);
-        let base: Element<'_, Msg> = column![
-            topo,
-            if micro { Space::new(0.0, 0).into() }
-            else { Element::from(container(abas).style(estilo_barra_abas)) },
-            container(faixa).style(estilo_corpo_faixa),
-            stack![
-                corpo,
-                column![
-                    Space::new(0.0, 52),
-                    row![Space::new(132, 0.0),
-                        assistente.unwrap_or_else(|| Space::new(0.0, 0).into())]
-                ]
-            ].height(Length::FILL)
+        let corpo: Element<'_, Msg> = stack![
+            corpo,
+            column![
+                Space::new(0.0, 52),
+                row![Space::new(132, 0.0),
+                    assistente.unwrap_or_else(|| Space::new(0.0, 0).into())]
+            ]
         ].height(Length::FILL).into();
+        let base: Element<'_, Msg> = match painel_lateral {
+            // Barra lateral (#177): no alto só a barra do editor e uma linha fina (Menu, Imprimir, pesquisa).
+            Some(painel) => column![
+                topo,
+                container(row![
+                    button(row![feather_ui::icones::icone("menu-2", 14.0), text(tr!("Menu")).size(13)].spacing(6)
+                        .align(pelicano::Align::Center)).padding([7, 12]).style(estilo_botao_secundario).on_press(Msg::Menu),
+                    tooltip(button(feather_ui::icones::icone("copy", 15.0)).padding([6, 8]).style(estilo_botao_secundario).on_press(Msg::Copiar),
+                        tr!("Copiar (Ctrl+C)"), TooltipPosition::Bottom),
+                    tooltip(button(feather_ui::icones::icone("clipboard", 15.0)).padding([6, 8]).style(estilo_botao_secundario).on_press(Msg::ColarSolicitar),
+                        tr!("Colar (Ctrl+V)"), TooltipPosition::Bottom),
+                    self.botao_travas(),
+                    button(row![feather_ui::icones::icone("printer", 14.0), text(tr!("Imprimir")).size(12)].spacing(6)
+                        .align(pelicano::Align::Center)).padding([6, 10]).style(estilo_botao_secundario).on_press(Msg::Impressao(EventoImpressao::Abrir)),
+                    Space::new(Length::FILL, 0.0),
+                    self.faixa_pesquisa(),
+                ].spacing(6).padding([4, 8]).align(pelicano::Align::Center)).style(estilo_barra_abas),
+                {
+                    let meio = if self.config.lateral_direita { row![corpo, painel] } else { row![painel, corpo] };
+                    // Só durante o arrasto da borda o movimento vira mensagem (como no editor de macros).
+                    let mut area = pelicano::mouse_area(meio.height(Length::FILL));
+                    if self.lateral_arrastando {
+                        area = area.cursor_icon(crate::compat::mouse::Interaction::EwResize)
+                            .on_move(|p| Msg::LateralBorda(lateral::Borda::Mover(p.x)))
+                            .on_release(Msg::LateralBorda(lateral::Borda::Fim));
+                    }
+                    area
+                },
+            ].height(Length::FILL).into(),
+            None => column![
+                topo,
+                if micro { Space::new(0.0, 0).into() }
+                else { Element::from(container(abas).style(estilo_barra_abas)) },
+                container(faixa).style(estilo_corpo_faixa),
+                corpo,
+            ].height(Length::FILL).into(),
+        };
         let base: Element<'_, Msg> = if self.efeitos_imagem.aberto {
             // Overlay de edição: a grade não perde área e a imagem permanece
             // ancorada. Fechar/Exportar são ações explícitas do painel.
@@ -644,6 +688,7 @@ impl App {
         let base = self.sobrepor_comentario(base);
         let base = self.sobrepor_dimensao(base);
         let base = self.sobrepor_inserir_varias(base);
+        let base = self.sobrepor_tipo_coluna(base);
         let base = self.sobrepor_gravar_macro(base);
         let base = self.sobrepor_celulas(base);
         let base = self.sobrepor_subtotal(base);
@@ -878,8 +923,6 @@ impl App {
             }
             Contexto::Linha(_) => {
                 opcoes.extend([
-                    Some((tr!("Inserir linha acima").into(), Msg::InserirMenu(Estrutura::InserirLinha, false))),
-                    Some((tr!("Inserir linha abaixo").into(), Msg::InserirMenu(Estrutura::InserirLinha, true))),
                     Some((tr!("Inserir linhas…").into(), Msg::InserirVarias(inserir_varias::Evento::Abrir(Estrutura::InserirLinha, true)))),
                     Some((tr!("Excluir linha").into(), Msg::Estrutura(Estrutura::ExcluirLinha))),
                     None,
@@ -892,8 +935,6 @@ impl App {
             }
             Contexto::Coluna(_) => {
                 opcoes.extend([
-                    Some((tr!("Inserir coluna à esquerda").into(), Msg::InserirMenu(Estrutura::InserirColuna, false))),
-                    Some((tr!("Inserir coluna à direita").into(), Msg::InserirMenu(Estrutura::InserirColuna, true))),
                     Some((tr!("Inserir colunas…").into(), Msg::InserirVarias(inserir_varias::Evento::Abrir(Estrutura::InserirColuna, true)))),
                     Some((tr!("Excluir coluna").into(), Msg::Estrutura(Estrutura::ExcluirColuna))),
                     None,
@@ -947,6 +988,33 @@ impl App {
             }
         }
         opcoes
+    }
+
+    /// Botão "$" da barra fx (#178), o F4 de quem usa o mouse: clicado, liga a trava (ou volta ao
+    /// relativo) na referência sob o cursor e nas próximas apontadas; a lista ao lado escolhe o tipo.
+    fn botao_travas(&self) -> Element<'_, Msg> {
+        const TIPOS: [&str; 3] = ["$A$1", "$A1", "A$1"];
+        let tipo = self.editor_formula.tipo_trava.map_or(0, |t| match (t.c0, t.r0) { (true, false) => 1, (false, true) => 2, _ => 0 });
+        row![
+            self.botao_travas_ligar(),
+            tooltip(pelicano::pick_list(&TIPOS[..], Some(TIPOS[tipo]),
+                    |s: &str| Msg::TipoTrava(TIPOS.iter().position(|t| *t == s).unwrap_or(0) as u8))
+                .size(11).padding([4, 5]).width(Length::Fixed(62.0)),
+                tr!("Tipo da trava: linha e coluna, só a coluna ou só a linha"), TooltipPosition::Bottom),
+        ].spacing(2).align(pelicano::Align::Center).into()
+    }
+
+    fn botao_travas_ligar(&self) -> Element<'_, Msg> {
+        let t = self.editor_formula.travas;
+        let rotulo = format!("{}A{}1", if t.c0 { "$" } else { "" }, if t.r0 { "$" } else { "" });
+        tooltip(
+            {
+                let b = button(text(rotulo).size(12)).padding([5, 7]).on_press(Msg::TrocarTravas);
+                if t.c0 || t.r0 { b.style(estilo_botao_pequeno(true)) } else { b.style(estilo_botao_secundario) }
+            },
+            tr!("Referências fixas ($), como o F4: clique para ligar ou desligar"),
+            TooltipPosition::Bottom,
+        ).padding([4, 8]).style(estilo_dica).into()
     }
 
     /// A célula ativa está na área de resultado de uma tabela dinâmica

@@ -16,6 +16,7 @@ pub(crate) mod modelo;
 pub use modelo::{CacheGrade, Grade};
 use modelo::{ajustes_texto,largura,altura};
 mod congelado;
+mod banda_tipos;
 mod eixos;
 pub(crate) use eixos::EstadoEixos;
 mod manter_visivel;
@@ -849,6 +850,9 @@ impl canvas::Program<Msg> for Grade<'_> {
                     ..Text::default()
                 }));
         }
+        // #182: a faixa de tipos sob o cabeçalho congelado e o ↗ das colunas ligadas.
+        self.desenhar_setas_ligadas(&mut f, &colunas_visiveis, &linhas_visiveis);
+        self.desenhar_banda(&mut f, &colunas_visiveis, divisor_y, bounds.width);
         // Separadores reais dos painéis fixos, sem cobrir textos ou células.
         if self.congelar_colunas > 0 && divisor_x > cabecalho_linha() {
             f.fill_rectangle(Point::new(divisor_x-1.5,CABECALHO_COLUNA),
@@ -1228,7 +1232,15 @@ impl Grade<'_> {
             Event::MousePressed(mouse::Button::Right) => {
                 if let Some(point) = local(cursor, bounds) {
                     // Depois do fim da grade limitada não há célula, coluna nem linha para o menu.
-                    if self.clique_fora_da_grade(point, bounds.size()).is_some() { return (Captured::Yes, None); }
+                    // Na alça de preencher: "Puxar até", a célula de destino digitada (#181).
+                    if self.sobre_alca(point, bounds.size()) {
+                        return (Captured::Yes, Some(Msg::InserirVarias(crate::app::inserir_varias::Evento::PuxarAte)));
+                    }
+                    // No "+", a caixa "Inserir colunas/linhas" faz a grade crescer de uma vez (#180).
+                    if let Some(fora) = self.clique_fora_da_grade(point, bounds.size()) {
+                        let crescer = fora.and_then(|m| match m { Msg::GradeCrescer(l) => Some(l), _ => None });
+                        return (Captured::Yes, crescer.map(|l| Msg::InserirVarias(crate::app::inserir_varias::Evento::Crescer(l))));
+                    }
                     let p = Point::new(point.x / self.zoom, point.y / self.zoom);
                     // O menu é um overlay da área visível: clampa posição e
                     // tamanho ANTES de enviar o evento à App. As coordenadas
@@ -1321,6 +1333,11 @@ impl Grade<'_> {
                 // Arrastou: não é a primeira metade de um duplo clique.
                 state.ultimo_clique_alca = None;
                 return (Captured::Yes, Some(Msg::PreencherAlca(a.destino)));
+            }
+            Event::MousePressed(mouse::Button::Left)
+                if local(cursor, bounds).is_some_and(|p| self.clique_na_banda(p, bounds.size()).is_some()) => {
+                let p = local(cursor, bounds).unwrap_or(Point::ORIGIN);
+                return (Captured::Yes, self.clique_na_banda(p, bounds.size()));
             }
             Event::MousePressed(mouse::Button::Left)
                 if local(cursor, bounds).is_some_and(|p| self.clique_fora_da_grade(p, bounds.size()).is_some()) => {

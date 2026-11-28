@@ -139,6 +139,9 @@ pub struct AbaBruta {
     pub n: String,
     #[serde(default)]
     pub tc: Option<String>,
+    /// Grupo da aba no gerenciador (#179): `Vendas/2026`.
+    #[serde(default)]
+    pub gr: Option<String>,
     /// Compatibilidade: aceita metadados de ocultação da UI antiga.
     #[serde(default, alias = "oculta", alias = "hidden")]
     pub oc: bool,
@@ -313,6 +316,8 @@ struct AbaMeta<'a> {
     n: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     tc: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gr: Option<String>,
     #[serde(skip_serializing_if = "valor_falso")]
     oc: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -663,6 +668,7 @@ fn montar_aba<'a>(aba: &'a AbaBruta, estilos: &mut TabelaDeEstilos) -> (AbaMeta<
     let meta = AbaMeta {
         n: aba.n.clone(),
         tc: aba.tc.clone(),
+        gr: aba.gr.clone(),
         oc: aba.oc,
         wp: aba.wp,
         tp: aba.tp.clone(),
@@ -1010,6 +1016,7 @@ mod testes {
             sheets: vec![AbaBruta {
                 n: "Planilha1".into(),
                 tc: None,
+                gr: None,
                 oc: false,
                 wp: None,
                 dh: Vec::new(),
@@ -1081,6 +1088,7 @@ mod testes {
             sheets: vec![AbaBruta {
                 n: "Dados".into(),
                 tc: None,
+                gr: None,
                 oc: false,
                 wp: None,
                 dh: Vec::new(),
@@ -1161,6 +1169,7 @@ mod testes {
             sheets: vec![AbaBruta {
                 n: "Dados".into(),
                 tc: None,
+                gr: None,
                 oc: false,
                 wp: None,
                 dh: Vec::new(),
@@ -1226,6 +1235,7 @@ mod testes {
             sheets: vec![AbaBruta {
                 n: "Planilha1".into(),
                 tc: None,
+                gr: None,
                 oc: false,
                 wp: None,
                 dh: Vec::new(),
@@ -1302,6 +1312,7 @@ mod testes {
             sheets: vec![AbaBruta {
                 n: "Planilha1".into(),
                 tc: None,
+                gr: None,
                 oc: false,
                 wp: None,
                 dh: Vec::new(),
@@ -1383,6 +1394,7 @@ mod testes {
             sheets: vec![AbaBruta {
                 n: "Planilha1".into(),
                 tc: None,
+                gr: None,
                 oc: false,
                 wp: None,
                 dh: Vec::new(),

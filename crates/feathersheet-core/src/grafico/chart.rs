@@ -203,6 +203,10 @@ pub struct ChartConfig {
     /// vazio = todas as numéricas do intervalo. Com séries que pulam colunas
     /// (B + L, M, N) as do meio ficam fora sem precisar de `hidden_series`.
     pub series_columns: Vec<u32>,
+    /// Eixo X em vários níveis (como o Power BI): as colunas de fora, a mais de fora primeiro, relativas ao começo
+    /// do intervalo; a de dentro continua em `category_column_index`. Só com séries em colunas.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub category_levels: Vec<u32>,
     /// Rosca: o furo em % do raio (o `holeSize` do Excel, 10 a 90); `None` = 50.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hole_size: Option<u8>,
@@ -653,6 +657,49 @@ pub fn extract_chart_data_visiveis(
     oculta: &dyn Fn(u32) -> bool,
     config: &ChartConfig,
 ) -> ChartData {
+    let mut d = extrair_visiveis(celula, oculta, config);
+    if !config.category_levels.is_empty() && config.series_in_columns && d.x_values.is_none() {
+        agrupar_niveis(&mut d);
+    }
+    d
+}
+
+/// Separa os níveis de uma categoria do eixo X em vários níveis (o mesmo `SEP_NIVEL` da feather-charts).
+pub const SEP_NIVEL: char = '\u{1f}';
+
+/// A categoria para ler fora do desenho (arquivo do Excel, dica): os níveis unidos por " › ".
+pub fn categoria_legivel(c: &str) -> String {
+    if c.contains(SEP_NIVEL) { c.split(SEP_NIVEL).collect::<Vec<_>>().join(" › ") } else { c.to_owned() }
+}
+
+/// Junta as categorias de mesmo nível de fora (na ordem em que cada uma aparece pela primeira vez), para o eixo
+/// desenhar um trecho por valor; dentro do trecho, a ordem da tabela fica.
+fn agrupar_niveis(d: &mut ChartData) {
+    let mut posto: HashMap<String, usize> = HashMap::new();
+    let chaves: Vec<Vec<usize>> = d.categories.iter().map(|c| {
+        c.match_indices(SEP_NIVEL).map(|(k, _)| {
+            let n = posto.len();
+            *posto.entry(c[..k].to_owned()).or_insert(n)
+        }).collect()
+    }).collect();
+    let mut ordem: Vec<usize> = (0..d.categories.len()).collect();
+    ordem.sort_by(|&a, &b| chaves[a].cmp(&chaves[b]));
+    if ordem.iter().enumerate().all(|(i, &k)| i == k) {
+        return;
+    }
+    d.categories = ordem.iter().map(|&i| std::mem::take(&mut d.categories[i])).collect();
+    for s in &mut d.series {
+        if s.values.len() == ordem.len() {
+            s.values = ordem.iter().map(|&i| s.values[i]).collect();
+        }
+    }
+}
+
+fn extrair_visiveis(
+    celula: &dyn Fn(u32, u32) -> Value,
+    oculta: &dyn Fn(u32) -> bool,
+    config: &ChartConfig,
+) -> ChartData {
     let oculta = |r: u32| config.plot_vis_only && oculta(r);
     let fora_das_series = |c: u32| !config.series_columns.is_empty() && !config.series_columns.contains(&c);
     let ChartRange { r0, c0, r1, c1 } = config.range;
@@ -687,6 +734,23 @@ pub fn extract_chart_data_visiveis(
         }
         let bruto = texto_movido(valor);
         if bruto.is_empty() { format!("Item {item}") } else { bruto }
+    };
+    // Eixo X em vários níveis: as colunas de fora vêm antes da de dentro, unidas por SEP_NIVEL.
+    let fora: Vec<u32> = if config.series_in_columns {
+        config.category_levels.iter().filter(|&&k| k < num_cols).map(|&k| c0 + k).collect()
+    } else {
+        Vec::new()
+    };
+    let categoria = |r: u32, c: u32, item: u32| -> String {
+        if fora.is_empty() {
+            return categoria(r, c, item);
+        }
+        let mut s = String::new();
+        for &f in fora.iter().filter(|&&f| f != c) {
+            s.push_str(texto_movido(celula(r, f)).trim());
+            s.push(SEP_NIVEL);
+        }
+        s + &categoria(r, c, item)
     };
     // Sem cabeçalho o nome fica vazio: "Série1, Série2…" sai no fim, pela ordem no gráfico (Excel).
     let nome_da_coluna = |c: u32| if header_offset > 0 { str_de(r0, c) } else { String::new() };
@@ -769,7 +833,7 @@ pub fn extract_chart_data_visiveis(
         let mut ordens: Vec<u32> = Vec::new();
         let mut ordem = 0;
         for c in c0..=c1 {
-            if c == cat_col || fora_das_series(c) {
+            if c == cat_col || fora.contains(&c) || fora_das_series(c) {
                 continue;
             }
             if !escondidas.contains(&ordem) {
@@ -875,7 +939,7 @@ pub fn extract_chart_data_visiveis(
             categories.push(if use_cat { categoria(r, cat_col, item) } else { format!("Item {item}") });
         }
         for c in c0..=c1 {
-            if (use_cat && c == cat_col) || fora_das_series(c) {
+            if (use_cat && (c == cat_col || fora.contains(&c))) || fora_das_series(c) {
                 continue;
             }
             let mut numerica = false;

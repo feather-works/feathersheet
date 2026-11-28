@@ -452,3 +452,18 @@ mod testes {
         is_err(calc_cel(&cel, "GETPIVOTDATA(\"Vendas\";A1;\"Região\";\"Leste\")"), ErrorCode::Ref);
     }
 }
+
+/// `=CATEGORIA(B8)` / `=CATEGORY(B8)` (#176): o nome da lista ("Várias listas" da validação) de onde veio
+/// o valor de B8: B8 = "2cm nail" e a lista "Pregos" o tem → "Pregos". Sem lista ou sem casar: #N/D.
+pub fn fn_categoria(args: &[Node], ev: &Evaluator<'_>) -> Computed {
+    if let Some(e) = arity(args, 1, 1) {
+        return Computed::Scalar(Value::Error(e));
+    }
+    let Some(r) = node_rect(&args[0], ev).filter(|r| r.r0 == r.r1 && r.c0 == r.c1) else {
+        return Computed::Scalar(Value::Error(erro_motivo(ErrorCode::Value, &crate::tr!("CATEGORIA pede uma célula"))));
+    };
+    match ev.ctx.categoria_da_lista(r.r0, r.c0, r.sheet.as_deref()) {
+        Some(nome) => Computed::Scalar(Value::Text(nome)),
+        None => Computed::Scalar(Value::erro(ErrorCode::Na)),
+    }
+}

@@ -218,6 +218,12 @@ impl Contexto<'_, '_> {
 }
 
 impl EvalContext for Contexto<'_, '_> {
+    /// Daqui não se lê a validação: o cálculo em série responde.
+    fn categoria_da_lista(&self, _row: u32, _col: u32, _sheet: Option<&str>) -> Option<String> {
+        self.falhar();
+        None
+    }
+
     fn get_value(&self, row: u32, col: u32, sheet: Option<&str>) -> Value {
         match self.indice(sheet) {
             Some(aba) => self.ler(aba, row, col),

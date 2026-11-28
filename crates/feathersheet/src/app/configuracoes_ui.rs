@@ -175,6 +175,16 @@ pub(super) fn visualizar(app: &App) -> Element<'_, Msg> {
             let maximo = nome_zoom(ZOOM_LIMITES, app.config.zoom_maximo);
             pelicano::column![
                 linha(tr!("Tema"), tr!("Automático acompanha o sistema na abertura."), opcoes_tema(app)),
+                linha(tr!("Interface"), tr!("Faixa no alto (padrão) ou barra lateral com Fórmula, Abas e Comandos."),
+                    row![
+                        pelicano::radio(tr!("Faixa"), false, Some(app.config.barra_lateral), Msg::BarraLateral).size(12.5),
+                        pelicano::radio(tr!("Barra lateral"), true, Some(app.config.barra_lateral), Msg::BarraLateral).size(12.5),
+                    ].spacing(14)),
+                linha(tr!("Lado da barra lateral"), tr!("A largura muda arrastando a borda do painel."),
+                    row![
+                        pelicano::radio(tr!("Esquerda"), false, Some(app.config.lateral_direita), Msg::LateralDireita).size(12.5),
+                        pelicano::radio(tr!("Direita"), true, Some(app.config.lateral_direita), Msg::LateralDireita).size(12.5),
+                    ].spacing(14)),
                 linha(tr!("Cor de destaque"), tr!("Personaliza a interface."), amostras_acento(app)),
                 linha(tr!("Zoom padrão"), tr!("Aproximação aplicada à grade e salva localmente."),
                     feather_ui::componentes::lista_suspensa(
@@ -485,6 +495,13 @@ fn secao_mcp(app: &App) -> Element<'_, Msg> {
 
 /// "Procurar atualizações": consulta o GitHub ao clicar (e ao abrir, se ligado), e instalar
 /// abre o terminal do sistema com cada passo à vista (ver `atualizacao.rs`).
+/// "Avisar de versão nova": desligado até a pessoa ligar (privacidade: sem ele, o app não vai à internet sozinho).
+pub(super) fn linha_avisar_versao(app: &App) -> Element<'_, Msg> {
+    use super::atualizacao::Evento;
+    linha(tr!("Avisar de versão nova"), tr!("Ao abrir, no máximo uma vez por dia"),
+        toggler("", app.config.procurar_atualizacoes).on_toggle(|v| Msg::Atualizacao(Evento::ProcurarAoAbrir(v))).color(COR_AZUL_ACENTO()))
+}
+
 fn secao_atualizacao(app: &App) -> Element<'_, Msg> {
     use super::atualizacao::{instalacao_atual, Estado, Evento};
     let ev = Msg::Atualizacao;
@@ -520,8 +537,7 @@ fn secao_atualizacao(app: &App) -> Element<'_, Msg> {
         Estado::Erro(msg) => row![feather_ui::icones::icone("alert-triangle", 14.0), text(msg.clone()).size(12)]
             .spacing(6).align(pelicano::Align::Center).into(),
     };
-    let ao_abrir = linha(tr!("Avisar de versão nova"), tr!("Ao abrir, no máximo uma vez por dia"),
-        toggler("", app.config.procurar_atualizacoes).on_toggle(|v| Msg::Atualizacao(Evento::ProcurarAoAbrir(v))).color(COR_AZUL_ACENTO()));
+    let ao_abrir = linha_avisar_versao(app);
     pelicano::column![
         linha(tr!("Atualizações"), inst.descricao(), procurar),
         ao_abrir,

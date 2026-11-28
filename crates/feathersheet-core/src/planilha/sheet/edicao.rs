@@ -2153,6 +2153,7 @@ impl Sheet {
                 }
             }
             Passo::Permutacao { first, c0, c1, ordem, quebradas } => {
+                self.ordem_original = None;
                 // A inversa: quem foi de `ordem[i]` para `first + i` volta.
                 let mut volta = vec![0u32; ordem.len()];
                 for (i, &origem) in ordem.iter().enumerate() {
@@ -2213,7 +2214,7 @@ impl Sheet {
                         dados.reconstruir(ch.depois), false);
                 }
             }
-            Passo::Permutacao { first, c0, c1, ordem, .. } => { self.permutar_sem_registro(*first, *c0, *c1, ordem); }
+            Passo::Permutacao { first, c0, c1, ordem, .. } => { self.ordem_original = None; self.permutar_sem_registro(*first, *c0, *c1, ordem); }
             Passo::Dimensao { coluna, indice, depois, .. } =>
                 self.aplicar_dimensao(*coluna, *indice, *depois),
             Passo::Mesclas { depois, .. } => self.mc = depois.clone(),
@@ -2689,6 +2690,13 @@ impl Sheet {
         true
     }
 
+    /// Apaga valores, fórmulas e estilos da área em bloco, sem histórico (o resultado de uma
+    /// consulta sendo regravado: célula a célula, 4 milhões × 131 prendiam a janela).
+    pub fn limpar_area(&mut self, area: &Rect) {
+        let a = area.normalized();
+        self.limpar_area_sem_registro([a.r0, a.c0, a.r1.min(MAX_ROWS - 1), a.c1.min(MAX_COLS - 1)]);
+    }
+
     fn limpar_area_sem_registro(&mut self, area: [u32; 4]) {
         let [r0, c0, r1, c1] = area;
         let dentro = |k: &CellKey| {
@@ -2905,6 +2913,24 @@ impl Sheet {
             p.push(Passo::Permutacao { first, c0, c1, ordem: ordem.to_vec(), quebradas });
         }
         self.fechar_transacao();
+        // Mesma área: as classificações se somam; outra área recomeça a conta.
+        let origem = match self.ordem_original.take() {
+            Some(o) if (o.first, o.c0, o.c1, o.origem.len()) == (first, c0, c1, ordem.len()) =>
+                ordem.iter().map(|&r| o.origem[(r - first) as usize]).collect(),
+            _ => ordem.to_vec(),
+        };
+        self.ordem_original = Some(super::OrdemOriginal { first, c0, c1, origem });
+    }
+
+    /// Desfaz as classificações desde a primeira (#182), num passo do Ctrl+Z.
+    /// `false` quando não há ordem guardada.
+    pub fn voltar_ordem_original(&mut self) -> bool {
+        let Some(o) = self.ordem_original.take() else { return false };
+        let mut ordem = vec![0u32; o.origem.len()];
+        for (i, &r) in o.origem.iter().enumerate() { ordem[(r - o.first) as usize] = o.first + i as u32; }
+        self.permutar_linhas(o.first, o.c0, o.c1, &ordem);
+        self.ordem_original = None;
+        true
     }
 
     /// Devolve as fórmulas que o deslocamento levou a `#REF!` (ver [`Passo::Permutacao`]).

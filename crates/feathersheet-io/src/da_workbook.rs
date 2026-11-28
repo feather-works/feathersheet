@@ -226,6 +226,7 @@ fn montar_aba_bruta(sheet: &Sheet) -> AbaBruta {
     AbaBruta {
         n: sheet.name.clone(),
         tc: sheet.tab_color.clone(),
+        gr: sheet.grupo.clone(),
         oc: sheet.oculta,
         wp: sheet.largura_padrao,
         tp: topicos_para_json(&sheet.topicos),
@@ -575,6 +576,15 @@ mod testes {
         wb.aba_mut(0).unwrap().sheet.tab_color = Some("#00aa44".into());
         let (xlsx, _) = crate::xlsx_read::ler_xlsx_workbook(crate::xlsx_write::gerar_xlsx(&wb).unwrap()).unwrap();
         assert_eq!(xlsx.aba(0).unwrap().sheet.tab_color.as_deref(), Some("#00aa44"));
+    }
+
+    #[test]
+    fn grupo_da_aba_vai_e_volta_do_fshz() {
+        let mut wb = Workbook::new();
+        wb.escrever_celula(0, 0, 0, "x".into());
+        wb.aba_mut(0).unwrap().sheet.grupo = Some("Vendas/2026".into());
+        let lida = crate::fshz_read::ler_fshz(&pasta_gravar_bytes(&wb, 0).unwrap()).unwrap();
+        assert_eq!(crate::para_workbook::para_workbook(&lida).aba(0).unwrap().sheet.grupo.as_deref(), Some("Vendas/2026"));
     }
 
     #[test]

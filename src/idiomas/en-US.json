@@ -26,13 +26,15 @@
       "todas": "All",
       "anterior": "Previous",
       "proximo": "Next",
-      "nestaSecao": "In this section"
+      "nestaSecao": "In this section",
+      "featherquery": "FeatherQuery"
     },
     "introducoes": {
       "uso": "FeatherSheet is a spreadsheet that runs entirely on your machine: no account, no login, none of your content leaves it. Here is how to use each part, from the basics (typing and writing formulas) to the advanced (pivot tables, FeatherQuery and macros). Follow along with the arrow, or pick a topic in the side menu.",
       "funcoes": "Every function you can use in a formula, by category, with its arguments and what it does. Arguments in brackets are optional. Every function accepts its Portuguese or English name. Tip: pressing F1 while writing a formula opens right on the function under the cursor.",
       "macros": "Macros are JavaScript and automate what you would do by hand: fill, format, switch sheets, create new functions for cells. Open them in Ferramentas → Macros. The spreadsheet is the sheet object; Ctrl+Enter runs and Ctrl+Z undoes the whole macro. Addresses use A1 notation (\"B2\", \"A1:D10\"); numeric rows and columns start at 1.",
-      "atalhos": "Keys that make the work faster. Fixed ones always apply; configurable ones can be changed in Settings → Shortcuts, and the key shown here is the one in effect now."
+      "atalhos": "Keys that make the work faster. Fixed ones always apply; configurable ones can be changed in Settings → Shortcuts, and the key shown here is the one in effect now.",
+      "featherquery": "FeatherQuery (Dados → FeatherQuery…): imports and transforms data — filter, group, merge tables, web sources — and keeps the steps so you can refresh later."
     },
     "comoUsar": {
       "comecar": {
@@ -43,14 +45,17 @@
           "• When you type text that only one cell in the same column starts with (\"Sup\" → \"Supermarket\"), the full value shows below: Enter, Tab or clicking away accepts it; deleting a letter drops the suggestion.",
           "• Ctrl + arrow jumps to the end of the data; with Shift, it selects up to there.",
           "• Ctrl+Z undoes and Ctrl+Y redoes — whole macros included. Inserting or deleting rows and columns can be undone too.",
-          "Commands live in the ribbon at the top. Ctrl+F1 collapses the ribbon (and back): the tabs stay in the same place, and clicking one opens the ribbon over the sheet; clicking outside, Esc or the same tab closes it. In a narrow window, groups that do not fit become a button with the group name that opens the whole group; whatever still does not fit goes to More. Micro mode (View ▸ Window, or Settings): with the ribbon collapsed, the menus, the command search and the expand-ribbon button move up into the title bar, and the tab row disappears."
-        ]
+          "Commands live in the ribbon at the top. Ctrl+F1 collapses the ribbon (and back): the tabs stay in the same place, and clicking one opens the ribbon over the sheet; clicking outside, Esc or the same tab closes it. In a narrow window, groups that do not fit become a button with the group name that opens the whole group; whatever still does not fit goes to More. Micro mode (View ▸ Window, or Settings): with the ribbon collapsed, the menus, the command search and the expand-ribbon button move up into the title bar, and the tab row disappears.",
+          "Sidebar: in Settings ▸ Appearance ▸ Interface, choose Sidebar. The ribbon leaves the top and an icon rail stays on the left: Formula (the fx at full width and the Structure, showing a nested IF one argument per line), Sheets and the menus (File, Edit, Format, Data…) as a list, with submenus that open in place. Clicking the icon again collapses the panel; dragging its edge changes the width, and the side (left or right) is on the same Settings page."
+        ],
+        "legenda": "An open spreadsheet: the ribbon at the top, the formula bar and the sheet tabs at the bottom."
       },
       "formulas": {
         "titulo": "Formulas",
         "corpo": [
           "Every formula starts with \"=\". In this locale arguments are separated by \",\" and \".\" is the decimal point: =SUM(A1:A10, 0.5).",
           "• A1 is a cell; A1:B10 is a range; $A$1 stays fixed when the formula is copied.",
+          "• Without the keyboard: the A1 button next to fx does what F4 does: one click locks the reference at the cursor, another goes back to relative; the list beside it picks the type ($A$1, $A1 column only, A$1 row only). Cells you click afterwards come in locked until you turn it off.",
           "• Another sheet: 'My Sheet'!A1 (quotes are only needed when the name has a space).",
           "• Functions accept their Portuguese or English name (SOMA or SUM). The full list is under \"Spreadsheet functions\".",
           "While you type, suggestions and argument hints show up. Clicking or dragging on the grid inserts the reference; each colored reference box can be dragged (move) or pulled by its corner (resize).",
@@ -59,14 +64,17 @@
           "• Names (Formulas → Defined Names): Define Name, Manager, Create from Selection and Use in Formula. A name works in any formula: =SUM(Sales). Formulas → Calculation has Calculation Options and Calculate Now. Calculation Options → Recalculate All (Ctrl+Alt+F9) redoes every formula, including the ones nothing changed: it fixes a wrong value that came from another program’s file.",
           "Name with a calculation: in \"Refers to\", type =0.1 or =Sales!$A$1*2 and use the name like a number (=A1*Rate). In the Manager, the Scope column shows names that apply to one sheet only (they come that way from Excel, or pick the sheet in Scope when creating the name with New…); inside that sheet, the sheet's name wins over the workbook's. These names round-trip through .xlsx and .fshz.",
           "• Iterative calculation: a formula that depends on itself (A1 reads B1 and B1 reads A1) shows #CIRCULAR!. To have it repeat the calculation until it settles, turn on Settings › Sheet › Iterative calculation and choose the maximum number of iterations and the change at which it stops. Each F9 repeats the iterations.",
-          "• AutoSum (Formulas ▸ AutoSum, or Alt+=) writes =SUM() with the range next to or above the cell already picked; Enter confirms."
-        ]
+          "• AutoSum (Formulas ▸ AutoSum, or Alt+=) writes =SUM() with the range next to or above the cell already picked; Enter confirms.",
+          "• SQL query: =SQL(\"SELECT Category, SUM(Amount) FROM A1:C100 GROUP BY Category\") spills the result with its header. The short form =SQL(\"sum Amount where Category = 'Nails'\"; A1:C100) returns just the number, and =SQL(\"Price where Code = 7\"; A1:C100) the first match, like an exact VLOOKUP. Excel has no SQL: when saving as .xlsx, the warning about functions without an equivalent lists these cells."
+        ],
+        "legenda": "The Formulas ribbon tab, with the function library and auditing."
       },
       "preencher": {
         "titulo": "Fill, copy and move",
         "corpo": [
           "• Drag the small square at the corner of the selection (the fill handle) to continue a series: 1, 2, 3…, dates, \"Item 1, Item 2…\" and formulas. Over the handle the pointer becomes a thin cross. Dragging the handle of an empty cell clears the contents of the cells it covers (formatting stays; Ctrl+Z undoes).",
           "• Double-clicking the handle fills down to the end of the data in the neighbouring column.",
+          "• Right-click the handle ▸ Pull to: type the destination cell (A500, for example) and the series or formula goes there, without dragging.",
           "• Months and weekdays continue their list (Jan, Feb, Mar…). For your own lists (S, M, L, XL), type them in Settings › Sheet › Custom fill lists.",
           "• A single number is copied; hold Ctrl while dragging to count up (7, 8, 9). With a series, Ctrl does the opposite and copies.",
           "• Ctrl+D copies the cell above downwards; Ctrl+R copies the cell on the left to the right.",
@@ -74,7 +82,8 @@
           "• The status bar shows the sum, average and count of the selection (right-click picks which). Click one to copy its value.",
           "• Ctrl+Shift+V pastes values only.",
           "• Home → Fill: Series… (linear, growth or date, with step and limit) and Flash Fill (Ctrl+E), which completes the column following the example you typed."
-        ]
+        ],
+        "legenda": "A selected range: the handle at the bottom-right corner drags and fills."
       },
       "abas": {
         "titulo": "Sheets",
@@ -82,8 +91,10 @@
           "Sheets live in the bottom bar. \"+\" creates a new one (or Shift+F11); Ctrl+PageUp and Ctrl+PageDown switch sheets.",
           "Right-click a sheet tab: rename, duplicate, change color, hide and unhide.",
           "Copy sheet to another file… adds a copy of the sheet at the end of an existing .fshz or .xlsx (if the name is taken, it becomes \"Name (2)\"); Copy sheet to a new file… creates a file with only that sheet. The open file does not change. Formulas that read other sheets now read the sheets with the same name in the destination. A .xlsx with a password, or with parts FeatherSheet does not convert, is not rewritten.",
-          "• Tools ▸ Sheet ▸ Duplicate sheet makes a copy of the current sheet, with formulas, formats and objects."
-        ]
+          "• Tools ▸ Sheet ▸ Duplicate sheet makes a copy of the current sheet, with formulas, formats and objects.",
+          "• Sheet groups (#179), in the sidebar ▸ Sheets: right-click a sheet (or New group) and type the group, like Sales/2026 (the slash makes a subgroup); the arrow collapses a group and \"Group by letter\" groups by initial. The box also shows the sheet's used range. Below, Open workbooks lists the workbooks open in FeatherSheet on this machine with each window's memory. The group is kept in .fshz (Excel has no such thing)."
+        ],
+        "legenda": "Right-click on a sheet tab: rename, color, duplicate, move and more."
       },
       "formatar": {
         "titulo": "Formatting",
@@ -93,18 +104,25 @@
           "• Banded colors (Home → Styles) stripes the rows; Cell styles applies a ready-made style.",
           "• Freeze (View → Freeze) keeps the first rows or columns in place while you scroll.",
           "• Split (View → Window) shows two panes, one above the other (Side by side: next to each other), each with its own sheet and scrolling, including that sheet's pictures, shapes, charts and buttons. Click a pane to use it and pick its sheet at the bottom; click the same button again to go back to one pane. Four panes splits into four panes (two on top, two below), each with its own sheet. New window opens the same workbook in a second window (for another monitor): sheets at the top, its own scrolling, always live; clicking a cell in it takes the main window to that cell, and editing happens in the main window. Arrange all puts both side by side and Switch windows brings the other one to the front."
-        ]
+        ],
+        "legenda": "A formatted sheet: colors, borders, currency and data bars."
       },
       "tabelas": {
         "titulo": "Tables, filters and pivots",
         "corpo": [
           "• Ctrl+T turns the data into a table: header, stripes, total row and a filter on each column. The table grows by itself when you type right below it.",
           "• Ctrl+Shift+L turns the filter on or off. Sort is on the Home and Data tabs. Data ▸ Sort and filter ▸ Advanced is Excel's Advanced Filter: a criteria range with the same headers as the list (each row is OR, each column is AND; \"SP\" matches what starts with SP, \">100\" compares), filtering in place or copying to an empty area, optionally with unique records only.",
+          "• The Sort window has tabs: Sort, Filter (Advanced filter) and Filter range. In the last one, the AutoFilter (or the table) goes down to the last row with data, N rows before it (keeping the footer out) or a fixed row.",
+          "• Temporary sort: Data ▸ Sort & filter ▸ Original order puts the rows back where they were before the first sort of the range, even after editing or sorting again (one Ctrl+Z). The order is kept while the workbook is open; inserting or deleting rows forgets it.",
           "• Insert → PivotTable summarizes the data: drag fields to rows, columns and values (sum, count, average, distinct count, median, quartiles…). Recommended PivotTables suggests ready-made summaries from the selection. The source accepts A1:D100, another sheet (Data!A1:D100) or a table name. Calculated field (in the panel): a formula such as [Price] * Quantity; type the start of a name and the matching fields appear below it, one click completes it. Calculated item (same place): choose a Rows or Columns field, give a name and a formula over its other items (North - South); the formula applies at each intersection, and totals do not add it.",
           "• Slicer (Insert → Filters): buttons that filter a table or pivot with one click. The chain button on the card (Report connections) links the slicer to other pivot tables with the same source, which then filter together. Timeline (Insert → Filters, or Tools on the PivotTable tab): choose a date field and click a period (years, quarters, months or days); another click extends to it, and clicking the same period again clears. Works with millions of rows. A PivotTable slicer is kept in .xlsx: Excel opens the card with the same items chosen.",
           "• On the PivotTable tab: Subtotals picks none, at top (on the group row) or at bottom (a \"Total\" row after the items); Collapse level and Expand level close or open one level of groups per click. Filter pages creates one sheet per item of the field in Filters. Group selection joins the Rows items (or, in the header, Columns items) selected in the grid into one item (Group1) that sums them all; typing over the label renames the group and Ungroup undoes it. Data → Consolidate combines ranges from several sheets (by position or by labels) at the active cell. To have the same field in Filters and in Rows or Columns, drag it from the field list to the second area; dragging from one area to another only moves it.",
-          "• PivotTable ▸ Tools ▸ PivotChart draws a chart that follows the PivotTable: change a filter or the fields and the chart changes too, and the link is kept in .xlsx. PivotTable ▸ Layout ▸ Repeat labels repeats the item name on every row of the tabular layout, as in Excel."
-        ]
+          "• PivotTable ▸ Tools ▸ PivotChart draws a chart that follows the PivotTable: change a filter or the fields and the chart changes too, and the link is kept in .xlsx. PivotTable ▸ Layout ▸ Repeat labels repeats the item name on every row of the tabular layout, as in Excel.",
+          "• Grid model (#182): in a formula, Table1.dr is the table data (no header or footer), Table1.dr.Price, Table1.dr.2 or Table1.dr.F one of its columns; Table1.header, .last and .footer give the row number (the footer is the row right after the last data row). E.g. =VLOOKUP(A9,Customers.dr,2,FALSE), =SUM(Sales.dr.Price). A row inserted right below the last data row joins the table.",
+          "• Table Design ▸ Freeze header freezes down to the header and shows, right below it, an unnumbered band with each column's type (Text, Number, Date, Logical, Percentage). Click a type to change it: it becomes the data's format and validation. \"Linked to…\" (e.g. Customers.dr.Name) makes the cell arrow list the other table's column, with search, and the cell's ↗ goes to the source row.",
+          "• Data ▸ Keep order: after sorting, makes the new order permanent (Original order no longer goes back)."
+        ],
+        "legenda": "The Insert tab, with Table, PivotTable and Charts."
       },
       "celulas": {
         "titulo": "Rows, columns and cells",
@@ -116,7 +134,8 @@
           "• Go To (F5 or Ctrl+G): jumps to a cell or name, or selects by type — formulas, constants, blanks, errors, visible cells only.",
           "• Right-click the selection → Copy as picture: the range goes to the clipboard as a picture, as the screen shows it (borders, colors, number formats). Ctrl+V pastes it as a picture here or in another program.",
           "• View ▸ Show ▸ Paint row/column highlights the row and column of the active cell, so you do not get lost in wide tables."
-        ]
+        ],
+        "legenda": "Insert cells: shift down, shift right, entire row or entire column."
       },
       "auditoria": {
         "titulo": "Checking formulas",
@@ -127,7 +146,8 @@
           "• Evaluate Formula calculates the formula piece by piece, to find where the result goes wrong.",
           "• Watch Window follows chosen cells, even on other sheets, while you work.",
           "• Explain Error shows the part that failed and how to fix it."
-        ]
+        ],
+        "legenda": "Trace precedents: the arrows show where the formula takes its values from."
       },
       "previsao": {
         "titulo": "What-if analysis",
@@ -136,35 +156,40 @@
           "• Goal Seek… finds the value of a cell that brings a formula to the result you want.",
           "• Scenarios stores named sets of values to switch between and compare.",
           "• Data Table… calculates a formula for a list of values (one or two variables); Refresh table recalculates it."
-        ]
+        ],
+        "legenda": "Goal Seek: the value a cell needs for the formula to reach the target."
       },
       "vinculos": {
         "titulo": "Linking spreadsheets",
         "corpo": [
           "A formula can read another spreadsheet: =[Sales.fshz]Data!A1 or =SUM([Sales.fshz]Data!A1:A10). The value is stored in the file, and also goes into .xlsx.",
           "Data → Queries → Refresh links brings the new values; Edit links changes or removes the source. For safety, a file opened from disk only reads the other one after you refresh."
-        ]
+        ],
+        "legenda": "Insert link: web address, file or a place in this workbook."
       },
       "objetos": {
         "titulo": "Objects and controls",
         "corpo": [
-          "• Insert → Illustrations: Pictures, Shapes, Icons and SmartArt (14 diagram categories; each box is a shape with editable text) float over the grid (drag to move, corners resize). Text group: Text box and WordArt; Symbols group: Equation and Symbol. Page Layout ▸ Arrange brings forward, sends backward, aligns and rotates the selected object; the Selection Pane lists the sheet objects (click selects, the eye hides, the arrows change the order). Shift+click adds shapes to the selection and Arrange ▸ Group makes them move together (Ungroup releases them); groups from .xlsx arrive grouped. Stretching or rotating a shape in a group (with the handles or Rotate right/left 90°) stretches or rotates the whole group, as in Excel.",
+          "• Insert → Illustrations: Pictures, Shapes, Icons and SmartArt (14 diagram categories; each box is a shape with editable text) float over the grid (drag to move, corners resize). Text group: Text box and WordArt; Symbols group: Equation and Symbol. Page Layout ▸ Arrange brings forward, sends backward, aligns and rotates the selected object; the Selection Pane lists the sheet objects (click selects, the eye hides, the arrows change the order). Ctrl+click or Shift+click adds shapes to the selection: dragging one moves them all, Delete removes them all, and Arrange ▸ Group (or the right-click menu) keeps them together for good (Ungroup releases them); groups from .xlsx arrive grouped. Stretching or rotating a shape in a group (with the handles or Rotate right/left 90°) stretches or rotates the whole group, as in Excel.",
           "• Image in cell… puts the image inside the cell, so it follows rows and columns. In formulas: =IMAGE(address) and =IMAGE.BASE64(text).",
           "• Insert → Checkbox puts checkboxes in the selected cells; the cell is TRUE or FALSE.",
           "• Insert link (Links group) and Comment are also on the Insert tab.",
           "• Edit shape ▸ Lock proportion keeps the shape's proportions when you stretch it (the same as holding Shift).",
           "• Arrange ▸ Bring forward and Send to Back change which object is on top (also on the shape's right-click menu). Edit shape ▸ Assign macro makes a click on the shape run the chosen macro."
-        ]
+        ],
+        "legenda": "Shapes on the sheet; the selected one shows the edit bar."
       },
       "graficos": {
         "titulo": "Charts and images",
         "corpo": [
           "Select the data and use Insert → Charts: Recommended, or a type directly (columns, lines, pie, scatter, waterfall…). There are more than 25 types. The chart floats over the grid: drag to move, pull the corner to resize, and the side editor changes the type, series and colors. It follows the data when it changes. Separate columns work too: select column A, hold Ctrl and select D, and the chart uses A as categories and D as the series; the range reads A1:A10;D1:D10 (you can also type it that way).",
           "Gantt (task schedule with Start and End): in the panel, Series ▸ Schedule turns on the today line and colors each task by status (done, in progress, upcoming), worked out from today's date; the three colors are set there, and Points colors one bar by hand.",
+          "• Multi-level X axis (like Power BI): in the panel, Data ▸ X axis ▸ Add level puts one more column on the axis (for example LINE outside and BLOCK inside). Below the axis there is one band per level, with each group's name centered over its stretch; each group's points stay together, and Summarize equal categories summarizes by the combination. Choosing another level's column in a list swaps the two; the × removes the level.",
           "Sparklines: Insert → Sparklines (Line, Column or Win/Loss) draws a small chart inside the cell. Enter the data range and the location (a row or column of cells; each one gets one row or column of the data). With the cell selected, the Sparkline tab changes the type, highlights high, low, negative, first and last points, changes the style, uses the same axis for the group or clears it.",
           "Images: Inserir → Imagem, paste (Ctrl+V) or drop the file on the grid. Format image ▸ Alt text (or right-click an image from an .xlsx → Alt text…): the description a screen reader reads (saved in the .xlsx too).",
           "• Insert ▸ Illustrations ▸ Picture effects (with a picture on the sheet) previews the picture with ready-made effects; Export PNG saves the result to a separate file. The workbook does not change."
-        ]
+        ],
+        "legenda": "A chart with the side panel to change type, data and style."
       },
       "comentarios": {
         "titulo": "Comments and protection",
@@ -174,7 +199,8 @@
           "• Review → Spelling (F7) checks the typed text of the cells (formulas are skipped), starting at the active cell; with several cells selected, only the selection. At each word not in the dictionary: Change (or Change all), Ignore once, Ignore all or Add to dictionary (the personal one, dicionario-pessoal.txt in the settings folder). The dictionary is the system word list; without one, put a list (one word per line) in dicionario-en-US.txt in that folder.",
           "• Review → Show Changes opens, on the right, what changed in the cell text of the sheet since the file was opened (newest first, with the time); clicking goes to the cell. \"Selection only\" filters by the selected range. A change to many cells at once shows as a single line. The log is not saved in the file.",
           "• Review → Protect Sheet (or Protect Workbook) blocks changes; in Home → Format you can lock or unlock cells first. Review → Allow Edit Ranges keeps ranges editable with the sheet protected, with an optional password (asked when you type in the range)."
-        ]
+        ],
+        "legenda": "A comment on a cell; the corner triangle marks where there is one."
       },
       "desenhar": {
         "titulo": "Draw",
@@ -183,7 +209,8 @@
           "• Ink to shape turns the stroke into a rectangle, ellipse or arrow.",
           "• With a drawing tablet, the thickness follows the pen pressure (Settings → Spreadsheet). Without one, a fast stroke comes out thinner.",
           "• Each stroke is one Ctrl+Z, and drawings are saved in .fshz and .xlsx."
-        ]
+        ],
+        "legenda": "The Draw tab: pens, highlighter and eraser over the sheet."
       },
       "impressao": {
         "titulo": "Page and printing",
@@ -192,7 +219,8 @@
           "Preview shows the pages before printing. Insert → Header & footer adds text at the top and bottom of each page.",
           "All of this is kept in the sheet and saved with the file (.fshz and .xlsx): opening an .xlsx brings the margins, paper, print area and header Excel saved.",
           "• View ▸ Printing ▸ Page breaks shows on the grid, in dashed lines, where each page ends. Page Layout ▸ Sheet Options ▸ Print headings (A, B, 1, 2) puts the column letters and row numbers on paper."
-        ]
+        ],
+        "legenda": "The Page Layout tab: margins, orientation, size and print area."
       },
       "dados": {
         "titulo": "Data tools",
@@ -201,11 +229,55 @@
           "• On the Data tab: Duplicates, Trim spaces, Split text (separator and type of each column, with preview), Statistics and Column profile (distribution, blanks, distinct values and outliers).",
           "• In Split text, the preview shows every column (scroll sideways). Click a column name to pick it; Ctrl+click adds another and Shift+click selects the range. The type you choose applies to all selected columns.",
           "• Data validation (ribbon, Data tab): drop-down list, number between limits, date, text — warning or rejecting on entry.",
-          "• FeatherQuery (Dados → FeatherQuery…): imports and transforms data — filter, group, merge tables, web sources — and keeps the steps so you can refresh later. In the query list, the clock turns on \"Refresh when opening the file\": the query is recalculated every time the file opens (file and Web sources use the saved copy). The ⋮ (or right-click) of a query renames it (queries that reference it follow the new name) and moves it to a folder: folders group queries in the panel and open or close with a click. Right-click a step to give it a name and a description (shown on mouse over), saved with the query. Get Data ▾ ▸ File ▸ Excel Web Query (.iqy) opens a Web query saved by Excel: the address becomes a Web source and the table chosen in the file is imported. Transform has Replace values/errors, Fill down/up, Format text (trim, UPPERCASE, Capitalize Each Word, prefix…), Transpose, Split by position and Extract from date; Home has Remove rows (top, bottom, blank) and Reverse rows; Add column has Custom column (a spreadsheet formula with [Column]: =[Price]*[Qty]) and Conditional column. Group by takes several aggregations at once, and Merge queries has fuzzy matching (similar names, ignoring accents and punctuation). Ctrl+Z and Ctrl+Y undo and redo steps. Duplicate query copies the open query as a connection; Reference query creates a new one that starts from its result (and recalculates it on refresh). Each command is one step. On a type change, what does not convert becomes #VALUE!, and a yellow bar counts them and offers to remove those rows or replace them with 0. From file also takes .fshz, .xlsm and .parquet; From folder joins every file in a folder into one table (the File column tells where each row came from; Re-read the folder picks up new ones). View ▸ Dependencies shows where each query reads from and writes to. An .xlsx or .fshz file with several sheets opens the Navigator: choose the sheet or table (Ctrl+T) to import, with a preview; title rows above the header are skipped. The query script lives in the Advanced editor (Home ▸ Query or View): line numbers, colors, a method list that writes the step at the cursor, and the error underlined on its line. The sheet chosen in the Navigator becomes the script's second line, fonte.planilha(\"Dados\"); (or fonte.tabela(\"Sales\");): change the name there and Apply re-reads the file with that sheet, if it has the same columns. Home ▸ Get data ▾ gathers every connection: File (Excel, FeatherSheet, Text/CSV, JSON, Parquet, an SQLite database — one option per table in the Navigator; views are left out — or a whole folder), PostgreSQL, MySQL/MariaDB or SQL Server database (server, port, database, user and password; the Navigator lists tables and views, or write a single-command SQL; read only, and the password stays in the system store, never in the file), Web, a table or sheet in this workbook, the selection, Enter data (in a dialog), another query as a reference and the recent sources. Filter takes conditions on several columns (all, AND, or any, OR, with contains, begins with, is blank…) or the list of values with check boxes, as in Excel. Extract text takes what comes before, after or between delimiters, the first or last characters or the length (Transform replaces the column; Add column creates another). Move (left, right, start, end) and Duplicate column are on the ribbon and on the column menu; renaming or moving several times in a row becomes a single step. Excel Power Query: paste the M (the text from Excel's Advanced Editor) into the Advanced editor and click Apply — the steps Excel writes from its buttons (filter, change type, group, merge, split, custom column…) become FeatherQuery steps, and anything without an equivalent stays as a \"// M not converted:\" comment for you to review. Opened an .xlsx with Power Query? Home ▸ Get data ▾ ▸ Power Query queries in this file lists the queries Excel saved in the file; the one you pick opens in the Advanced editor already converted. The Copy as Power Query button goes the other way: it puts the M for the steps on the clipboard, ready to paste into Excel.",
-          "• FeatherQuery, data type: click the 123/ABC in the column header. Currency reads values written in any language (\"R$ 1.234,56\", \"$1,234.56\", \"1 234,56 €\"; with both point and comma, the last one is the decimal) and Percentage reads \"15.5%\" as 0.155; the loaded sheet gets the app language's currency or % format.",
-          "• FeatherQuery, Merge and Append: the secondary source can be another sheet, another query or a file (File… button: CSV, Excel, JSON, Parquet…). The file is stored whole in the saved query: Refresh merges again without reading the disk; to take a new version of the file, pick it again.",
+          "• Validation ▸ List ▸ several, named: each list has a name and a source (=Catalog!A2:A20 or items with ;), arrows for the order, A–Z and separators. In the cell, the arrow shows the names; pick one to see its items, with ← Back. =CATEGORY(B8) returns the name of the list the value came from (not in Excel; in .xlsx it becomes a single list).",
+          "• With the dropdown list open, type to filter: only items containing the text stay, ignoring case and accents. Backspace deletes, Esc closes.",
           "• Data ▸ Outline ▸ Subtotal inserts a total at each change in a column (sum, average, count…) and groups the rows; Show detail and Hide detail open and close the groups. Data ▸ Data tools ▸ Current region selects the block of data around the cell, up to the first empty row and column."
-        ]
+        ],
+        "legenda": "Data validation: drop-down list, numbers between limits, dates and text, with a warning or a stop."
+      },
+      "featherquery": {
+        "titulo": "FeatherQuery",
+        "corpo": [
+          "FeatherQuery (Dados → FeatherQuery…): imports and transforms data — filter, group, merge tables, web sources — and keeps the steps so you can refresh later.",
+          "Get data:",
+          "• Home ▸ Get data ▾ gathers every connection: File (Excel, FeatherSheet, Text/CSV, JSON, Parquet, an SQLite database — one option per table in the Navigator; views are left out — or a whole folder), PostgreSQL, MySQL/MariaDB or SQL Server database (server, port, database, user and password; the Navigator lists tables and views, or write a single-command SQL; read only, and the password stays in the system store, never in the file), Web, a table or sheet in this workbook, the selection, Enter data (in a dialog), another query as a reference and the recent sources.",
+          "• From file also takes .fshz, .xlsm and .parquet; From folder joins every file in a folder into one table (the File column tells where each row came from; Re-read the folder picks up new ones).",
+          "• An .xlsx or .fshz file with several sheets opens the Navigator: choose the sheet or table (Ctrl+T) to import, with a preview; title rows above the header are skipped.",
+          "• Get Data ▾ ▸ File ▸ Excel Web Query (.iqy) opens a Web query saved by Excel: the address becomes a Web source and the table chosen in the file is imported.",
+          "• FeatherQuery, Merge and Append: the secondary source can be another sheet, another query or a file (File… button: CSV, Excel, JSON, Parquet…). The file is stored whole in the saved query: Refresh merges again without reading the disk; to take a new version of the file, pick it again.",
+          "Transform:",
+          "• Filter takes conditions on several columns (all, AND, or any, OR, with contains, begins with, is blank…) or the list of values with check boxes, as in Excel.",
+          "• Transform has Replace values/errors, Fill down/up, Format text (trim, UPPERCASE, Capitalize Each Word, prefix…), Transpose, Split by position and Extract from date; Home has Remove rows (top, bottom, blank) and Reverse rows; Add column has Custom column (a spreadsheet formula with [Column]: =[Price]*[Qty]) and Conditional column.",
+          "• Extract text takes what comes before, after or between delimiters, the first or last characters or the length (Transform replaces the column; Add column creates another).",
+          "• Move (left, right, start, end) and Duplicate column are on the ribbon and on the column menu; renaming or moving several times in a row becomes a single step.",
+          "• Group by takes several aggregations at once, and Merge queries has fuzzy matching (similar names, ignoring accents and punctuation).",
+          "• FeatherQuery, data type: click the 123/ABC in the column header. Currency reads values written in any language (\"R$ 1.234,56\", \"$1,234.56\", \"1 234,56 €\"; with both point and comma, the last one is the decimal) and Percentage reads \"15.5%\" as 0.155; the loaded sheet gets the app language's currency or % format.",
+          "• On a type change, what does not convert becomes #VALUE!, and a yellow bar counts them and offers to remove those rows or replace them with 0.",
+          "• Each command is one step.",
+          "• Ctrl+Z and Ctrl+Y undo and redo steps.",
+          "Large data:",
+          "• FeatherQuery with large data, like Power Query: the editor shows and transforms only the first 1000 rows (the footer says \"1,000+ ROWS\" and how many rows the source has).",
+          "• Large sheets, .fshz files and external CSV files are read only at the start, without weighing on memory. Parquet and large database tables too; for databases, the leading filters go to the server (WHERE).",
+          "• Close & Load runs the query on the whole source in the background (the footer shows how many rows have been read): CSV is read in chunks, filters look only at the filtered column, and Group By keeps only each group's totals.",
+          "• Reading respects the memory limit in Settings.",
+          "• As in Power Query, the header arrow filters the column by its list of values and right-click opens the other column actions.",
+          "• Drag a column header and drop it on another to change the order; hover over the name to see the profile (valid, empty, errors, distinct and unique).",
+          "• Sorting a large source uses the disk: the sort goes in blocks to temporary files, without the whole table in memory.",
+          "Saved queries:",
+          "• Data ▸ Refresh All refreshes every saved query in the workbook at once.",
+          "• In the query list, the clock turns on \"Refresh when opening the file\": the query is recalculated every time the file opens (file and Web sources use the saved copy).",
+          "• The ⋮ (or right-click) of a query renames it (queries that reference it follow the new name) and moves it to a folder: folders group queries in the panel and open or close with a click.",
+          "• Right-click a step to give it a name and a description (shown on mouse over), saved with the query.",
+          "• Duplicate query copies the open query as a connection; Reference query creates a new one that starts from its result (and recalculates it on refresh).",
+          "• View ▸ Dependencies shows where each query reads from and writes to.",
+          "Advanced editor and Excel Power Query:",
+          "• The query script lives in the Advanced editor (Home ▸ Query or View): line numbers, colors, a method list that writes the step at the cursor, and the error underlined on its line.",
+          "• The sheet chosen in the Navigator becomes the script's second line, fonte.planilha(\"Dados\"); (or fonte.tabela(\"Sales\");): change the name there and Apply re-reads the file with that sheet, if it has the same columns.",
+          "• Excel Power Query: paste the M (the text from Excel's Advanced Editor) into the Advanced editor and click Apply — the steps Excel writes from its buttons (filter, change type, group, merge, split, custom column…) become FeatherQuery steps, and anything without an equivalent stays as a \"// M not converted:\" comment for you to review.",
+          "• Opened an .xlsx with Power Query? Home ▸ Get data ▾ ▸ Power Query queries in this file lists the queries Excel saved in the file; the one you pick opens in the Advanced editor already converted.",
+          "• The Copy as Power Query button goes the other way: it puts the M for the steps on the clipboard, ready to paste into Excel."
+        ],
+        "legenda": "FeatherQuery: the source, the preview in the middle and the applied steps on the right."
       },
       "macros": {
         "titulo": "Macros and buttons",
@@ -215,7 +287,8 @@
           "Each spreadsheet keeps its own macros inside the .fshz file (like Excel's .xlsm): a new spreadsheet starts with none, and opening an .xlsm brings its VBA converted. To move macros between files, use Export and Import in the editor.",
           "Inserir → Botão de macro creates a button on the grid that runs a macro when clicked. Drag to move; right-click to edit or delete.",
           "Every function a macro can use is in the \"Macros\" section of this Help."
-        ]
+        ],
+        "legenda": "The Macros tab: editor, record macro, buttons and forms."
       },
       "vba": {
         "titulo": "Excel, VBA and forms",
@@ -228,7 +301,8 @@
           "Forms (VBA's UserForm): in the macro editor (Alt+F11), draw the window with text boxes, lists, options and buttons, and link each button to a macro. In a macro, sheet.showComponent(\"name\") opens the form. Tab and Shift+Tab move through the typing fields in the TabIndex order that came from Excel (or the one in the control's \"Tab order\" property, in the editor; without it, the drawing order), and the form opens with the first field ready for typing.",
           "A long macro runs in the background: the app shows it is running, with the elapsed time and a Stop button.",
           "Conversion report: after Import VBA, if anything was left behind, the report opens by itself in the macro editor, split into \"Not converted\" and \"May behave differently\", with the module, line, reason and VBA snippet of each item. Reopen it from Macros → VBA report (or File → VBA conversion report, in the editor). \"Copy report\" takes everything as text, and \"Open in editor\" shows the VBA_pendencias module, with the same snippets commented out."
-        ]
+        ],
+        "legenda": "The VBA to JavaScript conversion report, in the macro editor."
       },
       "arquivos": {
         "titulo": "Files",
@@ -243,16 +317,18 @@
           "Settings ▸ Save new workbooks as .xlsx: Save as… suggests the Excel format.",
           "☰ Menu ▸ Info ▸ Properties: the workbook's title, subject, author, manager, company, category, tags and comments, as in Excel. Saved in .fshz and .xlsx; created, last modified and last modified by are filled in automatically.",
           "☰ Menu ▸ Info ▸ Inspect document: before sending the workbook to someone, shows what goes along without being visible (comments, your name and company, hidden sheets, rows and columns, header and footer, hidden shapes and images, names, links to other files and macros). Remove all deletes the comments (Ctrl+Z undoes); Remove personal data saves the file without author, last modified by, company and the name of who wrote each comment."
-        ]
+        ],
+        "legenda": "A file in another format open, with the note about autosave."
       },
       "config": {
         "titulo": "Settings",
         "corpo": [
-          "In Settings: light or dark theme, color scheme and accent, grid font and size, zoom, autosave, language (which also decides the formula separator) and keyboard shortcuts. In View › Zoom to Selection, the selected area fills the screen. Turning off View › Zeros leaves cells whose value is zero blank on this sheet only, like Excel's option; it goes to and comes back from .xlsx. View › Limited grid (or the Grid choice in Getting started) shows only your working area: it starts at A–K × 20 and ends there, with no letters or numbers beyond. The + after the letters adds a column and the + below the numbers adds a row; typing or moving with the arrows past the edge also grows the grid. The file does not change. To add several at once, right-click the row number (or column letter) ▸ Insert rows… (Insert columns…) and say how many and where.",
+          "In Settings: light or dark theme, color scheme and accent, grid font and size, zoom, autosave, language (which also decides the formula separator) and keyboard shortcuts. In View › Zoom to Selection, the selected area fills the screen. Turning off View › Zeros leaves cells whose value is zero blank on this sheet only, like Excel's option; it goes to and comes back from .xlsx. View › Limited grid (or the Grid choice in Getting started) shows only your working area: it starts at A–K × 20 and ends there, with no letters or numbers beyond. The + after the letters adds a column and the + below the numbers adds a row; typing or moving with the arrows past the edge also grows the grid. The file does not change. To add several at once, right-click the row number (or column letter) ▸ Insert rows… (Insert columns…) and say how many and where. Right-click the + to say how many to add at once.",
           "View → Monitor (or F12) shows memory, processor and the Console with what the app logged — useful to send along with a bug report.",
-          "Updates: on startup, FeatherSheet checks GitHub for a new version (at most once a day) and, if there is one, shows a card in the corner with What's new, Later and Update. Turn it off in Settings → About → Notify about new versions; the Check for updates button checks right away.",
+          "Updates: if you turn on Notify about new versions (in Getting started or Settings → About; it comes off), on startup FeatherSheet checks GitHub for a new version (at most once a day) and, if there is one, shows a card in the corner with What's new, Later and Update. When it is off, the app never goes online on its own; the Check for updates button checks right away.",
           "Settings ▸ Your details: name, initials and organization, saved as the files' author, \"last modified by\" and company, and used to sign comments (the same as in Getting started)."
-        ]
+        ],
+        "legenda": "Settings: appearance, saving, sheet, system and more."
       }
     },
     "atalhosFixos": {

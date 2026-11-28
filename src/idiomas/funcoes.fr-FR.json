@@ -316,7 +316,10 @@
   "índice": "index",
   "índice_coluna": "index_colonne",
   "índice_linha": "index_ligne",
-  "último_juro": "dernier_interet"
+  "último_juro": "dernier_interet",
+  "consulta": "requête",
+  "dados1": "données1",
+  "celula": "cellule"
  },
  "descricoes": {
   "ABS": "Valeur absolue (sans signe).",
@@ -845,7 +848,9 @@
   "YIELD": "Rendement d'un titre qui verse des intérêts périodiques.",
   "YIELDDISC": "Rendement annuel d'un titre escompté.",
   "YIELDMAT": "Rendement annuel d'un titre qui verse les intérêts à l'échéance.",
-  "Z.TEST": "Valeur P unilatérale du test z. Sans sigma, utilise l'écart type de l'échantillon. Ex. : =Z.TEST(A1:A10;4)."
+  "Z.TEST": "Valeur P unilatérale du test z. Sans sigma, utilise l'écart type de l'échantillon. Ex. : =Z.TEST(A1:A10;4).",
+  "SQL": "Requête SQL sur une plage avec en-tête ; le résultat se propage : =SQL(\"SELECT Catégorie, SUM(Valeur) FROM A1:C100 GROUP BY Catégorie\"). FROM accepte une plage, une autre feuille, un tableau ou t1, t2 (les plages passées après) ; colonnes par titre ou par #3. Prend en charge WHERE (=, <>, <, >, LIKE, IN, IS NULL, AND, OR), GROUP BY, ORDER BY, LIMIT, DISTINCT et SUM, COUNT, AVG, MIN, MAX. Forme courte : =SQL(\"sum Valeur where Catégorie = 'Clous'\"; A1:C100) renvoie seulement le nombre. N'existe pas dans Excel.",
+  "CATEGORY": "Le nom de la liste d’où vient la valeur de la cellule, quand elle utilise Validation ▸ Liste ▸ Plusieurs listes : avec B8 = « Clou 2cm » choisi dans la liste Clous, =CATEGORIE(B8) donne « Clous ». Sans liste ou sans correspondance : #N/A. N’existe pas dans Excel."
  },
  "erros": {
   "#DIV/0!": "#DIV/0!",
@@ -1387,6 +1392,8 @@
   "YIELD": "RENDEMENT.TITRE",
   "YIELDDISC": "RENDEMENT.SIMPLE",
   "YIELDMAT": "RENDEMENT.TITRE.ECHEANCE",
-  "Z.TEST": "Z.TEST"
+  "Z.TEST": "Z.TEST",
+  "SQL": "SQL",
+  "CATEGORY": "CATEGORIE"
  }
 }

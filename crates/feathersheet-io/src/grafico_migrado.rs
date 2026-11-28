@@ -61,7 +61,7 @@ pub fn renderizar_dados(
     }).collect::<Result<Vec<_>,String>>()?;
     let entrada = Entrada {
         titulo: dados.title.clone(),
-        categorias: dados.categories.clone(),
+        categorias: dados.categories.iter().map(|c| feathersheet_core::grafico::chart::categoria_legivel(c)).collect(),
         series,
         x_values: dados.x_values.clone(),
         z_values: dados.z_values.clone(),

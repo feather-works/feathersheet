@@ -503,12 +503,13 @@ impl App {
                 Task::none()
             }
             Msg::ListaDaColuna => {
-                if self.lista_aberta { self.lista_aberta = false; self.lista_coluna = None; }
+                if self.lista_aberta { self.lista_aberta = false; self.lista_coluna = None; self.lista_busca.clear(); self.lista_grupo = None; self.lista_propria = false; }
                 else { self.abrir_lista_da_coluna(); }
                 Task::none()
             }
             Msg::ValidacaoListaAlternar => {
                 self.lista_aberta = !self.lista_aberta;
+                self.lista_busca.clear(); self.lista_grupo = None; self.lista_propria = false;
                 if self.lista_aberta { self.marcar_valor_atual_na_lista(); }
                 else { self.lista_coluna = None; }
                 Task::none()
@@ -519,6 +520,7 @@ impl App {
                 Task::none()
             }
             Msg::ValidacaoListaEscolher(valor) => {
+                if self.navegar_lista(&valor) { return Task::none(); }
                 self.editor_formula.encerrar();
                 if let Err(erro) = self.validar_entrada(self.folha, self.linha, self.coluna, &valor) {
                     self.status = erro;
@@ -530,6 +532,7 @@ impl App {
                 self.lista_aberta = false;
                 self.lista_coluna = None;
                 self.lista_pagina = 0;
+                self.lista_busca.clear(); self.lista_grupo = None; self.lista_propria = false;
                 self.status = trf!("{} atualizado", cell_name(self.linha, self.coluna));
                 Task::none()
             }
@@ -664,6 +667,8 @@ impl App {
             Msg::SubstituirAtual => self.substituir_atual(),
             Msg::SubstituirTudo => { self.substituir_tudo(); Task::none() },
             Msg::Ordenar(crescente) => { self.ordenar(crescente); Task::none() },
+            Msg::OrdemOriginal => { self.voltar_ordem_original(); Task::none() },
+            Msg::OrdemPermanente => { self.tornar_ordem_permanente(); Task::none() },
             Msg::CabecalhoDados(v) => { self.cabecalho_dados = v; Task::none() },
             Msg::RemoverDuplicados => self.abrir_duplicados(),
             Msg::Duplicados(ev) => self.evento_duplicados(ev),
@@ -1006,9 +1011,8 @@ impl App {
                         None => self.editor_formula.referencia(&mut self.edicao, r, c, false),
                     };
                 if inseriu_referencia {
-                    // shortcut: o text_input do pelicano não recebe a posição do cursor por Task: ele fica onde
-                    // estava (ou no fim). Melhorar quando o pelicano tiver mover cursor por id.
-                    return Task::focus("feathersheet.fx");
+                    // O cursor vai para depois da referência (digitar "+" continua a fórmula).
+                    return crate::campo_fx::posicionar(self.editor_formula.posicao(&self.edicao));
                 }
                 if !self.confirmar() { return Task::none(); }
                 self.trocar_selecao_por_clique(r,c); Task::none()
@@ -1115,9 +1119,8 @@ impl App {
                     self.editor_formula.posicionar(&self.edicao, pos);
                     self.editor_formula.modo_texto = true;
                     self.editor_formula.modo_apontar = false;
-                    // shortcut: o text_input do pelicano não recebe a posição do cursor por Task: ele fica onde
-                    // estava (ou no fim). Melhorar quando o pelicano tiver mover cursor por id.
-                    return Task::focus("feathersheet.fx");
+                    // O cursor vai para depois da referência (digitar "+" continua a fórmula).
+                    return crate::campo_fx::posicionar(self.editor_formula.posicao(&self.edicao));
                 }
                 Task::none()
             }
@@ -1126,9 +1129,8 @@ impl App {
                     (origem!=self.folha).then(||self.workbook.nomes().get(self.folha).cloned()).flatten());
                 if self.editor_formula.ativo && self.editor_formula.ancora.is_some() &&
                     self.editor_formula.referencia_na_aba(&mut self.edicao,r,c,true,outra.as_deref()) {
-                    // shortcut: o text_input do pelicano não recebe a posição do cursor por Task: ele fica onde
-                    // estava (ou no fim). Melhorar quando o pelicano tiver mover cursor por id.
-                    return Task::focus("feathersheet.fx");
+                    // O cursor vai para depois da referência (digitar "+" continua a fórmula).
+                    return crate::campo_fx::posicionar(self.editor_formula.posicao(&self.edicao));
                 }
                 self.confirmar();
                 self.fim_selecao = (r.min(MAX_ROWS-1), c.min(MAX_COLS-1));
@@ -1249,6 +1251,20 @@ impl App {
                 }
             }
             // ✓ confirma no endereço atual, mas também libera o foco de fx.
+            Msg::TipoTrava(i) => {
+                let (c, r) = match i { 1 => (true, false), 2 => (false, true), _ => (true, true) };
+                let tipo = feathersheet_core::formula::assistente::Travas { c0: c, r0: r, c1: c, r1: r };
+                if self.editor_formula.escolher_tipo_trava(&mut self.edicao, tipo) {
+                    return crate::campo_fx::posicionar(self.editor_formula.posicao(&self.edicao));
+                }
+                Task::none()
+            }
+            Msg::TrocarTravas => {
+                if self.editor_formula.trocar_travas(&mut self.edicao) {
+                    return crate::campo_fx::posicionar(self.editor_formula.posicao(&self.edicao));
+                }
+                Task::none()
+            }
             Msg::Confirmar => {
                 if self.confirmar() { crate::campo_fx::desfocar() }
                 else { Task::none() }

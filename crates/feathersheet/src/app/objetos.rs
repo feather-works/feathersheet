@@ -516,6 +516,19 @@ impl App {
         v
     }
 
+    /// Quem anda junto quando `id` se move: a seleção de várias (se `id` faz parte dela) e os grupos de cada uma.
+    fn formas_que_movem_com(&self, id: u64, objetos: &ObjetosAba) -> Vec<u64> {
+        let sel = self.objetos.selecionado.map(|s| s.1);
+        let mut ids: Vec<u64> = if sel == Some(id) || self.objetos.mais.contains(&id) {
+            sel.into_iter().chain(self.objetos.mais.iter().copied()).collect()
+        } else {
+            vec![id]
+        };
+        let grupos: Vec<u64> = ids.iter().filter_map(|&i| objetos.obter(i).and_then(grupo_de)).collect();
+        ids.extend(objetos.objetos.iter().filter(|o| grupo_de(o).is_some_and(|g| grupos.contains(&g))).map(|o| o.id));
+        ids
+    }
+
     fn registrar_medida(&mut self, gesto: &str, m: Medida) {
         if m.quadros == 0 && m.eventos == 0 {
             return;
@@ -671,20 +684,22 @@ impl App {
                 } else {
                     "mover"
                 };
-                // Forma de grupo: o gesto vale para o grupo inteiro, como no Excel (#79). Mover leva as outras,
-                // esticar escala o grupo a partir da borda que ficou parada, girar roda em volta do centro do grupo.
-                if let Some(g) = grupo_de(o) {
-                    match gesto {
-                        "mover" => {
-                            let (dx, dy) = (ret.x - antes.0.x, ret.y - antes.0.y);
-                            for outro in objetos.objetos.iter_mut().filter(|x| x.id != id && grupo_de(x) == Some(g)) {
-                                let r = outro.retangulo(&regua);
-                                outro.ancorar(Retangulo { x: r.x + dx, y: r.y + dy, ..r }, &regua);
-                            }
+                // Forma de grupo: o gesto vale para o grupo inteiro, como no Excel (#79). Mover leva as outras
+                // (e as da seleção de várias), esticar escala o grupo a partir da borda que ficou parada, girar roda
+                // em volta do centro do grupo.
+                let grupo = grupo_de(o);
+                match (gesto, grupo) {
+                    ("mover", _) => {
+                        let (dx, dy) = (ret.x - antes.0.x, ret.y - antes.0.y);
+                        let juntos = self.formas_que_movem_com(id, &objetos);
+                        for outro in objetos.objetos.iter_mut().filter(|x| x.id != id && juntos.contains(&x.id)) {
+                            let r = outro.retangulo(&regua);
+                            outro.ancorar(Retangulo { x: r.x + dx, y: r.y + dy, ..r }, &regua);
                         }
-                        "redimensionar" => esticar_grupo(&mut objetos, id, g, antes.0, ret, &regua),
-                        _ => girar_grupo(&mut objetos, id, g, antes.0, giro - antes.1, &regua),
                     }
+                    ("redimensionar", Some(g)) => esticar_grupo(&mut objetos, id, g, antes.0, ret, &regua),
+                    (_, Some(g)) => girar_grupo(&mut objetos, id, g, antes.0, giro - antes.1, &regua),
+                    _ => {}
                 }
                 let status = match gesto { "girar" => tr!("Forma girada"), "redimensionar" => tr!("Forma redimensionada"), _ => tr!("Forma movida") };
                 self.gravar_objetos(&objetos, trf!("{status} (Ctrl+Z desfaz)."));
@@ -891,7 +906,7 @@ impl App {
                 self.apagar_objeto_selecionado();
             }
             Evento::Contexto(id) => {
-                if self.objetos.selecionado.map(|s| s.1) != Some(id) {
+                if self.objetos.selecionado.map(|s| s.1) != Some(id) && !self.objetos.mais.contains(&id) {
                     self.selecionar(id);
                 }
                 self.objetos.contexto = Some((self.ponteiro_x, self.ponteiro_y));
@@ -1357,8 +1372,13 @@ impl App {
         let Some((_, id)) = self.objetos.selecionado else { return false };
         let mut objetos = (*lidos).clone();
         let nome_forma = objetos.remover(id).map(|o| geometria::nome(&o.forma)).unwrap_or_default();
+        // Seleção de várias: Delete leva todas, num Ctrl+Z só.
+        let mais = std::mem::take(&mut self.objetos.mais);
+        for m in &mais { objetos.remover(*m); }
         self.desselecionar();
-        self.gravar_objetos(&objetos, trf!("{nome_forma} excluída (Ctrl+Z desfaz)."))
+        let status = if mais.is_empty() { trf!("{nome_forma} excluída (Ctrl+Z desfaz).") }
+            else { trf!("{} formas excluídas (Ctrl+Z desfaz).", mais.len() + 1) };
+        self.gravar_objetos(&objetos, status)
     }
 
     /// Setas com objeto selecionado: move 1 px lógico (um Ctrl+Z por toque).

@@ -132,7 +132,7 @@ pub(super) struct Modal {
     pub editar: Option<usize>,
     /// Colunas que chegam a esta etapa.
     colunas: Vec<String>,
-    col: usize,
+    pub(super) col: usize,
     /// Filtro, novo nome, quantidade, separador, valor procurado, nome da coluna nova…
     texto: String,
     /// Segundo e terceiro campo (substituir por, então, senão, fórmula…).
@@ -147,7 +147,7 @@ pub(super) struct Modal {
     /// O `erros` da etapa de tipo (mantido ao editar pela engrenagem).
     erros_tipo: bool,
     /// Filtro por lista de valores (as caixas do Excel) em vez de condições.
-    filtro_lista: bool,
+    pub(super) filtro_lista: bool,
     condicoes: Vec<Condicao>,
     ou: bool,
     /// Os valores distintos da coluna `valores_col` (até [`MAX_VALORES_FILTRO`]) e quais estão marcados.

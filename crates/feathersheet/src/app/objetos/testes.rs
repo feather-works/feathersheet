@@ -595,3 +595,26 @@ fn texto_alternativo_da_imagem() {
     app.update(Msg::Desfazer);
     assert_eq!(alt(&app).as_deref(), Some("Logo da firma"));
 }
+
+/// Seleção de várias sem agrupar: arrastar uma das marcadas leva as outras; Delete leva todas num Ctrl+Z só.
+#[test]
+fn selecao_de_varias_move_e_exclui_junto() {
+    let mut app = app();
+    let a = criar(&mut app, "retangulo", Retangulo::novo(40.0, 40.0, 100.0, 60.0));
+    let b = criar(&mut app, "elipse", Retangulo::novo(200.0, 40.0, 100.0, 60.0));
+    let c = criar(&mut app, "elipse", Retangulo::novo(400.0, 40.0, 100.0, 60.0));
+    let ret = |app: &App, id| lidos(app).obter(id).unwrap().retangulo(&ReguaAba(&app.workbook.aba(0).unwrap().sheet));
+    let _ = app.update(Msg::Objetos(Evento::Selecionar(a)));
+    let _ = app.update(Msg::Objetos(Evento::SelecionarMais(b)));
+    let (antes_a, antes_c) = (ret(&app, a), ret(&app, c));
+    // Arrasta b (a marcada, não a principal): a anda o mesmo tanto, c fica.
+    let _ = app.update(Msg::Objetos(Evento::Transformar { id: b, ret: Retangulo::novo(250.0, 70.0, 100.0, 60.0), giro: 0.0, medida: Medida::default() }));
+    let depois_a = ret(&app, a);
+    assert!(((depois_a.x - antes_a.x) - 50.0).abs() < 0.5 && ((depois_a.y - antes_a.y) - 30.0).abs() < 0.5, "{antes_a:?} → {depois_a:?}");
+    assert_eq!(ret(&app, c).x, antes_c.x);
+    assert_eq!(app.objetos.mais, vec![b], "mover não desfaz a seleção");
+    assert!(app.apagar_objeto_selecionado());
+    assert!(lidos(&app).obter(a).is_none() && lidos(&app).obter(b).is_none() && lidos(&app).obter(c).is_some());
+    app.historico(false);
+    assert!(lidos(&app).obter(a).is_some() && lidos(&app).obter(b).is_some());
+}

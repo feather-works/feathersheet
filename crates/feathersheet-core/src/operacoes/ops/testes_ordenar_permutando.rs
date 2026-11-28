@@ -78,3 +78,34 @@ pub(super) fn formula_com_intervalo_e_formula_de_fora_acompanham() {
     assert_eq!(s.get_raw(2, 1), "=SOMA(A$1:A3)");
     assert_eq!(s.get_value(0, 4), n(3.0));
 }
+
+#[test]
+fn voltar_a_ordem_original_depois_de_duas_classificacoes_e_uma_edicao() {
+    let mut s = Sheet::new("A");
+    for (r, (v, t)) in [(3.0, "c"), (1.0, "a"), (2.0, "b")].iter().enumerate() {
+        s.set_cell(r as u32, 0, &v.to_string());
+        s.set_cell(r as u32, 1, t);
+    }
+    let area = Rect::new(0, 0, 2, 1);
+    sort_range(&mut s, area.clone(), &[SortKey { col: 0, ascending: true }], false);
+    s.set_cell(0, 1, "A editado");
+    sort_range(&mut s, area.clone(), &[SortKey { col: 0, ascending: false }], false);
+    assert_eq!(nums(&s, 0, 2), [n(3.0), n(2.0), n(1.0)]);
+    assert!(s.voltar_ordem_original());
+    assert_eq!(nums(&s, 0, 2), [n(3.0), n(1.0), n(2.0)], "a ordem de antes de classificar");
+    assert_eq!(s.get_raw(1, 1), "A editado", "a edição anda com a linha");
+    assert!(!s.voltar_ordem_original(), "uma vez só");
+    assert!(s.undo());
+    assert_eq!(nums(&s, 0, 2), [n(3.0), n(2.0), n(1.0)], "Ctrl+Z desfaz a volta");
+    // Inserir linha esquece a ordem guardada.
+    sort_range(&mut s, area, &[SortKey { col: 0, ascending: true }], false);
+    s.insert_rows(0, 1);
+    assert!(!s.voltar_ordem_original());
+    // Coluna nova no meio da área: a volta mexeria só em parte das colunas.
+    sort_range(&mut s, Rect::new(1, 0, 3, 1), &[SortKey { col: 0, ascending: false }], false);
+    s.insert_cols(1, 1);
+    assert!(!s.voltar_ordem_original(), "coluna inserida esquece a ordem");
+    sort_range(&mut s, Rect::new(1, 0, 3, 2), &[SortKey { col: 0, ascending: true }], false);
+    s.delete_cols(1, 1);
+    assert!(!s.voltar_ordem_original(), "coluna excluída esquece a ordem");
+}

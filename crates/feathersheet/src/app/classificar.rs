@@ -2,6 +2,8 @@
 //! níveis, cada um com coluna e ordem, "Meus dados têm cabeçalhos" e
 //! "Diferenciar maiúsculas". A ordem é planejada no motor
 //! (`ops::planejar_ordenacao_com`) e aplicada numa permutação só: um Ctrl+Z.
+//! É uma janela com abas (#175, como a do WPS): Classificar | Filtrar (o Filtro avançado) | Intervalo
+//! (até onde vai o AutoFiltro ou a tabela: a última linha com dados, N linhas antes dela, ou uma linha fixa).
 use super::*;
 use feathersheet_core::celulas::{refs::col_name, values::Value};
 use feathersheet_core::operacoes::ops;
@@ -16,9 +18,19 @@ pub(super) struct Nivel {
     pub crescente: bool,
 }
 
+/// As abas da janela Classificar e filtrar (#175).
+pub(super) const ABA_CLASSIFICAR: u8 = 0;
+pub(super) const ABA_FILTRAR: u8 = 1;
+pub(super) const ABA_INTERVALO: u8 = 2;
+
 #[derive(Debug, Clone)]
 pub enum Evento {
     Abrir,
+    /// Troca de aba; vinda do Filtro avançado, abre esta janela já na aba.
+    Aba(u8),
+    /// Aba Intervalo: 0 = última linha com dados, 1 = N linhas antes dela, 2 = linha fixa.
+    FimModo(u8),
+    FimNumero(String),
     Selecionar(usize),
     Adicionar,
     Excluir,
@@ -43,6 +55,9 @@ pub(super) struct Estado {
     pub maiusculas: bool,
     pub opcoes: bool,
     pub erro: Option<String>,
+    pub aba: u8,
+    pub fim_modo: u8,
+    pub fim_numero: String,
 }
 
 impl App {
@@ -51,11 +66,27 @@ impl App {
             self.abrir_classificar();
             return Task::none();
         }
+        match evento {
+            Evento::Aba(ABA_FILTRAR) => {
+                self.classificar = None;
+                return self.update(Msg::FiltroAvancado(filtro_avancado_ui::Evento::Abrir));
+            }
+            Evento::Aba(aba) if self.classificar.is_none() => {
+                self.filtro_avancado = None;
+                self.abrir_classificar();
+                if let Some(e) = &mut self.classificar { e.aba = aba; }
+                return Task::none();
+            }
+            _ => {}
+        }
         let rotulos = self.rotulos_classificar();
         let Some(e) = self.classificar.as_mut() else { return Task::none() };
         e.erro = None;
         match evento {
             Evento::Abrir => {}
+            Evento::Aba(aba) => e.aba = aba,
+            Evento::FimModo(m) => e.fim_modo = m,
+            Evento::FimNumero(t) => e.fim_numero = t,
             Evento::Selecionar(i) => e.selecionado = i.min(e.niveis.len().saturating_sub(1)),
             Evento::Adicionar | Evento::Copiar if e.niveis.len() >= MAX_NIVEIS =>
                 e.erro = Some(trf!("No máximo {MAX_NIVEIS} níveis.")),
@@ -100,6 +131,7 @@ impl App {
             Evento::Maiusculas(v) => e.maiusculas = v,
             Evento::AlternarOpcoes => e.opcoes = !e.opcoes,
             Evento::Fechar => self.classificar = None,
+            Evento::Confirmar if e.aba == ABA_INTERVALO => self.aplicar_intervalo(),
             Evento::Confirmar => self.aplicar_classificar(),
         }
         Task::none()
@@ -140,6 +172,7 @@ impl App {
         self.classificar = Some(Estado {
             area, cabecalho, niveis: vec![Nivel { coluna, crescente: true }],
             selecionado: 0, maiusculas: false, opcoes: false, erro: None,
+            aba: ABA_CLASSIFICAR, fim_modo: 0, fim_numero: String::new(),
         });
     }
 
@@ -220,8 +253,8 @@ impl App {
                 (n > 1).then_some(ev(Evento::Excluir))),
             botao_icone("copy", tr!("Copiar nível"), tr!("Duplica o nível selecionado"),
                 (n < MAX_NIVEIS).then_some(ev(Evento::Copiar))),
-            so_icone("arrow-up", tr!("Subir nível"), (e.selecionado > 0).then_some(ev(Evento::Mover(-1)))),
-            so_icone("arrow-down", tr!("Descer nível"),
+            so_icone("chevron-up", tr!("Subir nível"), (e.selecionado > 0).then_some(ev(Evento::Mover(-1)))),
+            so_icone("chevron-down", tr!("Descer nível"),
                 (e.selecionado + 1 < n).then_some(ev(Evento::Mover(1)))),
             Space::new(Length::FILL, 0.0),
             checkbox(tr!("Meus dados têm cabeçalhos"), e.cabecalho)
@@ -264,7 +297,11 @@ impl App {
             linhas = linhas.push(container(linha).padding([2, 10]));
         }
 
+        if e.aba == ABA_INTERVALO {
+            return self.dialogo_intervalo(e);
+        }
         let mut corpo = column![
+            abas_classificar_filtrar(ABA_CLASSIFICAR),
             barra,
             container(rolagem(linhas)).max_height(260.0),
         ].spacing(14);
@@ -291,7 +328,7 @@ impl App {
                 feather_ui::icones::icone("info-circle", 15.0), text(erro.clone()).size(12).color(COR_ERRO()),
             ].spacing(6).align(pelicano::Align::Center));
         }
-        self.dialogo(tr!("Classificar"), corpo)
+        self.dialogo(tr!("Classificar e filtrar"), corpo)
             .icone("sort-ascending")
             .subtitulo(trf!("Área {}:{}", cell_name(e.area.r0, e.area.c0), cell_name(e.area.r1, e.area.c1)))
             .largura(680.0)
@@ -301,10 +338,100 @@ impl App {
             .primario("OK", Some(ev(Evento::Confirmar)))
     }
 
+    /// Aba Intervalo: até onde vai o AutoFiltro (ou a tabela) da área.
+    fn dialogo_intervalo<'a>(&'a self, e: &'a Estado) -> super::dialogo_interno::Dialogo<'a, Msg> {
+        let ev = Msg::Classificar;
+        let opcao = |m: u8, rotulo: &str| pelicano::radio(rotulo.to_owned(), m, Some(e.fim_modo), move |v| ev(Evento::FimModo(v))).size(12.5);
+        let numero = |dica: &'static str| text_input(dica, &e.fim_numero)
+            .on_input(|t| Msg::Classificar(Evento::FimNumero(t))).on_submit(ev(Evento::Confirmar))
+            .size(12.5).padding([5, 8]).width(Length::Fixed(90.0));
+        let mut corpo = column![
+            abas_classificar_filtrar(ABA_INTERVALO),
+            text(tr!("O filtro vale até:")).size(12.5).color(COR_TEXTO_MUTED()),
+            opcao(0, tr!("a última linha com dados")),
+            row![opcao(1, tr!("linhas antes do fim (rodapé)")), if e.fim_modo == 1 { numero("3") } else { text_input("3", "").size(12.5).padding([5, 8]).width(Length::Fixed(90.0)) }]
+                .spacing(10).align(pelicano::Align::Center),
+            row![opcao(2, tr!("a linha")), if e.fim_modo == 2 { numero("120") } else { text_input("120", "").size(12.5).padding([5, 8]).width(Length::Fixed(90.0)) }]
+                .spacing(10).align(pelicano::Align::Center),
+            text(tr!("Vale para o AutoFiltro ou a tabela da área; sem nenhum, o AutoFiltro é ligado.")).size(11.5).color(COR_TEXTO_MUTED()),
+        ].spacing(10);
+        if let Some(erro) = &e.erro {
+            corpo = corpo.push(row![
+                feather_ui::icones::icone("info-circle", 15.0), text(erro.clone()).size(12).color(COR_ERRO()),
+            ].spacing(6).align(pelicano::Align::Center));
+        }
+        self.dialogo(tr!("Classificar e filtrar"), corpo)
+            .icone("filter")
+            .subtitulo(trf!("Área {}:{}", cell_name(e.area.r0, e.area.c0), cell_name(e.area.r1, e.area.c1)))
+            .largura(680.0)
+            .ao_fechar(ev(Evento::Fechar))
+            .secundario(tr!("Cancelar"), Some(ev(Evento::Fechar)))
+            .primario("OK", Some(ev(Evento::Confirmar)))
+    }
+
+    /// OK na aba Intervalo: a última linha da área vira a escolhida (com cabeçalho e ao menos uma linha).
+    /// shortcut: a escolha vale na hora do OK; dados que crescem depois pedem o OK de novo (ou uma Tabela).
+    fn aplicar_intervalo(&mut self) {
+        let Some(e) = self.classificar.clone() else { return };
+        let falha = |app: &mut App, m: String| if let Some(e) = &mut app.classificar { e.erro = Some(m); };
+        let Some(aba) = self.workbook.aba(self.folha) else { return };
+        // A última linha com algum valor nas colunas da área.
+        let s = &aba.sheet;
+        let mut ultima = s.used_rect().r1.max(e.area.r0);
+        while ultima > e.area.r0 && (e.area.c0..=e.area.c1).all(|c| s.get_raw(ultima, c).is_empty()) { ultima -= 1; }
+        let n = e.fim_numero.trim().parse::<u32>().ok();
+        let r1 = match (e.fim_modo, n) {
+            (0, _) => Some(ultima),
+            (1, Some(n)) => ultima.checked_sub(n),
+            (2, Some(n)) if n >= 1 => Some(n - 1),
+            _ => return falha(self, tr!("Digite um número inteiro.").into()),
+        };
+        let Some(r1) = r1.filter(|&r| r > e.area.r0) else {
+            return falha(self, tr!("O intervalo precisa do cabeçalho e de ao menos uma linha.").into());
+        };
+        let nova = Rect::new(e.area.r0, e.area.c0, r1, e.area.c1);
+        let alvo = tabelas::sob_qualquer(&self.workbook, self.folha, e.area.r0, e.area.c0);
+        let resultado = match alvo {
+            // Tabela de verdade: redimensiona guardando a primeira célula.
+            Some(t) if t["soFiltro"] != true => {
+                let id = t["id"].as_str().unwrap_or("").to_string();
+                let comeco = tabelas::area_de(&t).map(|a| Rect::new(a.r0, a.c0, r1.max(a.r0 + 1), a.c1)).unwrap_or(nova.clone());
+                tabelas::redimensionar(&mut self.workbook, self.folha, &id, comeco)
+            }
+            // AutoFiltro: desliga (sai dos critérios antes, se houver) e liga de novo na área nova.
+            Some(_) => {
+                let mut r = Ok(String::new());
+                while r.is_ok() && tabelas::sob_qualquer(&self.workbook, self.folha, e.area.r0, e.area.c0).is_some() {
+                    r = tabelas::alternar_auto_filtro(&mut self.workbook, self.folha, nova.clone(), e.area.r0, e.area.c0);
+                }
+                r.and_then(|_| tabelas::alternar_auto_filtro(&mut self.workbook, self.folha, nova.clone(), e.area.r0, e.area.c0)).map(|_| ())
+            }
+            None => tabelas::alternar_auto_filtro(&mut self.workbook, self.folha, nova.clone(), e.area.r0, e.area.c0).map(|_| ()),
+        };
+        match resultado {
+            Ok(()) => {
+                self.classificar = None;
+                self.alterado = true;
+                self.status = trf!("O filtro vai até a linha {}.", r1 + 1);
+            }
+            Err(m) => falha(self, m),
+        }
+    }
+
     pub(super) fn sobrepor_classificar<'a>(&'a self, base: Element<'a, Msg>) -> Element<'a, Msg> {
         if self.classificar.is_none() { return base; }
         self.dialogo_classificar().sobre(base)
     }
+}
+
+/// A barra de abas da janela Classificar e filtrar, também no topo do Filtro avançado.
+pub(super) fn abas_classificar_filtrar<'a>(ativa: u8) -> Element<'a, Msg> {
+    let mut abas = row![].spacing(4);
+    for (aba, rotulo) in [(ABA_CLASSIFICAR, "Classificar"), (ABA_FILTRAR, "Filtrar"), (ABA_INTERVALO, "Intervalo do filtro")] {
+        abas = abas.push(button(text(tr!(rotulo)).size(13)).style(estilo_botao_pequeno(aba == ativa))
+            .padding([8, 14]).on_press(Msg::Classificar(Evento::Aba(aba))));
+    }
+    abas.into()
 }
 
 /// Rótulos da ordem: [crescente, decrescente] para texto e para número.
@@ -315,6 +442,15 @@ const ORDENS: [[&str; 2]; 2] = [
 
 #[cfg(test)]
 mod testes {
+    #[test]
+    fn popup_do_autofiltro_abre_o_intervalo_do_filtro() {
+        let mut app = App::default();
+        for (r, t) in ["Nome", "a", "b"].iter().enumerate() { app.workbook.escrever_celula(0, r as u32, 0, (*t).into()); }
+        let _ = app.update(Msg::TabelaAcao(tabelas::Acao::AlternarAutoFiltro));
+        let _ = app.update(Msg::Lote(vec![Msg::TabelaAcao(tabelas::Acao::Fechar), Msg::Classificar(Evento::Aba(ABA_INTERVALO))]));
+        assert!(app.classificar.as_ref().is_some_and(|e| e.aba == ABA_INTERVALO));
+    }
+
     use super::*;
 
     fn planilha() -> App {
@@ -326,6 +462,37 @@ mod testes {
             }
         }
         app
+    }
+
+    #[test]
+    fn aba_intervalo_deixa_o_rodape_fora_do_autofiltro_e_troca_com_o_filtro_avancado() {
+        let mut app = planilha();
+        app.workbook.escrever_celula(0, 5, 0, "Total".into());
+        app.workbook.escrever_celula(0, 5, 1, "17".into());
+        let _ = app.update(Msg::Selecionar(0, 0));
+        let _ = app.update(Msg::Classificar(Evento::Abrir));
+        let _ = app.update(Msg::Classificar(Evento::Aba(ABA_INTERVALO)));
+        let _: Element<'_, Msg> = app.sobrepor_classificar(Space::new(0.0, 0.0).into());
+        let _ = app.update(Msg::Classificar(Evento::FimModo(1)));
+        let _ = app.update(Msg::Classificar(Evento::FimNumero("1".into())));
+        let _ = app.update(Msg::Classificar(Evento::Confirmar));
+        assert!(app.classificar.is_none(), "{:?}", app.classificar.as_ref().and_then(|e| e.erro.clone()));
+        let t = tabelas::sob_qualquer(&app.workbook, 0, 0, 0).expect("AutoFiltro ligado");
+        assert_eq!(tabelas::area_de(&t).map(|a| a.r1), Some(4), "a linha do Total (6) ficou de fora");
+        // De novo, agora até a linha fixa 3: o AutoFiltro existente encolhe.
+        let _ = app.update(Msg::Classificar(Evento::Abrir));
+        let _ = app.update(Msg::Classificar(Evento::Aba(ABA_INTERVALO)));
+        let _ = app.update(Msg::Classificar(Evento::FimModo(2)));
+        let _ = app.update(Msg::Classificar(Evento::FimNumero("3".into())));
+        let _ = app.update(Msg::Classificar(Evento::Confirmar));
+        let t = tabelas::sob_qualquer(&app.workbook, 0, 0, 0).expect("AutoFiltro continua");
+        assert_eq!(tabelas::area_de(&t).map(|a| a.r1), Some(2));
+        // As abas trocam entre esta janela e o Filtro avançado.
+        let _ = app.update(Msg::Classificar(Evento::Abrir));
+        let _ = app.update(Msg::Classificar(Evento::Aba(ABA_FILTRAR)));
+        assert!(app.classificar.is_none() && app.filtro_avancado.is_some());
+        let _ = app.update(Msg::Classificar(Evento::Aba(ABA_INTERVALO)));
+        assert!(app.filtro_avancado.is_none() && app.classificar.as_ref().is_some_and(|e| e.aba == ABA_INTERVALO));
     }
 
     #[test]

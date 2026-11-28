@@ -97,7 +97,7 @@ pub(super) fn linha_do_erro(erro: &str) -> Option<usize> {
 }
 
 /// `let fonte = …;` conforme a origem da consulta.
-fn linha_da_fonte(origem: &str) -> String {
+pub(super) fn linha_da_fonte(origem: &str) -> String {
     let s = |t: &str| serde_json::to_string(t).unwrap_or_default();
     // "Arquivo: x.xlsx ▸ Planilha Dados": o arquivo no `let`, a planilha na linha seguinte.
     let (origem, navegacao) = match origem.split_once(" ▸ ") {

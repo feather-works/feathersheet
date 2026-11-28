@@ -3,7 +3,8 @@
 //! Operações que precisam de estado global são recusadas explicitamente.
 use super::*;
 
-fn suporta(p: &Passo) -> bool {
+/// A etapa anda linha a linha (o executor em fluxo aceita).
+pub fn suporta(p: &Passo) -> bool {
     matches!(p,
         Passo::Filtrar { .. } | Passo::Limite { .. } |
         Passo::Renomear { .. } | Passo::Colunas { .. } |

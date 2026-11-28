@@ -1,6 +1,6 @@
 [package]
 name = "feathersheet"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 description = "FeatherSheet: planilha nativa em Rust (interface no pelicano)"
 
@@ -102,3 +102,10 @@ opt-level = 3
 [build-dependencies]
 # Ícone e nome do .exe do Windows (build.rs).
 embed-resource = "3"
+
+# Provisório (eixo X em vários níveis): trocar pela tag v0.3.6 da feather-charts antes de lançar.
+[patch."https://github.com/feather-works/feather-charts"]
+feather-charts = { path = "../../../feather-charts" }
+# Provisório (Ajuda F1 com fotos, `Linha::Imagem`): trocar pela tag da feather-ui antes de lançar.
+[patch."https://github.com/feather-works/feather-ui.git"]
+feather-ui = { path = "../../../.wt/feather-ui-ajuda" }

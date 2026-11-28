@@ -1271,6 +1271,8 @@ impl Workbook {
         use crate::planilha::sheet::edicao::Snap;
 
         let origem = Rect::new(origem.r0, origem.c0, origem.r1, origem.c1).normalized();
+        // Deslocar células ("Inserir células ▸ para baixo") desalinha a ordem guardada da classificação.
+        self.abas.get_mut(indice)?.sheet.ordem_original = None;
         let aba = self.abas.get(indice)?;
         let mov = Movimento { aba: aba.sheet.name.clone(), origem: origem.clone(), dr, dc };
         let destino = mov.destino()?;
@@ -1473,7 +1475,7 @@ impl Hospedeiro for Workbook {
 
     /// O nome da aba (escopo) vence o da pasta, como no Excel.
     fn nome_na_aba(&self, nome: &str, aba: Option<&str>) -> Option<Rect> {
-        if let Some(r) = self.resolver_estruturada(nome) {
+        if let Some(r) = self.resolver_estruturada(nome).or_else(|| self.resolver_dr(nome)) {
             return Some(r);
         }
         if let Some(n) = self.nome_formula_em(nome, aba).filter(|n| n.aba.is_some()) {
@@ -1484,6 +1486,9 @@ impl Hospedeiro for Workbook {
     }
 
     fn formula_do_nome(&self, nome: &str, aba: Option<&str>) -> Option<crate::formula::ast::Node> {
+        if let Some(linha) = self.linha_da_tabela(nome) {
+            return Some(crate::formula::ast::Node::Num(f64::from(linha)));
+        }
         let n = self.nome_formula_em(nome, aba)?;
         // O intervalo da pasta com o mesmo nome vence a fórmula da pasta (não acontece: definir troca um pelo outro).
         if n.aba.is_none() && self.nomeados.contains_key(&nome.to_uppercase()) { return None; }
@@ -1513,7 +1518,7 @@ struct TabelaMeta {
 
 fn extrair_tabelas_de_tb(tb_str: &str) -> Vec<TabelaMeta> {
     let mut out = Vec::new();
-    for chunk in tb_str.split('{') {
+    for chunk in objetos_de_topo(tb_str) {
         if !chunk.contains("area") && !chunk.contains("nome") {
             continue;
         }
@@ -1568,6 +1573,38 @@ fn extrair_tabelas_de_tb(tb_str: &str) -> Vec<TabelaMeta> {
 }
 
 impl Workbook {
+    /// O modelo de grade do #182 sobre as Tabelas: `Tabela1.dr` são os dados (sem cabeçalho nem
+    /// rodapé); `Tabela1.dr.Preço`, `Tabela1.dr.3` (3ª coluna da tabela) ou `Tabela1.dr.D` (coluna D
+    /// da aba) é uma coluna dos dados. Em inglês, o mesmo `.dr`.
+    pub fn resolver_dr(&self, nome: &str) -> Option<Rect> {
+        let (tabela, resto) = dividir_dr(nome)?;
+        let dados = self.resolver_estruturada(&format!("{tabela}[#Dados]"))?;
+        let Some(coluna) = resto else { return Some(dados) };
+        let c = if let Ok(n) = coluna.parse::<u32>() {
+            dados.c0.checked_add(n.checked_sub(1)?)?
+        } else if let Some(c) = crate::celulas::refs::col_index(&coluna.to_uppercase()).filter(|c| (dados.c0..=dados.c1).contains(c))
+            .filter(|_| coluna.chars().all(|ch| ch.is_ascii_alphabetic()))
+        {
+            c
+        } else {
+            return self.resolver_estruturada(&format!("{tabela}[{coluna}]"));
+        };
+        (c <= dados.c1).then(|| Rect { c0: c, c1: c, ..dados })
+    }
+
+    /// `Tabela1.cabecalho`, `.rodape` e `.ultima` (#182): o número da linha (como o LIN), que acompanha
+    /// linhas inseridas. O rodapé é a linha logo depois do último dado.
+    pub fn linha_da_tabela(&self, nome: &str) -> Option<u32> {
+        let (tabela, qual) = nome.rsplit_once('.')?;
+        let tudo = self.resolver_estruturada(&format!("{tabela}[#Tudo]"))?;
+        match qual.to_lowercase().chars().map(crate::formula::assistente::sem_acento).collect::<String>().as_str() {
+            "cabecalho" | "header" => Some(tudo.r0 + 1),
+            "ultima" | "last" => Some(tudo.r1 + 1),
+            "rodape" | "footer" => Some(tudo.r1 + 2),
+            _ => None,
+        }
+    }
+
     /// Tenta resolver uma referência estruturada do Excel (ex: `PROJETO_OLUBAJÉ[VALOR TOTAL (R$)]` ou `Tabela1[Valor]`).
     pub fn resolver_estruturada(&self, name: &str) -> Option<Rect> {
         let abre = name.find('[')?;
@@ -1901,4 +1938,43 @@ fn alcance_das_chaves(chaves: &[CellKey]) -> Vec<Rect> {
         e.1 = e.1.max(r);
     }
     por_coluna.into_iter().map(|(c, (r0, r1))| Rect { r0, c0: c, r1, c1: c, sheet: None }).collect()
+}
+
+/// `Tabela1.dr` → (`Tabela1`, None); `Tabela1.dr.Preço` → (`Tabela1`, Some(`Preço`)).
+fn dividir_dr(nome: &str) -> Option<(String, Option<String>)> {
+    let minusc = nome.to_lowercase();
+    let i = minusc.find(".dr")?;
+    let depois = &nome[i + 3..];
+    let tabela = nome[..i].to_string();
+    if tabela.is_empty() { return None; }
+    match depois.strip_prefix('.') {
+        None if depois.is_empty() => Some((tabela, None)),
+        Some(col) if !col.is_empty() => Some((tabela, Some(col.to_string()))),
+        _ => None,
+    }
+}
+
+/// Os objetos do primeiro nível de uma lista JSON (`[{…},{…}]`), cada um inteiro com os aninhados
+/// (a `area` dentro da tabela). Cortar em cada `{` separava o `"nome"` da `"area"` quando o nome
+/// vinha antes, e a tabela não era achada.
+fn objetos_de_topo(json: &str) -> Vec<&str> {
+    let (mut v, mut nivel, mut inicio, mut aspas, mut escape) = (Vec::new(), 0usize, 0usize, false, false);
+    for (i, c) in json.char_indices() {
+        if aspas {
+            match (escape, c) {
+                (true, _) => escape = false,
+                (false, '\\') => escape = true,
+                (false, '"') => aspas = false,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '"' => aspas = true,
+            '{' => { if nivel == 0 { inicio = i; } nivel += 1; }
+            '}' if nivel > 0 => { nivel -= 1; if nivel == 0 { v.push(&json[inicio..=i]); } }
+            _ => {}
+        }
+    }
+    v
 }

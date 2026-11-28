@@ -1,7 +1,7 @@
 //! Rascunho de fórmula: autocomplete e apontamento sem gravar na planilha.
 use feathersheet_core::{
     celulas::refs::Rect,
-    formula::assistente::{accepts_reference, suggest_at, toggle_reference, token_before, Sugestao},
+    formula::assistente::{accepts_reference, format_box, rewrite_box, reference_boxes, suggest_at, token_before, Sugestao, Travas},
 };
 
 #[derive(Debug,Default)]
@@ -17,9 +17,14 @@ pub struct EditorFormula {
     trecho: Option<(usize,usize)>,
     pub sugestao: usize,
     ocultar_sugestoes: bool,
+    /// Botão "$" da barra fx (#178): as referências apontadas entram com estas travas.
+    pub travas: Travas,
+    /// O tipo de trava que o botão liga (#178): `$A$1` (padrão), `$A1` ou `A$1`.
+    pub tipo_trava: Option<Travas>,
 }
 impl EditorFormula {
-    pub fn encerrar(&mut self) { *self=Self::default(); }
+    /// O modo de trava do botão "$" sobrevive ao fim da edição.
+    pub fn encerrar(&mut self) { let travas=self.travas; *self=Self::default(); self.travas=travas; }
     /// Localiza o ponto da alteração sem assumir que o cursor está no fim.
     pub fn alterado(&mut self, antes:&str, depois:&str) {
         let a:Vec<char>=antes.chars().collect();
@@ -102,6 +107,8 @@ impl EditorFormula {
         let (row,col)=ponto;
         let rect=Rect::new(ancora.0,ancora.1,row,col).normalized();
         let nome=crate::app::endereco_area(&rect);
+        // Coluna/linha inteira ("A:A") não passa pelas travas: o format_box escreveria A1:A1048576.
+        let nome=if nome==format_box(&rect,Travas::default()) {format_box(&rect,self.travas)} else {nome};
         let nome=if let Some(aba)=outra_aba {
             format!("'{}'!{}",aba.replace("'","''"),nome)
         } else {nome};
@@ -154,23 +161,44 @@ impl EditorFormula {
         true
     }
     pub fn esconder(&mut self){self.ocultar_sugestoes=true;}
+    /// F4: a referência sob o cursor passa às próximas travas (relativa, $A$1, A$1, $A1).
     pub fn alternar_referencia(&mut self, texto: &mut String) -> bool {
+        self.travar(texto, proximas_travas)
+    }
+    /// Botão "$" (#178): troca o modo e aplica-o à referência sob o cursor, se houver.
+    /// O botão A1/$ (#178): liga a trava do tipo escolhido ou volta ao relativo.
+    pub fn trocar_travas(&mut self, texto: &mut String) -> bool {
+        let tipo = self.tipo_trava.unwrap_or(Travas { c0: true, r0: true, c1: true, r1: true });
+        self.travas = if self.travas == Travas::default() { tipo } else { Travas::default() };
+        let travas = self.travas;
+        self.travar(texto, |_| travas)
+    }
+    /// A lista ao lado do botão: escolhe o tipo e já trava com ele.
+    pub fn escolher_tipo_trava(&mut self, texto: &mut String, tipo: Travas) -> bool {
+        self.tipo_trava = Some(tipo);
+        self.travas = tipo;
+        self.travar(texto, |_| tipo)
+    }
+    /// Reescreve a referência sob o cursor com as travas que `escolher` dá a partir das atuais.
+    fn travar(&mut self, texto: &mut String, escolher: impl FnOnce(Travas) -> Travas) -> bool {
         if !self.ativo || !texto.starts_with('=') { return false; }
         let cursor = self.posicao(texto);
-        let Some(caixa) = feathersheet_core::formula::assistente::reference_boxes(texto)
-            .into_iter().find(|caixa| caixa.start <= cursor && cursor <= caixa.end)
-        else { return false; };
-        let Some(novo) = toggle_reference(texto, cursor) else { return false; };
-        // Os cifrões adicionados por F4 mudam o comprimento da referência,
-        // mas não devem jogar o caret para o fim de toda a fórmula.
+        let Some(caixa) = reference_boxes(texto).into_iter().find(|c| c.start <= cursor && cursor <= c.end)
+        else { return false };
+        let novo = rewrite_box(texto, caixa.start, caixa.end, escolher(caixa.locks), &caixa.rect);
+        // Os cifrões mudam o comprimento da referência, mas não devem jogar o caret para o fim da fórmula.
         let novo_fim = caixa.end + novo.chars().count() - texto.chars().count();
-        let novo_cursor = if cursor == caixa.end { novo_fim }
-            else { cursor.min(novo_fim) };
+        let novo_cursor = if cursor == caixa.end { novo_fim } else { cursor.min(novo_fim) };
         *texto = novo;
         self.digitou();
         self.cursor = Some(novo_cursor);
         true
     }
+}
+/// Próximo modo, na ordem do F4: relativo, $A$1, A$1, $A1.
+pub fn proximas_travas(t: Travas) -> Travas {
+    let (c, r) = match (t.c0, t.r0) { (false, false) => (true, true), (true, true) => (false, true), (false, true) => (true, false), _ => (false, false) };
+    Travas { c0: c, r0: r, c1: c, r1: r }
 }
 fn byte_em_char(s:&str,pos:usize)->usize {
     s.char_indices().nth(pos).map(|(i,_)|i).unwrap_or(s.len())
@@ -178,6 +206,29 @@ fn byte_em_char(s:&str,pos:usize)->usize {
 #[cfg(test)]
 mod testes {
     use super::*;
+    #[test]
+    fn botao_cifrao_trava_a_apontada_e_a_proxima() {
+        let mut e=EditorFormula::default();e.ativo=true;
+        let mut t="=A1".to_owned();
+        e.posicionar(&t,3);
+        assert!(e.trocar_travas(&mut t));
+        assert_eq!(t,"=$A$1","trava a referência sob o cursor");
+        let mut t="=".to_owned();
+        e.posicionar(&t,1);
+        assert!(e.referencia_faixa(&mut t,(1,1),(2,2),None));
+        assert_eq!(t,"=$B$2:$C$3","a apontada entra fixa");
+        e.encerrar();
+        assert_eq!(e.travas, Travas{c0:true,r0:true,c1:true,r1:true},"o modo sobrevive");
+        let mut t="=B2".to_owned();
+        e.ativo=true; e.posicionar(&t,3);
+        assert!(e.trocar_travas(&mut t));
+        assert_eq!(t,"=B2","clicar de novo volta ao relativo");
+        let so_linha=Travas{c0:false,r0:true,c1:false,r1:true};
+        assert!(e.escolher_tipo_trava(&mut t, so_linha));
+        assert_eq!(t,"=B$2","a lista escolhe o tipo e trava");
+        assert!(e.trocar_travas(&mut t)); assert_eq!(t,"=B2");
+        assert!(e.trocar_travas(&mut t)); assert_eq!(t,"=B$2","o botão liga o tipo escolhido");
+    }
     #[test]
     fn autocomplete_portugues() {
         let mut e=EditorFormula::default();e.ativo=true;

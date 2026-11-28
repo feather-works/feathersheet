@@ -474,6 +474,8 @@
   "YIELD": "LUCRO",
   "YIELDDISC": "LUCRODESC",
   "YIELDMAT": "LUCROVENC",
-  "Z.TEST": "TESTE.Z"
- }
+  "Z.TEST": "TESTE.Z",
+  "SQL": "SQL"
+ },
+ "CATEGORY": "CATEGORIA"
 }

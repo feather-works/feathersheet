@@ -276,6 +276,7 @@ fn carregar_aba(sheet: &mut feathersheet_core::planilha::sheet::Sheet, aba: &Aba
     let prontas = proprias.as_mut().and_then(|p| p.3.take());
     let prontas = prontas.map(|p| { sheet.pool = p.pool; p.colunas });
     sheet.tab_color = aba.tc.clone();
+    sheet.grupo = aba.gr.clone();
     sheet.oculta = aba.oc;
     sheet.largura_padrao = aba.wp;
     if let Some(tp) = &aba.tp { sheet.topicos = topicos_de_json(tp); }
@@ -731,6 +732,7 @@ mod testes {
                 estilos: Default::default(),
                 n: "Planilha1".into(),
                 tc: None,
+                gr: None,
                 oc: false,
                 wp: None,
                 dh: Vec::new(),
@@ -835,6 +837,7 @@ mod testes {
                 estilos: Default::default(),
                 n: "Planilha1".into(),
                 tc: None,
+                gr: None,
                 oc: false,
                 wp: None,
                 dh: Vec::new(),

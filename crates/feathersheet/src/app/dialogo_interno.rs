@@ -38,7 +38,7 @@ impl App {
         d
     }
 
-    /// `FEATHERSHEET_CAPTURAR_DIALOGO=nomes|nomes_novo|erro|estatisticas|perfil|link|…`:
+    /// `FEATHERSHEET_CAPTURAR_DIALOGO=nomes|nomes_novo|erro|estatisticas|puxar_ate|crescer|perfil|link|…`:
     /// abre o diálogo para a foto do modo de captura.
     pub(super) fn preparar_captura_dialogo(&mut self, nome: &str) {
         let _ = match nome {
@@ -65,6 +65,8 @@ impl App {
                 Task::none()
             }
             "estatisticas" => self.update(Msg::EstatisticasAbrir),
+            "puxar_ate" => self.update(Msg::InserirVarias(inserir_varias::Evento::PuxarAte)),
+            "crescer" => self.update(Msg::InserirVarias(inserir_varias::Evento::Crescer(false))),
             "gravar_macro" => self.update(Msg::GravarMacro(gravador_macro::Evento::Abrir)),
             // Gravando, com o rodapé "● Gravando Macro1 · Parar".
             "gravando" => {
@@ -80,6 +82,10 @@ impl App {
                 self.update(Msg::ColarEspecialJanela(colar_especial::Evento::Abrir))
             }
             "classificar" => self.update(Msg::Classificar(classificar::Evento::Abrir)),
+            "classificar_intervalo" => {
+                let _ = self.update(Msg::Classificar(classificar::Evento::Abrir));
+                self.update(Msg::Classificar(classificar::Evento::Aba(classificar::ABA_INTERVALO)))
+            }
             "atingir_meta" => self.update(Msg::AtingirMeta(atingir_meta::Evento::Abrir)),
             "tabela_dados" => self.update(Msg::TabelaDados(tabela_dados::Evento::Abrir)),
             "avaliar" => self.update(Msg::Avaliar(avaliar_ui::Evento::Abrir)),

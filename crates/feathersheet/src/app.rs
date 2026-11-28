@@ -14,6 +14,8 @@ use feather_ui::seletor_cor::{self, Evento as EventoCor};
 
 
 mod dados;
+mod lateral;
+pub(crate) mod tipos_coluna;
 mod caixas_ui;
 mod entrada_rapida;
 mod desfazer_estrutura;
@@ -125,7 +127,7 @@ mod perfil_coluna_ui;
 mod estatisticas_ui;
 mod ajuste_dimensoes;
 mod dimensao_dialogo;
-mod inserir_varias;
+pub(crate) mod inserir_varias;
 mod gravador_macro;
 mod celulas_dialogo;
 pub(crate) mod topicos_ui;
@@ -433,9 +435,12 @@ pub enum Msg {
     /// Camada de objetos soltos: menu Formas, gestos, barra de formatação.
     Objetos(objetos::Evento),
     CongelarMenu, CongelarFechar, CongelarAplicar(u8),
+    /// Design da Tabela ▸ Congelar cabeçalho (#182): congela até a linha do cabeçalho da tabela.
+    CongelarCabecalhoTabela,
+    TipoColuna(tipos_coluna::Evento),
     ExportarDelimitado(bool), DestinoDelimitado(Option<PathBuf>, bool),
     Selecionar(u32, u32), SelecionarLinha(u32), SelecionarColuna(u32),
-    EstenderLinha(u32), EstenderColuna(u32), SelecionarTudo, SelecionarRegiaoAtual, AjustarDivisoria(bool, u32), DimensaoArrastada(bool, u32, u32), Estender(u32, u32), ArrastarReferencia(usize, feathersheet_core::formula::ref_drag::Pegada, (u32,u32), (u32,u32)), PegarReferencia, Editar(String), Digitar(String), InserirQuebraLinha, EditarMultilinha, Confirmar,
+    EstenderLinha(u32), EstenderColuna(u32), SelecionarTudo, SelecionarRegiaoAtual, AjustarDivisoria(bool, u32), DimensaoArrastada(bool, u32, u32), Estender(u32, u32), ArrastarReferencia(usize, feathersheet_core::formula::ref_drag::Pegada, (u32,u32), (u32,u32)), PegarReferencia, Editar(String), Digitar(String), InserirQuebraLinha, EditarMultilinha, Confirmar, TrocarTravas, TipoTrava(u8), OrdemOriginal, OrdemPermanente,
     /// Duplo clique: célula e retângulo em pixels relativos ao Canvas.
     EditarNaCelula(u32, u32, f32, f32, f32, f32),
     EnviarEditor, AceitarSugestao(usize), NavegarSugestao(i32), PosicionarCursorFx(usize), SelecionarTextoFx(usize,usize),
@@ -502,6 +507,11 @@ pub enum Msg {
     Mover(i32, i32), LinhaPagina(i32), ColunaPagina(i32),
     Aba(usize), AdicionarAba, DuplicarAba, MoverAba(usize, usize), OcultarAba(usize), ReexibirAba(usize),
     MostrarAbasOcultas, FecharAbasOcultas, AbaFaixa(AbaFaixa),
+    /// Barra lateral (#177): ligar/desligar e a aba dela.
+    BarraLateral(bool), Lateral(lateral::AbaLateral), LateralExpandir(Vec<usize>),
+    LateralDireita(bool), LateralBorda(lateral::Borda), AbasPainel(lateral::EventoAbas),
+    /// Barra lateral: o fx em várias linhas, ocupando o painel (#177).
+    ExpandirFx,
     NomearAba(String), EditarNomeAba, RenomearAba, RemoverAba, RemoverAbaConfirmada, RemoverAbaCancelar, IrPara(String), AlterarEndereco(String),
     Menu, MenuGrupo(usize), MenuEscolher(usize), MenuVoltar, MenuMover(i32),
     MenuPagina(menu_principal::Pagina), MenuAbrirRecente(usize),
@@ -1028,6 +1038,21 @@ pub struct App {
     cor_hsva: [f32; 4],
     cor_hex: String,
     faixa_ativa: AbaFaixa,
+    /// Aba escolhida na barra lateral (#177).
+    aba_lateral: lateral::AbaLateral,
+    lateral_aberta: bool,
+    /// Arrastando a borda do painel lateral.
+    lateral_arrastando: bool,
+    /// A caixinha do tipo de coluna (#182).
+    tipo_coluna: Option<tipos_coluna::Estado>,
+    /// Painel Abas (#179): grupos recolhidos, agrupar por letra, a aba cujo grupo se edita (com o texto)
+    /// e as pastas abertas nesta máquina (lidas ao abrir o painel).
+    abas_recolhidas: std::collections::HashSet<String>,
+    abas_por_letra: bool,
+    grupo_editando: Option<(usize, String)>,
+    pastas_abertas: Vec<(String, u32, Option<u64>)>,
+    /// Submenus abertos no painel lateral (caminho no catálogo de menus).
+    lateral_expandidos: std::collections::HashSet<Vec<usize>>,
     formulas_menu: Option<formulas_ui::MenuFormulas>,
     /// Onde o menu de Fórmulas abriu: fica parado, não segue o mouse.
     formulas_menu_x: f32,
@@ -1080,6 +1105,16 @@ pub struct App {
     lista_pagina: usize,
     /// Item da lista suspensa marcado por ↑/↓.
     lista_destaque: usize,
+    /// Digitado com a lista suspensa aberta: filtra os itens (#176).
+    lista_busca: String,
+    /// Os itens que passam pela busca, refeitos a cada tecla (não a cada quadro).
+    lista_filtrada: Vec<String>,
+    /// "Várias listas" (#176): a seta mostra os nomes (`None`) ou os itens do grupo escolhido.
+    lista_grupo: Option<usize>,
+    /// A lista à vista é a montada pelo app (`lista_filtrada`), não a da validação.
+    lista_propria: bool,
+    /// Assinatura do `va` de cada aba já decodificado para a CATEGORIA (`sincronizar_listas_nomeadas`).
+    listas_vistas: Vec<u64>,
     cabecalho_dados: bool,
     assistente_divisao: Option<assistente_divisao::Estado>,
     divisao_personalizada: bool,
@@ -1301,9 +1336,15 @@ impl Default for App {
             mostrar_formulas: false,
             cor_ativa: None, cor_hsva: [0.0, 1.0, 1.0, 1.0], cor_hex: "#000000".into(),
             faixa_ativa: AbaFaixa::Inicio,
+            aba_lateral: Default::default(),
+            lateral_aberta: true,
+            lateral_arrastando: false,
+            tipo_coluna: None,
+            abas_recolhidas: Default::default(), abas_por_letra: false, grupo_editando: None, pastas_abertas: Vec::new(),
+            lateral_expandidos: Default::default(),
             formulas_menu: None, formulas_menu_x: 8.0, formulas_menu_y: 140.0, rastreio: formulas_ui::Rastreio::default(), criar_nomes: None, avaliar: None, inspecoes: Vec::new(), inspecao_selecionada: None,
             faixa_extras_aberto: false, faixa_grupo_aberto: None,
-            config_secao: 0, atalho_captura: None, auto_salvar_desde: None, auto_salvar_ultimo_custo_ms: 0, pendente: None, salvando: false, maximizadas: Default::default(), apos_gravar: None, busca: dados::Busca::default(), validacao_formulario: None, erro_explicando: None, validacao_erro: None, validacao_editando: None, validacao_aba: Default::default(), validacao_alerta: None, validacao_aceita: false, validacao_circulos: None, serie: None, lista_aberta: false, lista_coluna: None, sugestao_valor: None, desfazer_estrutura: Vec::new(), refazer_estrutura: Vec::new(), lista_pagina: 0, lista_destaque: 0, cabecalho_dados: false,
+            config_secao: 0, atalho_captura: None, auto_salvar_desde: None, auto_salvar_ultimo_custo_ms: 0, pendente: None, salvando: false, maximizadas: Default::default(), apos_gravar: None, busca: dados::Busca::default(), validacao_formulario: None, erro_explicando: None, validacao_erro: None, validacao_editando: None, validacao_aba: Default::default(), validacao_alerta: None, validacao_aceita: false, validacao_circulos: None, serie: None, lista_aberta: false, lista_coluna: None, sugestao_valor: None, desfazer_estrutura: Vec::new(), refazer_estrutura: Vec::new(), lista_pagina: 0, lista_destaque: 0, lista_busca: String::new(), lista_filtrada: Vec::new(), lista_grupo: None, lista_propria: false, listas_vistas: Vec::new(), cabecalho_dados: false,
             assistente_divisao: None,
             divisao_personalizada: false, divisao_outro: String::new(),
             // Sem macro de exemplo: o editor abre vazio até a pessoa criar ou abrir um módulo (#139).
@@ -1595,6 +1636,7 @@ impl App {
         crate::grade::modelo::alturas_proprias::marcar_update(true);
         let tarefa = self.update_dentro(msg);
         if self.gravacao.is_some() { self.colher_gravacao(); }
+        self.sincronizar_listas_nomeadas();
         crate::grade::modelo::alturas_proprias::marcar_update(false);
         tarefa
     }

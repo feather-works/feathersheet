@@ -105,8 +105,27 @@ pub(crate) fn ler_colunas<R: Read>(origem: R, len: usize, linhas: u32) -> Result
     ler_colunas_com_plano(origem, len, linhas, HashMap::new())
 }
 
+/// Maior lote que a leitura por lote aceita (o gravador de hoje grava de 64 mil a 4 milhões de
+/// linhas por lote, conforme o número de colunas).
+pub(crate) const MAX_LINHAS_POR_LOTE: usize = 262_144;
+/// O erro de [`ler_lotes`] para lote grande demais: quem chama abre inteiro.
+pub(crate) const LOTE_GRANDE: &str = "lote grande demais para ler por lote";
+
 /// [`ler_colunas`] com um [`Plano`] por nome de campo; campo sem plano vem em vetor.
-pub(crate) fn ler_colunas_com_plano<R: Read>(origem: R, len: usize, linhas: u32, mut planos: HashMap<String, Plano>) -> Result<HashMap<String, ColunaArrow>, String> {
+pub(crate) fn ler_colunas_com_plano<R: Read>(origem: R, len: usize, linhas: u32, planos: HashMap<String, Plano>) -> Result<HashMap<String, ColunaArrow>, String> {
+    ler_colunas_e_lotes(origem, len, linhas, planos, None)
+}
+
+/// Uma coluna por campo para cada `RecordBatch` do bloco, entregue a `emitir(linha0, colunas)`
+/// assim que o lote é lido (as linhas do lote começam em 0): a carga do FeatherQuery (#172)
+/// lê o arquivo sem a aba inteira na memória.
+pub(crate) fn ler_lotes<R: Read>(origem: R, len: usize, linhas: u32,
+    emitir: &mut dyn FnMut(usize, HashMap<String, ColunaArrow>) -> Result<(), String>) -> Result<(), String> {
+    ler_colunas_e_lotes(origem, len, linhas, HashMap::new(), Some(emitir)).map(|_| ())
+}
+
+fn ler_colunas_e_lotes<R: Read>(origem: R, len: usize, linhas: u32, mut planos: HashMap<String, Plano>,
+    mut por_lote: Option<&mut dyn FnMut(usize, HashMap<String, ColunaArrow>) -> Result<(), String>>) -> Result<HashMap<String, ColunaArrow>, String> {
     if linhas > feathersheet_core::MAX_ROWS {
         return Err(feathersheet_core::trf!("Aba com {linhas} linhas passa do limite da planilha"));
     }
@@ -130,6 +149,8 @@ pub(crate) fn ler_colunas_com_plano<R: Read>(origem: R, len: usize, linhas: u32,
     let mut adiantado = Some(primeiro[0]);
     let mut nomes: Vec<String> = Vec::new();
     let mut colunas: Vec<ColunaArrow> = Vec::new();
+    // Por lote: os tipos dos campos, para montar as colunas de cada lote.
+    let mut campos: Vec<(bool, bool, String)> = Vec::new();
     let mut linha0 = 0usize;
     loop {
         let mut quatro = [0u8; 4];
@@ -168,6 +189,8 @@ pub(crate) fn ler_colunas_com_plano<R: Read>(origem: R, len: usize, linhas: u32,
                         }
                     }
                     let int32 = campo.type_type() == Type::Int && campo.type_as_int().is_some_and(|i| i.bitWidth() == 32);
+                    campos.push((campo.type_type() == Type::FloatingPoint, int32, format!("{:?}", campo.type_type())));
+                    if por_lote.is_some() { nomes.push(nome); continue; }
                     colunas.push(coluna_do_campo(&nome, campo.type_type() == Type::FloatingPoint, int32, &format!("{:?}", campo.type_type()), &mut planos, linhas)?);
                     nomes.push(nome);
                 }
@@ -175,6 +198,9 @@ pub(crate) fn ler_colunas_com_plano<R: Read>(origem: R, len: usize, linhas: u32,
             }
             // O apache-arrow do app antigo (TypeScript) grava o esquema só no rodapé: o lote chega antes
             // dele. Remonta o bloco na memória (arquivos dessa época são pequenos) e lê pelo rodapé.
+            MessageHeader::RecordBatch if nomes.is_empty() && por_lote.is_some() => {
+                return Err(feathersheet_core::tr!("Bloco Arrow sem esquema no começo").into());
+            }
             MessageHeader::RecordBatch if nomes.is_empty() => {
                 let mut bloco = b"ARROW1".to_vec();
                 bloco.resize(6 + zeros, 0);
@@ -190,6 +216,23 @@ pub(crate) fn ler_colunas_com_plano<R: Read>(origem: R, len: usize, linhas: u32,
                     return Err(feathersheet_core::tr!("Lote Arrow comprimido não é do .fshz").into());
                 }
                 let n = usize::try_from(lote.length()).map_err(|_| feathersheet_core::tr!("Lote Arrow inválido"))?;
+                // Por lote: colunas do tamanho do lote, a partir da linha 0. Lote grande demais
+                // (arquivo gravado antes dos lotes de 64 mil linhas) pesaria mais que abrir inteiro.
+                if por_lote.is_some() && n > MAX_LINHAS_POR_LOTE {
+                    return Err(LOTE_GRANDE.into());
+                }
+                let (base, teto) = if por_lote.is_some() {
+                    colunas = nomes.iter().zip(&campos)
+                        .map(|(nome, (float, int32, outro))| coluna_do_campo(nome, *float, *int32, outro, &mut planos, n))
+                        .collect::<Result<_, _>>()?;
+                    (0, n)
+                } else { (linha0, linhas) };
+                // Lote inteiro depois das linhas pedidas (a prévia do FeatherQuery): só descomprime.
+                if por_lote.is_none() && linha0 >= linhas {
+                    pular(&mut r, corpo)?;
+                    linha0 += n;
+                    continue;
+                }
                 let nos = lote.nodes().ok_or_else(|| feathersheet_core::tr!("Lote Arrow sem campos"))?;
                 let buffers = lote.buffers().ok_or_else(|| feathersheet_core::tr!("Lote Arrow sem buffers"))?;
                 if nos.len() != colunas.len() || buffers.len() != 2 * colunas.len() {
@@ -224,8 +267,8 @@ pub(crate) fn ler_colunas_com_plano<R: Read>(origem: R, len: usize, linhas: u32,
                         let quer = pedaco.len().min(tamanho_do_lote - lidos);
                         r.read_exact(&mut pedaco[..quer]).map_err(|e| format!("Bloco Arrow truncado: {e}"))?;
                         for bytes in pedaco[..quer].chunks_exact(largura) {
-                            let linha = linha0 + k;
-                            if linha < linhas && presente(k) {
+                            let linha = base + k;
+                            if linha < teto && presente(k) {
                                 match coluna {
                                     ColunaArrow::Float(v, m) => {
                                         v[linha] = f64::from_le_bytes(bytes.try_into().expect("8 bytes"));
@@ -253,6 +296,9 @@ pub(crate) fn ler_colunas_com_plano<R: Read>(origem: R, len: usize, linhas: u32,
                     pos = inicio + total as u64;
                 }
                 pular(&mut r, corpo.checked_sub(pos).ok_or_else(|| feathersheet_core::tr!("Corpo Arrow menor que os buffers"))?)?;
+                if let Some(emitir) = por_lote.as_mut() {
+                    emitir(linha0, nomes.iter().cloned().zip(std::mem::take(&mut colunas)).collect())?;
+                }
                 linha0 += n;
             }
             _ => pular(&mut r, corpo)?,

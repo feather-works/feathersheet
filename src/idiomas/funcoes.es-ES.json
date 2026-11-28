@@ -316,7 +316,10 @@
   "índice": "indice",
   "índice_coluna": "indice_columna",
   "índice_linha": "indice_fila",
-  "último_juro": "ultimo_interes"
+  "último_juro": "ultimo_interes",
+  "consulta": "consulta",
+  "dados1": "datos1",
+  "celula": "celda"
  },
  "descricoes": {
   "ABS": "Valor absoluto (sin signo).",
@@ -845,7 +848,9 @@
   "YIELD": "Rendimiento de un valor que paga intereses periódicos.",
   "YIELDDISC": "Rendimiento anual de un valor descontado.",
   "YIELDMAT": "Rendimiento anual de un valor que paga intereses al vencimiento.",
-  "Z.TEST": "Valor P de una cola de la prueba z. Sin sigma usa la desviación estándar muestral. Ej.: =Z.TEST(A1:A10,4)."
+  "Z.TEST": "Valor P de una cola de la prueba z. Sin sigma usa la desviación estándar muestral. Ej.: =Z.TEST(A1:A10,4).",
+  "SQL": "Consulta SQL sobre un rango con encabezado; el resultado se desborda: =SQL(\"SELECT Categoría, SUM(Valor) FROM A1:C100 GROUP BY Categoría\"). FROM acepta un rango, otra hoja, una tabla o t1, t2 (los rangos pasados después); columnas por título o por #3. Admite WHERE (=, <>, <, >, LIKE, IN, IS NULL, AND, OR), GROUP BY, ORDER BY, LIMIT, DISTINCT y SUM, COUNT, AVG, MIN, MAX. Forma corta: =SQL(\"sum Valor where Categoría = 'Clavos'\"; A1:C100) devuelve solo el número. No existe en Excel.",
+  "CATEGORY": "El nombre de la lista de la que vino el valor de la celda, cuando usa Validación ▸ Lista ▸ Varias listas: con B8 = \"Clavo 2cm\" elegido en la lista Clavos, =CATEGORIA(B8) da \"Clavos\". Sin lista o sin coincidencia: #N/D. No existe en Excel."
  },
  "erros": {
   "#DIV/0!": "#¡DIV/0!",
@@ -1387,6 +1392,8 @@
   "YIELD": "RENDTO",
   "YIELDDISC": "RENDTO.DESC",
   "YIELDMAT": "RENDTO.VENCTO",
-  "Z.TEST": "PRUEBA.Z.N"
+  "Z.TEST": "PRUEBA.Z.N",
+  "SQL": "SQL",
+  "CATEGORY": "CATEGORIA"
  }
 }

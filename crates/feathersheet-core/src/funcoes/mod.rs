@@ -5,11 +5,12 @@ pub mod fn_complexo;
 pub mod fn_cupom;
 pub mod fn_lambda;
 pub mod fn_referencia;
+pub mod fn_sql;
 pub mod fn_regressao;
 /// Funções do FeatherSheet que o Excel não tem (nome internacional). Ao
 /// exportar .xlsx, a interface avisa: no Excel essas células mostram #NOME?.
 /// Função nova sem equivalente no Excel entra aqui.
-pub const FORA_DO_EXCEL: &[&str] = &["COUNTUNIQUE", "SUMBYCOLOR", "COUNTBYCOLOR", "IMAGE.BASE64", "IMPORTDATA", "IMPORTJSON", "FETCHTEXT", "JOIN", "REGEXMATCH"];
+pub const FORA_DO_EXCEL: &[&str] = &["COUNTUNIQUE", "SUMBYCOLOR", "COUNTBYCOLOR", "IMAGE.BASE64", "IMPORTDATA", "IMPORTJSON", "FETCHTEXT", "JOIN", "REGEXMATCH", "SQL", "CATEGORY"];
 pub mod fn_conversao;
 pub mod fn_cor;
 pub mod fn_date;

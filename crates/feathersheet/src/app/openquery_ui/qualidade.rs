@@ -14,6 +14,9 @@ pub(super) struct Estatistica {
     pub validas: usize,
     pub vazias: usize,
     pub erros: usize,
+    /// Como a "Distribuição da coluna" do Power Query: valores diferentes e os que aparecem uma vez só.
+    pub distintos: usize,
+    pub unicos: usize,
 }
 impl Estatistica {
     pub(super) fn codigo(self) -> &'static str {
@@ -22,6 +25,14 @@ impl Estatistica {
             Tipo::Logico => "T/F", Tipo::Data => "DATA", Tipo::Texto => "ABC",
         }
     }
+    /// A dica do título da coluna: o perfil inteiro da amostra.
+    pub(super) fn perfil(self) -> String {
+        if self.analisadas == 0 { return tr!("Sem amostra").into(); }
+        let p = |n: usize| n * 100 / self.analisadas;
+        trf!("Válidos {}% · Vazios {}% · Erros {}%\n{} distintos, {} exclusivos (nas {} primeiras linhas)",
+            p(self.validas), p(self.vazias), p(self.erros), self.distintos, self.unicos, self.analisadas)
+    }
+
     pub(super) fn resumo(self) -> String {
         if self.analisadas == 0 { return tr!("Sem amostra").into(); }
         format!(
@@ -37,8 +48,15 @@ impl Estatistica {
 /// Não altera o tipo real armazenado no motor Rust.
 pub(super) fn analisar(t: &Tabela, coluna: usize) -> Estatistica {
     let mut out = Estatistica {
-        tipo: Tipo::Texto, analisadas: 0, validas: 0, vazias: 0, erros: 0,
+        tipo: Tipo::Texto, analisadas: 0, validas: 0, vazias: 0, erros: 0, distintos: 0, unicos: 0,
     };
+    let mut vistos: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for linha in t.linhas.iter().take(MAX_AMOSTRA) {
+        let v = linha.get(coluna).unwrap_or(&Value::Empty);
+        if !v.is_empty() { *vistos.entry(format!("{v:?}")).or_default() += 1; }
+    }
+    out.distintos = vistos.len();
+    out.unicos = vistos.values().filter(|n| **n == 1).count();
     let (mut numeros, mut inteiros, mut logicos, mut datas) = (0usize, 0usize, 0usize, 0usize);
     for linha in t.linhas.iter().take(MAX_AMOSTRA) {
         out.analisadas += 1;
@@ -88,6 +106,15 @@ pub(super) fn analisar(t: &Tabela, coluna: usize) -> Estatistica {
 #[cfg(test)]
 mod testes {
     use super::*;
+    #[test]
+    fn distintos_e_exclusivos_da_amostra() {
+        let t = Tabela { cabecalho: vec!["A".into()], linhas: ["a", "b", "a", "", "c"].iter()
+            .map(|x| vec![if x.is_empty() { Value::Empty } else { Value::Text((*x).into()) }]).collect() };
+        let e = analisar(&t, 0);
+        assert_eq!((e.distintos, e.unicos), (3, 2));
+        assert!(e.perfil().contains("3 distintos, 2 exclusivos"));
+    }
+
     #[test]
     fn qualidade_separa_vazio_erro_e_texto_com_amostragem_limitada() {
         let t=Tabela {

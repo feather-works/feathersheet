@@ -978,8 +978,8 @@ impl Camada {
                     return (Captured::Yes, None);
                 }
                 match self.alvo(p, estado.ctrl) {
-                    // Shift+clique junta a forma na seleção (para Agrupar), sem arrastar.
-                    Some((id, TipoGesto::Mover)) if estado.shift => {
+                    // Shift+clique ou Ctrl+clique junta a forma na seleção, sem arrastar (como no Excel).
+                    Some((id, TipoGesto::Mover)) if estado.shift || estado.ctrl => {
                         estado.gesto = None;
                         (Captured::Yes, msg(Evento::SelecionarMais(id)))
                     }
@@ -995,7 +995,8 @@ impl Camada {
                         }
                         estado.gesto = Some(novo(tipo, Some(id), it.ret, it.giro, estado.ctrl));
                         ARRASTANDO.store(true, Ordering::Relaxed);
-                        let selecionar = tipo != TipoGesto::Macro && self.selecionado != Some(id);
+                        // Arrastar uma das marcadas leva a seleção inteira: não troca a seleção.
+                        let selecionar = tipo != TipoGesto::Macro && self.selecionado != Some(id) && !self.marcados.contains(&id);
                         (Captured::Yes, if selecionar { msg(Evento::Selecionar(id)) } else { None })
                     }
                     // Clique fora: tira a seleção e deixa a grade receber o clique.

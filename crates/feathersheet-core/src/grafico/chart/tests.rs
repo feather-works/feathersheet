@@ -569,3 +569,31 @@ fn series_columns_deixa_so_as_colunas_do_excel() {
     c.aggregate = true;
     assert_eq!(nomes(p.dados(&c)), ["Um", "Dois"]);
 }
+
+/// Eixo X em dois níveis: LINHA por fora, BLOCO por dentro. Os blocos de cada linha ficam juntos (ordem da
+/// primeira aparição), a coluna de fora não vira série, e resumir junta pela combinação dos dois.
+#[test]
+fn eixo_x_em_dois_niveis() {
+    let mut p = Plan::nova();
+    p.txt(0, 0, "Linha");
+    p.txt(0, 1, "Bloco");
+    p.txt(0, 2, "Valor");
+    for (i, (l, b, v)) in [("L1", "A", 1.0), ("L2", "A", 2.0), ("L1", "B", 3.0), ("L1", "A", 4.0)].into_iter().enumerate() {
+        let r = i as u32 + 1;
+        p.txt(r, 0, l);
+        p.txt(r, 1, b);
+        p.num(r, 2, v);
+    }
+    let sep = SEP_NIVEL;
+    let base = ChartConfig { category_column_index: Some(1), category_levels: vec![0], ..config((0, 0, 4, 2)) };
+    let d = p.dados(&base);
+    assert_eq!(d.categories, [format!("L1{sep}A"), format!("L1{sep}B"), format!("L1{sep}A"), format!("L2{sep}A")]);
+    assert_eq!(d.series.len(), 1, "Linha é nível, não série");
+    assert_eq!(d.series[0].values, [1.0, 3.0, 4.0, 2.0]);
+    let d = p.dados(&ChartConfig { aggregate: true, aggregate_fn: Some(AggregateFn::Sum), ..base.clone() });
+    assert_eq!(d.categories, [format!("L1{sep}A"), format!("L1{sep}B"), format!("L2{sep}A")]);
+    assert_eq!(d.series[0].values, [5.0, 3.0, 2.0]);
+    // Sem níveis, nada muda e o .fshz não ganha o campo.
+    assert!(!serde_json::to_string(&config((0, 0, 4, 2))).unwrap().contains("categoryLevels"));
+    assert!(serde_json::to_string(&base).unwrap().contains("\"categoryLevels\":[0]"));
+}

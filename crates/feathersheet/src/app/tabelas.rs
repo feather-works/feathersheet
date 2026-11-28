@@ -9,7 +9,7 @@ pub(in crate::app) mod filtro_popup;
 pub(in crate::app) mod filtro_extra;
 mod mcp;
 pub(crate) use painel::Acao;
-pub(super) use migracao::{sob_celula, sob_qualquer, sob_id, renomear, redimensionar, estilo, Estilo, converter, filtrar, limpar_todos_filtros, ordenar, ordenar_por, reaplicar, crescer, crescer_colagem, distintos_lote, refluir, alternar_auto_filtro};
+pub(super) use migracao::{definir_tipo_coluna, sob_celula, sob_qualquer, sob_id, renomear, redimensionar, estilo, Estilo, converter, filtrar, limpar_todos_filtros, ordenar, ordenar_por, reaplicar, crescer, crescer_colagem, distintos_lote, refluir, alternar_auto_filtro};
 
 use feathersheet_core::{
     celulas::refs::{Rect, MAX_COLS, MAX_ROWS},
@@ -33,7 +33,7 @@ fn area_valida(area: Rect) -> Result<Rect, String> {
     Ok(a)
 }
 
-fn area_de(valor: &Value) -> Option<Rect> {
+pub(super) fn area_de(valor: &Value) -> Option<Rect> {
     let a = &valor["area"];
     let r0 = u32::try_from(a["r0"].as_u64()?).ok()?;
     let r1 = u32::try_from(a["r1"].as_u64()?).ok()?;

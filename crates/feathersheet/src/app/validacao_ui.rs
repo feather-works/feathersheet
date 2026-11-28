@@ -3,7 +3,7 @@
 use feathersheet_core::celulas::refs::{parse_range_ref, Rect};
 use feathersheet_core::celulas::values::Value;
 use feathersheet_core::operacoes::validation::{
-    parse_hora_segundos, AlertaErro, DataOp, MensagensValidacao, NumeroOp, QuandoValidacao, Regra,
+    parse_hora_segundos, AlertaErro, DataOp, GrupoLista, MensagensValidacao, NumeroOp, QuandoValidacao, Regra,
     TextoOp, Validacao,
 };
 
@@ -36,6 +36,9 @@ pub struct Formulario {
     pub entrada_texto: String,
     /// Título da janela do alerta de erro.
     pub erro_titulo: String,
+    /// Lista ▸ Várias listas (#176): os grupos com nome e fonte.
+    pub varias: bool,
+    pub grupos: Vec<GrupoLista>,
 }
 
 /// Como no Excel, o alerta padrão de uma regra nova é Parar.
@@ -52,6 +55,8 @@ impl Default for Formulario {
             entrada_titulo: String::new(),
             entrada_texto: String::new(),
             erro_titulo: String::new(),
+            varias: false,
+            grupos: Vec::new(),
         }
     }
 }
@@ -117,6 +122,11 @@ impl Formulario {
             Regra::Lista { valores } => {
                 f.criterio = Criterio::Lista;
                 f.primeiro = valores.join("; ");
+            }
+            Regra::Listas { grupos } => {
+                f.criterio = Criterio::Lista;
+                f.varias = true;
+                f.grupos = grupos.clone();
             }
             Regra::Intervalo { origem } => {
                 f.criterio = Criterio::Intervalo;
@@ -220,6 +230,15 @@ impl Formulario {
                     None
                 } else { Some(self.primeiro.clone()) } }
             }
+            Criterio::Lista if self.varias => {
+                let grupos: Vec<GrupoLista> = self.grupos.iter().filter(|g| g.separador || !g.nome.trim().is_empty() || !g.fonte.trim().is_empty())
+                    .map(|g| GrupoLista { nome: g.nome.trim().into(), fonte: g.fonte.trim().into(), separador: g.separador }).collect();
+                if let Some(g) = grupos.iter().find(|g| !g.separador && (g.nome.is_empty() || g.fonte.is_empty())) {
+                    return Err(trf!("A lista \"{}\" precisa de nome e de fonte", if g.nome.is_empty() { &g.fonte } else { &g.nome }));
+                }
+                if !grupos.iter().any(|g| !g.separador) { return Err(tr!("Acrescente pelo menos uma lista").into()); }
+                Regra::Listas { grupos }
+            }
             // Como no Excel: "=A2:A9", "=Nome" ou "=INDIRETO(B1)" na lista é a origem dela.
             Criterio::Lista if self.primeiro.trim().starts_with('=') => {
                 return Self { criterio: Criterio::Intervalo, ..self.clone() }.construir_regra();
@@ -314,7 +333,7 @@ impl Formulario {
 
     /// E-mail e URL não pedem valor de comparação.
     pub fn usa_primeiro(&self) -> bool {
-        !(self.criterio == Criterio::Texto && matches!(self.operador.as_str(), "email" | "url"))
+        !(self.criterio == Criterio::Lista && self.varias) && !(self.criterio == Criterio::Texto && matches!(self.operador.as_str(), "email" | "url"))
     }
 
     /// Rótulos dos campos de valor conforme o critério e o operador: (primeiro, segundo).
@@ -460,6 +479,19 @@ pub fn carregar_regras(json: Option<&str>) -> Result<Vec<Validacao>, String> {
 
 #[cfg(test)]
 mod testes {
+    #[test]
+    fn varias_listas_pedem_nome_e_fonte_e_voltam_ao_abrir() {
+        let mut f = Formulario { criterio: Criterio::Lista, varias: true, ..Default::default() };
+        f.grupos = vec![GrupoLista { nome: "Pregos".into(), fonte: String::new(), separador: false }];
+        assert!(f.construir_regra().is_err(), "sem fonte");
+        f.grupos[0].fonte = "=Catálogo!A2:A9".into();
+        f.grupos.push(GrupoLista { separador: true, ..Default::default() });
+        let regra = f.construir_regra().unwrap();
+        let v = Validacao { ranges: vec![Rect::cell(0, 0)], regra, quando: QuandoValidacao::Recusar, mensagem: None, mensagens: Default::default() };
+        let de_volta = Formulario::carregar(&v);
+        assert!(de_volta.varias && de_volta.grupos.len() == 2 && !de_volta.usa_primeiro());
+    }
+
     use super::*;
     #[test]
     fn regras_recusar_bloqueiam_e_avisar_permite() {

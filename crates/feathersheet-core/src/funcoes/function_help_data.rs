@@ -395,6 +395,20 @@ pub static HELP: &[(&str, FunctionHelp)] = &[
         },
     ),
     (
+        "CATEGORY",
+        FunctionHelp {
+            args: &["celula"],
+            doc: "O nome da lista de onde veio o valor da célula, quando ela usa Validação ▸ Lista ▸ Várias listas: com B8 = \"Prego 2cm\" escolhido na lista Pregos, =CATEGORIA(B8) dá \"Pregos\". Sem lista ou sem casar: #N/D. Não existe no Excel.",
+        },
+    ),
+    (
+        "SQL",
+        FunctionHelp {
+            args: &["consulta", "dados1"],
+            doc: "Consulta em SQL sobre um intervalo com cabeçalho e derrama o resultado: =SQL(\"SELECT Categoria, SUM(Valor) FROM A1:C100 GROUP BY Categoria\"). FROM aceita intervalo, outra aba, tabela ou t1, t2 (os intervalos passados depois); colunas pelo título ou por #3. Aceita WHERE (=, <>, <, >, LIKE, IN, IS NULL, AND, OR), GROUP BY, ORDER BY, LIMIT, DISTINCT e SUM, COUNT, AVG, MIN, MAX. Forma curta: =SQL(\"sum Valor where Categoria = 'Pregos'\"; A1:C100) devolve só o número. Não existe no Excel.",
+        },
+    ),
+    (
         "REGEXREPLACE",
         FunctionHelp {
             args: &["texto", "expressao", "substituicao"],

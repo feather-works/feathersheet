@@ -226,6 +226,13 @@ impl App {
                         // Outros painéis não respondem a F1/F12, somente a Esc.
                         Auxiliar::Macros => None,
                     };
+                    // F1 no editor abre a Ajuda na seção FeatherQuery, como a ajuda do Power Query.
+                    if aux == Auxiliar::OpenQuery && mods.is_empty()
+                        && key == keyboard::Key::Named(keyboard::key::Named::F1) {
+                        self.ajuda_estado.abrir(ajuda::modelo(), "featherquery", None);
+                        if self.janelas.aberta(Auxiliar::Ajuda) { return Task::none(); }
+                        return self.alternar(Auxiliar::Ajuda);
+                    }
                     // F2 renomeia a coluna selecionada da prévia, como no Power Query.
                     if aux == Auxiliar::OpenQuery && mods.is_empty()
                         && key == keyboard::Key::Named(keyboard::key::Named::F2) {
@@ -326,9 +333,8 @@ impl App {
                     if self.edicao.starts_with('=') {
                         if key==keyboard::Key::Named(Named::F4) {
                             if self.editor_formula.alternar_referencia(&mut self.edicao) {
-                                // shortcut: o text_input do pelicano não recebe a posição do cursor por Task: ele fica onde
-                                // estava. Melhorar quando o pelicano tiver mover cursor por id.
-                                return Task::focus("feathersheet.fx");
+                                // O cursor vai para depois da referência (digitar "+" continua a fórmula).
+                                return crate::campo_fx::posicionar(self.editor_formula.posicao(&self.edicao));
                             }
                             return Task::none();
                         }
@@ -377,9 +383,8 @@ impl App {
                                             self.coluna_inicio=nc.saturating_sub(2);
                                         }
                                     }
-                                    // shortcut: o text_input do pelicano não recebe a posição do cursor por Task: ele fica onde
-                                    // estava. Melhorar quando o pelicano tiver mover cursor por id.
-                                    return Task::focus("feathersheet.fx");
+                                    // O cursor vai para depois da referência (digitar "+" continua a fórmula).
+                                    return crate::campo_fx::posicionar(self.editor_formula.posicao(&self.edicao));
                                 }
                             } else if dr!=0 && !self.editor_formula.sugestoes(&self.edicao,self.config.idioma=="en-US").is_empty() {
                                 return self.update(Msg::NavegarSugestao(dr as i32));

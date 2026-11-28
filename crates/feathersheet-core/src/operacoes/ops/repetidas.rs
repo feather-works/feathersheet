@@ -71,6 +71,7 @@ pub fn aplicar_repetidas(sheet: &mut Sheet, c0: u32, c1: u32, plano: &PlanoDeRep
         .collect();
     sheet.abrir_transacao();
     sheet.permutar_linhas(plano.first, c0, c1, &ordem);
+    sheet.ordem_original = None;
     let ultima = plano.first + plano.ficam.len() as u32 - 1;
     if ultima < plano.max_r {
         sheet.clear(&Rect::new(ultima + 1, c0, plano.max_r, c1));

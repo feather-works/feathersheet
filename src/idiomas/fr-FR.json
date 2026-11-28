@@ -26,13 +26,15 @@
       "todas": "Toutes",
       "anterior": "Précédent",
       "proximo": "Suivant",
-      "nestaSecao": "Dans cette section"
+      "nestaSecao": "Dans cette section",
+      "featherquery": "FeatherQuery"
     },
     "introducoes": {
       "uso": "FeatherSheet est un tableur qui fonctionne entièrement sur votre machine : pas de compte, pas de connexion, aucun de vos contenus n'en sort. Voici comment utiliser chaque partie, des bases (saisir et écrire des formules) aux fonctions avancées (tableaux croisés dynamiques, FeatherQuery et macros). Suivez les flèches ou choisissez un sujet dans le menu latéral.",
       "funcoes": "Toutes les fonctions utilisables dans une formule, par catégorie, avec leurs arguments et ce qu'elles font. Les arguments entre crochets sont facultatifs. Chaque fonction accepte son nom en français, en portugais ou en anglais. Astuce : appuyer sur F1 pendant la saisie d'une formule ouvre directement la fonction sous le curseur.",
       "macros": "Les macros sont en JavaScript et automatisent ce que vous feriez à la main : remplir, mettre en forme, changer de feuille, créer de nouvelles fonctions pour les cellules. Ouvrez-les dans Outils → Macros. La feuille de calcul est l'objet sheet ; Ctrl+Enter exécute et Ctrl+Z annule toute la macro. Les adresses utilisent la notation A1 (\"B2\", \"A1:D10\") ; les lignes et colonnes numériques commencent à 1.",
-      "atalhos": "Des touches pour travailler plus vite. Les raccourcis fixes s'appliquent toujours ; les configurables se modifient dans Paramètres → Raccourcis, et la touche affichée ici est celle en vigueur."
+      "atalhos": "Des touches pour travailler plus vite. Les raccourcis fixes s'appliquent toujours ; les configurables se modifient dans Paramètres → Raccourcis, et la touche affichée ici est celle en vigueur.",
+      "featherquery": "FeatherQuery (Données → FeatherQuery…) : importe et transforme des données — filtrer, regrouper, fusionner des tables, sources web — et garde les étapes pour actualiser plus tard."
     },
     "comoUsar": {
       "comecar": {
@@ -43,14 +45,17 @@
           "• Quand vous tapez un texte par lequel commence une seule cellule de la même colonne (\"Sup\" → \"Supermarché\"), la valeur complète s'affiche en dessous : Entrée, Tab ou un clic ailleurs l'accepte ; effacer une lettre abandonne la suggestion.",
           "• Ctrl + flèche saute à la fin des données ; avec Maj, sélectionne jusque-là.",
           "• Ctrl+Z annule et Ctrl+Y rétablit — macros entières comprises. L'insertion ou la suppression de lignes et de colonnes peut aussi être annulée.",
-          "Les commandes se trouvent dans le ruban en haut. Ctrl+F1 réduit le ruban (et inversement) : les onglets restent au même endroit, et cliquer sur l'un d'eux ouvre le ruban par-dessus la feuille ; cliquer à côté, Échap ou le même onglet le referme. Dans une fenêtre étroite, les groupes qui ne tiennent pas deviennent un bouton portant le nom du groupe qui ouvre tout le groupe ; ce qui ne tient toujours pas passe dans Plus. Mode micro (Affichage ▸ Fenêtre, ou Paramètres) : avec le ruban réduit, les menus, la recherche de commandes et le bouton pour développer le ruban montent dans la barre de titre, et la rangée d'onglets disparaît."
-        ]
+          "Les commandes se trouvent dans le ruban en haut. Ctrl+F1 réduit le ruban (et inversement) : les onglets restent au même endroit, et cliquer sur l'un d'eux ouvre le ruban par-dessus la feuille ; cliquer à côté, Échap ou le même onglet le referme. Dans une fenêtre étroite, les groupes qui ne tiennent pas deviennent un bouton portant le nom du groupe qui ouvre tout le groupe ; ce qui ne tient toujours pas passe dans Plus. Mode micro (Affichage ▸ Fenêtre, ou Paramètres) : avec le ruban réduit, les menus, la recherche de commandes et le bouton pour développer le ruban montent dans la barre de titre, et la rangée d'onglets disparaît.",
+          "Barre latérale : dans Paramètres ▸ Apparence ▸ Interface, choisissez Barre latérale. Le ruban quitte le haut et une colonne d’icônes reste à gauche : Formule (le fx sur toute la largeur et la Structure, qui montre un SI imbriqué un argument par ligne), Feuilles et les menus (Fichier, Édition, Format, Données…) en liste, avec des sous-menus qui s’ouvrent sur place. Cliquer à nouveau sur l’icône replie le panneau ; faire glisser son bord change la largeur, et le côté (gauche ou droite) se règle sur la même page des Paramètres."
+        ],
+        "legenda": "Une feuille ouverte : le ruban en haut, la barre de formule et les onglets en bas."
       },
       "formulas": {
         "titulo": "Formules",
         "corpo": [
           "Toute formule commence par \"=\". Les arguments sont séparés par le séparateur d'arguments de la langue (en français, le point-virgule) et la virgule est le séparateur décimal. Exemple : =SOMME(A1:A10; 0,5).",
           "• A1 est une cellule ; A1:B10 est une plage ; $A$1 reste fixe quand la formule est copiée.",
+          "• Sans clavier : le bouton A1 à côté de fx fait ce que fait F4 : un clic fixe la référence sous le curseur, un autre revient au relatif ; la liste à côté choisit le type ($A$1, $A1 colonne seule, A$1 ligne seule). Les cellules cliquées ensuite entrent fixées jusqu'à la désactivation.",
           "• Autre feuille : 'Ma feuille'!A1 (les guillemets ne sont nécessaires que si le nom contient un espace).",
           "• Les fonctions acceptent leur nom en français, en portugais ou en anglais (SOMME, SOMA ou SUM). La liste complète se trouve dans \"Fonctions de la feuille de calcul\".",
           "Pendant la saisie, des suggestions et des aides sur les arguments apparaissent. Cliquer ou faire glisser sur la grille insère la référence ; chaque cadre de référence coloré peut être déplacé (glisser) ou étiré par son coin (redimensionner).",
@@ -59,14 +64,17 @@
           "• Noms (Formules → Noms définis) : Définir un nom, Gestionnaire, Créer à partir de la sélection et Utiliser dans la formule. Un nom fonctionne dans n'importe quelle formule : =SOMME(Ventes). Formules → Calcul propose les Options de calcul et Calculer maintenant. Options de calcul → Tout recalculer (Ctrl+Alt+F9) refait toutes les formules, même celles que rien n’a changées : corrige une valeur erronée venue du fichier d’un autre programme.",
           "Nom avec un calcul : dans « Fait référence à », écrivez =0,1 ou =Ventes!$A$1*2 et utilisez le nom comme un nombre (=A1*Taux). Dans le Gestionnaire, la colonne Étendue montre les noms valables dans une seule feuille (ils viennent ainsi d'Excel, ou choisissez la feuille dans Étendue en créant le nom avec Nouveau…) ; dans cette feuille, son nom l'emporte sur celui du classeur. Ces noms font l'aller-retour en .xlsx et .fshz.",
           "• Calcul itératif : une formule qui dépend d'elle-même (A1 lit B1 et B1 lit A1) affiche #CIRCULAIRE!. Pour qu'elle répète le calcul jusqu'à se stabiliser, activez Paramètres › Feuille › Calcul itératif et choisissez le nombre maximal d'itérations et l'écart à partir duquel le calcul s'arrête. Chaque F9 répète les itérations.",
-          "• Somme automatique (Formules ▸ Somme automatique, ou Alt+=) écrit =SOMME() avec la plage voisine ou au-dessus déjà choisie ; Entrée valide."
-        ]
+          "• Somme automatique (Formules ▸ Somme automatique, ou Alt+=) écrit =SOMME() avec la plage voisine ou au-dessus déjà choisie ; Entrée valide.",
+          "• Requête SQL : =SQL(\"SELECT Catégorie, SUM(Valeur) FROM A1:C100 GROUP BY Catégorie\") propage le résultat avec son en-tête. La forme courte =SQL(\"sum Valeur where Catégorie = 'Clous'\"; A1:C100) renvoie seulement le nombre, et =SQL(\"Prix where Code = 7\"; A1:C100) la première correspondance, comme une RECHERCHEV exacte. Excel n’a pas de SQL : à l’enregistrement en .xlsx, l’avertissement sur les fonctions sans équivalent liste ces cellules."
+        ],
+        "legenda": "L'onglet Formules du ruban, avec la bibliothèque de fonctions et l'audit."
       },
       "preencher": {
         "titulo": "Remplir, copier et déplacer",
         "corpo": [
           "• Faites glisser le petit carré au coin de la sélection (la poignée de recopie) pour prolonger une série : 1, 2, 3…, dates, \"Article 1, Article 2…\" et formules. Sur la poignée, le pointeur devient une croix fine. Faire glisser la poignée d'une cellule vide efface le contenu des cellules couvertes (la mise en forme reste ; Ctrl+Z annule).",
           "• Un double-clic sur la poignée remplit jusqu'à la fin des données de la colonne voisine.",
+          "• Clic droit sur la poignée ▸ Tirer jusqu’à : saisissez la cellule de destination (A500, par exemple) et la série ou la formule va jusqu'à elle, sans glisser.",
           "• Les mois et les jours de la semaine continuent leur liste (janv, févr, mars…). Pour vos propres listes (S, M, L, XL), saisissez-les dans Paramètres › Feuille › Listes personnalisées de la poignée.",
           "• Un nombre seul est copié ; maintenez Ctrl en faisant glisser pour incrémenter (7, 8, 9). Avec une série, Ctrl fait l'inverse et copie.",
           "• Ctrl+D recopie la cellule du dessus vers le bas ; Ctrl+R recopie la cellule de gauche vers la droite.",
@@ -74,7 +82,8 @@
           "• La barre d'état affiche la somme, la moyenne et le nombre de la sélection (clic droit pour choisir). Cliquez sur l'un d'eux pour copier la valeur.",
           "• Ctrl+Maj+V colle uniquement les valeurs.",
           "• Accueil → Remplissage : Série… (linéaire, géométrique ou chronologique, avec pas et limite) et Remplissage instantané (Ctrl+E), qui complète la colonne d'après l'exemple saisi."
-        ]
+        ],
+        "legenda": "Une plage sélectionnée : la poignée du coin inférieur droit fait glisser et remplit."
       },
       "abas": {
         "titulo": "Feuilles",
@@ -82,8 +91,10 @@
           "Les feuilles se trouvent dans la barre du bas. \"+\" en crée une nouvelle (ou Maj+F11) ; Ctrl+PageUp et Ctrl+PageDown changent de feuille.",
           "Clic droit sur un onglet : renommer, dupliquer, changer la couleur, masquer et afficher.",
           "Copier la feuille dans un autre fichier… ajoute une copie de la feuille à la fin d'un .fshz ou .xlsx existant (si le nom est déjà pris, il devient \"Nom (2)\") ; Copier la feuille dans un nouveau fichier… crée un fichier contenant uniquement cette feuille. Le fichier ouvert ne change pas. Les formules qui lisent d'autres feuilles lisent alors les feuilles du même nom dans la destination. Un .xlsx protégé par mot de passe, ou contenant des parties que FeatherSheet ne convertit pas, n'est pas réécrit.",
-          "• Outils ▸ Feuille ▸ Dupliquer la feuille crée une copie de la feuille active, avec formules, formats et objets."
-        ]
+          "• Outils ▸ Feuille ▸ Dupliquer la feuille crée une copie de la feuille active, avec formules, formats et objets.",
+          "• Groupes de feuilles (#179), dans la barre latérale ▸ Feuilles : clic droit sur une feuille (ou Nouveau groupe) et tapez le groupe, comme Ventes/2026 (la barre crée un sous-groupe) ; la flèche replie le groupe et « Grouper par lettre » regroupe par initiale. La boîte montre aussi la plage utilisée de la feuille. En bas, Classeurs ouverts liste les classeurs ouverts dans FeatherSheet sur cette machine avec la mémoire de chaque fenêtre. Le groupe est gardé dans le .fshz (Excel n’a pas cela)."
+        ],
+        "legenda": "Clic droit sur un onglet : renommer, couleur, dupliquer, déplacer et plus."
       },
       "formatar": {
         "titulo": "Mise en forme",
@@ -93,18 +104,25 @@
           "• Lignes à bandes (Accueil → Styles) alterne les couleurs des lignes ; Styles de cellules applique un style prêt à l'emploi.",
           "• Figer les volets (Affichage → Figer) maintient les premières lignes ou colonnes en place pendant le défilement.",
           "• Fractionner (Affichage → Fenêtre) affiche deux volets l'un au-dessus de l'autre (Côte à côte : l'un à côté de l'autre), chacun avec sa feuille et son défilement, y compris les images, formes, graphiques et boutons de cette feuille. Cliquez sur un volet pour l'utiliser et choisissez sa feuille en bas ; cliquez à nouveau sur le même bouton pour revenir à un seul volet. En quatre divise en quatre volets (deux en haut, deux en bas), chacun avec sa feuille. Nouvelle fenêtre ouvre le même classeur dans une deuxième fenêtre (pour un autre écran) : feuilles en haut, défilement propre, toujours à jour ; cliquer sur une cellule amène la fenêtre principale à cette cellule, et la saisie se fait dans la principale. Réorganiser tout met les deux côte à côte et Changer de fenêtre amène l'autre au premier plan."
-        ]
+        ],
+        "legenda": "Une feuille mise en forme : couleurs, bordures, monnaie et barres de données."
       },
       "tabelas": {
         "titulo": "Tableaux, filtres et tableaux croisés",
         "corpo": [
           "• Ctrl+T transforme les données en tableau : en-tête, bandes, ligne de total et un filtre sur chaque colonne. Le tableau s'agrandit tout seul quand vous tapez juste en dessous.",
           "• Ctrl+Maj+L active ou désactive le filtre. Le tri se trouve dans les onglets Accueil et Données. Données ▸ Trier et filtrer ▸ Avancé est le Filtre avancé d'Excel : une zone de critères avec les mêmes en-têtes que la liste (chaque ligne est OU, chaque colonne est ET ; \"SP\" prend ce qui commence par SP, \">100\" compare), en filtrant sur place ou en copiant vers une zone vide, avec l'option extraction sans doublon.",
+          "• La fenêtre Trier a des onglets : Trier, Filtrer (le filtre avancé) et Plage du filtre. Dans ce dernier, le filtre automatique (ou le tableau) va jusqu’à la dernière ligne avec des données, N lignes avant elle (sans le pied) ou une ligne fixe.",
+          "• Tri temporaire : Données ▸ Trier et filtrer ▸ Ordre d’origine remet les lignes à leur place d’avant le premier tri de la plage, même après modification ou nouveau tri (un Ctrl+Z). L’ordre est gardé tant que le classeur est ouvert ; insérer ou supprimer des lignes l’oublie.",
           "• Insertion → Tableau croisé dynamique résume les données : faites glisser les champs vers les lignes, les colonnes et les valeurs (somme, nombre, moyenne, nombre distinct, médiane, quartiles…). Tableaux croisés dynamiques recommandés propose des résumés prêts à partir de la sélection. La source accepte A1:D100, une autre feuille (Données!A1:D100) ou un nom de tableau. Champ calculé (dans le volet) : une formule comme [Prix] * Quantité ; tapez le début d'un nom et les champs correspondants apparaissent en dessous, un clic complète. Élément calculé (même endroit) : choisissez un champ Lignes ou Colonnes, donnez un nom et une formule sur ses autres éléments (Nord - Sud) ; la formule s'applique à chaque intersection, et les totaux ne l'ajoutent pas.",
           "• Segment (Insertion → Filtres) : des boutons qui filtrent un tableau ou un tableau croisé en un clic. Le bouton chaîne de la carte (Connexions de rapport) relie le segment à d'autres tableaux croisés de la même source, qui filtrent alors ensemble. Chronologie (Insertion → Filtres, ou Outils dans l'onglet Tableau croisé) : choisissez un champ date et cliquez sur une période (années, trimestres, mois ou jours) ; un autre clic l'étend jusque-là, et recliquer sur la même période l'efface. Fonctionne avec des millions de lignes. Le segment d'un tableau croisé dynamique est conservé dans le .xlsx : Excel ouvre la carte avec les mêmes éléments choisis.",
           "• Dans l'onglet Tableau croisé dynamique : Sous-totaux choisit aucun, en haut (sur la ligne du groupe) ou en bas (une ligne \"Total\" après les éléments) ; Réduire le niveau et Développer le niveau ferment ou ouvrent un niveau de groupes par clic. Pages de filtre de rapport crée une feuille par élément du champ placé dans Filtres. Grouper la sélection réunit les éléments de Lignes (ou, dans l'en-tête, de Colonnes) sélectionnés dans la grille en un seul élément (Groupe1) qui les additionne tous ; taper sur l'étiquette renomme le groupe et Dissocier l'annule. Données → Consolider combine des plages de plusieurs feuilles (par position ou par étiquettes) dans la cellule active. Pour avoir le même champ dans Filtres et dans Lignes ou Colonnes, faites-le glisser depuis la liste des champs vers la seconde zone ; le glisser d'une zone à l'autre ne fait que le déplacer.",
-          "• Tableau croisé dynamique ▸ Outils ▸ Graphique croisé dynamique trace un graphique qui suit le tableau : changez un filtre ou les champs et le graphique change aussi, et le lien est conservé dans le .xlsx. Tableau croisé dynamique ▸ Disposition ▸ Répéter les étiquettes répète le nom de l'élément sur chaque ligne de la disposition tabulaire, comme dans Excel."
-        ]
+          "• Tableau croisé dynamique ▸ Outils ▸ Graphique croisé dynamique trace un graphique qui suit le tableau : changez un filtre ou les champs et le graphique change aussi, et le lien est conservé dans le .xlsx. Tableau croisé dynamique ▸ Disposition ▸ Répéter les étiquettes répète le nom de l'élément sur chaque ligne de la disposition tabulaire, comme dans Excel.",
+          "• Modèle de grille (#182) : dans une formule, Tableau1.dr désigne les données du tableau (sans en-tête ni pied), Tableau1.dr.Prix, Tableau1.dr.2 ou Tableau1.dr.F une de ses colonnes ; Tableau1.cabecalho, .ultima et .rodape donnent le numéro de ligne (le pied est la ligne juste après la dernière donnée). Ex. : =RECHERCHEV(A9;Clients.dr;2;FAUX), =SOMME(Ventes.dr.Prix). Une ligne insérée juste sous la dernière donnée entre dans le tableau.",
+          "• Création de tableau ▸ Figer l’en-tête fige jusqu’à l’en-tête et affiche juste dessous une bande sans numéro avec le type de chaque colonne (Texte, Nombre, Date, Logique, Pourcentage). Cliquez sur le type pour le changer : il devient le format et la validation des données. « Liée à… » (ex. Clients.dr.Nom) fait lister à la flèche de la cellule la colonne de l’autre tableau, avec recherche, et la ↗ de la cellule mène à la ligne d’origine.",
+          "• Données ▸ Garder l’ordre : après un tri, rend le nouvel ordre définitif (Ordre d’origine ne revient plus)."
+        ],
+        "legenda": "L'onglet Insertion, avec Tableau, Tableau croisé dynamique et Graphiques."
       },
       "celulas": {
         "titulo": "Lignes, colonnes et cellules",
@@ -116,7 +134,8 @@
           "• Atteindre (F5 ou Ctrl+G) : saute vers une cellule ou un nom, ou sélectionne par type — formules, constantes, cellules vides, erreurs, cellules visibles seulement.",
           "• Clic droit sur la sélection → Copier comme image : la plage part dans le presse-papiers sous forme d'image, telle qu'elle apparaît à l'écran (bordures, couleurs, formats de nombre). Ctrl+V la colle comme image ici ou dans un autre programme.",
           "• Affichage ▸ Afficher ▸ Colorer la ligne/colonne met en évidence la ligne et la colonne de la cellule active, pour ne pas se perdre dans les grands tableaux."
-        ]
+        ],
+        "legenda": "Insérer des cellules : décaler vers le bas, vers la droite, ligne ou colonne entière."
       },
       "auditoria": {
         "titulo": "Vérifier les formules",
@@ -127,7 +146,8 @@
           "• Évaluation de formule calcule la formule morceau par morceau, pour trouver où le résultat se trompe.",
           "• Fenêtre Espion suit les cellules choisies, même sur d'autres feuilles, pendant que vous travaillez.",
           "• Expliquer l'erreur montre la partie qui a échoué et comment la corriger."
-        ]
+        ],
+        "legenda": "Repérer les antécédents : les flèches montrent d'où la formule tire ses valeurs."
       },
       "previsao": {
         "titulo": "Analyse de scénarios",
@@ -136,35 +156,40 @@
           "• Valeur cible… trouve la valeur d'une cellule qui amène une formule au résultat voulu.",
           "• Gestionnaire de scénarios enregistre des ensembles de valeurs nommés pour passer de l'un à l'autre et les comparer.",
           "• Table de données… calcule une formule pour une liste de valeurs (une ou deux variables) ; Actualiser la table la recalcule."
-        ]
+        ],
+        "legenda": "Valeur cible : la valeur dont la cellule a besoin pour que la formule atteigne la cible."
       },
       "vinculos": {
         "titulo": "Lier des classeurs",
         "corpo": [
           "Une formule peut lire un autre classeur : =[Ventes.fshz]Données!A1 ou =SOMME([Ventes.fshz]Données!A1:A10). La valeur est enregistrée dans le fichier et passe aussi dans le .xlsx.",
           "Données → Requêtes → Actualiser les liaisons rapporte les nouvelles valeurs ; Modifier les liaisons change ou supprime la source. Par sécurité, un fichier ouvert depuis le disque ne lit l'autre qu'après actualisation."
-        ]
+        ],
+        "legenda": "Insérer un lien : adresse web, fichier ou emplacement du classeur."
       },
       "objetos": {
         "titulo": "Objets et contrôles",
         "corpo": [
-          "• Insertion → Illustrations : Images, Formes, Icônes et SmartArt (14 catégories de diagrammes ; chaque case est une forme au texte modifiable) flottent au-dessus de la grille (faire glisser pour déplacer, les coins redimensionnent). Groupe Texte : Zone de texte et WordArt ; groupe Symboles : Équation et Symbole. Mise en page ▸ Organiser avance, recule, aligne et fait pivoter l'objet sélectionné ; le Volet Sélection liste les objets de la feuille (clic sélectionne, l'œil masque, les flèches changent l'ordre). Maj+clic ajoute des formes à la sélection et Organiser ▸ Grouper les déplace ensemble (Dissocier les libère) ; les groupes du .xlsx arrivent groupés. Étirer ou faire pivoter une forme du groupe (avec les poignées ou Rotation 90°) étire ou fait pivoter tout le groupe, comme dans Excel.",
+          "• Insertion → Illustrations : Images, Formes, Icônes et SmartArt (14 catégories de diagrammes ; chaque case est une forme au texte modifiable) flottent au-dessus de la grille (faire glisser pour déplacer, les coins redimensionnent). Groupe Texte : Zone de texte et WordArt ; groupe Symboles : Équation et Symbole. Mise en page ▸ Organiser avance, recule, aligne et fait pivoter l'objet sélectionné ; le Volet Sélection liste les objets de la feuille (clic sélectionne, l'œil masque, les flèches changent l'ordre). Ctrl+clic ou Maj+clic ajoute des formes à la sélection : en faire glisser une les déplace toutes, Suppr les supprime toutes et Organiser ▸ Grouper (ou le clic droit) les garde ensemble (Dissocier les libère) ; les groupes du .xlsx arrivent groupés. Étirer ou faire pivoter une forme du groupe (avec les poignées ou Rotation 90°) étire ou fait pivoter tout le groupe, comme dans Excel.",
           "• Image dans la cellule… place l'image à l'intérieur de la cellule, qui suit ainsi les lignes et colonnes. Dans les formules : =IMAGE(adresse) et =IMAGE.BASE64(texte).",
           "• Insertion → Case à cocher place des cases à cocher dans les cellules sélectionnées ; la cellule vaut VRAI ou FAUX.",
           "• Insérer un lien (groupe Liens) et Commentaire se trouvent aussi dans l'onglet Insertion.",
           "• Modifier la forme ▸ Verrouiller les proportions garde les proportions de la forme quand vous l'étirez (comme en maintenant Maj).",
           "• Organiser ▸ Avancer et Mettre à l'arrière-plan changent l'objet qui passe dessus (aussi dans le clic droit de la forme). Modifier la forme ▸ Affecter une macro fait exécuter la macro choisie quand on clique sur la forme."
-        ]
+        ],
+        "legenda": "Des formes sur la feuille ; celle qui est sélectionnée affiche la barre d'édition."
       },
       "graficos": {
         "titulo": "Graphiques et images",
         "corpo": [
           "Sélectionnez les données et utilisez Insertion → Graphiques : Recommandés, ou directement un type (histogramme, courbes, secteurs, nuage de points, cascade…). Il y a plus de 25 types. Le graphique flotte au-dessus de la grille : faites-le glisser pour le déplacer, tirez le coin pour le redimensionner, et l'éditeur latéral change le type, les séries et les couleurs. Il suit les données quand elles changent. Les colonnes séparées fonctionnent aussi : sélectionnez la colonne A, maintenez Ctrl et sélectionnez D ; le graphique utilise A comme catégories et D comme série ; la plage devient A1:A10;D1:D10 (on peut aussi la taper ainsi).",
           "Gantt (planning de tâches avec Début et Fin) : dans le volet, Séries ▸ Planning active la ligne d'aujourd'hui et colore chaque tâche selon son état (terminée, en cours, à venir), déduit de la date du jour ; les trois couleurs se règlent là, et Points colore une barre à la main.",
+          "• Axe X à plusieurs niveaux (comme Power BI) : dans le panneau, Données ▸ Axe X ▸ Ajouter un niveau met une colonne de plus sur l'axe (par exemple LIGNE à l'extérieur et BLOC à l'intérieur). Sous l'axe, une bande par niveau, avec le nom de chaque groupe centré sur sa portion ; les points de chaque groupe restent ensemble, et Résumer les catégories égales résume par la combinaison. Choisir dans une liste la colonne d'un autre niveau échange les deux ; le × retire le niveau.",
           "Graphiques sparkline : Insertion → Graphiques sparkline (Courbe, Histogramme ou Positif/Négatif) dessine un petit graphique dans la cellule. Indiquez la plage de données et l'emplacement (une ligne ou colonne de cellules ; chacune reçoit une ligne ou colonne des données). La cellule sélectionnée, l'onglet Sparkline change le type, met en évidence les points haut, bas, négatifs, premier et dernier, change le style, utilise le même axe pour le groupe ou l'efface.",
           "Images : Insertion → Image, coller (Ctrl+V) ou déposer le fichier sur la grille. Format de l'image ▸ Texte de remplacement (ou, pour une image venue d'un .xlsx, clic droit → Texte de remplacement…) : la description lue par le lecteur d'écran (enregistrée aussi dans le .xlsx).",
           "• Insertion ▸ Illustrations ▸ Effets de l'image (avec une image sur la feuille) montre l'image avec des effets prêts ; Exporter en PNG enregistre le résultat dans un fichier séparé. Le classeur ne change pas."
-        ]
+        ],
+        "legenda": "Un graphique avec le panneau latéral pour changer le type, les données et le style."
       },
       "comentarios": {
         "titulo": "Commentaires et protection",
@@ -174,7 +199,8 @@
           "• Révision → Orthographe (F7) vérifie le texte saisi dans les cellules (les formules sont ignorées), à partir de la cellule active ; avec plusieurs cellules sélectionnées, seulement la sélection. À chaque mot absent du dictionnaire : Remplacer (ou Remplacer tout), Ignorer, Ignorer tout ou Ajouter au dictionnaire (le dictionnaire personnel, dicionario-pessoal.txt dans le dossier des préférences). Le dictionnaire est la liste de mots du système ; à défaut, placez-en une (un mot par ligne) dans dicionario-fr-FR.txt dans ce dossier.",
           "• Révision → Afficher les modifications ouvre, à droite, ce qui a changé dans le texte des cellules de la feuille depuis l'ouverture du fichier (le plus récent en haut, avec l'heure) ; un clic mène à la cellule. « Sélection uniquement » filtre sur la plage sélectionnée. Une modification de nombreuses cellules d'un coup apparaît sur une seule ligne. Le journal n'est pas enregistré dans le fichier.",
           "• Révision → Protéger la feuille (ou Protéger le classeur) bloque les modifications ; dans Accueil → Format, vous pouvez d'abord verrouiller ou déverrouiller des cellules. Révision → Permettre la modification des plages garde des plages modifiables avec la feuille protégée, avec un mot de passe facultatif (demandé quand vous tapez dans la plage)."
-        ]
+        ],
+        "legenda": "Un commentaire sur la cellule ; le triangle dans le coin indique où il y en a un."
       },
       "desenhar": {
         "titulo": "Dessin",
@@ -183,7 +209,8 @@
           "• Entrée manuscrite en forme transforme le trait en rectangle, ellipse ou flèche.",
           "• Avec une tablette graphique, l'épaisseur suit la pression du stylet (Paramètres → Feuille de calcul). Sans tablette, un trait rapide sort plus fin.",
           "• Chaque trait est un Ctrl+Z, et les dessins sont enregistrés dans le .fshz et le .xlsx."
-        ]
+        ],
+        "legenda": "L'onglet Dessin : stylos, surligneur et gomme sur la feuille."
       },
       "impressao": {
         "titulo": "Mise en page et impression",
@@ -192,7 +219,8 @@
           "Aperçu montre les pages avant l'impression. Insertion → En-tête et pied de page ajoute du texte en haut et en bas de chaque page.",
           "Tout cela est conservé dans la feuille et enregistré avec le fichier (.fshz et .xlsx) : ouvrir un .xlsx rapporte les marges, le papier, la zone d'impression et l'en-tête enregistrés par Excel.",
           "• Affichage ▸ Impression ▸ Sauts de page montre sur la grille, en pointillés, où chaque page se termine. Mise en page ▸ Options de la feuille ▸ Imprimer les en-têtes (A, B, 1, 2) imprime les lettres des colonnes et les numéros des lignes."
-        ]
+        ],
+        "legenda": "L'onglet Mise en page : marges, orientation, taille et zone d'impression."
       },
       "dados": {
         "titulo": "Outils de données",
@@ -201,11 +229,55 @@
           "• Dans l'onglet Données : Doublons, Supprimer les espaces, Convertir le texte (séparateur et type de chaque colonne, avec aperçu), Statistiques et Profil de colonne (distribution, cellules vides, valeurs distinctes et valeurs aberrantes).",
           "• Dans Convertir le texte, l'aperçu montre toutes les colonnes (défilement horizontal). Cliquez sur le nom d'une colonne pour la choisir ; Ctrl+clic en ajoute une autre et Maj+clic sélectionne la plage. Le type choisi s'applique à toutes les colonnes sélectionnées.",
           "• Validation des données (ruban, onglet Données) : liste déroulante, nombre entre des limites, date, texte — avec avertissement ou refus à la saisie.",
-          "• FeatherQuery (Données → FeatherQuery…) : importe et transforme des données — filtrer, regrouper, fusionner des tables, sources web — et garde les étapes pour actualiser plus tard. Dans la liste des requêtes, l'horloge active \"Actualiser à l'ouverture du fichier\" : la requête est recalculée à chaque ouverture du fichier (les sources fichier et Web utilisent la copie enregistrée). Le ⋮ (ou le clic droit) d'une requête la renomme (celles qui la référencent suivent le nouveau nom) et la déplace vers un dossier : les dossiers regroupent les requêtes dans le panneau et s'ouvrent ou se ferment d'un clic. Un clic droit sur une étape lui donne un nom et une description (affichée au survol), enregistrés avec la requête. Obtenir des données ▾ ▸ Fichier ▸ Requête Web Excel (.iqy) ouvre une requête Web enregistrée par Excel : l'adresse devient une source Web et le tableau choisi dans le fichier est importé. Transformer propose Remplacer les valeurs/erreurs, Remplir vers le bas/le haut, Format du texte (supprimer les espaces, MAJUSCULES, Majuscule À Chaque Mot, préfixe…), Transposer, Fractionner par position et Extraire de la date ; Accueil propose Supprimer des lignes (premières, dernières, vides) et Inverser les lignes ; Ajouter une colonne propose Colonne personnalisée (une formule de feuille de calcul avec [Colonne] : =[Prix]*[Qté]) et Colonne conditionnelle. Regrouper par accepte plusieurs agrégations à la fois, et Fusionner des requêtes propose la correspondance approximative (noms similaires, en ignorant accents et ponctuation). Ctrl+Z et Ctrl+Y annulent et rétablissent les étapes. Dupliquer la requête copie la requête ouverte comme connexion ; Référencer la requête en crée une nouvelle qui part de son résultat (et la recalcule à l'actualisation). Chaque commande est une étape. Lors d'un changement de type, ce qui ne se convertit pas devient #VALUE!, et une barre jaune les compte et propose de supprimer ces lignes ou de les remplacer par 0. À partir d'un fichier accepte aussi .fshz, .xlsm et .parquet ; À partir d'un dossier réunit tous les fichiers d'un dossier en une seule table (la colonne Fichier indique d'où vient chaque ligne ; Relire le dossier prend en compte les nouveaux). Affichage ▸ Dépendances montre d'où chaque requête lit et où elle écrit. Un fichier .xlsx ou .fshz à plusieurs feuilles ouvre le Navigateur : choisissez la feuille ou le tableau (Ctrl+T) à importer, avec un aperçu ; les lignes de titre au-dessus de l'en-tête sont ignorées. Le script de la requête se trouve dans l'Éditeur avancé (Accueil ▸ Requête ou Affichage) : numéros de ligne, couleurs, une liste de méthodes qui écrit l'étape au curseur, et l'erreur soulignée sur sa ligne. La feuille choisie dans le Navigateur devient la deuxième ligne du script, fonte.planilha(\"Dados\"); (ou fonte.tabela(\"Ventes\");) : changez-y le nom et Appliquer relit le fichier avec cette feuille, si elle a les mêmes colonnes. Accueil ▸ Obtenir des données ▾ rassemble toutes les connexions : Fichier (Excel, FeatherSheet, Texte/CSV, JSON, Parquet, une base SQLite — une option par table dans le Navigateur ; les vues sont ignorées — ou un dossier entier), Base de données PostgreSQL, MySQL/MariaDB ou SQL Server (serveur, port, base, utilisateur et mot de passe ; le Navigateur liste les tables et les vues, ou écrivez un SQL d'une seule commande ; lecture seule, et le mot de passe reste dans le coffre du système, jamais dans le fichier), Web, un tableau ou une feuille de ce classeur, la sélection, Entrer des données (dans une boîte de dialogue), une autre requête comme référence et les sources récentes. Filtrer accepte des conditions sur plusieurs colonnes (toutes, ET, ou l'une, OU, avec contient, commence par, est vide…) ou la liste de valeurs avec cases à cocher, comme dans Excel. Extraire du texte prend ce qui vient avant, après ou entre des délimiteurs, les premiers ou derniers caractères ou la longueur (Transformer remplace la colonne ; Ajouter une colonne en crée une autre). Déplacer (gauche, droite, début, fin) et Dupliquer la colonne se trouvent dans le ruban et dans le menu de la colonne ; renommer ou déplacer plusieurs fois de suite devient une seule étape. Power Query d'Excel : collez le M (le texte de l'Éditeur avancé d'Excel) dans l'Éditeur avancé et cliquez sur Appliquer — les étapes qu'Excel écrit avec ses boutons (filtrer, modifier le type, regrouper, fusionner, fractionner, colonne personnalisée…) deviennent des étapes FeatherQuery, et ce qui n'a pas d'équivalent reste en commentaire \"// M not converted:\" à vérifier. Vous avez ouvert un .xlsx avec Power Query ? Accueil ▸ Obtenir des données ▾ ▸ Requêtes Power Query de ce fichier liste les requêtes enregistrées par Excel dans le fichier ; celle que vous choisissez s'ouvre dans l'Éditeur avancé déjà convertie. Le bouton Copier comme Power Query fait le chemin inverse : il place le M des étapes dans le presse-papiers, prêt à coller dans Excel.",
-          "• FeatherQuery, type de données : cliquez sur le 123/ABC de l'en-tête de la colonne. Monétaire lit la valeur écrite dans n'importe quelle langue (\"R$ 1.234,56\", \"$1,234.56\", \"1 234,56 €\" ; avec point et virgule, le dernier est le décimal) et Pourcentage lit « 15,5 % » comme 0,155 ; la feuille chargée reçoit le format monétaire ou % de la langue de l'application.",
-          "• FeatherQuery, Fusionner et Ajouter : la source secondaire peut être une autre feuille, une autre requête ou un fichier (bouton Fichier… : CSV, Excel, JSON, Parquet…). Le fichier est enregistré entier dans la requête : Actualiser fusionne à nouveau sans lire le disque ; pour prendre une nouvelle version du fichier, choisissez-le de nouveau.",
+          "• Validation ▸ Liste ▸ plusieurs, nommées : chaque liste a un nom et une source (=Catalogue!A2:A20 ou éléments avec ;), des flèches pour l’ordre, A–Z et des séparateurs. Dans la cellule, la flèche montre les noms ; en choisir un affiche ses éléments, avec ← Retour. =CATEGORIE(B8) renvoie le nom de la liste d’où vient la valeur (n’existe pas dans Excel ; en .xlsx cela devient une seule liste).",
+          "• Avec la liste déroulante ouverte, tapez pour filtrer : seuls restent les éléments qui contiennent le texte, sans tenir compte des majuscules ni des accents. Retour arrière efface, Échap ferme.",
           "• Données ▸ Plan ▸ Sous-total insère un total à chaque changement dans une colonne (somme, moyenne, nombre…) et groupe les lignes ; Afficher le détail et Masquer le détail ouvrent et ferment les groupes. Données ▸ Outils de données ▸ Zone active sélectionne le bloc de données autour de la cellule, jusqu'à la première ligne et colonne vides."
-        ]
+        ],
+        "legenda": "Validation des données : liste déroulante, nombres entre deux limites, dates et texte, avec avertissement ou refus."
+      },
+      "featherquery": {
+        "titulo": "FeatherQuery",
+        "corpo": [
+          "FeatherQuery (Données → FeatherQuery…) : importe et transforme des données — filtrer, regrouper, fusionner des tables, sources web — et garde les étapes pour actualiser plus tard.",
+          "Obtenir des données :",
+          "• Accueil ▸ Obtenir des données ▾ rassemble toutes les connexions : Fichier (Excel, FeatherSheet, Texte/CSV, JSON, Parquet, une base SQLite — une option par table dans le Navigateur ; les vues sont ignorées — ou un dossier entier), Base de données PostgreSQL, MySQL/MariaDB ou SQL Server (serveur, port, base, utilisateur et mot de passe ; le Navigateur liste les tables et les vues, ou écrivez un SQL d'une seule commande ; lecture seule, et le mot de passe reste dans le coffre du système, jamais dans le fichier), Web, un tableau ou une feuille de ce classeur, la sélection, Entrer des données (dans une boîte de dialogue), une autre requête comme référence et les sources récentes.",
+          "• À partir d'un fichier accepte aussi .fshz, .xlsm et .parquet ; À partir d'un dossier réunit tous les fichiers d'un dossier en une seule table (la colonne Fichier indique d'où vient chaque ligne ; Relire le dossier prend en compte les nouveaux).",
+          "• Un fichier .xlsx ou .fshz à plusieurs feuilles ouvre le Navigateur : choisissez la feuille ou le tableau (Ctrl+T) à importer, avec un aperçu ; les lignes de titre au-dessus de l'en-tête sont ignorées.",
+          "• Obtenir des données ▾ ▸ Fichier ▸ Requête Web Excel (.iqy) ouvre une requête Web enregistrée par Excel : l'adresse devient une source Web et le tableau choisi dans le fichier est importé.",
+          "• FeatherQuery, Fusionner et Ajouter : la source secondaire peut être une autre feuille, une autre requête ou un fichier (bouton Fichier… : CSV, Excel, JSON, Parquet…). Le fichier est enregistré entier dans la requête : Actualiser fusionne à nouveau sans lire le disque ; pour prendre une nouvelle version du fichier, choisissez-le de nouveau.",
+          "Transformer :",
+          "• Filtrer accepte des conditions sur plusieurs colonnes (toutes, ET, ou l'une, OU, avec contient, commence par, est vide…) ou la liste de valeurs avec cases à cocher, comme dans Excel.",
+          "• Transformer propose Remplacer les valeurs/erreurs, Remplir vers le bas/le haut, Format du texte (supprimer les espaces, MAJUSCULES, Majuscule À Chaque Mot, préfixe…), Transposer, Fractionner par position et Extraire de la date ; Accueil propose Supprimer des lignes (premières, dernières, vides) et Inverser les lignes ; Ajouter une colonne propose Colonne personnalisée (une formule de feuille de calcul avec [Colonne] : =[Prix]*[Qté]) et Colonne conditionnelle.",
+          "• Extraire du texte prend ce qui vient avant, après ou entre des délimiteurs, les premiers ou derniers caractères ou la longueur (Transformer remplace la colonne ; Ajouter une colonne en crée une autre).",
+          "• Déplacer (gauche, droite, début, fin) et Dupliquer la colonne se trouvent dans le ruban et dans le menu de la colonne ; renommer ou déplacer plusieurs fois de suite devient une seule étape.",
+          "• Regrouper par accepte plusieurs agrégations à la fois, et Fusionner des requêtes propose la correspondance approximative (noms similaires, en ignorant accents et ponctuation).",
+          "• FeatherQuery, type de données : cliquez sur le 123/ABC de l'en-tête de la colonne. Monétaire lit la valeur écrite dans n'importe quelle langue (\"R$ 1.234,56\", \"$1,234.56\", \"1 234,56 €\" ; avec point et virgule, le dernier est le décimal) et Pourcentage lit « 15,5 % » comme 0,155 ; la feuille chargée reçoit le format monétaire ou % de la langue de l'application.",
+          "• Lors d'un changement de type, ce qui ne se convertit pas devient #VALUE!, et une barre jaune les compte et propose de supprimer ces lignes ou de les remplacer par 0.",
+          "• Chaque commande est une étape.",
+          "• Ctrl+Z et Ctrl+Y annulent et rétablissent les étapes.",
+          "Gros volumes :",
+          "• FeatherQuery avec de gros volumes, comme Power Query : l'éditeur n'affiche et ne transforme que les 1000 premières lignes (le pied indique « 1 000+ LIGNES » et le nombre de lignes de la source).",
+          "• Les grandes feuilles, les fichiers .fshz et les CSV externes ne sont lus qu'au début, sans peser sur la mémoire. Parquet et grandes tables de base de données aussi ; pour la base, les premiers filtres vont au serveur (WHERE).",
+          "• Fermer et charger exécute la requête sur toute la source en arrière-plan (le pied indique combien de lignes ont été lues) : le CSV est lu par morceaux, les filtres ne regardent que la colonne filtrée et Regrouper ne garde que les totaux de chaque groupe.",
+          "• La lecture respecte la limite de mémoire des Paramètres.",
+          "• Comme dans Power Query, la flèche de l'en-tête filtre la colonne par la liste de valeurs et le clic droit ouvre les autres actions de la colonne.",
+          "• Faites glisser l'en-tête d'une colonne sur une autre pour changer l'ordre ; survolez le nom pour voir le profil (valides, vides, erreurs, distinctes et uniques).",
+          "• Trier une grande source utilise le disque : le tri passe par blocs dans des fichiers temporaires, sans toute la table en mémoire.",
+          "Requêtes enregistrées :",
+          "• Données ▸ Actualiser tout actualise toutes les requêtes enregistrées du classeur en une fois.",
+          "• Dans la liste des requêtes, l'horloge active \"Actualiser à l'ouverture du fichier\" : la requête est recalculée à chaque ouverture du fichier (les sources fichier et Web utilisent la copie enregistrée).",
+          "• Le ⋮ (ou le clic droit) d'une requête la renomme (celles qui la référencent suivent le nouveau nom) et la déplace vers un dossier : les dossiers regroupent les requêtes dans le panneau et s'ouvrent ou se ferment d'un clic.",
+          "• Un clic droit sur une étape lui donne un nom et une description (affichée au survol), enregistrés avec la requête.",
+          "• Dupliquer la requête copie la requête ouverte comme connexion ; Référencer la requête en crée une nouvelle qui part de son résultat (et la recalcule à l'actualisation).",
+          "• Affichage ▸ Dépendances montre d'où chaque requête lit et où elle écrit.",
+          "Éditeur avancé et Power Query d'Excel :",
+          "• Le script de la requête se trouve dans l'Éditeur avancé (Accueil ▸ Requête ou Affichage) : numéros de ligne, couleurs, une liste de méthodes qui écrit l'étape au curseur, et l'erreur soulignée sur sa ligne.",
+          "• La feuille choisie dans le Navigateur devient la deuxième ligne du script, fonte.planilha(\"Dados\"); (ou fonte.tabela(\"Ventes\");) : changez-y le nom et Appliquer relit le fichier avec cette feuille, si elle a les mêmes colonnes.",
+          "• Power Query d'Excel : collez le M (le texte de l'Éditeur avancé d'Excel) dans l'Éditeur avancé et cliquez sur Appliquer — les étapes qu'Excel écrit avec ses boutons (filtrer, modifier le type, regrouper, fusionner, fractionner, colonne personnalisée…) deviennent des étapes FeatherQuery, et ce qui n'a pas d'équivalent reste en commentaire \"// M not converted:\" à vérifier.",
+          "• Vous avez ouvert un .xlsx avec Power Query ? Accueil ▸ Obtenir des données ▾ ▸ Requêtes Power Query de ce fichier liste les requêtes enregistrées par Excel dans le fichier ; celle que vous choisissez s'ouvre dans l'Éditeur avancé déjà convertie.",
+          "• Le bouton Copier comme Power Query fait le chemin inverse : il place le M des étapes dans le presse-papiers, prêt à coller dans Excel."
+        ],
+        "legenda": "FeatherQuery : la source, l'aperçu au centre et les étapes appliquées à droite."
       },
       "macros": {
         "titulo": "Macros et boutons",
@@ -215,7 +287,8 @@
           "Chaque classeur garde ses propres macros dans le fichier .fshz (comme le .xlsm d'Excel) : un nouveau classeur commence sans macro, et ouvrir un .xlsm apporte son VBA converti. Pour transférer des macros entre fichiers, utilisez Exporter et Importer dans l'éditeur.",
           "Insertion → Bouton de macro crée sur la grille un bouton qui exécute une macro au clic. Faites-le glisser pour le déplacer ; clic droit pour le modifier ou le supprimer.",
           "Toutes les fonctions utilisables par une macro se trouvent dans la section \"Macros\" de cette Aide."
-        ]
+        ],
+        "legenda": "L'onglet Macros : éditeur, enregistrer une macro, boutons et formulaires."
       },
       "vba": {
         "titulo": "Excel, VBA et formulaires",
@@ -228,7 +301,8 @@
           "Formulaires (UserForm de VBA) : dans l'éditeur de macros (Alt+F11), dessinez la fenêtre avec des zones de texte, des listes, des options et des boutons, et liez chaque bouton à une macro. Dans une macro, sheet.showComponent(\"nom\") ouvre le formulaire. Tab et Maj+Tab parcourent les champs de saisie dans l'ordre TabIndex venu d'Excel (ou celui de la propriété \"Ordre de tabulation\" du contrôle, dans l'éditeur ; sans elle, l'ordre du dessin), et le formulaire s'ouvre avec le premier champ prêt pour la saisie.",
           "Une macro longue s'exécute en arrière-plan : l'application indique qu'elle est en cours, avec le temps écoulé et un bouton Arrêter.",
           "Rapport de conversion : après Importer le VBA, si quelque chose n'a pas été converti, le rapport s'ouvre tout seul dans l'éditeur de macros, séparé en « Non converti » et « Peut se comporter différemment », avec le module, la ligne, la raison et l'extrait VBA de chaque élément. Rouvrez-le par Macros → Rapport VBA (ou Fichier → Rapport de conversion VBA, dans l'éditeur). « Copier le rapport » emporte tout en texte, et « Ouvrir dans l'éditeur » montre le module VBA_pendencias, avec les mêmes extraits en commentaire."
-        ]
+        ],
+        "legenda": "Le rapport de conversion de VBA en JavaScript, dans l'éditeur de macros."
       },
       "arquivos": {
         "titulo": "Fichiers",
@@ -243,16 +317,18 @@
           "Paramètres ▸ Enregistrer les nouveaux classeurs en .xlsx : Enregistrer sous… propose le format Excel.",
           "☰ Menu ▸ Informations ▸ Propriétés : titre, sujet, auteur, responsable, société, catégorie, mots-clés et commentaires du classeur, comme dans Excel. Enregistrés dans le .fshz et le .xlsx ; la création, la dernière modification et le dernier auteur de la modification sont remplis automatiquement.",
           "☰ Menu ▸ Informations ▸ Inspecter le document : avant d'envoyer le classeur, montre ce qui l'accompagne sans être visible (commentaires, votre nom et société, feuilles, lignes et colonnes masquées, en-tête et pied de page, formes et images masquées, noms, liaisons vers d'autres fichiers et macros). Tout supprimer retire les commentaires (Ctrl+Z annule) ; Supprimer les données personnelles enregistre le fichier sans auteur, dernier modificateur, société ni le nom de l'auteur de chaque commentaire."
-        ]
+        ],
+        "legenda": "Un fichier d'un autre format ouvert, avec l'avis sur l'enregistrement automatique."
       },
       "config": {
         "titulo": "Paramètres",
         "corpo": [
-          "Dans les Paramètres : thème clair ou sombre, jeu de couleurs et accent, police et taille de la grille, zoom, enregistrement automatique, langue (qui détermine aussi le séparateur des formules) et raccourcis clavier. Dans Affichage › Zoom sur la sélection, la zone sélectionnée remplit l'écran. Affichage › Zéros désactivé laisse vides les cellules de valeur zéro sur cette feuille seulement, comme l'option d'Excel ; elle passe par le .xlsx dans les deux sens. Affichage › Grille limitée (ou le choix Grille dans les Premiers pas) n’affiche que la zone de travail : elle commence à A–K × 20 et s’arrête là, sans lettres ni numéros au-delà. Le + après les lettres ajoute une colonne et le + sous les numéros, une ligne ; écrire ou se déplacer avec les flèches au-delà du bord agrandit aussi la grille. Le fichier ne change pas. Pour en ajouter plusieurs d’un coup, cliquez droit sur le numéro de ligne (ou la lettre de colonne) ▸ Insérer des lignes… (Insérer des colonnes…) et indiquez combien et où.",
+          "Dans les Paramètres : thème clair ou sombre, jeu de couleurs et accent, police et taille de la grille, zoom, enregistrement automatique, langue (qui détermine aussi le séparateur des formules) et raccourcis clavier. Dans Affichage › Zoom sur la sélection, la zone sélectionnée remplit l'écran. Affichage › Zéros désactivé laisse vides les cellules de valeur zéro sur cette feuille seulement, comme l'option d'Excel ; elle passe par le .xlsx dans les deux sens. Affichage › Grille limitée (ou le choix Grille dans les Premiers pas) n’affiche que la zone de travail : elle commence à A–K × 20 et s’arrête là, sans lettres ni numéros au-delà. Le + après les lettres ajoute une colonne et le + sous les numéros, une ligne ; écrire ou se déplacer avec les flèches au-delà du bord agrandit aussi la grille. Le fichier ne change pas. Pour en ajouter plusieurs d’un coup, cliquez droit sur le numéro de ligne (ou la lettre de colonne) ▸ Insérer des lignes… (Insérer des colonnes…) et indiquez combien et où. Cliquez avec le bouton droit sur le + pour indiquer combien en ajouter d'un coup.",
           "Affichage → Moniteur (ou F12) montre la mémoire, le processeur et la Console avec ce que l'application a journalisé — utile à joindre à un rapport de bogue.",
-          "Mises à jour : au démarrage, FeatherSheet vérifie sur GitHub s'il existe une nouvelle version (au plus une fois par jour) et, s'il y en a une, affiche une carte dans le coin avec Nouveautés, Plus tard et Mettre à jour. Désactivez-la dans Paramètres → À propos → Signaler les nouvelles versions ; le bouton Rechercher des mises à jour vérifie immédiatement.",
+          "Mises à jour : si vous activez Signaler les nouvelles versions (dans Premiers pas ou Paramètres → À propos ; désactivé par défaut), au démarrage FeatherSheet vérifie sur GitHub s'il existe une nouvelle version (au plus une fois par jour) et, s'il y en a une, affiche une carte dans le coin avec Nouveautés, Plus tard et Mettre à jour. Désactivé, l'app n'utilise jamais Internet d'elle-même ; le bouton Rechercher des mises à jour vérifie immédiatement.",
           "Paramètres ▸ Vos informations : nom, initiales et organisation, enregistrés comme auteur des fichiers, \"dernière modification par\" et société, et utilisés pour signer les commentaires (comme dans Premiers pas)."
-        ]
+        ],
+        "legenda": "Paramètres : apparence, enregistrement, feuille, système et plus."
       }
     },
     "atalhosFixos": {

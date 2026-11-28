@@ -26,13 +26,15 @@
       "todas": "Todas",
       "anterior": "Anterior",
       "proximo": "Próximo",
-      "nestaSecao": "Nesta seção"
+      "nestaSecao": "Nesta seção",
+      "featherquery": "FeatherQuery"
     },
     "introducoes": {
       "uso": "O FeatherSheet é uma planilha que roda inteira na sua máquina: sem conta, sem login, nada do seu conteúdo sai dela. Aqui está como usar cada parte, do básico (digitar e escrever fórmulas) ao avançado (tabelas dinâmicas, FeatherQuery e macros). Siga na ordem com a seta, ou escolha um assunto no menu ao lado.",
       "funcoes": "Todas as funções que você pode usar numa fórmula, por categoria, com os argumentos e o que cada uma faz. Argumento entre colchetes é opcional. Toda função aceita o nome em português ou em inglês. Dica: apertar F1 enquanto escreve uma fórmula abre direto na função em que está o cursor.",
       "macros": "As macros são JavaScript e automatizam o que você faria à mão: preencher, formatar, trocar de aba, criar funções novas para as células. Abra em Ferramentas → Macros. A planilha está no objeto sheet; Ctrl+Enter executa e Ctrl+Z desfaz a macro inteira. Endereços são no formato A1 (\"B2\", \"A1:D10\"); linha e coluna numéricas contam a partir de 1.",
-      "atalhos": "As teclas que fazem o trabalho mais rápido. Os fixos valem sempre; os configuráveis podem ser trocados em Configurações → Atalhos, e aqui aparece a tecla que está valendo agora."
+      "atalhos": "As teclas que fazem o trabalho mais rápido. Os fixos valem sempre; os configuráveis podem ser trocados em Configurações → Atalhos, e aqui aparece a tecla que está valendo agora.",
+      "featherquery": "FeatherQuery (Dados → FeatherQuery…): importa e transforma dados — filtrar, agrupar, mesclar tabelas, fontes da web — e guarda os passos para atualizar depois."
     },
     "comoUsar": {
       "comecar": {
@@ -43,14 +45,17 @@
           "• Ao digitar um texto que só uma célula da mesma coluna começa assim (\"Sup\" → \"Supermercado\"), o valor completo aparece embaixo: Enter, Tab ou clicar fora aceita; apagar uma letra tira a sugestão.",
           "• Ctrl + seta vai até o fim dos dados; com Shift, seleciona até lá.",
           "• Ctrl+Z desfaz e Ctrl+Y refaz — inclusive macros inteiras. Inserir ou excluir linhas e colunas também se desfaz.",
-          "Os comandos ficam na faixa de opções, no alto. Ctrl+F1 recolhe a faixa (e volta): as abas ficam no mesmo lugar, e clicar numa delas abre a faixa por cima da planilha; clicar fora, Esc ou a mesma aba fecha. Em janela estreita, os grupos que não cabem viram um botão com o nome do grupo, que abre o grupo inteiro; o que não cabe nem assim fica em Mais. Modo micro (Exibir ▸ Janela, ou Configurações): com a faixa recolhida, os menus, a pesquisa de comandos e o botão de expandir a faixa sobem para a barra de título, e a linha das abas some."
-        ]
+          "Os comandos ficam na faixa de opções, no alto. Ctrl+F1 recolhe a faixa (e volta): as abas ficam no mesmo lugar, e clicar numa delas abre a faixa por cima da planilha; clicar fora, Esc ou a mesma aba fecha. Em janela estreita, os grupos que não cabem viram um botão com o nome do grupo, que abre o grupo inteiro; o que não cabe nem assim fica em Mais. Modo micro (Exibir ▸ Janela, ou Configurações): com a faixa recolhida, os menus, a pesquisa de comandos e o botão de expandir a faixa sobem para a barra de título, e a linha das abas some.",
+          "Barra lateral: em Configurações ▸ Aparência ▸ Interface, escolha Barra lateral. A faixa sai do alto e à esquerda fica um trilho de ícones: Fórmula (o fx na largura toda e a Estrutura, que mostra um SE aninhado um argumento por linha), Abas e os menus (Arquivo, Editar, Formatar, Dados…) em lista, com submenus que abrem no lugar. Clicar de novo no ícone recolhe o painel; arrastar a borda dele muda a largura, e o lado (esquerda ou direita) fica na mesma tela das Configurações."
+        ],
+        "legenda": "Uma planilha aberta: a faixa de opções no alto, a barra de fórmulas e as abas embaixo."
       },
       "formulas": {
         "titulo": "Fórmulas",
         "corpo": [
           "Toda fórmula começa com \"=\". Os argumentos são separados por \";\" e a vírgula é decimal: =SOMA(A1:A10; 0,5).",
           "• A1 é uma célula; A1:B10 é um intervalo; $A$1 não muda ao copiar a fórmula.",
+          "• Sem teclado: o botão A1 ao lado de fx faz o que o F4 faz: um clique trava a referência onde está o cursor, outro volta ao relativo; a lista ao lado escolhe o tipo ($A$1, $A1 só a coluna, A$1 só a linha). As células clicadas depois entram travadas até desligar.",
           "• Outra aba: 'Minha Aba'!A1 (as aspas só são precisas quando o nome tem espaço).",
           "• As funções aceitam o nome em português ou em inglês (SOMA ou SUM). A lista completa está em \"Funções da planilha\".",
           "Enquanto você digita, aparecem sugestões e a dica dos argumentos. Clicar ou arrastar na grade insere a referência; o retângulo colorido de cada referência pode ser arrastado (move) ou puxado pelo canto (redimensiona).",
@@ -59,14 +64,17 @@
           "• Nomes (Fórmulas → Nomes definidos): Definir nome, Gerenciador, Criar da seleção e Usar em fórmula. Um nome vale em qualquer fórmula: =SOMA(Vendas). Em Fórmulas → Cálculo ficam as Opções de cálculo e o Calcular agora. Opções de cálculo → Recalcular tudo (Ctrl+Alt+F9) refaz todas as fórmulas, também as que nada mudou: corrige o valor que veio errado de um arquivo de outro programa.",
           "Nome com uma conta: em \"Refere-se a\", escreva =0,1 ou =Vendas!$A$1*2 e use o nome como um número (=A1*Taxa). No Gerenciador, a coluna Escopo mostra os nomes que valem só numa aba (vêm assim do Excel, ou escolha a aba em Escopo ao criar o nome em Novo…); dentro dela, o nome da aba vence o da pasta. Esses nomes vão e voltam no .xlsx e no .fshz.",
           "• Cálculo iterativo: uma fórmula que depende dela mesma (A1 lê B1 e B1 lê A1) mostra #CIRCULAR!. Para ela repetir a conta até se acertar, ligue Configurações › Planilha › Cálculo iterativo e escolha o máximo de iterações e a diferença em que a conta para. Cada F9 repete as iterações.",
-          "• AutoSoma (Fórmulas ▸ AutoSoma, ou Alt+=) escreve =SOMA() com o intervalo ao lado ou acima já escolhido; Enter confirma."
-        ]
+          "• AutoSoma (Fórmulas ▸ AutoSoma, ou Alt+=) escreve =SOMA() com o intervalo ao lado ou acima já escolhido; Enter confirma.",
+          "• Consulta em SQL: =SQL(\"SELECT Categoria, SUM(Valor) FROM A1:C100 GROUP BY Categoria\") derrama o resultado com o cabeçalho. A forma curta =SQL(\"sum Valor where Categoria = 'Pregos'\"; A1:C100) devolve só o número, e =SQL(\"Preco where Codigo = 7\"; A1:C100) o primeiro que casa, como o PROCV exato. O Excel não tem SQL: ao salvar em .xlsx, o aviso de funções sem equivalente lista estas células."
+        ],
+        "legenda": "A aba Fórmulas da faixa, com a biblioteca de funções e a auditoria."
       },
       "preencher": {
         "titulo": "Preencher, copiar e mover",
         "corpo": [
           "• Arraste o quadradinho no canto da seleção (a alça) para continuar uma série: 1, 2, 3…, datas, \"Item 1, Item 2…\" e fórmulas. Sobre a alça o cursor vira uma cruz fina. Arrastar a alça de uma célula vazia apaga o conteúdo das células por onde passa (a formatação fica; Ctrl+Z desfaz).",
           "• Duplo clique na alça preenche até o fim dos dados da coluna ao lado.",
+          "• Botão direito na alça ▸ Puxar até: digite a célula de destino (A500, por exemplo) e a série ou a fórmula vai até ela, sem arrastar.",
           "• Meses e dias da semana continuam a lista (jan, fev, mar…). Para as suas listas (P, M, G, GG), escreva-as em Configurações › Planilha › Listas personalizadas da alça.",
           "• Um número sozinho é copiado; com Ctrl apertado ao arrastar, ele conta (7, 8, 9). Com uma sequência, o Ctrl faz o contrário e copia.",
           "• Ctrl+D copia a célula de cima para baixo; Ctrl+R copia a da esquerda para a direita.",
@@ -74,7 +82,8 @@
           "• O rodapé mostra soma, média e contagem da seleção (botão direito escolhe quais). Clique numa delas para copiar o valor.",
           "• Ctrl+Shift+V cola somente os valores.",
           "• Página Inicial → Preencher: Série… (linear, crescimento ou data, com incremento e limite) e Preenchimento relâmpago (Ctrl+E), que completa a coluna seguindo o exemplo que você digitou."
-        ]
+        ],
+        "legenda": "Um intervalo selecionado: a alça no canto inferior direito arrasta e preenche."
       },
       "abas": {
         "titulo": "Abas",
@@ -82,8 +91,10 @@
           "As abas ficam na barra de baixo. O \"+\" cria uma nova (ou Shift+F11); Ctrl+PageUp e Ctrl+PageDown trocam de aba.",
           "Botão direito numa aba: renomear, duplicar, mudar a cor, ocultar e reexibir.",
           "Copiar aba para outro arquivo… acrescenta uma cópia da aba no fim de um .fshz ou .xlsx que já existe (com o nome tomado, vira \"Nome (2)\"); Copiar aba para arquivo novo… cria um arquivo só com ela. O arquivo aberto não muda. Fórmulas que leem outras abas passam a ler as abas de mesmo nome do destino. Um .xlsx com senha ou com partes que o FeatherSheet não converte não é regravado.",
-          "• Ferramentas ▸ Aba ▸ Duplicar aba cria uma cópia da aba atual, com fórmulas, formatos e objetos."
-        ]
+          "• Ferramentas ▸ Aba ▸ Duplicar aba cria uma cópia da aba atual, com fórmulas, formatos e objetos.",
+          "• Grupos de abas (#179), na barra lateral ▸ Abas: botão direito numa aba (ou Novo grupo) e escreva o grupo, como Vendas/2026 (a barra cria subgrupo); a seta recolhe o grupo e \"Agrupar por letra\" junta pela inicial. A caixa mostra também a área usada da aba. Embaixo, Pastas abertas lista as pastas abertas no FeatherSheet desta máquina com a memória de cada janela. O grupo fica no .fshz (o Excel não tem)."
+        ],
+        "legenda": "Botão direito numa aba: renomear, cor, duplicar, mover e outras ações."
       },
       "formatar": {
         "titulo": "Formatação",
@@ -93,18 +104,25 @@
           "• Cores alternadas (Página Inicial → Estilos) listra as linhas; Estilos de célula aplica um estilo pronto.",
           "• Congelar (Exibir → Congelar) fixa as primeiras linhas ou colunas enquanto você rola.",
           "• Dividir janela (Exibir → Janela) mostra dois painéis, um em cima do outro (Lado a lado: um ao lado do outro), cada um com a sua aba e a sua rolagem, com as imagens, formas, gráficos e botões de cada aba. Clique num painel para usá-lo e escolha a aba dele no rodapé; clique de novo no mesmo botão para voltar a um painel só. Em quatro divide em quatro painéis (dois em cima, dois embaixo), cada um com a sua aba. Nova janela abre a mesma pasta numa segunda janela (para outro monitor): abas no alto, rolagem própria, tudo ao vivo; clicar numa célula dela leva a janela principal até a célula, e a edição é na principal. Organizar tudo põe as duas lado a lado e Alternar janelas traz a outra para a frente."
-        ]
+        ],
+        "legenda": "Uma planilha formatada: cores, bordas, moeda e barras de dados."
       },
       "tabelas": {
         "titulo": "Tabelas, filtros e dinâmicas",
         "corpo": [
           "• Ctrl+T converte os dados em tabela: cabeçalho, listras, linha de total e filtro em cada coluna. A tabela cresce sozinha quando você digita logo abaixo.",
           "• Ctrl+Shift+L liga ou desliga o filtro. Classificar fica na Página Inicial e na aba Dados. Dados ▸ Classificar e filtrar ▸ Avançado é o Filtro avançado do Excel: um intervalo de critérios com os mesmos cabeçalhos da lista (cada linha é OU, cada coluna é E; \"SP\" pega o que começa com SP, \">100\" compara), filtrando no lugar ou copiando para uma área vazia, com a opção de só registros exclusivos.",
+          "• A janela Classificar tem abas: Classificar, Filtrar (o Filtro avançado) e Intervalo do filtro. Nesta última, o AutoFiltro (ou a tabela) vai até a última linha com dados, até N linhas antes dela (deixa o rodapé de fora) ou até uma linha fixa.",
+          "• Classificação temporária: Dados ▸ Classificar e filtrar ▸ Ordem original devolve as linhas ao lugar de antes da primeira classificação da área, mesmo depois de editar ou classificar de novo (um Ctrl+Z). A ordem fica guardada enquanto a pasta estiver aberta; inserir ou excluir linhas a esquece.",
           "• Inserir → Tabela dinâmica resume os dados: arraste os campos para linhas, colunas e valores (soma, contagem, média, contagem de distintos, mediana, quartis…). Dinâmicas recomendadas sugere resumos prontos a partir da seleção. A origem aceita A1:D100, outra aba (Dados!A1:D100) ou o nome de uma tabela. Campo calculado (no painel): fórmula como [Preço] * Quantidade; ao digitar o começo de um nome, os campos que servem aparecem embaixo, e um clique completa. Item calculado (no mesmo lugar): escolha um campo de Linhas ou Colunas, dê um nome e uma fórmula sobre os outros itens dele (Norte - Sul); a conta vale em cada cruzamento, e os totais não o somam.",
           "• Segmentação de dados (Inserir → Filtros): botões para filtrar uma tabela ou dinâmica com um clique. O botão de corrente do cartão (Conexões de relatório) liga a segmentação a outras dinâmicas da mesma origem, que passam a filtrar junto. Linha do tempo (Inserir → Filtros, ou Ferramentas na aba Tabela Dinâmica): escolha um campo de data e clique num período (anos, trimestres, meses ou dias); outro clique estende até ele, e clicar de novo no mesmo período limpa. Vale para milhões de linhas. A segmentação de uma dinâmica vai e volta no .xlsx: o Excel abre o cartão com os mesmos itens escolhidos.",
           "• Na aba Tabela Dinâmica: Subtotais escolhe sem, em cima (na linha do grupo) ou embaixo (linha \"Total\" depois dos itens); Recolher nível e Expandir nível fecham ou abrem um nível de grupos por clique. Páginas do filtro cria uma aba por item do campo em Filtros. Agrupar seleção junta os itens de Linhas (ou, no cabeçalho, de Colunas) selecionados na grade num item só (Grupo1), que soma todos; digitar por cima do rótulo renomeia o grupo e Desagrupar desfaz. Dados → Consolidar junta intervalos de várias abas (por posição ou pelos rótulos) na célula ativa. Para ter o mesmo campo em Filtros e em Linhas ou Colunas, arraste-o da lista de campos para a segunda área; arrastar de uma área para outra só move.",
-          "• Tabela Dinâmica ▸ Ferramentas ▸ Gráfico dinâmico desenha um gráfico que segue a dinâmica: mudou o filtro ou os campos, o gráfico muda junto, e o vínculo vai e volta no .xlsx. Tabela Dinâmica ▸ Layout ▸ Repetir rótulos repete o nome do item em cada linha do layout tabular, como no Excel."
-        ]
+          "• Tabela Dinâmica ▸ Ferramentas ▸ Gráfico dinâmico desenha um gráfico que segue a dinâmica: mudou o filtro ou os campos, o gráfico muda junto, e o vínculo vai e volta no .xlsx. Tabela Dinâmica ▸ Layout ▸ Repetir rótulos repete o nome do item em cada linha do layout tabular, como no Excel.",
+          "• Modelo de grade (#182): numa fórmula, Tabela1.dr são os dados da tabela (sem cabeçalho nem rodapé), Tabela1.dr.Preço, Tabela1.dr.2 ou Tabela1.dr.F uma coluna deles; Tabela1.cabecalho, .ultima e .rodape dão o número da linha (o rodapé é a linha logo depois do último dado). Ex.: =PROCV(A9;Clientes.dr;2;FALSO), =SOMA(Vendas.dr.Preço). Linha inserida logo abaixo do último dado entra na tabela.",
+          "• Design da Tabela ▸ Congelar cabeçalho congela até o cabeçalho e mostra, logo abaixo, uma faixa sem número com o tipo de cada coluna (Texto, Número, Data, Lógico, Porcentagem). Clique no tipo para trocar: ele vira formato e validação dos dados. \"Ligada a…\" (ex.: Clientes.dr.Nome) faz a seta da célula listar a coluna da outra tabela, com busca, e o ↗ da célula leva à linha de origem.",
+          "• Dados ▸ Manter ordem: depois de classificar, deixa a ordem nova como definitiva (a Ordem original não volta mais)."
+        ],
+        "legenda": "A aba Inserir, com Tabela, Tabela dinâmica e Gráficos."
       },
       "celulas": {
         "titulo": "Linhas, colunas e células",
@@ -116,7 +134,8 @@
           "• Ir para (F5 ou Ctrl+G): vai a uma célula ou nome, ou seleciona por tipo — fórmulas, constantes, em branco, erros, só as visíveis.",
           "• Botão direito na seleção → Copiar como imagem: a área vai para a área de transferência como imagem, com a aparência da tela (bordas, cores, formato dos números). O Ctrl+V cola como figura aqui ou em outro programa.",
           "• Exibir ▸ Mostrar ▸ Pintar linha/coluna destaca a linha e a coluna da célula ativa, para não se perder em tabelas largas."
-        ]
+        ],
+        "legenda": "Inserir células: deslocar para baixo, para a direita, linha ou coluna inteira."
       },
       "auditoria": {
         "titulo": "Conferir fórmulas",
@@ -127,7 +146,8 @@
           "• Avaliar fórmula calcula a fórmula por partes, para achar onde o resultado sai errado.",
           "• Janela de inspeção acompanha células escolhidas, mesmo de outras abas, enquanto você trabalha.",
           "• Explicar erro mostra o trecho que falhou e como consertar."
-        ]
+        ],
+        "legenda": "Rastrear precedentes: as setas mostram de onde a fórmula tira os valores."
       },
       "previsao": {
         "titulo": "Teste de hipóteses",
@@ -136,35 +156,40 @@
           "• Atingir meta… acha o valor de uma célula que leva a fórmula ao resultado que você quer.",
           "• Cenários guarda conjuntos de valores com nome, para trocar e comparar.",
           "• Tabela de dados… calcula uma fórmula para uma lista de valores (uma ou duas variáveis); Atualizar tabela refaz a conta."
-        ]
+        ],
+        "legenda": "Atingir meta: qual valor a célula precisa ter para a fórmula chegar ao alvo."
       },
       "vinculos": {
         "titulo": "Ligar planilhas",
         "corpo": [
           "Uma fórmula pode ler outra planilha: =[Vendas.fshz]Dados!A1 ou =SOMA([Vendas.fshz]Dados!A1:A10). O valor fica guardado no arquivo, e também vai para o .xlsx.",
           "Dados → Consultas → Atualizar vínculos traz os valores novos; Editar links troca ou remove a origem. Por segurança, um arquivo aberto do disco só lê o outro depois que você atualizar."
-        ]
+        ],
+        "legenda": "Inserir link: endereço da web, arquivo ou lugar da própria pasta."
       },
       "objetos": {
         "titulo": "Objetos e controles",
         "corpo": [
-          "• Inserir → Ilustrações: Imagens, Formas, Ícones e SmartArt (14 categorias de diagrama; cada caixa é uma forma com texto editável) flutuam sobre a grade (arrastar move, os cantos redimensionam). Grupo Texto: Caixa de texto e WordArt; grupo Símbolos: Equação e Símbolo. Layout da Página ▸ Organizar traz para frente, envia para trás, alinha e gira o objeto selecionado; o Painel de Seleção lista os objetos da aba (clique seleciona, o olho oculta, as setas mudam a ordem). Shift+clique junta formas na seleção e Organizar ▸ Agrupar as faz andar juntas (Desagrupar solta); grupos do .xlsx chegam agrupados. Esticar ou girar uma forma do grupo (pelas alças ou por Girar 90°) estica ou gira o grupo inteiro, como no Excel.",
+          "• Inserir → Ilustrações: Imagens, Formas, Ícones e SmartArt (14 categorias de diagrama; cada caixa é uma forma com texto editável) flutuam sobre a grade (arrastar move, os cantos redimensionam). Grupo Texto: Caixa de texto e WordArt; grupo Símbolos: Equação e Símbolo. Layout da Página ▸ Organizar traz para frente, envia para trás, alinha e gira o objeto selecionado; o Painel de Seleção lista os objetos da aba (clique seleciona, o olho oculta, as setas mudam a ordem). Ctrl+clique ou Shift+clique junta formas na seleção: arrastar uma delas move todas, Delete exclui todas e Organizar ▸ Agrupar (ou o botão direito) as faz andar juntas de vez (Desagrupar solta); grupos do .xlsx chegam agrupados. Esticar ou girar uma forma do grupo (pelas alças ou por Girar 90°) estica ou gira o grupo inteiro, como no Excel.",
           "• Imagem na célula… põe a imagem dentro da célula, e ela acompanha linhas e colunas. Nas fórmulas: =IMAGEM(endereço) e =IMAGEM.BASE64(texto).",
           "• Inserir → Checkbox põe caixas de seleção nas células selecionadas; a célula vale VERDADEIRO ou FALSO.",
           "• Inserir link (grupo Links) e Comentário também ficam na aba Inserir.",
           "• Editar forma ▸ Travar proporção faz a forma manter a proporção ao ser esticada (o mesmo que segurar Shift).",
           "• Organizar ▸ Trazer para frente e Enviar para trás mudam qual objeto fica por cima (também no botão direito da forma). Editar forma ▸ Atribuir macro faz um clique na forma rodar a macro escolhida."
-        ]
+        ],
+        "legenda": "Formas na planilha; a selecionada mostra a barra para editar."
       },
       "graficos": {
         "titulo": "Gráficos e imagens",
         "corpo": [
           "Selecione os dados e use Inserir → Gráficos: Recomendados, ou um tipo direto (colunas, linhas, pizza, dispersão, cascata…). São mais de 25 tipos. O gráfico flutua sobre a grade: arraste para mover, puxe o canto para redimensionar, e o editor ao lado troca o tipo, as séries e as cores. Ele acompanha os dados quando eles mudam. Colunas separadas também valem: marque a coluna A, segure Ctrl e marque a D, e o gráfico usa A como categorias e D como série; o intervalo fica A1:A10;D1:D10 (também dá para digitar assim).",
           "Gantt (cronograma de tarefas com Início e Fim): no painel, Séries ▸ Cronograma liga a linha do dia de hoje e pinta cada tarefa pela situação (concluída, em andamento, futura), calculada pela data de hoje; as três cores mudam ali, e Pontos pinta uma barra à mão.",
+          "• Eixo X em vários níveis (como o Power BI): no painel, Dados ▸ Eixo X ▸ Adicionar nível põe mais uma coluna no eixo (por exemplo LINHA por fora e BLOCO por dentro). Embaixo do eixo sai uma faixa por nível, com o nome de cada grupo centrado no trecho dele; os pontos de cada grupo ficam juntos, e Resumir categorias iguais resume pela combinação. Escolher numa lista a coluna de outro nível troca os dois de lugar; o × tira o nível.",
           "Minigráficos: Inserir → Minigráficos (Linha, Coluna ou Ganhos/Perdas) desenha um gráfico pequeno dentro da célula. Informe o intervalo de dados e o local (uma linha ou coluna de células; cada uma recebe uma linha ou coluna dos dados). Com a célula selecionada, a aba Minigráfico troca o tipo, destaca pontos alto, baixo, negativos, primeiro e último, muda o estilo, usa o mesmo eixo para o grupo ou limpa.",
           "Imagens: Inserir → Imagem, colar (Ctrl+V) ou arrastar o arquivo para a grade. Formatar imagem ▸ Texto alternativo (ou, na imagem vinda de .xlsx, botão direito → Texto alternativo…): a descrição que o leitor de tela lê (vai junto no .xlsx).",
           "• Inserir ▸ Ilustrações ▸ Efeitos da imagem (com uma imagem na aba) mostra a imagem com efeitos prontos; Exportar PNG salva o resultado num arquivo à parte. A planilha não muda."
-        ]
+        ],
+        "legenda": "Um gráfico com o painel lateral para trocar tipo, dados e estilo."
       },
       "comentarios": {
         "titulo": "Comentários e proteção",
@@ -174,7 +199,8 @@
           "• Revisão → Ortografia (F7) confere o texto digitado das células (fórmulas ficam de fora), a partir da ativa; com várias células selecionadas, só a seleção. Em cada palavra fora do dicionário: Alterar (ou Alterar todas), Ignorar uma vez, Ignorar tudo ou Adicionar ao dicionário (o pessoal, dicionario-pessoal.txt na pasta de preferências). O dicionário é a lista de palavras do sistema; sem ela, ponha uma (uma palavra por linha) em dicionario-pt-BR.txt nessa pasta.",
           "• Revisão → Mostrar alterações abre, à direita, o que mudou no texto das células da aba desde que o arquivo foi aberto (a mais nova em cima, com a hora); clicar leva à célula. \"Só a seleção\" filtra pela área selecionada. Mudança de muitas células de uma vez aparece numa linha só. O registro não vai para o arquivo.",
           "• Revisão → Proteger planilha (ou Proteger pasta de trabalho) impede mudanças; em Página Inicial → Formatar dá para bloquear ou desbloquear células antes. Revisão → Permitir edição de intervalos deixa intervalos editáveis com a planilha protegida, com senha opcional (pedida ao digitar no intervalo)."
-        ]
+        ],
+        "legenda": "Um comentário na célula; o triângulo no canto marca onde há comentário."
       },
       "desenhar": {
         "titulo": "Desenhar",
@@ -183,7 +209,8 @@
           "• Tinta para forma transforma o risco em retângulo, elipse ou seta.",
           "• Com mesa digitalizadora, a espessura acompanha a pressão da caneta (Configurações → Planilha). Sem mesa, o traço rápido sai mais fino.",
           "• Cada traço é um Ctrl+Z, e os desenhos vão junto no .fshz e no .xlsx."
-        ]
+        ],
+        "legenda": "A aba Desenhar: canetas, marca-texto e borracha sobre a planilha."
       },
       "impressao": {
         "titulo": "Página e impressão",
@@ -192,7 +219,8 @@
           "Visualizar mostra as páginas antes de imprimir. Inserir → Cabeçalho e rodapé põe um texto no alto e no pé de cada página.",
           "Tudo isso fica guardado na aba e vai junto no arquivo (.fshz e .xlsx): ao abrir um .xlsx, as margens, o papel, a área de impressão e o cabeçalho que o Excel gravou já vêm prontos.",
           "• Exibir ▸ Impressão ▸ Quebras de página mostra na grade, em linhas tracejadas, onde cada página termina. Layout da Página ▸ Opções de Planilha ▸ Imprimir títulos (A, B, 1, 2) leva as letras das colunas e os números das linhas para o papel."
-        ]
+        ],
+        "legenda": "A aba Layout da Página: margens, orientação, tamanho e área de impressão."
       },
       "dados": {
         "titulo": "Ferramentas de dados",
@@ -201,11 +229,55 @@
           "• Na aba Dados: Duplicados, Remover espaços, Dividir texto (separador e tipo de cada coluna, com prévia), Estatísticas e Perfil da coluna (distribuição, vazios, distintos e valores fora da curva).",
           "• Em Dividir texto, a prévia mostra todas as colunas (role para o lado). Clique no nome de uma coluna para escolhê-la; Ctrl+clique soma outra e Shift+clique pega o intervalo. O tipo escolhido vale para todas as selecionadas.",
           "• Validação de dados (faixa, aba Dados): lista suspensa, número entre limites, data, texto — com aviso ou recusa ao digitar.",
-          "• FeatherQuery (Dados → FeatherQuery…): importa e transforma dados — filtrar, agrupar, mesclar tabelas, fontes da web — e guarda os passos para atualizar depois. Na lista de consultas, o relógio liga \"Atualizar ao abrir o arquivo\": a consulta é recalculada sempre que o arquivo abre (fontes de arquivo e da Web usam a cópia guardada). O ⋮ (ou o botão direito) da consulta renomeia (quem a referencia passa a ler pelo nome novo) e move para uma pasta: as pastas agrupam as consultas no painel e abrem e fecham com um clique. Botão direito numa etapa dá a ela um nome e uma descrição (que aparece ao passar o mouse), gravados com a consulta. Obter dados ▾ ▸ Arquivo ▸ Consulta Web do Excel (.iqy) abre a consulta Web salva pelo Excel: o endereço vira fonte Web e a tabela marcada no arquivo é importada. Transformar tem Substituir valores/erros, Preencher para baixo/cima, Formatar texto (aparar, MAIÚSCULAS, Primeira Maiúscula, prefixo…), Transpor, Dividir por posição e Extrair da data; Início tem Remover linhas (primeiras, últimas, em branco) e Inverter linhas; Adicionar coluna tem Coluna personalizada (fórmula da planilha com [Coluna]: =[Preço]*[Qtd]) e Coluna condicional. Agrupar por aceita várias contas de uma vez, e Mesclar consultas tem correspondência aproximada (nomes parecidos, sem acento nem pontuação). Ctrl+Z e Ctrl+Y desfazem e refazem as etapas. Duplicar consulta copia a consulta aberta como conexão; Referenciar consulta cria uma nova que parte do resultado dela (e a recalcula ao atualizar). Cada comando é uma etapa só. Na mudança de tipo, o que não converte vira #VALOR!, e uma faixa amarela conta quantos e oferece remover essas linhas ou trocá-las por 0. De arquivo aceita também .fshz, .xlsm e .parquet; Da pasta junta todos os arquivos de uma pasta numa tabela só (a coluna Arquivo diz de onde veio cada linha; Reler a pasta pega os novos). Exibir ▸ Dependências mostra de onde cada consulta lê e para onde escreve. Arquivo .xlsx ou .fshz com várias abas abre o Navegador: escolha a planilha ou tabela (Ctrl+T) a importar, com prévia; linhas de título acima do cabeçalho são puladas. O script da consulta fica no Editor avançado (Início ▸ Consulta ou Exibir): números de linha, cores, lista de métodos que escreve a etapa no cursor e o erro sublinhado na linha. A planilha escolhida no Navegador vira a segunda linha do script, fonte.planilha(\"Dados\"); (ou fonte.tabela(\"Vendas\");): trocar o nome ali e Aplicar relê o arquivo com a outra planilha, se ela tiver as mesmas colunas. Início ▸ Obter dados ▾ reúne todas as conexões: Arquivo (Excel, FeatherSheet, Texto/CSV, JSON, Parquet, banco SQLite — uma opção por tabela no Navegador; views ficam de fora — ou uma pasta inteira), Banco de dados PostgreSQL, MySQL/MariaDB ou SQL Server (servidor, porta, banco, usuário e senha; o Navegador lista tabelas e views, ou escreva um SQL de um comando só; só leitura, e a senha fica no cofre do sistema, nunca no arquivo), Web, tabela ou planilha desta pasta, a seleção, Digitar dados (numa janela), outra consulta como referência e as fontes recentes. Filtrar tem condições em várias colunas (todas, E, ou qualquer uma, OU, com contém, começa com, está vazio…) ou a lista de valores com caixas, como no Excel. Extrair texto pega o que vem antes, depois ou entre delimitadores, os primeiros ou últimos caracteres ou o tamanho (Transformar troca a coluna; Adicionar coluna cria outra). Mover (esquerda, direita, início, fim) e Duplicar coluna estão na faixa e no menu da coluna; renomear ou mover várias vezes seguidas vira uma etapa só. Power Query do Excel: cole o M (o texto do Editor Avançado do Excel) no Editor avançado e clique Aplicar — as etapas que o Excel gera pelos botões (filtrar, mudar tipo, agrupar, mesclar, dividir, coluna personalizada…) viram etapas do FeatherQuery, e o que não tem equivalente fica como comentário \"// M não convertido:\" para você conferir. Abriu um .xlsx com Power Query? Início ▸ Obter dados ▾ ▸ Consultas do Power Query deste arquivo lista as consultas que o Excel guardou no arquivo; a escolhida abre no Editor avançado já convertida. O botão Copiar como Power Query faz o caminho inverso: põe o M das etapas na área de transferência, pronto para colar no Excel.",
-          "• FeatherQuery, tipo de dados: clique no 123/ABC do cabeçalho da coluna. Moeda lê o valor escrito em qualquer língua (\"R$ 1.234,56\", \"$1,234.56\", \"1 234,56 €\"; com ponto e vírgula, o último é o decimal) e Percentual lê \"15,5%\" como 0,155; a aba carregada sai com o formato de moeda ou de % da língua do app.",
-          "• FeatherQuery, Mesclar e Acrescentar: a fonte secundária pode ser outra aba, outra consulta ou um arquivo (botão Arquivo…: CSV, Excel, JSON, Parquet…). O arquivo vai inteiro para a consulta salva: Atualizar junta de novo sem ler o disco; para pegar uma versão nova do arquivo, escolha-o de novo.",
+          "• Validação ▸ Lista ▸ várias, com nome: cada lista tem nome e fonte (=Catálogo!A2:A20 ou itens com ;), setas para a ordem, A–Z e separadores. Na célula, a seta mostra os nomes; escolhido um, os itens dele, com ← Voltar. =CATEGORIA(B8) devolve o nome da lista de onde veio o valor (não existe no Excel; no .xlsx vira uma lista só).",
+          "• Com a lista suspensa aberta, digite para filtrar: só ficam os itens que contêm o texto, sem diferenciar maiúsculas nem acentos. Backspace apaga e Esc fecha.",
           "• Dados ▸ Estrutura de tópicos ▸ Subtotal insere um total a cada mudança de uma coluna (soma, média, contagem…) e agrupa as linhas; Mostrar detalhe e Ocultar detalhe abrem e fecham os grupos. Dados ▸ Ferramentas de dados ▸ Região atual seleciona o bloco de dados em volta da célula, até a primeira linha e coluna vazias."
-        ]
+        ],
+        "legenda": "Validação de dados: lista suspensa, números entre limites, datas e texto, com aviso ou recusa."
+      },
+      "featherquery": {
+        "titulo": "FeatherQuery",
+        "corpo": [
+          "FeatherQuery (Dados → FeatherQuery…): importa e transforma dados — filtrar, agrupar, mesclar tabelas, fontes da web — e guarda os passos para atualizar depois.",
+          "Obter dados:",
+          "• Início ▸ Obter dados ▾ reúne todas as conexões: Arquivo (Excel, FeatherSheet, Texto/CSV, JSON, Parquet, banco SQLite — uma opção por tabela no Navegador; views ficam de fora — ou uma pasta inteira), Banco de dados PostgreSQL, MySQL/MariaDB ou SQL Server (servidor, porta, banco, usuário e senha; o Navegador lista tabelas e views, ou escreva um SQL de um comando só; só leitura, e a senha fica no cofre do sistema, nunca no arquivo), Web, tabela ou planilha desta pasta, a seleção, Digitar dados (numa janela), outra consulta como referência e as fontes recentes.",
+          "• De arquivo aceita também .fshz, .xlsm e .parquet; Da pasta junta todos os arquivos de uma pasta numa tabela só (a coluna Arquivo diz de onde veio cada linha; Reler a pasta pega os novos).",
+          "• Arquivo .xlsx ou .fshz com várias abas abre o Navegador: escolha a planilha ou tabela (Ctrl+T) a importar, com prévia; linhas de título acima do cabeçalho são puladas.",
+          "• Obter dados ▾ ▸ Arquivo ▸ Consulta Web do Excel (.iqy) abre a consulta Web salva pelo Excel: o endereço vira fonte Web e a tabela marcada no arquivo é importada.",
+          "• FeatherQuery, Mesclar e Acrescentar: a fonte secundária pode ser outra aba, outra consulta ou um arquivo (botão Arquivo…: CSV, Excel, JSON, Parquet…). O arquivo vai inteiro para a consulta salva: Atualizar junta de novo sem ler o disco; para pegar uma versão nova do arquivo, escolha-o de novo.",
+          "Transformar:",
+          "• Filtrar tem condições em várias colunas (todas, E, ou qualquer uma, OU, com contém, começa com, está vazio…) ou a lista de valores com caixas, como no Excel.",
+          "• Transformar tem Substituir valores/erros, Preencher para baixo/cima, Formatar texto (aparar, MAIÚSCULAS, Primeira Maiúscula, prefixo…), Transpor, Dividir por posição e Extrair da data; Início tem Remover linhas (primeiras, últimas, em branco) e Inverter linhas; Adicionar coluna tem Coluna personalizada (fórmula da planilha com [Coluna]: =[Preço]*[Qtd]) e Coluna condicional.",
+          "• Extrair texto pega o que vem antes, depois ou entre delimitadores, os primeiros ou últimos caracteres ou o tamanho (Transformar troca a coluna; Adicionar coluna cria outra).",
+          "• Mover (esquerda, direita, início, fim) e Duplicar coluna estão na faixa e no menu da coluna; renomear ou mover várias vezes seguidas vira uma etapa só.",
+          "• Agrupar por aceita várias contas de uma vez, e Mesclar consultas tem correspondência aproximada (nomes parecidos, sem acento nem pontuação).",
+          "• FeatherQuery, tipo de dados: clique no 123/ABC do cabeçalho da coluna. Moeda lê o valor escrito em qualquer língua (\"R$ 1.234,56\", \"$1,234.56\", \"1 234,56 €\"; com ponto e vírgula, o último é o decimal) e Percentual lê \"15,5%\" como 0,155; a aba carregada sai com o formato de moeda ou de % da língua do app.",
+          "• Na mudança de tipo, o que não converte vira #VALOR!, e uma faixa amarela conta quantos e oferece remover essas linhas ou trocá-las por 0.",
+          "• Cada comando é uma etapa só.",
+          "• Ctrl+Z e Ctrl+Y desfazem e refazem as etapas.",
+          "Dados grandes:",
+          "• FeatherQuery com dados grandes, como o Power Query: o editor mostra e transforma só as primeiras 1000 linhas (o rodapé diz \"1.000+ LINHAS\" e quantas linhas a fonte tem).",
+          "• Abas grandes, arquivos .fshz e CSV de fora são lidos só no começo, sem pesar a memória. Parquet e tabelas grandes de banco de dados também; no banco, os filtros do começo vão para o servidor (WHERE).",
+          "• Fechar e Carregar roda a consulta na fonte inteira em segundo plano (o rodapé mostra quantas linhas já foram lidas): o CSV é lido aos pedaços, os filtros olham só a coluna filtrada e o Agrupar guarda só os totais de cada grupo.",
+          "• A leitura respeita o limite de memória das Configurações.",
+          "• Como no Power Query, a setinha do cabeçalho filtra a coluna pela lista de valores e o botão direito abre as outras ações da coluna.",
+          "• Arraste o cabeçalho de uma coluna e solte sobre outra para mudar a ordem; passe o mouse no nome para ver o perfil (válidos, vazios, erros, distintos e exclusivos).",
+          "• Classificar uma fonte grande usa o disco: a ordenação vai em blocos para arquivos temporários, sem a tabela inteira na memória.",
+          "Consultas salvas:",
+          "• Dados ▸ Atualizar Tudo atualiza todas as consultas salvas da pasta de uma vez.",
+          "• Na lista de consultas, o relógio liga \"Atualizar ao abrir o arquivo\": a consulta é recalculada sempre que o arquivo abre (fontes de arquivo e da Web usam a cópia guardada).",
+          "• O ⋮ (ou o botão direito) da consulta renomeia (quem a referencia passa a ler pelo nome novo) e move para uma pasta: as pastas agrupam as consultas no painel e abrem e fecham com um clique.",
+          "• Botão direito numa etapa dá a ela um nome e uma descrição (que aparece ao passar o mouse), gravados com a consulta.",
+          "• Duplicar consulta copia a consulta aberta como conexão; Referenciar consulta cria uma nova que parte do resultado dela (e a recalcula ao atualizar).",
+          "• Exibir ▸ Dependências mostra de onde cada consulta lê e para onde escreve.",
+          "Editor avançado e Power Query do Excel:",
+          "• O script da consulta fica no Editor avançado (Início ▸ Consulta ou Exibir): números de linha, cores, lista de métodos que escreve a etapa no cursor e o erro sublinhado na linha.",
+          "• A planilha escolhida no Navegador vira a segunda linha do script, fonte.planilha(\"Dados\"); (ou fonte.tabela(\"Vendas\");): trocar o nome ali e Aplicar relê o arquivo com a outra planilha, se ela tiver as mesmas colunas.",
+          "• Power Query do Excel: cole o M (o texto do Editor Avançado do Excel) no Editor avançado e clique Aplicar — as etapas que o Excel gera pelos botões (filtrar, mudar tipo, agrupar, mesclar, dividir, coluna personalizada…) viram etapas do FeatherQuery, e o que não tem equivalente fica como comentário \"// M não convertido:\" para você conferir.",
+          "• Abriu um .xlsx com Power Query? Início ▸ Obter dados ▾ ▸ Consultas do Power Query deste arquivo lista as consultas que o Excel guardou no arquivo; a escolhida abre no Editor avançado já convertida.",
+          "• O botão Copiar como Power Query faz o caminho inverso: põe o M das etapas na área de transferência, pronto para colar no Excel."
+        ],
+        "legenda": "O FeatherQuery: a fonte, a prévia no meio e as etapas aplicadas à direita."
       },
       "macros": {
         "titulo": "Macros e botões",
@@ -215,7 +287,8 @@
           "Cada planilha guarda as próprias macros dentro do arquivo .fshz (como o .xlsm do Excel): uma planilha nova começa sem nenhuma, e abrir um .xlsm traz o VBA dele convertido. Para levar macros de um arquivo a outro, use Exportar e Importar no editor.",
           "Inserir → Botão de macro cria um botão na grade que roda uma macro ao clicar. Arraste para mover; botão direito para editar ou excluir.",
           "Todas as funções que uma macro pode usar estão na seção \"Macros\" desta Ajuda."
-        ]
+        ],
+        "legenda": "A aba Macros: editor, gravar macro, botões e formulários."
       },
       "vba": {
         "titulo": "Excel, VBA e formulários",
@@ -228,7 +301,8 @@
           "Formulários (o UserForm do VBA): no editor de macros (Alt+F11), desenhe a janela com caixas de texto, listas, opções e botões, e ligue cada botão a uma macro. Na macro, sheet.showComponent(\"nome\") abre o formulário. Tab e Shift+Tab andam pelos campos de digitar na ordem do TabIndex que veio do Excel (ou a do campo \"Ordem do Tab\" nas propriedades do controle, no editor; sem ela, a ordem do desenho), e o formulário abre com o primeiro campo pronto para digitar.",
           "Uma macro longa roda em segundo plano: o aplicativo mostra que ela está executando, com o tempo passado e o botão Parar.",
           "Relatório da conversão: depois de Importar VBA, se algo ficou para trás, o relatório abre sozinho no editor de macros, separado em \"Não convertido\" e \"Pode agir diferente\", com o módulo, a linha, o motivo e o trecho do VBA de cada item. Reabra por Macros → Relatório do VBA (ou Arquivo → Relatório da conversão do VBA, no editor). \"Copiar relatório\" leva tudo em texto, e \"Abrir no editor\" mostra o módulo VBA_pendencias, com os mesmos trechos comentados."
-        ]
+        ],
+        "legenda": "O relatório da conversão de VBA para JavaScript, no editor de macros."
       },
       "arquivos": {
         "titulo": "Arquivos",
@@ -243,16 +317,18 @@
           "Configurações ▸ Salvar planilha nova como .xlsx: o Salvar como… já sugere o formato do Excel.",
           "☰ Menu ▸ Informações ▸ Propriedades: título, assunto, autor, gerente, empresa, categoria, palavras-chave e comentários da planilha, como no Excel. Vão no .fshz e no .xlsx ao salvar; criado em, modificado em e modificado por são preenchidos sozinhos.",
           "☰ Menu ▸ Informações ▸ Inspecionar documento: antes de mandar a planilha para alguém, mostra o que vai junto sem estar à vista (comentários, seu nome e empresa, abas, linhas e colunas ocultas, cabeçalho e rodapé, formas e imagens ocultas, nomes, vínculos com outros arquivos e macros). Remover todos tira os comentários (Ctrl+Z desfaz); Remover dados pessoais faz o arquivo ser salvo sem autor, modificado por, empresa e o nome de quem escreveu cada comentário."
-        ]
+        ],
+        "legenda": "Um arquivo em outro formato aberto, com o aviso sobre o salvamento automático."
       },
       "config": {
         "titulo": "Configurações",
         "corpo": [
-          "Em Configurações: tema claro ou escuro, esquema e cor de destaque, letra e tamanho da grade, zoom, salvamento automático, idioma (que também decide o separador das fórmulas) e os atalhos do teclado. Em Exibir › Zoom na seleção, a área selecionada passa a encher a tela. Exibir › Zeros desligado deixa em branco as células com valor zero só nesta aba, como a opção do Excel; vai e volta no .xlsx. Exibir › Grade limitada (ou a escolha Grade nos Primeiros passos) mostra só a área de trabalho: começa em A–K × 20 e acaba ali, sem letras nem números depois. O + no fim das letras acrescenta uma coluna e o + embaixo dos números, uma linha; escrever ou andar com as setas além da borda também faz a grade crescer. O arquivo não muda. Para acrescentar várias de uma vez, clique com o botão direito no número da linha (ou na letra da coluna) ▸ Inserir linhas… (Inserir colunas…) e diga quantas e onde.",
+          "Em Configurações: tema claro ou escuro, esquema e cor de destaque, letra e tamanho da grade, zoom, salvamento automático, idioma (que também decide o separador das fórmulas) e os atalhos do teclado. Em Exibir › Zoom na seleção, a área selecionada passa a encher a tela. Exibir › Zeros desligado deixa em branco as células com valor zero só nesta aba, como a opção do Excel; vai e volta no .xlsx. Exibir › Grade limitada (ou a escolha Grade nos Primeiros passos) mostra só a área de trabalho: começa em A–K × 20 e acaba ali, sem letras nem números depois. O + no fim das letras acrescenta uma coluna e o + embaixo dos números, uma linha; escrever ou andar com as setas além da borda também faz a grade crescer. O arquivo não muda. Para acrescentar várias de uma vez, clique com o botão direito no número da linha (ou na letra da coluna) ▸ Inserir linhas… (Inserir colunas…) e diga quantas e onde. Clique com o botão direito no + para dizer quantas acrescentar de uma vez.",
           "Exibir → Monitor (ou F12) mostra memória, processador e o Console com o que o aplicativo registrou — útil para mandar junto com um relato de problema.",
-          "Atualizações: ao abrir, o FeatherSheet procura uma versão nova no GitHub (no máximo uma vez por dia) e, se houver, mostra um cartão no canto com Novidades, Depois e Atualizar. Desligue em Configurações → Sobre → Avisar de versão nova; o botão Procurar atualizações consulta na hora.",
+          "Atualizações: se você ligar Avisar de versão nova (nos Primeiros passos ou em Configurações → Sobre; vem desligado), ao abrir o FeatherSheet procura uma versão nova no GitHub (no máximo uma vez por dia) e, se houver, mostra um cartão no canto com Novidades, Depois e Atualizar. Desligado, o app não usa a internet sozinho; o botão Procurar atualizações consulta na hora.",
           "Configurações ▸ Seus dados: nome, iniciais e organização, que vão como autor, \"modificado por\" e empresa dos arquivos salvos e assinam os comentários (os mesmos de Primeiros passos)."
-        ]
+        ],
+        "legenda": "As Configurações: aparência, salvamento, planilha, sistema e mais."
       }
     },
     "atalhosFixos": {

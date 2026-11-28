@@ -68,6 +68,11 @@ pub trait EvalContext {
     /// Intervalo nomeado, ou `None` se o nome não existir.
     fn resolve_name(&self, name: &str) -> Option<Rect>;
 
+    /// CATEGORIA (#176): o nome da lista ("Várias listas" da validação) de onde veio o valor da célula.
+    fn categoria_da_lista(&self, _row: u32, _col: u32, _sheet: Option<&str>) -> Option<String> {
+        None
+    }
+
     /// A fórmula de um nome de valor/fórmula (`Taxa` = `=0,1`), quando ele não é intervalo.
     fn resolve_name_formula(&self, _name: &str) -> Option<Node> {
         None

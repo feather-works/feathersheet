@@ -148,6 +148,13 @@ impl App {
                     tr!("Limpar todos os filtros"),
                     tem_filtros.then_some(Acao::LimparTodosFiltros),
                 ));
+            // #175: o fim do intervalo do filtro (última linha com dados, N linhas antes do fim, uma linha).
+            conteudo = conteudo.push(button(row![icone("arrows-vertical", 15.0), text(tr!("Intervalo do filtro…")).size(13)]
+                    .spacing(8).align(pelicano::Align::Center))
+                .width(Length::FILL).height(Length::Fixed(ALTURA_ITEM)).padding([4, 10])
+                .style(estilo_item_menu(false, true))
+                .on_press(Msg::Lote(vec![Msg::TabelaAcao(Acao::Fechar),
+                    Msg::Classificar(super::super::classificar::Evento::Aba(super::super::classificar::ABA_INTERVALO))])));
             for item in self.itens_filtro_extra() { conteudo = conteudo.push(item); }
             conteudo = conteudo
                 .push(button(

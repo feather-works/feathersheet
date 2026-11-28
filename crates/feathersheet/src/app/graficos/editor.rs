@@ -266,6 +266,9 @@ impl App {
         }
         // Aba Configurar: coluna das categorias, séries ocultas e a conta de cada uma.
         valor["categoryColumnIndex"] = json!(g.coluna_categoria);
+        if !g.niveis_x_ativos().is_empty() {
+            valor["categoryLevels"] = json!(g.niveis_x_ativos());
+        }
         valor["style"]["hiddenSeries"] = json!(g.ocultas);
         // `A1:A3;D1:D3`: o texto volta assim ao reabrir (o motor lê o bloco e as do meio ocultas).
         if g.intervalo.contains(';') {
@@ -493,6 +496,7 @@ impl App {
             colunas: c.series_in_columns,
             agrupar: c.aggregate,
             coluna_categoria: c.category_column_index.unwrap_or(0),
+            niveis_x: c.category_levels.clone(),
             ocultas: c.style.hidden_series.clone(),
             contas: c.aggregate_by_series.clone(),
             eixos3d: c.eixos_3d,

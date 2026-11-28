@@ -63,6 +63,8 @@ pub struct Grade<'a> {
     /// Primeiras linhas/colunas fixadas por aba sem copiar células.
     pub congelar_linhas: u32,
     pub congelar_colunas: u32,
+    /// A faixa de tipos sob o cabeçalho congelado de uma tabela (#182).
+    pub banda_tipos: Option<crate::app::tipos_coluna::Banda>,
     pub selecionada: (u32, u32),
     pub area: Rect,
     pub escuro: bool,
@@ -93,6 +95,12 @@ pub struct Grade<'a> {
     pub lista_destaque: usize,
     /// Valores da coluna pedidos com Alt+↓ (usados quando não há validação).
     pub opcoes_coluna: Option<&'a [String]>,
+    /// O que foi digitado com a lista aberta: filtra os itens (#176).
+    pub lista_busca: &'a str,
+    /// Os itens que passam pela busca (válidos só com `lista_busca` preenchida).
+    pub lista_filtrada: &'a [String],
+    /// A lista à vista é a `lista_filtrada` mesmo sem busca ("Várias listas", #176).
+    pub lista_propria: bool,
     /// Áreas anteriores da seleção múltipla (Ctrl+clique).
     pub areas_extras: &'a [Rect],
     /// Área de impressão e quebras da aba ativa (só visual, em memória).

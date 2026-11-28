@@ -13,7 +13,7 @@ use crate::celulas::number::to_js_string;
 use crate::celulas::refs::Rect;
 use crate::celulas::values::Value;
 use crate::formula::ast::Node;
-use crate::operacoes::validation::{validar, Regra, ResultadoValidacao, Validacao};
+use crate::operacoes::validation::{validar, GrupoLista, Regra, ResultadoValidacao, Validacao};
 use crate::planilha::workbook::Workbook;
 
 /// Teto de opções lidas de uma origem: uma coluna inteira não trava a tela.
@@ -77,8 +77,20 @@ impl Workbook {
                 .take(MAXIMO_OPCOES).cloned().collect()),
             Regra::Intervalo { origem } => Some(self.textos_do_intervalo(indice, origem)),
             Regra::Formula { formula } => Some(self.opcoes_da_formula(indice, row, col, formula)),
+            Regra::Listas { grupos } => Some(self.grupos_da_lista(indice, row, col, grupos).into_iter()
+                .flat_map(|(_, itens)| itens).take(MAXIMO_OPCOES).collect()),
             _ => None,
         }
+    }
+
+    /// "Várias listas" (#176): cada grupo com os itens dele (separador vem sem itens).
+    pub fn grupos_da_lista<'g>(&self, indice: usize, row: u32, col: u32, grupos: &'g [GrupoLista]) -> Vec<(&'g GrupoLista, Vec<String>)> {
+        grupos.iter().map(|g| {
+            let itens = if g.separador { Vec::new() } else {
+                g.itens_literais().unwrap_or_else(|| self.opcoes_da_formula(indice, row, col, &g.fonte))
+            };
+            (g, itens)
+        }).collect()
     }
 
     fn opcoes_da_formula(&self, indice: usize, row: u32, col: u32, formula: &str) -> Vec<String> {
@@ -111,7 +123,7 @@ impl Workbook {
         let digitado = texto(valor).map(|t| t.trim().to_string());
         match (regra, digitado) {
             (_, None) => ResultadoValidacao { ok: true, motivo: None },
-            (Regra::Intervalo { .. } | Regra::Formula { .. }, Some(t)) => {
+            (Regra::Intervalo { .. } | Regra::Formula { .. } | Regra::Listas { .. }, Some(t)) => {
                 let opcoes = self.opcoes_da_lista(indice, row, col, regra).unwrap_or_default();
                 if opcoes.iter().any(|o| o.trim() == t) {
                     ResultadoValidacao { ok: true, motivo: None }
@@ -177,6 +189,31 @@ mod testes {
         w.definir_nome("Inversores", Rect { r0: 0, c0: 0, r1: 2, c1: 0, sheet: Some("Dados".into()) });
         w.escrever_celula(0, 0, 4, "Inversores".into());
         w
+    }
+
+    #[test]
+    fn varias_listas_agrupam_validam_e_dao_a_categoria() {
+        let mut w = pasta();
+        let grupos = vec![
+            GrupoLista { nome: "Inversores".into(), fonte: "=Dados!A1:A3".into(), separador: false },
+            GrupoLista { separador: true, ..Default::default() },
+            GrupoLista { nome: "Pregos".into(), fonte: "Prego 2cm; Prego 5cm".into(), separador: false },
+        ];
+        let regra = Regra::Listas { grupos: grupos.clone() };
+        let vistos = w.grupos_da_lista(0, 7, 1, &grupos);
+        assert_eq!(vistos.iter().map(|(g, i)| (g.nome.as_str(), i.len())).collect::<Vec<_>>(), [("Inversores", 3), ("", 0), ("Pregos", 2)]);
+        assert_eq!(w.opcoes_da_lista(0, 7, 1, &regra).unwrap().len(), 5, "os itens de todas as listas");
+        assert!(w.validar_na_pasta(0, 7, 1, &Value::Text("Prego 5cm".into()), &regra).ok);
+        assert!(!w.validar_na_pasta(0, 7, 1, &Value::Text("Serrote".into()), &regra).ok);
+        // CATEGORIA lê os grupos que o app decodificou para a aba.
+        w.editar(0, |s| s.listas_nomeadas = vec![(vec![Rect::cell(7, 1)], grupos.clone())]);
+        w.escrever_celula(0, 7, 1, "Prego 2cm".into());
+        w.escrever_celula(0, 7, 2, "=CATEGORIA(B8)".into());
+        assert_eq!(w.valor(0, 7, 2), Value::Text("Pregos".into()));
+        w.escrever_celula(0, 7, 1, "Growatt".into());
+        assert_eq!(w.valor(0, 7, 2), Value::Text("Inversores".into()), "fonte em outra aba, e acompanha a mudança");
+        w.escrever_celula(0, 7, 1, "Serrote".into());
+        assert!(matches!(w.valor(0, 7, 2), Value::Error(_)));
     }
 
     #[test]

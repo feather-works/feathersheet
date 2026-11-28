@@ -23,8 +23,7 @@ impl App {
             "Recortar" => "cut", "Copiar" => "copy", "Copiar como imagem" => "photo", "Colar" | "Colar especial" => "clipboard",
             "Inserir" => "plus", "Excluir…" => "trash",
             "Excluir linha" | "Excluir coluna" => "trash",
-            "Inserir linha acima" | "Inserir linha abaixo" |
-            "Inserir coluna à esquerda" | "Inserir coluna à direita" => "table",
+            "Inserir linhas…" | "Inserir colunas…" => "table",
             "Limpar conteúdo" => "trash", "Localizar e substituir" => "search",
             "Inserir comentário" => "message-circle", "Editar comentário" => "edit",
             "Excluir comentário" => "trash", "Mostrar comentário" => "eye", "Ocultar comentário" => "eye-off",
@@ -294,6 +293,7 @@ impl App {
             coluna_inicio: self.coluna_inicio,
             congelar_linhas: self.congelamento_atual().0,
             congelar_colunas: self.congelamento_atual().1,
+            banda_tipos: self.banda_tipos(),
             selecionada: (self.linha,self.coluna),
             area: self.area_selecionada(),
             // As células ficam claras no tema escuro, como no Excel: só a interface escurece.
@@ -316,6 +316,9 @@ impl App {
             lista_pagina: self.lista_pagina,
             lista_destaque: self.lista_destaque,
             opcoes_coluna: self.lista_coluna.as_deref(),
+            lista_busca: &self.lista_busca,
+            lista_filtrada: &self.lista_filtrada,
+            lista_propria: self.lista_propria,
             areas_extras: &self.selecoes_extras,
             impressao: self.impressao_visual(),
             copiada: self.marca_copia.as_ref().filter(|(aba, _)| *aba == self.folha).map(|(_, area)| area.clone()),

@@ -23,7 +23,7 @@ use std::fmt::Write as _;
 use feathersheet_core::celulas::refs::col_name;
 use feathersheet_core::celulas::values::Value;
 use feathersheet_core::grafico::chart::{
-    extract_chart_data, get_series_color, get_stack_mode, ChartConfig, ChartData, ChartType, DateHierarchy, StackMode,
+    categoria_legivel, extract_chart_data, get_series_color, get_stack_mode, ChartConfig, ChartData, ChartType, DateHierarchy, StackMode,
 };
 use feathersheet_core::planilha::sheet::Sheet;
 use feathersheet_core::planilha::workbook::Workbook;
@@ -314,7 +314,9 @@ fn texto_da_celula(v: &Value) -> String {
 /// Tudo literal, direto do que o motor extraiu.
 fn literal(cfg: &ChartConfig, dados: &ChartData) -> Extraido {
     Extraido {
-        cats: (!dados.categories.is_empty()).then(|| Textos { f: None, v: dados.categories.clone() }),
+        // Eixo X em vários níveis: os níveis unidos num rótulo só (o separador é caractere proibido no XML).
+        // shortcut: sai sem o multiLvlStrRef do Excel; gravar os níveis de verdade se alguém pedir o eixo em níveis no Excel.
+        cats: (!dados.categories.is_empty()).then(|| Textos { f: None, v: dados.categories.iter().map(|c| categoria_legivel(c)).collect() }),
         x: dados.x_values.clone().map(|v| Numeros { f: None, v }),
         series: dados
             .series
@@ -343,7 +345,8 @@ fn extrair(sheet: &Sheet, aba: &str, cfg: &ChartConfig, dados: &ChartData) -> Ex
     let lit = literal(cfg, dados);
     let r = cfg.range;
     let agrupa = cfg.aggregate || cfg.style.date_hierarchy.unwrap_or_default() != DateHierarchy::None;
-    if agrupa || dados.amostrado.is_some() || cfg.tipo == ChartType::Line3d || r.r1 < r.r0 || r.c1 < r.c0 {
+    // Níveis no eixo X reordenam os pontos: a referência às células não bateria.
+    if agrupa || !cfg.category_levels.is_empty() || dados.amostrado.is_some() || cfg.tipo == ChartType::Line3d || r.r1 < r.r0 || r.c1 < r.c0 {
         return lit;
     }
     let num_rows = r.r1 - r.r0 + 1;
@@ -1466,6 +1469,22 @@ mod testes {
         assert!(achar("xl/charts/chart24.xml").contains("<c:stockChart>"));
         assert!(achar("xl/charts/chart25.xml").contains("<a:noFill/>"), "início invisível do Gantt");
         assert!(d.xml.contains("Requires=\"cx1\">"));
+    }
+
+    /// Eixo X em vários níveis: o separador dos níveis é caractere proibido no XML; sai " › " num rótulo só.
+    #[test]
+    fn eixo_x_em_niveis_sai_em_rotulo_unido_e_xml_valido() {
+        let mut wb = pasta_com_graficos(&["line"]);
+        wb.editar(0, |s| {
+            let mut lista: Vec<serde_json::Value> = serde_json::from_str(s.g.as_deref().unwrap()).unwrap();
+            lista[0]["categoryLevels"] = json!([3]);
+            s.g = Some(serde_json::to_string(&lista).unwrap());
+        });
+        let mut n = 0;
+        let d = desenho_da_aba(&wb, 0, None, &mut n, &mut Vec::new(), &Default::default()).unwrap();
+        let xml = &d.partes[0].xml;
+        bem_formado(xml);
+        assert!(!xml.contains('\u{1f}') && xml.contains("80 › Jan"), "{xml}");
     }
 
     #[test]

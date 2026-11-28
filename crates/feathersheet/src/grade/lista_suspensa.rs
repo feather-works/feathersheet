@@ -26,6 +26,15 @@ pub(crate) fn rolar_ate(inicio: usize, destaque: usize, total: usize) -> usize {
     inicio_valido(inicio, total)
 }
 
+/// Os itens que contêm `busca`, sem diferenciar maiúsculas nem acentos (#176).
+pub(crate) fn filtrar(mut itens: Vec<String>, busca: &str) -> Vec<String> {
+    if busca.is_empty() { return itens; }
+    let dobra = |t: &str| t.chars().flat_map(char::to_lowercase).map(feathersheet_core::formula::assistente::sem_acento).collect::<String>();
+    let alvo = dobra(busca);
+    itens.retain(|t| dobra(t).contains(&alvo));
+    itens
+}
+
 /// As opções da validação de lista na célula (`r`, `c`), sem repetidas.
 pub(crate) fn opcoes_validacao(workbook: &feathersheet_core::planilha::workbook::Workbook, aba: usize, r: u32, c: u32) -> Option<Vec<String>> {
     use feathersheet_core::operacoes::validation::Validacao;
@@ -85,7 +94,7 @@ impl Grade<'_> {
     {
         let (x, y, w, h) = self.retangulo_celula_ativa(viewport)?;
         let linhas = quantidade.clamp(1, VISIVEIS);
-        let altura = linhas as f32 * ITEM + 2.0;
+        let altura = linhas as f32 * ITEM + 2.0 + self.cabeca_da_lista();
         // Perto da borda direita, a lista vira para a esquerda em vez de cortar.
         let largura = w.max(160.0).min(320.0)
             .min((viewport.width - cabecalho_linha() - 4.0).max(0.0));
@@ -96,11 +105,15 @@ impl Grade<'_> {
         Some((esquerda, topo, largura, altura, linhas))
     }
 
+    /// A linha da busca no topo da lista, quando algo foi digitado.
+    fn cabeca_da_lista(&self) -> f32 { if self.lista_busca.is_empty() { 0.0 } else { ITEM } }
+
     /// Índice do item sob o ponto (lógico), se o ponto cair na lista.
     pub(super) fn item_da_lista(&self, p: Point, viewport: Size, total: usize) -> Option<Option<usize>> {
         let (px, py, pw, ph, linhas) = self.lista_popup(viewport, total)?;
         if p.x < px || p.x >= px + pw || p.y < py || p.y >= py + ph { return None; }
-        let linha = ((p.y - py - 1.0) / ITEM).max(0.0) as usize;
+        if p.y < py + 1.0 + self.cabeca_da_lista() { return Some(None); }
+        let linha = ((p.y - py - 1.0 - self.cabeca_da_lista()) / ITEM).max(0.0) as usize;
         let indice = inicio_valido(self.lista_pagina, total) + linha;
         Some((linha < linhas && indice < total).then_some(indice))
     }
@@ -133,9 +146,19 @@ impl Grade<'_> {
         let rola = opcoes.len() > VISIVEIS;
         let largura_texto = pw - if rola { 26.0 } else { 18.0 };
         let inicio = inicio_valido(self.lista_pagina, opcoes.len());
+        let cabeca = self.cabeca_da_lista();
+        if cabeca > 0.0 {
+            f.fill_rectangle(Point::new(px + 1.0, py + 1.0), Size::new(pw - 2.0, ITEM), hover);
+            f.fill_text(Text {
+                content: self.lista_busca.to_string(), position: Point::new(px + 8.0, py + 1.0 + ITEM / 2.0),
+                color: acento, size: crate::compat::Pixels(12.5),
+                vertical_alignment: pelicano::Align::Center,
+                ..Text::default()
+            });
+        }
         for (linha, item) in opcoes.iter().skip(inicio).take(linhas).enumerate() {
             let indice = inicio + linha;
-            let iy = py + 1.0 + linha as f32 * ITEM;
+            let iy = py + 1.0 + cabeca + linha as f32 * ITEM;
             let cor = if indice == self.lista_destaque { Some(marcado) }
                 else if Some(indice) == sob_mouse { Some(hover) } else { None };
             if let Some(cor) = cor {
@@ -154,10 +177,10 @@ impl Grade<'_> {
         }
         if rola {
             // Barra de rolagem fina, proporcional à parte à vista.
-            let trilho = ph - 4.0;
+            let trilho = ph - 4.0 - cabeca;
             let altura = (trilho * VISIVEIS as f32 / opcoes.len() as f32).max(14.0);
             let maximo = opcoes.len() - VISIVEIS;
-            let y = py + 2.0 + (trilho - altura) * inicio as f32 / maximo as f32;
+            let y = py + 2.0 + cabeca + (trilho - altura) * inicio as f32 / maximo as f32;
             f.fill_rectangle(Point::new(px + pw - 7.0, y), Size::new(4.0, altura), borda);
         }
         f.fim();

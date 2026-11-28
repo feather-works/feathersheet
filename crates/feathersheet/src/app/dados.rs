@@ -303,6 +303,28 @@ impl App {
         } else { self.status = tr!("Seleção já ordenada ou sem linhas suficientes").into(); }
     }
 
+    /// Dados ▸ Ordem original (#182): as linhas voltam para onde estavam antes da primeira
+    /// classificação da área, com o que foi editado depois. Um Ctrl+Z.
+    pub(super) fn voltar_ordem_original(&mut self) {
+        self.confirmar();
+        let mut feito = false;
+        self.workbook.editar(self.folha, |s| feito = s.voltar_ordem_original());
+        if feito {
+            self.alterado = true;
+            self.recarregar_barra_fx();
+            self.status = tr!("As linhas voltaram à ordem de antes da classificação").into();
+        } else {
+            self.status = tr!("Nada classificado nesta aba desde que foi aberta").into();
+        }
+    }
+
+    /// "Manter ordem" (#182): a classificação fica como está e a volta é esquecida. As fórmulas já
+    /// acompanharam as linhas ao classificar; o aviso diz isso.
+    pub(super) fn tornar_ordem_permanente(&mut self) {
+        if let Some(a) = self.workbook.aba_mut(self.folha) { a.sheet.ordem_original = None; }
+        self.status = tr!("Ordem mantida: \"Ordem original\" não volta mais. As fórmulas que apontam para estas linhas já seguem a nova ordem").into();
+    }
+
     /// Processamento streaming, sem carregar a seleção inteira na memória.
     const LOTE_DIVISAO: u32 = 2048;
 
@@ -805,6 +827,23 @@ mod testes {
         assert_eq!(app.workbook.valor(0,1,1),Value::Number(1.));
         let _ = app.update(Msg::Desfazer);
         assert_eq!(app.workbook.valor(0,1,0),Value::Text("b".into()));
+    }
+
+    #[test]
+    fn ordem_original_volta_depois_de_classificar() {
+        let mut app = App::default();
+        for (r, v) in ["3", "1", "2"].iter().enumerate() { app.workbook.escrever_celula(0, r as u32, 0, (*v).into()); }
+        let _ = app.update(Msg::Selecionar(0, 0));
+        let _ = app.update(Msg::Ordenar(true));
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 0), "1");
+        let _ = app.update(Msg::OrdemOriginal);
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 0), "3");
+        assert!(app.workbook.aba(0).unwrap().sheet.ordem_original.is_none());
+        // Manter ordem: a volta é esquecida e a ordem classificada fica.
+        let _ = app.update(Msg::Ordenar(true));
+        let _ = app.update(Msg::OrdemPermanente);
+        assert!(app.workbook.aba(0).unwrap().sheet.ordem_original.is_none());
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 0), "1");
     }
 
     #[test]

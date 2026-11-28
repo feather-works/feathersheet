@@ -359,6 +359,10 @@ impl TipoUi {
             _ => (tr!("Eixo X (categorias)"), true),
         })
     }
+    /// O eixo X aceita vários níveis (LINHA ▸ BLOCO): os tipos de categorias no eixo de baixo (ou do lado).
+    fn aceita_niveis_x(self) -> bool {
+        matches!(self.campo_categoria(), Some((_, true))) && !matches!(self, Self::Dispersao | Self::Radar)
+    }
     /// O nome da lista de séries (os tipos de várias séries).
     fn campo_series(self) -> &'static str {
         match self {
@@ -1193,7 +1197,7 @@ impl App {
         let conta_todas = g.agrupar && g.colunas && g.categorias;
         let sem_numero = g.tipos.as_ref().filter(|_| !conta_todas).map(|(_, t)| &t.sem_numero);
         self.rotulos_do_intervalo().into_iter().enumerate()
-            .filter(|&(k, _)| !(g.categorias && k as u32 == g.coluna_categoria))
+            .filter(|&(k, _)| !g.e_eixo_x(k as u32))
             .enumerate()
             .filter(|(ordem, _)| !sem_numero.is_some_and(|s| s.contains(&(*ordem as u32))))
             .enumerate()
@@ -1233,7 +1237,7 @@ impl App {
         };
         let mut ordem = 0;
         for k in 0..n {
-            if g.categorias && k == g.coluna_categoria { continue; }
+            if g.e_eixo_x(k) { continue; }
             let (mut tem_letra, mut tem_numero) = (false, false);
             for i in (inicio..=fim).step_by(passo as usize) {
                 let (lr, lc) = if g.colunas { (i, r.c0 + k) } else { (r.r0 + k, i) };
@@ -1334,8 +1338,29 @@ impl App {
             }
             opcoes.extend(rotulos.iter().enumerate().map(|(i, n)| Opcao { valor: Some(i as u32), nome: n.clone() }));
             let atual = opcoes.iter().find(|o| o.valor == g.categorias.then_some(g.coluna_categoria)).cloned();
-            col = col.push(pick_list(opcoes, atual, |o: Opcao<Option<u32>>| ev(Evento::CategoriaColuna(o.valor)))
-                .size(12).padding([5, 8]).width(Length::FILL));
+            let niveis = g.niveis_x_ativos();
+            // Eixo X em vários níveis (como o Power BI): uma lista por nível, de fora para dentro; o × tira o nível.
+            if !niveis.is_empty() {
+                let colunas: Vec<Opcao<Option<u32>>> = opcoes.iter().filter(|o| o.valor.is_some()).cloned().collect();
+                let dentro = niveis.len();
+                for (i, &c) in niveis.iter().chain(std::iter::once(&g.coluna_categoria)).enumerate() {
+                    let atual = colunas.iter().find(|o| o.valor == Some(c)).cloned();
+                    col = col.push(row![
+                        pick_list(colunas.clone(), atual, move |o: Opcao<Option<u32>>| ev(Evento::NivelX(i, o.valor)))
+                            .size(12).padding([5, 8]).width(Length::FILL),
+                        icone_botao("x", if i == dentro { tr!("Tirar o nível de dentro") } else { tr!("Tirar este nível") },
+                            Some(ev(Evento::NivelX(i, None)))),
+                    ].spacing(4).align(pelicano::Align::Center));
+                }
+            } else {
+                col = col.push(pick_list(opcoes, atual, |o: Opcao<Option<u32>>| ev(Evento::CategoriaColuna(o.valor)))
+                    .size(12).padding([5, 8]).width(Length::FILL));
+            }
+            if t.aceita_niveis_x() && g.colunas && g.categorias && niveis.len() + 1 < rotulos.len() {
+                col = col.push(button(row![feather_ui::icones::icone("plus", 13.0), text(tr!("Adicionar nível")).size(12)]
+                    .spacing(5).align(pelicano::Align::Center))
+                    .padding([4, 8]).style(estilo_botao_pequeno(false)).on_press(ev(Evento::AdicionarNivelX)));
+            }
         }
 
         // Acima de 200 mil células só resumido: "Não resumir" sai da lista.

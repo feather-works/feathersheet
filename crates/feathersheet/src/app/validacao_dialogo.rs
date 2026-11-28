@@ -23,6 +23,14 @@ pub enum Evento {
     Circular,
     /// Dados > Validação ▾ > Limpar círculos de validação.
     LimparCirculos,
+    /// Lista: uma só ou várias com nome (#176).
+    Varias(bool),
+    GrupoNome(usize, String),
+    GrupoFonte(usize, String),
+    GrupoAdicionar(bool),
+    GrupoMover(usize, i32),
+    GrupoExcluir(usize),
+    GruposOrdenar,
 }
 
 /// Os botões do alerta reduzidos ao efeito: Repetir/Não voltam à edição,
@@ -86,6 +94,16 @@ fn aba_configuracoes<'a>(f: &'a Formulario, erro: Option<&'a str>) -> Element<'a
         campo_rotulado(tr!("Permitir"), permitir),
         campo_rotulado(tr!("Dados"), dados),
     ].spacing(10);
+    if f.criterio == Criterio::Lista {
+        let ev = |e: Evento| Msg::ValidacaoEv(e);
+        campos = campos.push(campo_rotulado(tr!("Listas"), row![
+            radio(tr!("uma"), false, Some(f.varias), move |v| ev(Evento::Varias(v))).size(12.5),
+            radio(tr!("várias, com nome"), true, Some(f.varias), move |v| ev(Evento::Varias(v))).size(12.5),
+        ].spacing(16)));
+    }
+    if f.criterio == Criterio::Lista && f.varias {
+        campos = campos.push(editor_de_grupos(f));
+    }
     if f.usa_primeiro() {
         campos = campos.push(campo_rotulado(rotulo_a, campo_texto(dica, &f.primeiro, Msg::ValidacaoPrimeiro)));
     }
@@ -102,6 +120,43 @@ fn aba_configuracoes<'a>(f: &'a Formulario, erro: Option<&'a str>) -> Element<'a
             .size(11.5).color(COR_TEXTO_MUTED()));
     }
     column![dlg::secao(tr!("Critério de validação")), campos, erro_formulario(erro)].spacing(10).into()
+}
+
+/// "Várias listas" (#176): nome e fonte de cada lista, setas para a ordem, separadores entre grupos.
+fn editor_de_grupos<'a>(f: &'a Formulario) -> Element<'a, Msg> {
+    let ev = Msg::ValidacaoEv;
+    let mini = |icone: &'static str, msg: Option<Msg>| button(feather_ui::icones::icone(icone, 14.0))
+        .padding([5, 6]).style(estilo_botao_secundario).on_press_maybe(msg);
+    let n = f.grupos.len();
+    let mut linhas = column![].spacing(6);
+    for (i, g) in f.grupos.iter().enumerate() {
+        let meio: Element<'a, Msg> = if g.separador {
+            container(text(tr!("— separador —")).size(12).color(COR_TEXTO_MUTED())).width(Length::FILL).center().padding([6, 0]).into()
+        } else {
+            row![
+                text_input(tr!("Nome (ex.: Pregos)"), &g.nome).on_input(move |t| ev(Evento::GrupoNome(i, t))).size(12.5).padding([5, 8]).width(Length::Fill(2)),
+                text_input(tr!("Fonte: =Catálogo!A2:A20 ou itens com ;"), &g.fonte).on_input(move |t| ev(Evento::GrupoFonte(i, t))).size(12.5).padding([5, 8]).width(Length::Fill(3)),
+            ].spacing(6).into()
+        };
+        linhas = linhas.push(row![
+            meio,
+            mini("chevron-up", (i > 0).then(|| ev(Evento::GrupoMover(i, -1)))),
+            mini("chevron-down", (i + 1 < n).then(|| ev(Evento::GrupoMover(i, 1)))),
+            mini("trash", Some(ev(Evento::GrupoExcluir(i)))),
+        ].spacing(4).align(pelicano::Align::Center));
+    }
+    let botao = |icone: &'static str, rotulo: &'static str, msg: Msg| button(row![feather_ui::icones::icone(icone, 14.0), text(rotulo).size(12)]
+        .spacing(5).align(pelicano::Align::Center)).padding([5, 9]).style(estilo_botao_secundario).on_press(msg);
+    column![
+        container(rolagem(linhas)).max_height(200.0),
+        row![
+            botao("plus", tr!("Lista"), ev(Evento::GrupoAdicionar(false))),
+            botao("minus", tr!("Separador"), ev(Evento::GrupoAdicionar(true))),
+            botao("sort-ascending", tr!("A–Z"), ev(Evento::GruposOrdenar)),
+        ].spacing(6),
+        text(tr!("Na célula, a seta mostra os nomes; escolhido um, os itens dele. =CATEGORIA(célula) diz de qual lista veio o valor."))
+            .size(11.5).color(COR_TEXTO_MUTED()),
+    ].spacing(8).into()
 }
 
 fn erro_formulario<'a>(erro: Option<&'a str>) -> Element<'a, Msg> {
@@ -269,6 +324,22 @@ impl App {
             Evento::EntradaTexto(v) => form(self, &|f| f.entrada_texto = v.clone()),
             Evento::ErroTitulo(v) => form(self, &|f| f.erro_titulo = v.clone()),
             Evento::Responder(resposta) => return self.responder_alerta(resposta),
+            Evento::Varias(v) => form(self, &|f| {
+                f.varias = v;
+                if v && f.grupos.is_empty() { f.grupos.push(Default::default()); }
+            }),
+            Evento::GrupoNome(i, t) => form(self, &|f| if let Some(g) = f.grupos.get_mut(i) { g.nome = t.clone(); }),
+            Evento::GrupoFonte(i, t) => form(self, &|f| if let Some(g) = f.grupos.get_mut(i) { g.fonte = t.clone(); }),
+            Evento::GrupoAdicionar(separador) => form(self, &|f| f.grupos.push(feathersheet_core::operacoes::validation::GrupoLista { separador, ..Default::default() })),
+            Evento::GrupoMover(i, d) => form(self, &|f| {
+                let j = i as i64 + i64::from(d);
+                if j >= 0 && (j as usize) < f.grupos.len() { f.grupos.swap(i, j as usize); }
+            }),
+            Evento::GrupoExcluir(i) => form(self, &|f| if i < f.grupos.len() { f.grupos.remove(i); }),
+            // A–Z por nome dentro de cada trecho entre separadores (o separador fica onde está).
+            Evento::GruposOrdenar => form(self, &|f| {
+                for trecho in f.grupos.split_mut(|g| g.separador) { trecho.sort_by_key(|g| g.nome.to_lowercase()); }
+            }),
             Evento::Circular => {
                 self.edicao_menu = None;
                 if !self.confirmar() { return Task::none(); }
@@ -346,10 +417,19 @@ impl App {
             "validacao_info" => QuandoValidacao::Informar,
             _ => QuandoValidacao::Recusar,
         };
-        // Regra de exemplo em B2:B8: inteiro entre 1 e 10, com mensagens.
+        // Regra de exemplo em B2:B8: inteiro entre 1 e 10, com mensagens (`validacao_listas`: várias listas, #176).
+        let exemplo = if nome == "validacao_listas" {
+            use feathersheet_core::operacoes::validation::GrupoLista;
+            Regra::Listas { grupos: vec![
+                GrupoLista { nome: "Nails".into(), fonte: "=Catalog!A2:A20".into(), separador: false },
+                GrupoLista { nome: "Screws".into(), fonte: "=Catalog!B2:B30".into(), separador: false },
+                GrupoLista { separador: true, ..Default::default() },
+                GrupoLista { nome: "Hammers".into(), fonte: "Claw hammer; Sledge".into(), separador: false },
+            ] }
+        } else { Regra::Numero { op: NumeroOp::Entre, a: 1.0, b: Some(10.0), inteiro: true } };
         let regra = Validacao {
             ranges: vec![Rect::new(1, 1, 7, 1)],
-            regra: Regra::Numero { op: NumeroOp::Entre, a: 1.0, b: Some(10.0), inteiro: true },
+            regra: exemplo,
             quando,
             mensagem: Some(tr!("A nota deve ser um número inteiro de 1 a 10.").into()),
             mensagens: MensagensValidacao {

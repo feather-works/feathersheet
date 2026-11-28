@@ -799,6 +799,29 @@ fn modelo_orcamento_domestico_preenche_pasta_pelo_motor_real() {
         assert!(!app.editor_formula.ativo);
     }
     #[test]
+    fn sql_aponta_o_from_arrastando_na_grade() {
+        let mut app=App::default();
+        let dados=app.workbook.criar_aba("Dados");
+        for (r,(a,b)) in [("Produto","Preço"),("Prego","2"),("Martelo","40")].iter().enumerate() {
+            app.workbook.escrever_celula(dados,r as u32,0,(*a).into());
+            app.workbook.escrever_celula(dados,r as u32,1,(*b).into());
+        }
+        // Outra SQL na aba: trocar a seleção (a barra fx lê sem a pasta) não pode guardar #REF! nela.
+        app.workbook.escrever_celula(0,0,3,"=SQL(\"SELECT * FROM 'Dados'!A1:B3 WHERE Preço > 10\")".into());
+        app.update(Msg::Selecionar(0,3));
+        app.update(Msg::Selecionar(0,0));
+        app.update(Msg::Editar("=SQL(\"SELECT * FROM ".into()));
+        app.update(Msg::Aba(dados));
+        app.update(Msg::Selecionar(0,0));
+        app.update(Msg::Estender(2,1));
+        assert_eq!(app.edicao,"=SQL(\"SELECT * FROM 'Dados'!A1:B3");
+        app.update(Msg::Editar(format!("{} WHERE Preço > 10\")",app.edicao)));
+        app.update(Msg::Confirmar);
+        assert_eq!(app.folha,0);
+        assert_eq!(app.workbook.valor(0,1,0),feathersheet_core::Value::Text("Martelo".into()));
+        assert_eq!(app.workbook.valor(0,1,3),feathersheet_core::Value::Text("Martelo".into()));
+    }
+    #[test]
     fn cabecalhos_de_outra_aba_escrevem_colunas_e_linhas_inteiras() {
         let mut app=App::default();
         let outra=app.workbook.criar_aba("modulos");
@@ -1222,6 +1245,12 @@ fn grade_limitada_tem_minimo_e_cresce_com_dados_selecao_e_mais() {
     if let Some(a) = app.workbook.aba_mut(0) { for r in 37..40 { a.sheet.row_heights.insert(r, 0); } }
     let _ = app.update(Msg::GradeCrescer(true));
     assert_eq!(app.grade().limite.map(|l| l.0), Some(40));
+    // Botão direito no + das colunas: a caixa pede quantas e a grade cresce de uma vez (#180).
+    use super::inserir_varias::Evento as Iv;
+    let _ = app.update(Msg::InserirVarias(Iv::Crescer(false)));
+    let _ = app.update(Msg::InserirVarias(Iv::Valor("4".into())));
+    let _ = app.update(Msg::InserirVarias(Iv::Aplicar));
+    assert_eq!(app.grade().limite.map(|l| l.1), Some(17));
 }
 
 /// Faixa recolhida (pedido de 24/11): as abas são as mesmas da faixa aberta; clicar numa abre a faixa por cima

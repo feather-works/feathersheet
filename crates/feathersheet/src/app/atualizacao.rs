@@ -1,11 +1,12 @@
-//! Procurar atualizações: ao abrir (no máximo uma vez por dia, desligável em Configurações →
-//! Sobre) e quando o usuário clica. Havendo versão nova, um cartão no meio da grade oferece
+//! Procurar atualizações: quando o usuário clica e, se ele ligar (Primeiros passos ou Configurações →
+//! Sobre; vem desligado), ao abrir, no máximo uma vez por dia. Havendo versão nova, um cartão no meio da grade oferece
 //! Novidades / Depois / Atualizar.
 //!
 //! Privacidade: a consulta só **lê** do GitHub qual é a versão mais nova
 //! (`api.github.com/repos/feather-works/feathersheet/releases`, pré-lançamentos inclusive); nada da
 //! pessoa ou das planilhas é enviado. Quem consulta e baixa é o `curl` do próprio
-//! sistema (Linux, macOS e Windows 10/11 já trazem), sem biblioteca de rede no app.
+//! sistema (Linux, macOS e Windows 10/11 já trazem). O `reqwest` do app só serve ao
+//! FeatherQuery ▸ Da Web, quando o próprio usuário pede.
 //!
 //! Instalar acontece **à vista**: o app grava um roteiro comentado e abre o
 //! terminal do sistema com ele. A pessoa vê cada passo (baixar, conferir o SHA-256

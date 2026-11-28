@@ -220,7 +220,8 @@ pub struct Item {
 enum FonteItem {
     Pronta(Tabela, super::Formatos),
     /// A pasta lida fica guardada até a escolha (o `Workbook` não atravessa thread sem trava).
-    Pasta(std::sync::Arc<std::sync::Mutex<Workbook>>, usize, Rect),
+    /// Com o caminho: a pasta tem só a prévia do arquivo (`.fshz` grande, #172).
+    Pasta(std::sync::Arc<std::sync::Mutex<Workbook>>, usize, Rect, Option<std::path::PathBuf>),
     Sqlite(std::sync::Arc<feathersheet_io::sqlite_read::BancoSqlite>, feathersheet_io::sqlite_read::TabelaSqlite),
     /// Tabela de banco de dados: a conexão, a senha (só na memória) e o SELECT.
     Banco(super::banco::Conexao, String, String),
@@ -232,7 +233,136 @@ impl std::fmt::Debug for Item {
     }
 }
 
+/// Planilha grande que o editor viu só na prévia (#172), lida inteira só ao carregar.
+#[derive(Clone)]
+pub struct FonteGrande {
+    origem: OrigemGrande,
+    pub(super) area: Rect,
+    pub(super) total: usize,
+}
+
+#[derive(Clone)]
+enum OrigemGrande {
+    /// A pasta já aberta (arquivo que só se lê inteiro, ou a cópia das colunas de uma aba desta pasta).
+    Aberta(std::sync::Arc<std::sync::Mutex<Workbook>>, usize),
+    /// O arquivo no disco e o nome da planilha: o FeatherQuery leu só a prévia dele.
+    Arquivo(std::path::PathBuf, String),
+    /// Tabela de banco de dados: a conexão, a senha, o SQL e o tipo de cada coluna pela prévia
+    /// (os filtros do começo viram `WHERE` na carga).
+    Banco(super::banco::Conexao, String, String, Tabela),
+}
+
+impl std::fmt::Debug for FonteGrande {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "FonteGrande({} linhas)", self.total)
+    }
+}
+
+impl FonteGrande {
+    pub(super) fn aberta(wb: std::sync::Arc<std::sync::Mutex<Workbook>>, aba: usize, area: Rect, total: usize) -> Self {
+        Self { origem: OrigemGrande::Aberta(wb, aba), area, total }
+    }
+
+    /// A pasta já aberta, quando é o caso (sem ler o disco).
+    pub(super) fn ja_aberta(&self) -> Option<(&std::sync::Arc<std::sync::Mutex<Workbook>>, usize)> {
+        match &self.origem { OrigemGrande::Aberta(wb, aba) => Some((wb, *aba)), _ => None }
+    }
+
+    /// A pasta com a planilha inteira: o arquivo é aberto agora, como o app abre (pesado: fora da janela).
+    pub(super) fn abrir(&self) -> Result<(std::sync::Arc<std::sync::Mutex<Workbook>>, usize), String> {
+        match &self.origem {
+            OrigemGrande::Aberta(wb, aba) => Ok((wb.clone(), *aba)),
+            OrigemGrande::Banco(c, senha, sql, _) => {
+                let t = super::banco::ler_item(c, senha, sql)?;
+                let mut wb = Workbook::new();
+                wb.editar(0, |aba| {
+                    for (j, nome) in t.cabecalho.iter().enumerate() { aba.set_cell_valor(0, j as u32, Value::Text(nome.clone())); }
+                    for (i, linha) in t.linhas.into_iter().enumerate() {
+                        for (j, v) in linha.into_iter().enumerate() { if !v.is_empty() { aba.set_cell_valor(i as u32 + 1, j as u32, v); } }
+                    }
+                });
+                Ok((std::sync::Arc::new(std::sync::Mutex::new(wb)), 0))
+            }
+            OrigemGrande::Arquivo(caminho, nome) => {
+                let (wb, _) = crate::app::App::decodificar_caminho(caminho, None)?;
+                feathersheet_io::memoria::verificar(tr!("A leitura do arquivo pelo FeatherQuery"))?;
+                // CSV e arquivos de uma aba só: a aba é a única (o nome pode mudar entre leituras).
+                let aba = wb.indice_por_nome(nome).or((wb.len() == 1).then_some(0))
+                    .ok_or_else(|| trf!("A planilha '{nome}' não está mais no arquivo"))?;
+                Ok((std::sync::Arc::new(std::sync::Mutex::new(wb)), aba))
+            }
+        }
+    }
+
+    /// A tabela de banco por trás da fonte: conexão, senha, SQL e a prévia (para os tipos das colunas).
+    pub(super) fn banco(&self) -> Option<(&super::banco::Conexao, &str, &str, &Tabela)> {
+        let OrigemGrande::Banco(c, senha, sql, previa) = &self.origem else { return None };
+        Some((c, senha, sql, previa))
+    }
+
+    /// O `.parquet` por trás da fonte (lido aos pedaços na carga).
+    pub(super) fn parquet(&self) -> Option<&Path> {
+        let OrigemGrande::Arquivo(caminho, _) = &self.origem else { return None };
+        caminho.extension()?.to_str()?.eq_ignore_ascii_case("parquet").then_some(caminho.as_path())
+    }
+
+    /// O `.fshz` por trás da fonte (lido lote a lote na carga) e o nome da aba.
+    pub(super) fn fshz(&self) -> Option<(&Path, &str)> {
+        let OrigemGrande::Arquivo(caminho, aba) = &self.origem else { return None };
+        caminho.extension()?.to_str()?.eq_ignore_ascii_case("fshz").then_some((caminho.as_path(), aba.as_str()))
+    }
+
+    /// O arquivo CSV/TSV por trás da fonte (lido aos pedaços na carga) e se é TSV.
+    pub(super) fn csv(&self) -> Option<(&Path, bool)> {
+        let OrigemGrande::Arquivo(caminho, _) = &self.origem else { return None };
+        let ext = caminho.extension()?.to_str()?.to_ascii_lowercase();
+        matches!(ext.as_str(), "csv" | "tsv" | "txt").then_some((caminho.as_path(), ext == "tsv"))
+    }
+
+    /// A tabela inteira, célula a célula (para as etapas que precisam dela toda).
+    pub(super) fn ler(&self) -> Result<Tabela, String> {
+        let (wb, aba) = self.abrir()?;
+        let wb = wb.lock().map_err(|_| tr!("Arquivo indisponível").to_string())?;
+        ler_tabela(&wb, aba, self.area.clone())
+    }
+}
+
 impl Item {
+    /// Para o editor: a planilha grande vem só na prévia, e o resto fica para o carregar
+    /// (a pasta aberta ou, na prévia de um `.fshz`, o arquivo); o resto vem inteiro, como em [`Item::ler`].
+    pub(super) fn ler_para_editor(self) -> Result<(Tabela, super::Formatos, Option<FonteGrande>), String> {
+        // Tabela grande do banco (pela estimativa do catálogo): só a prévia no editor (#172).
+        if let FonteItem::Banco(c, senha, sql) = &self.fonte {
+            let n = super::LINHAS_PREVIA_EDITOR as usize;
+            if self.linhas > n {
+                let t = super::banco::ler_item(c, senha, &super::banco::sql_previa(c.tipo, sql, n))?;
+                let largura = t.cabecalho.len().max(1) as u32;
+                let grande = FonteGrande { origem: OrigemGrande::Banco(c.clone(), senha.clone(), sql.clone(), t.clone()),
+                    area: Rect::new(0, 0, feathersheet_core::celulas::refs::MAX_ROWS - 1, largura - 1), total: self.linhas };
+                return Ok((t, super::Formatos::new(), Some(grande)));
+            }
+        }
+        if let FonteItem::Pasta(wb, aba, area, arquivo) = &self.fonte {
+            let g = wb.lock().map_err(|_| tr!("Arquivo indisponível").to_string())?;
+            let (t, total) = super::ler_previa(&g, *aba, area.clone())?;
+            let f = super::formatos_da_fonte(&g, *aba, area, &t.cabecalho);
+            let grande = match arquivo {
+                // Só a prévia está na memória: o carregar abre o arquivo.
+                Some(caminho) if self.linhas > t.linhas.len() => {
+                    let a = area.normalized();
+                    let nome = g.aba(*aba).map(|x| x.sheet.name.clone()).unwrap_or_default();
+                    Some(FonteGrande { origem: OrigemGrande::Arquivo(caminho.clone(), nome),
+                        area: Rect::new(a.r0, a.c0, feathersheet_core::celulas::refs::MAX_ROWS - 1, a.c1), total: self.linhas })
+                }
+                _ => total.map(|total| FonteGrande::aberta(wb.clone(), *aba, area.clone(), total)),
+            };
+            drop(g);
+            return Ok((t, f, grande));
+        }
+        let (t, f) = self.ler()?;
+        Ok((t, f, None))
+    }
+
     pub(super) fn pronto(nome: String, t: Tabela, f: super::Formatos) -> Self {
         let previa = Tabela { cabecalho: t.cabecalho.clone(), linhas: t.linhas.iter().take(LINHAS_PREVIA as usize).cloned().collect() };
         Item { nome, linhas: t.linhas.len(), previa, fonte: FonteItem::Pronta(t, f) }
@@ -244,9 +374,22 @@ impl Item {
 
     /// A tabela inteira e os formatos de número. Pesado: executar via spawn_blocking.
     pub(super) fn ler(self) -> Result<(Tabela, super::Formatos), String> {
+        let linhas = self.linhas;
         match self.fonte {
             FonteItem::Pronta(t, f) => Ok((t, f)),
-            FonteItem::Pasta(wb, aba, area) => {
+            // A prévia não tem tudo: o arquivo é aberto inteiro.
+            FonteItem::Pasta(wb, aba, area, Some(caminho)) if linhas > (area.r1 - area.r0) as usize => {
+                let nome = wb.lock().ok().and_then(|g| g.aba(aba).map(|x| x.sheet.name.clone())).unwrap_or_default();
+                let a = area.normalized();
+                let grande = FonteGrande { origem: OrigemGrande::Arquivo(caminho, nome),
+                    area: Rect::new(a.r0, a.c0, feathersheet_core::celulas::refs::MAX_ROWS - 1, a.c1), total: self.linhas };
+                let (wb, aba) = grande.abrir()?;
+                let wb = wb.lock().map_err(|_| tr!("Arquivo indisponível").to_string())?;
+                let t = ler_tabela(&wb, aba, grande.area.clone())?;
+                let f = super::formatos_da_fonte(&wb, aba, &grande.area, &t.cabecalho);
+                Ok((t, f))
+            }
+            FonteItem::Pasta(wb, aba, area, _) => {
                 let wb = wb.lock().map_err(|_| tr!("Arquivo indisponível").to_string())?;
                 let t = ler_tabela(&wb, aba, area.clone())?;
                 let f = super::formatos_da_fonte(&wb, aba, &area, &t.cabecalho);
@@ -293,7 +436,9 @@ pub(super) fn nome_visivel(nome: &str) -> String {
 }
 
 /// As planilhas (a ativa primeiro) e as tabelas (Ctrl+T) da pasta, cada uma uma opção.
-fn itens_da_pasta(wb: Workbook, ativa: usize) -> Vec<Item> {
+/// `so_previa`: a pasta tem só as primeiras linhas do arquivo `so_previa.0`, e `so_previa.1` diz quantas
+/// linhas cada aba tem de verdade.
+fn itens_da_pasta(wb: Workbook, ativa: usize, so_previa: Option<(&Path, &[u32])>) -> Vec<Item> {
     let mut ordem: Vec<usize> = vec![ativa];
     ordem.extend((0..wb.len()).filter(|i| *i != ativa));
     let mut opcoes: Vec<(String, usize, Rect)> = Vec::new();
@@ -310,11 +455,18 @@ fn itens_da_pasta(wb: Workbook, ativa: usize) -> Vec<Item> {
         let Ok(previa) = ler_tabela(&wb, i, corte) else { continue };
         let planilha = nome.starts_with("Planilha ");
         if previa.cabecalho.is_empty() || (planilha && previa.linhas.is_empty() && previa.cabecalho.len() < 2) { continue; }
-        previas.push((nome, previa, (a.r1 - a.r0) as usize, i, area));
+        // Planilha da prévia: as linhas são as do arquivo (as tabelas já trazem a área toda).
+        let linhas = match so_previa {
+            // O `len` do arquivo é o das colunas; célula avulsa fora delas conta pela área.
+            Some((_, totais)) if planilha => totais.get(i).map_or(0, |&t| t.saturating_sub(a.r0 + 1)).max(a.r1 - a.r0) as usize,
+            _ => (a.r1 - a.r0) as usize,
+        };
+        previas.push((nome, previa, linhas, i, area, planilha));
     }
     let wb = std::sync::Arc::new(std::sync::Mutex::new(wb));
-    for (nome, previa, linhas, i, area) in previas {
-        itens.push(Item { nome, previa, linhas, fonte: FonteItem::Pasta(wb.clone(), i, area) });
+    for (nome, tabela, linhas, i, area, planilha) in previas {
+        let arquivo = so_previa.filter(|_| planilha).map(|(p, _)| p.to_path_buf());
+        itens.push(Item { nome, previa: tabela, linhas, fonte: FonteItem::Pasta(wb.clone(), i, area, arquivo) });
     }
     itens
 }
@@ -334,19 +486,59 @@ pub(super) fn ler_itens(path: &Path) -> Result<(Vec<Item>, String), String> {
         "json" => unico(json_tabela(&std::fs::read(path)
             .map_err(|e| trf!("Falha de leitura: {e}"))?)?, super::Formatos::new()),
         "csv" | "tsv" | "txt" => {
-            let workbook = feathersheet_io::csv_workbook::importar_csv_tsv_arquivo(
-                path, ext == "tsv", None,
+            // Só o começo do arquivo (#172); o carregar lê o arquivo inteiro.
+            let (workbook, total) = feathersheet_io::csv_workbook::importar_csv_tsv_previa(
+                path, ext == "tsv", super::LINHAS_PREVIA_EDITOR as usize + 101,
             )?;
             let area = workbook.aba(0).ok_or(tr!("CSV sem aba"))?.sheet.used_rect();
-            let t = ler_tabela(&workbook, 0, area.clone())?;
-            let f = super::formatos_da_fonte(&workbook, 0, &area, &t.cabecalho);
-            unico(t, f)
+            if total <= u64::from(area.r1) + 1 {
+                let t = ler_tabela(&workbook, 0, area.clone())?;
+                let f = super::formatos_da_fonte(&workbook, 0, &area, &t.cabecalho);
+                unico(t, f)
+            } else {
+                let total = u32::try_from(total).unwrap_or(u32::MAX);
+                let mut itens = itens_da_pasta(workbook, 0, Some((path, &[total])));
+                for item in &mut itens { item.nome = nome.to_owned(); }
+                itens
+            }
+        }
+        "parquet" => {
+            // Só o primeiro lote (#172); o carregar lê o arquivo aos pedaços.
+            let mut lotes = feathersheet_io::parquet_read::ParquetEmLotes::abrir(path, super::LINHAS_PREVIA_EDITOR as usize + 100)?;
+            let total = lotes.total + 1;
+            let workbook = lotes.proximo()?.unwrap_or_else(Workbook::new);
+            let area = workbook.aba(0).ok_or(tr!("Arquivo sem colunas"))?.sheet.used_rect();
+            if total <= u64::from(area.r1) + 1 {
+                let t = ler_tabela(&workbook, 0, area.clone())?;
+                let f = super::formatos_da_fonte(&workbook, 0, &area, &t.cabecalho);
+                unico(t, f)
+            } else {
+                let total = u32::try_from(total).unwrap_or(u32::MAX);
+                let mut itens = itens_da_pasta(workbook, 0, Some((path, &[total])));
+                for item in &mut itens { item.nome = nome.to_owned(); }
+                itens
+            }
         }
         // Lido como o app abre o arquivo (fórmulas calculadas, sem teto próprio de tamanho:
         // o que o app abre, o FeatherQuery importa).
         _ => {
-            let (workbook, folha) = crate::app::App::decodificar_caminho(path, None)?;
-            itens_da_pasta(workbook, folha)
+            // `.fshz`: só as primeiras linhas de cada aba (#172); o carregar lê o arquivo inteiro.
+            let previa = if ext == "fshz" {
+                feathersheet_io::fshz_read::ler_fshz_previa(path, super::LINHAS_PREVIA_EDITOR + 1)?
+            } else { None };
+            match previa {
+                Some((lida, totais)) => {
+                    let folha = lida.a as usize;
+                    let mut workbook = feathersheet_io::para_workbook::para_workbook_soltando(lida);
+                    workbook.calcular_em_paralelo();
+                    itens_da_pasta(workbook, folha, Some((path, &totais)))
+                }
+                None => {
+                    let (workbook, folha) = crate::app::App::decodificar_caminho(path, None)?;
+                    feathersheet_io::memoria::verificar(tr!("A leitura do arquivo pelo FeatherQuery"))?;
+                    itens_da_pasta(workbook, folha, None)
+                }
+            }
         }
     };
     if itens.is_empty() { return Err(tr!("Arquivo sem colunas").into()); }

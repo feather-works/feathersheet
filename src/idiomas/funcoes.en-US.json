@@ -316,7 +316,10 @@
   "índice": "index",
   "índice_coluna": "col_index",
   "índice_linha": "row_index",
-  "último_juro": "last_interest"
+  "último_juro": "last_interest",
+  "consulta": "query",
+  "dados1": "data1",
+  "celula": "cell"
  },
  "descricoes": {
   "ABS": "Absolute value (no sign).",
@@ -845,7 +848,9 @@
   "YIELD": "Yield of a security that pays periodic interest.",
   "YIELDDISC": "Annual yield of a discounted security.",
   "YIELDMAT": "Annual yield of a security that pays interest at maturity.",
-  "Z.TEST": "One-tailed P-value of the z-test. Without sigma it uses the sample standard deviation. E.g. =Z.TEST(A1:A10,4)."
+  "Z.TEST": "One-tailed P-value of the z-test. Without sigma it uses the sample standard deviation. E.g. =Z.TEST(A1:A10,4).",
+  "SQL": "SQL query over a range with a header row; the result spills: =SQL(\"SELECT Category, SUM(Amount) FROM A1:C100 GROUP BY Category\"). FROM takes a range, another sheet, a table or t1, t2 (the ranges passed after the query); columns by header or by #3. Supports WHERE (=, <>, <, >, LIKE, IN, IS NULL, AND, OR), GROUP BY, ORDER BY, LIMIT, DISTINCT and SUM, COUNT, AVG, MIN, MAX. Short form: =SQL(\"sum Amount where Category = 'Nails'\"; A1:C100) returns just the number. Not in Excel.",
+  "CATEGORY": "The name of the list the cell value came from, when the cell uses Validation ▸ List ▸ Several lists: with B8 = \"2cm nail\" picked from the Nails list, =CATEGORY(B8) gives \"Nails\". No list or no match: #N/A. Not in Excel."
  },
  "erros": {
   "#DIV/0!": "#DIV/0!",
@@ -1387,6 +1392,8 @@
   "YIELD": "YIELD",
   "YIELDDISC": "YIELDDISC",
   "YIELDMAT": "YIELDMAT",
-  "Z.TEST": "Z.TEST"
+  "Z.TEST": "Z.TEST",
+  "SQL": "SQL",
+  "CATEGORY": "CATEGORY"
  }
 }

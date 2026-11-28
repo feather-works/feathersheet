@@ -442,6 +442,26 @@ fn editor_avancado_cancela_e_recusa_codigo_invalido_sem_alterar_consulta() {
         assert_eq!(e.fonte.linhas.len(), 2);
     }
 
+    /// #172: aba grande abre no editor só na prévia; carregar grava todas as linhas.
+    #[test]
+    fn aba_grande_edita_na_previa_e_carrega_inteira() {
+        let mut app = App::default();
+        let texto: String = std::iter::once("N\tData".to_string())
+            .chain((1..=1500).map(|n| format!("{n}\t27/10/2026"))).collect::<Vec<_>>().join("\n");
+        let _ = app.update(Msg::Colar(texto));
+        let _ = app.update(Msg::IrPara("A2".into()));
+        let _ = app.update(Msg::OpenQuery(Evento::AbrirCom(Box::new(Evento::CarregarSelecao))));
+        let e = app.openquery.as_ref().unwrap();
+        assert_eq!((e.fonte.linhas.len(), e.previa_de), (1000, Some(1500)));
+        app.evento_openquery(Evento::Carregar);
+        let saida = &app.workbook.aba(1).expect("aba do resultado").sheet;
+        assert_eq!(saida.used_rect().r1, 1500, "cabeçalho + 1500 linhas");
+        assert_eq!(app.workbook.valor(1, 1500, 0), Value::Number(1500.0));
+        // Caminho rápido (cópia das colunas): a data continua data.
+        let estilo = app.workbook.aba(1).unwrap().sheet.get_style(1500, 1).cloned();
+        assert_eq!(estilo.map(|s| s.format), Some(feathersheet_core::celulas::style::NumberFormat::Date));
+    }
+
     #[test]
     fn data_da_fonte_aparece_formatada_e_volta_formatada_na_aba() {
         use feathersheet_core::celulas::style::NumberFormat;
@@ -639,7 +659,7 @@ fn trocar_planilha_pelo_script_rele_o_arquivo_e_recusa_a_que_nao_existe() {
     let e = app.openquery.as_ref().unwrap();
     assert!(e.erro.is_empty() && e.item_pedido.is_none(), "{}", e.erro);
     // A leitura em segundo plano devolve a Fev.
-    app.evento_openquery(Evento::ItemLido(ticket, Ok((tabela("Valor", 2.), Formatos::new())), "Arquivo: vendas.fshz ▸ Planilha Fev".into()));
+    app.evento_openquery(Evento::ItemLido(ticket, Ok((tabela("Valor", 2.), Formatos::new(), None)), "Arquivo: vendas.fshz ▸ Planilha Fev".into()));
     let e = app.openquery.as_mut().unwrap();
     assert_eq!((e.origem_aba.as_str(), &e.fonte.linhas[0][0]), ("Arquivo: vendas.fshz ▸ Planilha Fev", &Value::Number(2.)));
     // Uma planilha que o arquivo não tem: erro, e a fonte fica.
@@ -822,4 +842,159 @@ fn arquivo_como_segunda_fonte_vai_e_volta_na_consulta_salva() {
     let destino = app.workbook.len() - 1;
     let texto: Vec<String> = (0..3).flat_map(|r| (0..4).map(move |c| (r, c))).map(|(r, c)| app.workbook.aba(destino).unwrap().sheet.get_raw(r, c)).collect();
     assert!(texto.iter().any(|t| t == "10") && texto.iter().any(|t| t == "2.25"), "{texto:?} / {}", app.status);
+}
+
+/// Mede a RAM e o tempo do FeatherQuery com arquivos pesados (#172).
+/// `cargo test --profile medir -- --ignored medir_memoria_featherquery --nocapture`
+#[test]
+#[ignore]
+fn medir_memoria_featherquery() {
+    let rss = || std::fs::read_to_string("/proc/self/statm").ok()
+        .and_then(|s| s.split_whitespace().nth(1)?.parse::<u64>().ok()).unwrap_or(0) * 4096 / (1 << 20);
+    // 0) CSV grande pelo importador: só a prévia.
+    let csv = std::path::Path::new("/home/maragon/Documentos/FeatherSheet/spotify_full.csv");
+    let t = std::time::Instant::now();
+    let (itens, _) = importador::ler_itens(csv).unwrap();
+    eprintln!("[CSV] prévia: {} linhas no arquivo, {} MB, {:?}", itens[0].linhas, rss(), t.elapsed());
+    drop(itens);
+    let area = Rect::new(0, 0, feathersheet_core::celulas::refs::MAX_ROWS - 1, 82);
+    use feathersheet_core::consulta::query::{Agregacao, Agregado, Passo};
+    for passos in [vec![Passo::Filtrar { col: 4, criterio: Value::Text("Taylor Swift".into()) }],
+        vec![Passo::Agrupar { por: vec![4], agregar: vec![Agregado { col: 0, como: Agregacao::ContarValores, nome: Some("Faixas".into()) }] }],
+        vec![]] {
+        let mut destino = feathersheet_core::planilha::sheet::Sheet::new("R");
+        let (t, mut pico) = (std::time::Instant::now(), 0);
+        let saida = super::execucao::carregar_csv_em_lotes(csv, false, &area, &passos, &Default::default(), &mut destino, &mut |n| {
+            if n % 65_536 == 0 { pico = pico.max(rss()); }
+            Ok(())
+        }).unwrap();
+        eprintln!("[CSV] carregar {} etapa(s): {} linhas, {:?}, pico {} MB, fim {} MB", passos.len(), saida.r1, t.elapsed(), pico, rss());
+    }
+    // 1) Aba de 1 milhão de linhas da própria pasta.
+    let caminho = std::path::Path::new("/home/maragon/Documentos/FeatherSheet/FeatherSheet_teste_pesado_1M.fshz");
+    let t = std::time::Instant::now();
+    let (wb, _) = App::decodificar_caminho(caminho, None).unwrap();
+    eprintln!("[1M] abrir o arquivo: {} MB, {:?}", rss(), t.elapsed());
+    let mut app = App::default();
+    app.workbook = wb;
+    app.folha = app.workbook.indice_por_nome("Dados").unwrap();
+    let t = std::time::Instant::now();
+    let _ = app.update(Msg::OpenQuery(Evento::AbrirCom(Box::new(Evento::CarregarSelecao))));
+    eprintln!("[1M] editor (prévia): {} MB, {:?}", rss(), t.elapsed());
+    let t = std::time::Instant::now();
+    app.evento_openquery(Evento::Carregar);
+    eprintln!("[1M] carregar: {} MB, {:?}, erro {:?}, status {}", rss(), t.elapsed(), app.openquery.as_ref().map(|e| e.erro.clone()), app.status);
+    drop(app);
+    // 2) Arquivo de fora de 4 milhões de linhas pelo importador (Obter dados ▸ Arquivo).
+    let caminho = std::path::Path::new("/home/maragon/Documentos/FeatherSheet/planilha-4M-EA.fshz");
+    let mut app = App::default();
+    let t = std::time::Instant::now();
+    let (mut itens, origem) = importador::ler_itens(caminho).unwrap();
+    eprintln!("[4M] ler o arquivo no importador: {} MB, {:?}", rss(), t.elapsed());
+    let item = itens.swap_remove(0);
+    let nome_aba = item.nome.strip_prefix("Planilha ").unwrap_or(&item.nome).to_owned();
+    let origem = format!("{origem} ▸ {}", item.nome);
+    let t = std::time::Instant::now();
+    let lido = item.ler_para_editor();
+    eprintln!("[4M] prévia do editor: {} MB, {:?}", rss(), t.elapsed());
+    app.evento_openquery(Evento::Abrir);
+    app.openquery.as_mut().unwrap().importacao_pendente = Some(1);
+    drop(itens);
+    let _ = app.update(Msg::OpenQuery(Evento::ItemLido(1, lido, origem)));
+    let e = app.openquery.as_ref().unwrap();
+    eprintln!("[4M] editor: {} linhas, prévia de {:?}, erro {:?}", e.fonte.linhas.len(), e.previa_de, e.erro);
+    eprintln!("[4M] editor pronto: {} MB", rss());
+    drop(app);
+    // 3a) O carregar com filtro lote a lote (o que a carga em fundo faz com um .fshz).
+    {
+        // O mesmo arquivo gravado pela versão de hoje (lotes de 64 mil linhas): FEATHERSHEET_4M_LOTES.
+        let lotes = std::path::PathBuf::from(std::env::var("FEATHERSHEET_4M_LOTES").unwrap_or_else(|_| caminho.display().to_string()));
+        let passos = [feathersheet_core::consulta::query::Passo::Filtrar { col: 0, criterio: Value::Text("H*".into()) }];
+        let area = Rect::new(0, 0, feathersheet_core::celulas::refs::MAX_ROWS - 1, 130);
+        let mut destino = feathersheet_core::planilha::sheet::Sheet::new("R");
+        let (t, mut pico) = (std::time::Instant::now(), 0);
+        let saida = super::execucao::carregar_fshz_em_lotes(&lotes, &nome_aba, &area, &passos, &Default::default(), &mut destino, &mut |n| {
+            if n % 65_536 == 0 { pico = pico.max(rss()); }
+            Ok(())
+        }).unwrap();
+        eprintln!("[4M] filtro H* lote a lote: {:?}, {:?}, pico {} MB, fim {} MB", saida.map(|a| a.r1), t.elapsed(), pico, rss());
+    }
+    // 3) O carregar com filtro (o que a carga em fundo faz), sobre o arquivo aberto inteiro.
+    let (wb, _) = App::decodificar_caminho(caminho, None).unwrap();
+    eprintln!("[4M] arquivo aberto inteiro: {} MB", rss());
+    let area = wb.aba(0).unwrap().sheet.used_rect();
+    let passos = [feathersheet_core::consulta::query::Passo::Filtrar { col: 0, criterio: Value::Text("H*".into()) }];
+    let mut destino = feathersheet_core::planilha::sheet::Sheet::new("R");
+    let t = std::time::Instant::now();
+    let saida = feathersheet_core::consulta::sheet_query::executar_para_aba(&wb, 0, &area, &passos, &Default::default(), &mut destino, &mut |_| Ok(())).unwrap();
+    eprintln!("[4M] filtro H*: {} linhas, {:?}, {} MB", saida.r1, t.elapsed(), rss());
+    // O carregar do arquivo de fora vai para o fundo (Task): medido no app, não aqui.
+}
+
+/// Ícone que não existe vira "+": os botões de ícone do editor têm de existir.
+#[test]
+fn icones_dos_botoes_do_editor_existem() {
+    let fonte = include_str!("janela.rs");
+    for pedaco in fonte.split("botao_so_icone(\"").skip(1) {
+        let nome = pedaco.split('"').next().unwrap();
+        assert!(feather_ui::icones::existe(nome), "{nome}");
+    }
+}
+
+/// Todo botão da faixa do FeatherQuery tem descrição (a dica e a Ajuda F1), traduzida nas
+/// três línguas, e a tabela não lista botão que não existe.
+#[test]
+fn todo_botao_da_faixa_tem_descricao_traduzida() {
+    use super::descricoes::FAIXA;
+    let fonte = include_str!("janela.rs");
+    let inicio = fonte.find("fn barra_faixa").unwrap();
+    let faixa = &fonte[inicio..inicio + fonte[inicio..].find("\n}\n").unwrap()];
+    let rotulos: Vec<String> = ["botao_ribbon(tr!(\"", "p(tr!(\""].iter()
+        .flat_map(|m| faixa.split(m).skip(1).map(|t| t.split("\")").next().unwrap().replace("\\n", "\n")))
+        .collect();
+    let tabela: Vec<&str> = FAIXA.iter().flat_map(|(_, b)| b.iter().map(|(r, _)| *r)).collect();
+    for r in &rotulos { assert!(tabela.contains(&r.as_str()), "sem descrição: {r:?}"); }
+    for r in &tabela { assert!(rotulos.iter().any(|x| x == r), "não está na faixa: {r:?}"); }
+    for lingua in ["en-US", "es-ES", "fr-FR"] {
+        let caminho = format!("{}/../../src/idiomas/interface.{lingua}.json", env!("CARGO_MANIFEST_DIR"));
+        let d: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(caminho).unwrap()).unwrap();
+        for (aba, botoes) in FAIXA {
+            assert!(d.get(*aba).is_some(), "{lingua}: {aba}");
+            for (r, desc) in *botoes {
+                assert!(d.get(*r).is_some(), "{lingua}: {r:?}");
+                assert!(d.get(*desc).is_some(), "{lingua}: {desc:?}");
+            }
+        }
+    }
+}
+
+/// F1 no editor abre a Ajuda na seção FeatherQuery (como a ajuda do Power Query).
+#[test]
+fn f1_no_editor_abre_a_ajuda_do_featherquery() {
+    use crate::compat::keyboard::{key::Named, Key, Modifiers};
+    let mut app = App::default();
+    let _ = app.update(Msg::Colar("N\n1\n2".into()));
+    let _ = app.update(Msg::IrPara("A2".into()));
+    let _ = app.update(Msg::OpenQuery(Evento::AbrirCom(Box::new(Evento::CarregarSelecao))));
+    let id = app.janelas.id(Auxiliar::OpenQuery).expect("a janela do editor abriu");
+    let _ = app.update(Msg::Teclado(id, Key::Named(Named::F1), Modifiers::default()));
+    assert!(app.janelas.aberta(Auxiliar::Ajuda));
+    let secao = crate::app::ajuda::modelo().secoes.iter().position(|s| s.id == "featherquery");
+    assert_eq!(Some(app.ajuda_estado.secao), secao);
+    assert!(app.openquery.is_some(), "o editor continua aberto");
+}
+
+/// Dados ▸ Atualizar Tudo relê a fonte de todas as consultas salvas.
+#[test]
+fn atualizar_tudo_atualiza_as_consultas_salvas() {
+    let mut app = App::default();
+    let _ = app.update(Msg::Colar("N\n1\n2".into()));
+    let _ = app.update(Msg::IrPara("A2".into()));
+    let _ = app.update(Msg::OpenQuery(Evento::AbrirCom(Box::new(Evento::CarregarSelecao))));
+    app.evento_openquery(Evento::Carregar);
+    let saida = app.workbook.indice_por_nome("Consulta_Planilha1").or(Some(1)).unwrap();
+    assert_eq!(app.workbook.valor(saida, 2, 0), Value::Number(2.0));
+    app.workbook.escrever_celula(0, 2, 0, "5".into());
+    let _ = app.update(Msg::OpenQuery(Evento::AtualizarTudo));
+    assert_eq!(app.workbook.valor(saida, 2, 0), Value::Number(5.0), "{}", app.status);
 }

@@ -45,7 +45,8 @@ Medir velocidade: perfil `medir` (release sem LTO). Exemplos de medição no `fe
 6. **Bug reportado vira issue** em `feather-works/feathersheet`; `Fixes #N` no commit. Versões só em lote; avulsa só se crasha.
 7. **Toda funcionalidade nova ou mudada atualiza a Ajuda F1** (`ajuda.comoUsar` nas quatro línguas, `TOPICOS` em
    `app/ajuda.rs`, caminho de menu conferido em `app/faixa_nativa_grupos.rs`; funções no catálogo, API de macro em
-   `ajuda_macros.rs`, atalhos em `ajuda_atalhos.rs`).
+   `ajuda_macros.rs`, atalhos em `ajuda_atalhos.rs`). Tela de um tópico mudou: `scripts/ajuda_fotos.sh` refaz as
+   fotos da Ajuda (`SO="tópico"` só alguns) e conferir.
 8. **Novidade** de cada entrega vai em `VERSOES` (`app/novidades.rs`) nas quatro línguas.
 9. **Texto novo nas quatro línguas.** No motor, mensagem nova nasce com `tr!`/`trf!` (chave = texto em português);
    o teste `todo_texto_pronto_do_motor_esta_nos_dicionarios` cobra. `tr!(variavel)` e literal passado a ajudante
@@ -92,7 +93,7 @@ Modificadores mais usados (lista completa no `HISTORICO.md`, seção "Conferir a
 - `_FAIXA=formulas|exibir|micro`, `_MENU_CLASSICO=2`, `_MENU=Lógica`
 - `_DIALOGO=<nome>` (diálogos internos: `colar_especial`, `filtro_avancado`, `validacao`…), `_JANELA=<nome>`
   (`informacoes`, `condicional`, `openquery[:etapa]`, `busca_macros`…)
-- `_GRAFICO=painel:<tipo>`, `_DINAMICA=filtro|menu|resumir`, `_AJUDA=SOMA`, `_TINTA=1`, `_COMENTARIOS=…`
+- `_GRAFICO=painel:<tipo>`, `_DINAMICA=filtro|menu|resumir`, `_AJUDA=SOMA` (ou `uso:dados`), `_TINTA=1`, `_COMENTARIOS=…`
 - `_FICAR=1` deixa a janela aberta para um `PELICANO_ROTEIRO` clicar.
 
 ## MCP

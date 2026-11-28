@@ -34,6 +34,27 @@ pub enum TextoOp {
     Url,
 }
 
+/// Um grupo de "Várias listas" (#176): o nome que aparece primeiro na seta e a fonte dos itens
+/// (`=Catálogo!A2:A20`, `=NomeDefinido`, ou os itens separados por `;`). `separador` é só a linha
+/// entre grupos.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct GrupoLista {
+    #[serde(default)]
+    pub nome: String,
+    #[serde(default)]
+    pub fonte: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub separador: bool,
+}
+
+impl GrupoLista {
+    /// Os itens escritos na própria fonte (`Pregos 2cm; Pregos 5cm`); `None` quando a fonte é fórmula.
+    pub fn itens_literais(&self) -> Option<Vec<String>> {
+        let f = self.fonte.trim();
+        (!f.starts_with('=')).then(|| f.split(';').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect())
+    }
+}
+
 /// O mesmo formato do `Regra` de `core/validation.ts`: um campo `tipo`
 /// dizendo qual variante, os outros campos ao lado (não aninhados).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -75,6 +96,8 @@ pub enum Regra {
     /// conforme outra célula (lista dependente). Texto como o motor guarda
     /// (pt-BR, com `=`). As opções saem de [`crate::planilha::lista_validacao`].
     Formula { formula: String },
+    /// Várias listas com nome (#176): a seta mostra os nomes e, escolhido um, os itens dele.
+    Listas { grupos: Vec<GrupoLista> },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -537,7 +560,7 @@ where
         }
         // Sem a pasta não dá para montar a lista: quem confere é
         // `Workbook::validar_na_pasta`.
-        Regra::Formula { .. } => ResultadoValidacao { ok: true, motivo: None },
+        Regra::Formula { .. } | Regra::Listas { .. } => ResultadoValidacao { ok: true, motivo: None },
         Regra::Hora { op, a, b } => {
             let Some(t) = parse_hora_segundos(valor) else {
                 return ResultadoValidacao { ok: false, motivo: Some(crate::tr!("O valor digitado não é uma hora válida.")) };

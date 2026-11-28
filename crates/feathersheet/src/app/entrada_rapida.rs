@@ -12,6 +12,10 @@ const TETO_LISTA_COLUNA: u32 = 100_000;
 /// A AutoConclusão roda a cada tecla: olha menos linhas que o Alt+↓.
 const TETO_AUTOCONCLUSAO: u32 = 10_000;
 
+/// A linha que separa grupos e o "voltar" da lista de dois níveis (#176).
+const SEPARADOR: &str = "────────";
+fn voltar() -> String { format!("← {}", tr!("Voltar")) }
+
 impl App {
     /// Escreve o conteúdo do editor em todas as células da seleção, num
     /// único Ctrl+Z. Fórmula tem as referências relativas deslocadas a
@@ -70,6 +74,7 @@ impl App {
     /// Com validação de lista na célula, a lista dela tem preferência.
     pub(super) fn abrir_lista_da_coluna(&mut self) {
         if !self.confirmar() { return; }
+        self.lista_busca.clear(); self.lista_grupo = None; self.lista_propria = false;
         let mut vistos = self.valores_do_bloco(TETO_LISTA_COLUNA, false);
         vistos.retain(|t| !t.trim().is_empty());
         if vistos.is_empty() {
@@ -132,13 +137,82 @@ impl App {
 
     /// Itens da lista suspensa da célula ativa: a validação manda; sem ela,
     /// os valores da coluna (Alt+↓).
-    pub(super) fn opcoes_lista_ativa(&self) -> Vec<String> {
+    fn opcoes_lista_inteira(&self) -> Vec<String> {
         crate::grade::lista_suspensa::opcoes_validacao(&self.workbook, self.folha, self.linha, self.coluna)
             .or_else(|| self.lista_coluna.clone()).unwrap_or_default()
     }
 
+    /// Os itens à vista: os da busca, se algo foi digitado, ou os nomes/itens de "Várias listas".
+    pub(super) fn opcoes_lista_ativa(&self) -> Vec<String> {
+        if self.lista_busca.is_empty() && !self.lista_propria { self.opcoes_lista_inteira() } else { self.lista_filtrada.clone() }
+    }
+
+    /// "Várias listas" (#176) da célula ativa: cada grupo (nome, separador?, itens).
+    fn grupos_da_celula(&self) -> Option<Vec<(String, bool, Vec<String>)>> {
+        use feathersheet_core::operacoes::validation::Regra;
+        let aba = self.workbook.aba(self.folha)?;
+        let regras = validacao_ui::carregar_regras(aba.sheet.va.as_deref()).ok()?;
+        let regra = regras.iter().rev().find(|v| v.ranges.iter().any(|r| r.contains(self.linha, self.coluna)))?;
+        let Regra::Listas { grupos } = &regra.regra else { return None };
+        Some(self.workbook.grupos_da_lista(self.folha, self.linha, self.coluna, grupos).into_iter()
+            .map(|(g, itens)| (g.nome.clone(), g.separador, itens)).collect())
+    }
+
+    /// Passa às abas as "Várias listas" da validação já decodificadas, para a CATEGORIA() (o motor não lê
+    /// JSON). Só refaz a aba cujo `va` mudou; sem "listas" no texto, nem decodifica.
+    pub(super) fn sincronizar_listas_nomeadas(&mut self) {
+        use std::hash::{Hash, Hasher};
+        use feathersheet_core::operacoes::validation::Regra;
+        for i in 0..self.workbook.len() {
+            let Some(aba) = self.workbook.aba(i) else { continue };
+            let va = aba.sheet.va.as_deref().unwrap_or("");
+            if !va.contains("\"listas\"") && aba.sheet.listas_nomeadas.is_empty() { continue; }
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            va.hash(&mut h);
+            let h = h.finish();
+            if self.listas_vistas.get(i) == Some(&h) { continue; }
+            let novas = validacao_ui::carregar_regras(Some(va)).unwrap_or_default().into_iter()
+                .filter_map(|v| match v.regra { Regra::Listas { grupos } => Some((v.ranges, grupos)), _ => None }).collect();
+            if let Some(a) = self.workbook.aba_mut(i) { a.sheet.listas_nomeadas = novas; }
+            if self.listas_vistas.len() <= i { self.listas_vistas.resize(i + 1, 0); }
+            self.listas_vistas[i] = h;
+        }
+    }
+
+    /// Monta a lista de dois níveis: os nomes (separador como linha) ou "← Voltar" e os itens do grupo.
+    pub(super) fn montar_lista_navegavel(&mut self) {
+        let Some(grupos) = self.grupos_da_celula() else { self.lista_propria = false; return };
+        self.lista_propria = true;
+        self.lista_filtrada = match self.lista_grupo.and_then(|i| grupos.get(i)) {
+            Some((_, _, itens)) => std::iter::once(voltar()).chain(itens.iter().cloned()).collect(),
+            None => grupos.iter().map(|(nome, sep, _)| if *sep { SEPARADOR.to_string() } else { format!("{nome} ›") }).collect(),
+        };
+        self.lista_destaque = 0;
+        self.lista_pagina = 0;
+    }
+
+    /// Escolha numa lista de dois níveis: um nome abre o grupo, "Voltar" volta, o separador não faz nada.
+    /// `true` quando a escolha foi só de navegação (nada a escrever na célula).
+    pub(super) fn navegar_lista(&mut self, valor: &str) -> bool {
+        if !self.lista_propria || !self.lista_busca.is_empty() { return false; }
+        if valor == SEPARADOR { return true; }
+        if valor == voltar() { self.lista_grupo = None; self.montar_lista_navegavel(); return true; }
+        if self.lista_grupo.is_some() { return false; }
+        let Some(grupos) = self.grupos_da_celula() else { return false };
+        match grupos.iter().position(|(nome, sep, _)| !sep && format!("{nome} ›") == valor) {
+            Some(i) => { self.lista_grupo = Some(i); self.montar_lista_navegavel(); true }
+            None => false,
+        }
+    }
+
+    /// Refaz os itens da busca (uma vez por tecla).
+    pub(super) fn filtrar_lista(&mut self) {
+        self.lista_filtrada = crate::grade::lista_suspensa::filtrar(self.opcoes_lista_inteira(), &self.lista_busca);
+    }
+
     /// Ao abrir, marca e mostra o valor que já está na célula (como o Excel).
     pub(super) fn marcar_valor_atual_na_lista(&mut self) {
+        self.montar_lista_navegavel();
         let opcoes = self.opcoes_lista_ativa();
         let atual = self.workbook.aba(self.folha)
             .map(|a| a.sheet.get_raw(self.linha, self.coluna)).unwrap_or_default();
@@ -151,6 +225,19 @@ impl App {
     pub(super) fn tecla_na_lista(&mut self, key: &keyboard::Key) -> Option<Task<Msg>> {
         use crate::grade::lista_suspensa::{rolar_ate, VISIVEIS};
         use keyboard::key::Named;
+        // Letra digitada ou Backspace: a busca no topo da lista filtra os itens (#176).
+        let busca = match key {
+            keyboard::Key::Character(c) => { self.lista_busca.push_str(c); true }
+            keyboard::Key::Named(Named::Space) => { self.lista_busca.push(' '); true }
+            keyboard::Key::Named(Named::Backspace) => { self.lista_busca.pop(); true }
+            _ => false,
+        };
+        if busca {
+            if self.lista_busca.is_empty() { self.montar_lista_navegavel(); } else { self.filtrar_lista(); }
+            self.lista_destaque = 0;
+            self.lista_pagina = 0;
+            return Some(Task::none());
+        }
         let keyboard::Key::Named(tecla) = key else { return None };
         let opcoes = self.opcoes_lista_ativa();
         if opcoes.is_empty() { return None; }
@@ -167,6 +254,7 @@ impl App {
                 return Some(self.update(Msg::ValidacaoListaEscolher(opcoes[d].clone())));
             }
             Named::Escape => {
+                self.lista_busca.clear(); self.lista_grupo = None; self.lista_propria = false;
                 self.lista_aberta = false;
                 self.lista_coluna = None;
                 return Some(Task::none());
@@ -182,6 +270,69 @@ impl App {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn varias_listas_abrem_por_nome_voltam_e_dao_a_categoria() {
+        use feathersheet_core::operacoes::validation::{GrupoLista, QuandoValidacao, Regra, Validacao};
+        let mut app = App::default();
+        let grupos = vec![
+            GrupoLista { nome: "Pregos".into(), fonte: "Prego 2cm; Prego 5cm".into(), separador: false },
+            GrupoLista { separador: true, ..Default::default() },
+            GrupoLista { nome: "Martelos".into(), fonte: "Martelo".into(), separador: false },
+        ];
+        let regra = Validacao { ranges: vec![feathersheet_core::celulas::refs::Rect::cell(0, 0)],
+            regra: Regra::Listas { grupos }, quando: QuandoValidacao::Recusar, mensagem: None, mensagens: Default::default() };
+        app.workbook.editar(0, |s| s.va = Some(serde_json::to_string(&vec![regra]).unwrap()));
+        let _ = app.update(Msg::ValidacaoListaAlternar);
+        assert_eq!(app.opcoes_lista_ativa(), ["Pregos ›", SEPARADOR, "Martelos ›"], "primeiro os nomes");
+        let _ = app.update(Msg::ValidacaoListaEscolher(SEPARADOR.into()));
+        assert!(app.lista_aberta, "o separador não escolhe nada");
+        let _ = app.update(Msg::ValidacaoListaEscolher("Pregos ›".into()));
+        assert_eq!(app.opcoes_lista_ativa(), [voltar(), "Prego 2cm".into(), "Prego 5cm".into()]);
+        let _ = app.update(Msg::ValidacaoListaEscolher(voltar()));
+        assert_eq!(app.opcoes_lista_ativa().len(), 3, "voltou aos nomes");
+        let _ = app.update(Msg::ValidacaoListaEscolher("Pregos ›".into()));
+        let _ = app.update(Msg::ValidacaoListaEscolher("Prego 5cm".into()));
+        assert!(!app.lista_aberta);
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 0), "Prego 5cm");
+        app.workbook.escrever_celula(0, 0, 1, "=CATEGORIA(A1)".into());
+        let _ = app.update(Msg::Selecionar(0, 1));
+        assert_eq!(app.workbook.valor(0, 0, 1), Value::Text("Pregos".into()));
+        // A busca procura em todas as listas, e apagar a busca volta aos nomes.
+        let _ = app.update(Msg::Selecionar(0, 0));
+        let _ = app.update(Msg::ValidacaoListaAlternar);
+        app.tecla_na_lista(&keyboard::Key::Character("mar".into()));
+        assert_eq!(app.opcoes_lista_ativa(), ["Martelo"]);
+        for _ in 0..3 { app.tecla_na_lista(&keyboard::Key::Named(keyboard::key::Named::Backspace)); }
+        assert_eq!(app.opcoes_lista_ativa().len(), 3);
+    }
+
+    #[test]
+    fn digitar_com_a_lista_aberta_filtra_os_itens() {
+        use feathersheet_core::operacoes::validation::{QuandoValidacao, Regra, Validacao};
+        let mut app = App::default();
+        let valores = ["Prego 2cm", "Parafuso", "Prego 5cm", "Martelo"].map(String::from).to_vec();
+        let regra = Validacao { ranges: vec![feathersheet_core::celulas::refs::Rect::cell(0, 0)],
+            regra: Regra::Lista { valores }, quando: QuandoValidacao::Recusar, mensagem: None, mensagens: Default::default() };
+        app.workbook.editar(0, |s| s.va = Some(serde_json::to_string(&vec![regra]).unwrap()));
+        // As teclas vêm pelo mesmo caminho do teclado de verdade (Msg::Teclado na janela principal).
+        let id = crate::compat::window::novo_id();
+        app.janelas.principal = Some(id);
+        let tecla = |app: &mut App, k: keyboard::Key| { let _ = app.update(Msg::Teclado(id, k, keyboard::Modifiers::default())); };
+        let _ = app.update(Msg::ValidacaoListaAlternar);
+        for c in ["p", "R", "é"] { tecla(&mut app, keyboard::Key::Character(c.into())); }
+        assert_eq!(app.opcoes_lista_ativa(), ["Prego 2cm", "Prego 5cm"], "sem maiúsculas nem acentos");
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 0), "", "digitar com a lista aberta não escreve na célula");
+        tecla(&mut app, keyboard::Key::Named(keyboard::key::Named::ArrowDown));
+        tecla(&mut app, keyboard::Key::Named(keyboard::key::Named::Enter));
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 0), "Prego 5cm");
+        assert!(app.lista_busca.is_empty(), "escolher limpa a busca");
+        let _ = app.update(Msg::ValidacaoListaAlternar);
+        for _ in 0..3 { app.tecla_na_lista(&keyboard::Key::Character("x".into())); }
+        app.tecla_na_lista(&keyboard::Key::Named(keyboard::key::Named::Backspace));
+        assert_eq!(app.lista_busca, "xx");
+        assert!(app.opcoes_lista_ativa().is_empty());
+    }
 
     #[test]
     fn lista_suspensa_anda_rola_e_escolhe_pelo_teclado() {

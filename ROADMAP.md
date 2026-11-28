@@ -157,7 +157,10 @@ lines, mouse tooltip, clickable legend, pivot charts.
 ## Phase 6 — Advanced data
 
 - [x] Databases in FeatherQuery: SQLite, PostgreSQL, MySQL/MariaDB, SQL Server (v0.3.3).
-- [ ] `SQL()` / `QUERY()` worksheet functions.
+- [x] `SQL()` worksheet function: standard `SELECT` and a short form (#183, 0.4.1).
+- [ ] Optional SQL-style formula mode in Settings, marked experimental (#183).
+- [ ] Header and footer rows, `grid.dr` data ranges, a filter/type row under the header and
+      columns linked between grids (#182).
 - [x] Timeline linked to pivot tables, and slicers linked to several pivot tables (0.4.0).
 - [x] Slicers saved to `.xlsx` (#145).
 - [ ] Timelines saved to `.xlsx`.
@@ -167,6 +170,9 @@ lines, mouse tooltip, clickable legend, pivot charts.
 - [ ] MCP server to-dos ([`MCP-PENDENTE.md`](docs/planejamento/MCP-PENDENTE.md)).
 
 ## Phase 7 — Polish for 1.0
+
+- [ ] Sheet manager: groups and subgroups, the list of open sheets with their memory size (#179).
+- [ ] Load sheets on demand, with undo per sheet (#179), measured on large workbooks first.
 
 - [ ] Clipboard with several items.
 - [ ] AutoCorrect.
@@ -187,6 +193,11 @@ against the suite's privacy rule (everything local, no account, no telemetry):
   smart lookup, `TRANSLATE`/`DETECTLANGUAGE`.
 - OLE, DDE, RTD, COM and Excel add-ins, OLAP cube functions.
 - Data Streamer (serial port) and XML mapping with a schema, until someone asks.
+
+**Working together over the network (#179), later.** Connecting through the internet is not
+the focus today: keeping the data private and not depending on the internet come first.
+Later a "work environment" will let several people share workbooks, hosted locally on the
+office network or on a VPS the team controls as the server — never on a third-party cloud.
 
 Functions that fetch outside data (`WEBSERVICE`, `FILTERXML`) only come in as a
 one-way connector, on the user's explicit request.

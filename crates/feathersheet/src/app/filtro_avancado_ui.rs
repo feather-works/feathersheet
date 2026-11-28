@@ -138,6 +138,8 @@ impl App {
         let campo = |dica: &'static str, valor: &'a str, f: fn(String) -> Evento| text_input(dica, valor)
             .on_input(move |t| ev(f(t))).on_submit(ev(Evento::Aplicar)).size(12).padding([6, 8]).width(Length::FILL);
         let mut painel = pelicano::column![
+            // A mesma janela da Classificar, com abas (#175).
+            super::classificar::abas_classificar_filtrar(super::classificar::ABA_FILTRAR),
             rotulo("Ação"),
             row![
                 pelicano::radio(tr!("Filtrar a lista no local"), false, Some(e.copiar), move |v| ev(Evento::Copiar(v))).size(12.5),
@@ -157,10 +159,10 @@ impl App {
                 .spacing(6).align(pelicano::Align::Center));
         }
         let pode = !e.lista.trim().is_empty() && (!e.copiar || !e.destino.trim().is_empty());
-        self.dialogo(tr!("Filtro avançado"), painel)
+        self.dialogo(tr!("Classificar e filtrar"), painel)
             .icone("filter")
             .subtitulo(tr!("Critérios: os mesmos cabeçalhos da lista; cada linha é uma alternativa (OU), cada coluna soma uma condição (E)."))
-            .largura(480.0)
+            .largura(680.0)
             .ao_fechar(ev(Evento::Fechar))
             .secundario(tr!("Cancelar"), Some(ev(Evento::Fechar)))
             .primario("OK", pode.then_some(ev(Evento::Aplicar)))

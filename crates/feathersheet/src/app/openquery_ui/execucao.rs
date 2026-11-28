@@ -5,30 +5,41 @@ use super::*;
 impl App {
     /// A fonte de uma consulta gravada (origem, área, tabela), relida da pasta.
     /// `Consulta: nome` (Referenciar) é o resultado de outra consulta gravada.
-    fn fonte_da_salva(&self, dados: &serde_json::Value, profundidade: u8) -> Result<(String, Rect, Tabela), String> {
+    /// `previa`: a aba de origem grande vem só nas primeiras linhas (o editor) e o
+    /// quarto valor é o total de linhas dela; sem `previa`, vem inteira (executar).
+    fn fonte_da_salva(&self, dados: &serde_json::Value, profundidade: u8, previa: bool) -> Result<(String, Rect, Tabela, Option<usize>), String> {
         let Some((nome, area)) = registro::origem(dados) else {
             // Consultas legadas TS podem não possuir a referência da
             // origem. É possível editá-las a partir do snapshot,
             // mas não sobrescrever o resultado sem a área gerada.
             let fonte = registro::fonte_snapshot(dados)?;
             let area = Rect::new(0, 0, fonte.linhas.len() as u32, fonte.cabecalho.len().saturating_sub(1) as u32);
-            return Ok((tr!("Consulta salva").into(), area, fonte));
+            return Ok((tr!("Consulta salva").into(), area, fonte, None));
         };
         if nome.starts_with("Arquivo: ") || nome.starts_with("Pasta: ") || nome.starts_with("Web: ") || nome.starts_with("Banco: ") || nome == "Entrada manual" {
+            // Arquivo grande (#172): a pasta guarda só o cabeçalho. O editor abre vazio para
+            // "Reimportar arquivo"; executar sem o arquivo daria um resultado vazio.
+            if registro::fonte_grande(dados) && !previa {
+                return Err(tr!("A fonte desta consulta é grande e fica fora da pasta (arquivo ou banco de dados): abra a consulta e use Reimportar arquivo ou Reler o banco para ler de novo.").into());
+            }
             // Arquivo importado: reabre o snapshot salvo. Atualizar
             // arquivo externo exige reimportação explícita, nunca
             // leitura silenciosa de caminho arbitrário no disco.
-            return Ok((nome, area, registro::fonte_snapshot(dados)?));
+            return Ok((nome, area, registro::fonte_snapshot(dados)?, None));
         }
         if let Some(outra) = nome.strip_prefix("Consulta: ") {
             let tabela = self.resultado_da_salva(outra, profundidade + 1)?;
-            return Ok((nome.clone(), area, tabela));
+            return Ok((nome.clone(), area, tabela, None));
         }
         let indice = self.workbook.indice_por_nome(&nome).ok_or_else(|| {
             trf!("A origem '{nome}' foi removida; a consulta não pode ser atualizada")
         })?;
+        if previa {
+            let (tabela, total) = super::ler_previa(&self.workbook, indice, area.clone())?;
+            return Ok((nome, area, tabela, total));
+        }
         let tabela = ler_tabela(&self.workbook, indice, area.clone())?;
-        Ok((nome, area, tabela))
+        Ok((nome, area, tabela, None))
     }
 
     /// As fontes adicionais (juntar, acrescentar) de uma consulta gravada. "Consulta: X" (mesclar com
@@ -73,7 +84,7 @@ impl App {
         let salva = registro::listar(&self.workbook)?.into_iter()
             .find(|s| s.dados["nome"].as_str() == Some(nome))
             .ok_or_else(|| trf!("A consulta referenciada '{nome}' não existe mais"))?;
-        let (_, _, fonte) = self.fonte_da_salva(&salva.dados, profundidade)?;
+        let (_, _, fonte, _) = self.fonte_da_salva(&salva.dados, profundidade, false)?;
         let passos = json_passos::ler(&serde_json::to_string(&salva.dados["passos"]).map_err(|e| e.to_string())?)?;
         executar_query_limitado(fonte, &passos, &self.fontes_extra_da_salva(&salva.dados, profundidade)?, u64::MAX)
     }
@@ -81,8 +92,10 @@ impl App {
     pub(super) fn abrir_consulta_salva(&mut self, id: &str) -> bool {
         let resultado = (|| -> Result<Estado, String> {
             let salva = registro::buscar(&self.workbook, id)?;
-            let (origem_aba, origem, fonte) = self.fonte_da_salva(&salva.dados, 0)?;
+            let (origem_aba, origem, fonte, previa_de) = self.fonte_da_salva(&salva.dados, 0, true)?;
             let mut estado = Estado::novo(fonte, origem_aba, origem);
+            estado.previa_de = previa_de;
+            estado.linhas_fora = registro::fonte_grande(&salva.dados);
             estado.nome = salva.dados["nome"].as_str().unwrap_or(tr!("Consulta")).into();
             estado.edicao = Some(id.to_owned());
             estado.destino_modo = match salva.dados["destino"]["modo"].as_str() {
@@ -129,7 +142,7 @@ impl App {
     /// células da grade. O registro mora numa aba existente para que a
     /// serialização FSHZ continue no contrato Sheet.oq do TypeScript.
     /// Duplicar: a consulta gravada `id` copiada como conexão (sem escrever células);
-    /// "Carregar em…" escolhe depois onde ela vai.
+    /// "Fechar e Carregar Para…" escolhe depois onde ela vai.
     pub(super) fn duplicar_consulta(&mut self, id: &str) -> Result<String, String> {
         let original = registro::buscar(&self.workbook, id)?;
         let novo_id = registro::proximo_id(&self.workbook)?;
@@ -194,10 +207,13 @@ impl App {
             };
             let adicionais: Vec<String> = editor.fontes.keys().cloned().collect();
             let area = Rect::new(0, 0, 0, 0);
+            let grande = editor.fonte_grande();
+            let so_cabecalho = grande.then(|| Tabela { cabecalho: editor.fonte.cabecalho.clone(), linhas: Vec::new() });
             let mut reg = registro::montar(
-                &id, nome, &editor.fonte, &editor.passos, &editor.origem_aba,
+                &id, nome, so_cabecalho.as_ref().unwrap_or(&editor.fonte), &editor.passos, &editor.origem_aba,
                 &editor.origem, &nome_aba, &area, &adicionais,
             )?;
+            if grande { reg["_feather"]["fonteGrande"] = serde_json::json!(true); }
             registro::gravar_etapas_info(&mut reg, &editor.etapas_info, editor.passos.len());
             registro::gravar_fontes_de_arquivo(&mut reg, &editor.fontes);
             reg["destino"]["modo"] = serde_json::json!("apenas_conexao");
@@ -230,10 +246,331 @@ impl App {
     }
 
     /// Salva e carrega: retorna erro no editor sem descartar o rascunho.
+    /// Antes de gravar o resultado: a aba de origem que o editor via só na prévia é lida inteira.
+    // shortcut: a leitura inteira roda na thread da janela (o Workbook não sai dela); a vigia de memória a interrompe.
+    pub(super) fn fonte_inteira_openquery(&mut self) -> Result<(), String> {
+        let Some(e) = &self.openquery else { return Ok(()) };
+        if e.previa_de.is_none() { return Ok(()); }
+        if let Some(g) = e.fonte_externa.clone() {
+            let tabela = g.ler()?;
+            if let Some(e) = &mut self.openquery { e.fonte = tabela; e.previa_de = None; e.fonte_externa = None; }
+            return Ok(());
+        }
+        let nome = &e.origem_aba;
+        let indice = self.workbook.indice_por_nome(nome)
+            .ok_or_else(|| trf!("A origem '{nome}' foi removida; a consulta não pode ser atualizada"))?;
+        let tabela = ler_tabela(&self.workbook, indice, e.origem.clone())?;
+        if let Some(e) = &mut self.openquery {
+            e.fonte = tabela;
+            e.previa_de = None;
+        }
+        Ok(())
+    }
+
+    /// O nome da aba nova do resultado: o da consulta, sem os caracteres proibidos, sem repetir.
+    fn nome_de_aba_nova(workbook: &Workbook, nome_consulta: &str) -> String {
+        let nomes = workbook.nomes();
+        let base: String = nome_consulta.chars().map(|c| {
+            if matches!(c, '/' | '\\' | '!' | '[' | ']') { '_' } else { c }
+        }).collect();
+        let base = if base.trim().is_empty() { tr!("Consulta") } else { &base };
+        let mut novo = base.to_owned();
+        let mut numero = 2;
+        while nomes.iter().any(|n| n.eq_ignore_ascii_case(&novo)) {
+            novo = format!("{base}_{numero}");
+            numero += 1;
+        }
+        novo
+    }
+
+    /// #172: consulta nova sobre uma fonte grande que só escolhe, ordena e renomeia colunas
+    /// vai para uma aba nova copiando as colunas como o app as guarda, sem tabela célula a
+    /// célula (1 milhão × 13: de 6,7 s e 2 GB para 0,5 s). `false`: não se aplica, e o caminho
+    /// normal segue; `true`: tratado (com o erro no editor, se houve).
+    fn concluir_openquery_por_colunas(&mut self) -> bool {
+        use feathersheet_core::consulta::sheet_query::preparar_copia;
+        let Some(e) = &self.openquery else { return false };
+        if e.previa_de.is_none() || e.edicao.is_some() || e.destino_modo != DestinoModo::NovaAba || !e.fontes.is_empty() {
+            return false;
+        }
+        let Some(colunas) = colunas_simples(&e.fonte.cabecalho, &e.passos) else { return false };
+        let absolutas = |c0: u32| colunas.iter().map(|(i, n)| (c0 + *i as u32, n.clone())).collect::<Vec<_>>();
+        let copia = match &e.fonte_externa {
+            Some(g) => {
+                // Arquivo que só tem a prévia aberta: a carga em fundo abre e copia.
+                let Some((wb, aba)) = g.ja_aberta() else { return false };
+                let Ok(wb) = wb.lock() else { return false };
+                preparar_copia(&wb, aba, &g.area, &absolutas(g.area.normalized().c0))
+            }
+            None => {
+                let Some(i) = self.workbook.indice_por_nome(&e.origem_aba) else { return false };
+                preparar_copia(&self.workbook, i, &e.origem, &absolutas(e.origem.normalized().c0))
+            }
+        };
+        let Some(copia) = copia else { return false };
+        let area_saida = Rect::new(0, 0, copia.linhas, colunas.len().saturating_sub(1) as u32);
+        let nomes: Vec<String> = colunas.into_iter().map(|(_, n)| n).collect();
+        self.instalar_resultado_grande(area_saida, &nomes, |sheet| copia.gravar(sheet).map(|_| ()));
+        true
+    }
+
+    /// #172: consulta nova sobre uma fonte grande com etapas que mexem nos valores ou nas
+    /// linhas (filtrar, agrupar…): roda linha a linha numa thread de fundo, sem a fonte inteira
+    /// na memória, e a barra do editor mostra quantas linhas já foram lidas. `None`: não se
+    /// aplica (o `concluir_openquery` segue, inclusive para recusar a fonte sem linhas).
+    pub(super) fn carga_em_fundo_openquery(&mut self) -> Option<Task<Msg>> {
+        use feathersheet_core::consulta::sheet_query::{executar_para_aba, preparar_copia};
+        let e = self.openquery.as_ref()?;
+        if e.processando.is_some() { return Some(Task::none()); }
+        // Consulta nova em aba nova, ou atualizar uma salva (no lugar do resultado de antes).
+        if e.previa_de.is_none() || e.linhas_fora || (e.edicao.is_none() && e.destino_modo != DestinoModo::NovaAba) {
+            return None;
+        }
+        // Só escolher, ordenar e renomeia colunas: o caminho rápido copia na hora, a não ser que
+        // o arquivo ainda precise ser aberto (aí a cópia também vai para o fundo).
+        let colunas = colunas_simples(&e.fonte.cabecalho, &e.passos);
+        let so_previa = e.fonte_externa.as_ref().is_some_and(|g| g.ja_aberta().is_none());
+        if colunas.is_some() && !so_previa && e.edicao.is_none() { return None; }
+        // A fonte vai para a thread: o arquivo de fora já está num `Arc` (ou é aberto lá); a aba
+        // desta pasta vira uma pasta à parte com as colunas dela (blocos compartilhados, não copiados).
+        let fonte = match &e.fonte_externa {
+            Some(g) => g.clone(),
+            None => {
+                let i = self.workbook.indice_por_nome(&e.origem_aba)?;
+                let a = e.origem.normalized();
+                let colunas: Vec<(u32, String)> = (a.c0..=a.c1).zip(&e.fonte.cabecalho).map(|(c, n)| (c, n.clone())).collect();
+                let copia = preparar_copia(&self.workbook, i, &e.origem, &colunas)?;
+                let mut wb = Workbook::new();
+                let area = Rect::new(0, 0, copia.linhas, colunas.len().saturating_sub(1) as u32);
+                let mut falha = None;
+                wb.editar(0, |s| if let Err(x) = copia.gravar(s) { falha = Some(x) });
+                if falha.is_some() { return None; }
+                importador::FonteGrande::aberta(std::sync::Arc::new(std::sync::Mutex::new(wb)), 0, area, e.previa_de.unwrap_or(0))
+            }
+        };
+        let ticket = IMPORTACAO_SEQ.fetch_add(1, Ordering::Relaxed);
+        let lidas = std::sync::Arc::new(AtomicU64::new(0));
+        let (passos, fontes, total) = (e.passos.clone(), e.fontes.clone(), e.previa_de.unwrap_or(0));
+        let contador = lidas.clone();
+        let parar = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let cancelado = parar.clone();
+        if let Some(e) = &mut self.openquery {
+            e.erro.clear();
+            e.processando = Some(Processando { ticket, lidas, total, parar: parar.clone() });
+        }
+        self.status = tr!("FeatherQuery: processando a consulta em segundo plano…").into();
+        Some(Task::perform(async move {
+            tokio::task::spawn_blocking(move || {
+                let mut destino = feathersheet_core::planilha::sheet::Sheet::new("Consulta");
+                // CSV: aos pedaços, sem o arquivo inteiro na memória (inclusive as etapas de colunas).
+                if let Some((caminho, tsv)) = fonte.csv() {
+                    let mut memoria = feathersheet_io::memoria::Vigia::new(tr!("A execução da consulta"), 4096);
+                    let area = carregar_csv_em_lotes(caminho, tsv, &fonte.area, &passos, &fontes, &mut destino, &mut |n| {
+                        contador.store(n, Ordering::Relaxed);
+                        if cancelado.load(Ordering::Relaxed) { return Err(tr!("Consulta cancelada").into()); }
+                        memoria.tique()
+                    })?;
+                    return Ok((destino, area));
+                }
+                // Banco: os filtros do começo vão para o servidor (WHERE); o resto roda aqui.
+                if let Some((c, senha, sql, previa)) = fonte.banco() {
+                    let tipos: Vec<Option<bool>> = (0..previa.cabecalho.len()).map(|j| {
+                        let mut v = previa.linhas.iter().map(|l| l.get(j).unwrap_or(&Value::Empty)).filter(|v| !v.is_empty());
+                        let primeiro = v.next()?;
+                        let numerica = matches!(primeiro, Value::Number(_));
+                        (numerica || matches!(primeiro, Value::Text(_))).then_some(numerica)
+                            .filter(|n| v.all(|x| matches!(x, Value::Number(_)) == *n && (*n || matches!(x, Value::Text(_)))))
+                    }).collect();
+                    // Todas as etapas rodam aqui também: o WHERE só corta o que elas cortariam.
+                    let (sql, _) = banco::dobrar(c.tipo, sql, &previa.cabecalho, &tipos, &passos);
+                    let t = banco::ler_item(c, senha, &sql)?;
+                    if cancelado.load(Ordering::Relaxed) { return Err(tr!("Consulta cancelada").into()); }
+                    let mut linhas = t.linhas.into_iter();
+                    let mut n = 0u64;
+                    let mut memoria = feathersheet_io::memoria::Vigia::new(tr!("A execução da consulta"), 4096);
+                    let area = feathersheet_core::consulta::sheet_query::executar_linhas_para_aba(t.cabecalho, &mut |_, _| {
+                        n += 1;
+                        Ok(linhas.next().map(|l| (Some(l), n)))
+                    }, &passos, &fontes, &mut destino, &mut |n| {
+                        contador.store(n, Ordering::Relaxed);
+                        if cancelado.load(Ordering::Relaxed) { return Err(tr!("Consulta cancelada").into()); }
+                        memoria.tique()
+                    })?;
+                    return Ok((destino, area));
+                }
+                // Parquet: aos pedaços, como o CSV.
+                if let Some(caminho) = fonte.parquet() {
+                    let mut memoria = feathersheet_io::memoria::Vigia::new(tr!("A execução da consulta"), 4096);
+                    let mut lotes = feathersheet_io::parquet_read::ParquetEmLotes::abrir(caminho, 65_536)?;
+                    let Some(primeiro) = lotes.proximo()? else { return Err(tr!("Arquivo sem colunas").into()) };
+                    let area = carregar_em_lotes(primeiro, &mut || lotes.proximo(), &fonte.area, &passos, &fontes, &mut destino, &mut |n| {
+                        contador.store(n, Ordering::Relaxed);
+                        if cancelado.load(Ordering::Relaxed) { return Err(tr!("Consulta cancelada").into()); }
+                        memoria.tique()
+                    })?;
+                    return Ok((destino, area));
+                }
+                // .fshz: lote a lote; com fórmula (ou formato antigo), aberto inteiro abaixo.
+                if let Some((caminho, aba)) = fonte.fshz() {
+                    let mut memoria = feathersheet_io::memoria::Vigia::new(tr!("A execução da consulta"), 4096);
+                    if let Some(area) = carregar_fshz_em_lotes(caminho, aba, &fonte.area, &passos, &fontes, &mut destino, &mut |n| {
+                        contador.store(n, Ordering::Relaxed);
+                        if cancelado.load(Ordering::Relaxed) { return Err(tr!("Consulta cancelada").into()); }
+                        memoria.tique()
+                    })? {
+                        return Ok((destino, area));
+                    }
+                }
+                let (wb, aba) = fonte.abrir()?;
+                if cancelado.load(Ordering::Relaxed) { return Err(tr!("Consulta cancelada").into()); }
+                let wb = wb.lock().map_err(|_| tr!("Arquivo indisponível").to_string())?;
+                if let Some(colunas) = colunas {
+                    let c0 = fonte.area.normalized().c0;
+                    let absolutas: Vec<(u32, String)> = colunas.into_iter().map(|(i, n)| (c0 + i as u32, n)).collect();
+                    if let Some(copia) = preparar_copia(&wb, aba, &fonte.area, &absolutas) {
+                        let area = copia.gravar(&mut destino)?;
+                        contador.store(area.r1 as u64, Ordering::Relaxed);
+                        return Ok((destino, area));
+                    }
+                }
+                let mut memoria = feathersheet_io::memoria::Vigia::new(tr!("A execução da consulta"), 4096);
+                let area = executar_para_aba(&wb, aba, &fonte.area, &passos, &fontes, &mut destino, &mut |n| {
+                    contador.store(n, Ordering::Relaxed);
+                    if cancelado.load(Ordering::Relaxed) { return Err(tr!("Consulta cancelada").into()); }
+                    memoria.tique()
+                })?;
+                Ok((destino, area))
+            }).await.unwrap_or_else(|e| Err(trf!("Falha no importador: {e}")))
+        }, move |r| Msg::OpenQuery(Evento::CargaPronta(ticket, CargaPronta::nova(r)))))
+    }
+
+    /// O resultado da carga em fundo chegou: grava a aba nova como o caminho rápido.
+    pub(super) fn carga_pronta_openquery(&mut self, ticket: u64, carga: CargaPronta) {
+        let Some(e) = &mut self.openquery else { return };
+        if e.processando.as_ref().map(|p| p.ticket) != Some(ticket) { return; }
+        e.processando = None;
+        match carga.tirar() {
+            Err(erro) => {
+                e.erro = erro.clone();
+                self.status = trf!("FeatherQuery: {erro}");
+            }
+            Ok((resultado, area_saida)) => {
+                let nomes: Vec<String> = (0..=area_saida.c1).map(|c| feathersheet_core::celulas::values::to_text(&resultado.get_value(0, c))).collect();
+                self.instalar_resultado_grande(area_saida, &nomes, |sheet| sheet.receber_valores_de(resultado));
+            }
+        }
+    }
+
+    /// Grava numa aba nova o resultado de uma consulta sobre fonte grande (caminho rápido e
+    /// carga em fundo): registro da consulta só com o cabeçalho da fonte, tabela do resultado,
+    /// formatos das colunas e a aba à vista. Em erro, o editor fica aberto com a mensagem.
+    fn instalar_resultado_grande(&mut self, area_saida: Rect, nomes: &[String],
+        preencher: impl FnOnce(&mut feathersheet_core::planilha::sheet::Sheet) -> Result<(), String>) {
+        let preparado = (|| -> Result<_, String> {
+            let e = self.openquery.as_ref().ok_or(tr!("Editor não está aberto"))?;
+            let nome_consulta = e.nome.trim();
+            let nome_consulta = if nome_consulta.is_empty() { tr!("Consulta") } else { nome_consulta };
+            // Atualizar uma consulta salva: o mesmo id, a mesma aba e a área de antes, que é
+            // apagada; a aba não pode ter nada fora dela (como no caminho normal).
+            let (id, nome_aba, anterior) = match &e.edicao {
+                Some(id) => {
+                    let salva = registro::buscar(&self.workbook, id)?;
+                    let antigo = registro::area_saida(&salva.dados).filter(|a| a.r0 == 0 && a.c0 == 0)
+                        .ok_or(tr!("Somente atualizações ancoradas em A1 estão disponíveis"))?;
+                    let nome = registro::destino(&salva.dados).ok_or(tr!("Destino salvo inválido"))?.to_owned();
+                    let indice = self.workbook.indice_por_nome(&nome).ok_or(tr!("A aba de resultado vinculada não existe mais"))?;
+                    let usado = self.workbook.aba(indice).ok_or(tr!("Aba de resultado indisponível"))?.sheet.used_rect();
+                    if usado.r1 > antigo.r1 || usado.c1 > antigo.c1 {
+                        return Err(tr!("A aba do resultado tem dados fora da área da consulta; libere o destino antes de atualizar.").into());
+                    }
+                    (id.clone(), nome, Some((indice, antigo)))
+                }
+                None => (registro::proximo_id(&self.workbook)?, Self::nome_de_aba_nova(&self.workbook, nome_consulta), None),
+            };
+            let so_cabecalho = Tabela { cabecalho: e.fonte.cabecalho.clone(), linhas: Vec::new() };
+            let adicionais: Vec<String> = e.fontes.keys().cloned().collect();
+            let mut reg = registro::montar(&id, nome_consulta, &so_cabecalho, &e.passos,
+                &e.origem_aba, &e.origem, &nome_aba, &area_saida, &adicionais)?;
+            registro::gravar_etapas_info(&mut reg, &e.etapas_info, e.passos.len());
+            registro::gravar_fontes_de_arquivo(&mut reg, &e.fontes);
+            if e.fonte_grande() { reg["_feather"]["fonteGrande"] = serde_json::json!(true); }
+            if e.destino_modo == DestinoModo::AbaAtual { reg["destino"]["modo"] = serde_json::json!("aba_atual"); }
+            let plano_tabela = vinculo::preparar(&self.workbook, anterior.as_ref().map(|(i, _)| *i), &id, nome_consulta, area_saida.clone())?;
+            Ok((id, nome_aba, reg, plano_tabela, anterior))
+        })();
+        let (id, nome_aba, reg, plano_tabela, anterior) = match preparado {
+            Ok(p) => p,
+            Err(erro) => {
+                if let Some(e) = &mut self.openquery { e.erro = erro.clone(); }
+                self.status = erro;
+                return;
+            }
+        };
+        let Some(editor) = self.openquery.take() else { return };
+        let destino = match &anterior {
+            Some((indice, _)) => *indice,
+            None => self.workbook.criar_aba(nome_aba.clone()),
+        };
+        let plano = match registro::preparar_gravacao(&self.workbook, destino, &reg) {
+            Ok(p) => p,
+            Err(erro) => {
+                self.status = erro.clone();
+                self.openquery = Some(editor);
+                if let Some(e) = &mut self.openquery { e.erro = erro; }
+                return;
+            }
+        };
+        let linhas = area_saida.r1;
+        // Os formatos da fonte e das etapas de tipo, como no caminho normal (a prévia tem os nomes).
+        let formatos = super::janela::formatos_das_etapas(&editor, &editor.resultado, editor.passos.len());
+        let mut falha = None;
+        self.workbook.editar(destino, |sheet| {
+            if let Some((_, antigo)) = &anterior { sheet.limpar_area(antigo); }
+            if let Err(erro) = preencher(sheet) { falha = Some(erro); return; }
+            for (c, nome) in nomes.iter().enumerate() {
+                let Some(estilo) = formatos.get(nome) else { continue };
+                let mut patch = feathersheet_core::celulas::estilo_parcial::de_style(estilo);
+                patch.retain(|k, _| matches!(k.as_str(), "format" | "code" | "decimals"));
+                // Aba nova, sem estilo: o formato vai para a faixa de uma vez. O `formatar_faixa`
+                // guarda o texto digitado de cada número (para a edição à mão): 2,6 s em 1 milhão.
+                if let (true, Some(idx)) = (linhas > 0, sheet.registrar_parcial(patch)) {
+                    sheet.styles.inserir_faixa(c as u32, 1, linhas, idx);
+                }
+            }
+            sheet.clear_history();
+        });
+        if let Some(erro) = falha {
+            self.status = erro.clone();
+            self.openquery = Some(editor);
+            if let Some(e) = &mut self.openquery { e.erro = erro; }
+            return;
+        }
+        registro::aplicar_gravacao(&mut self.workbook, plano);
+        vinculo::instalar(&mut self.workbook, destino, plano_tabela);
+        self.folha = destino;
+        self.linha = 0;
+        self.coluna = 0;
+        self.fim_selecao = (0, 0);
+        self.nome_aba = nome_aba.clone();
+        self.endereco = "A1".into();
+        self.alterado = true;
+        self.status = trf!("FeatherQuery '{id}': {linhas} linhas em {nome_aba}; consulta salva no FSHZ");
+    }
+
     pub(super) fn concluir_openquery(&mut self) {
+        if let Some(e) = self.openquery.as_mut().filter(|e| e.linhas_fora) {
+            // Sem as linhas, o resultado sairia vazio e apagaria o anterior.
+            e.erro = tr!("A fonte desta consulta é grande e fica fora da pasta (arquivo ou banco de dados): abra a consulta e use Reimportar arquivo ou Reler o banco para ler de novo.").into();
+            self.status = e.erro.clone();
+            return;
+        }
+        if self.concluir_openquery_por_colunas() { return; }
+        // Arquivo grande: a consulta guarda só o cabeçalho (as linhas iriam inteiras para o JSON da pasta).
+        let fonte_grande = self.openquery.as_ref().is_some_and(|e| e.fonte_grande());
         let preparado = (|| -> Result<
             (String, String, usize, Option<Rect>, DestinoModo, serde_json::Value, vinculo::Plano), String
         > {
+            self.fonte_inteira_openquery()?;
             let editor = self.openquery.as_mut().ok_or(tr!("Editor não está aberto"))?;
             editor.recalcular();
             if !editor.erro.is_empty() { return Err(editor.erro.clone()); }
@@ -305,28 +642,19 @@ impl App {
             } else {
                 // Sem alterar o workbook ainda: a criação ocorre depois da
                 // validação de todos os metadados e da origem.
-                let nomes = self.workbook.nomes();
-                let base: String = nome_consulta.chars().map(|c| {
-                    if matches!(c, '/' | '\\' | '!' | '[' | ']') { '_' } else { c }
-                }).collect();
-                let base = if base.trim().is_empty() { tr!("Consulta") } else { &base };
-                let mut novo = base.to_owned();
-                let mut numero = 2;
-                while nomes.iter().any(|n| n.eq_ignore_ascii_case(&novo)) {
-                    novo = format!("{base}_{numero}");
-                    numero += 1;
-                }
-                (self.workbook.len(), novo, None)
+                (self.workbook.len(), Self::nome_de_aba_nova(&self.workbook, nome_consulta), None)
             };
             let area_saida = feathersheet_core::consulta::sheet_query::area_saida(
                 0, 0, tabela, true, u64::MAX,
             )?;
             let adicionais: Vec<String> = editor.fontes.keys().cloned().collect();
+            let so_cabecalho = fonte_grande.then(|| Tabela { cabecalho: editor.fonte.cabecalho.clone(), linhas: Vec::new() });
             let mut reg = registro::montar(
-                &id, nome_consulta, &editor.fonte, &editor.passos,
+                &id, nome_consulta, so_cabecalho.as_ref().unwrap_or(&editor.fonte), &editor.passos,
                 &editor.origem_aba, &editor.origem, &nome_aba,
                 &area_saida, &adicionais
             )?;
+            if fonte_grande { reg["_feather"]["fonteGrande"] = serde_json::json!(true); }
             registro::gravar_etapas_info(&mut reg, &editor.etapas_info, editor.passos.len());
             registro::gravar_fontes_de_arquivo(&mut reg, &editor.fontes);
             if editor.destino_modo == DestinoModo::AbaAtual {
@@ -430,10 +758,19 @@ impl App {
     }
 
     pub(in crate::app) fn atualizar_consultas_ao_abrir(&mut self) {
+        self.atualizar_consultas(true);
+    }
+
+    /// Dados ▸ Atualizar Tudo (`so_ao_abrir = false`) ou as marcadas "Atualizar ao abrir".
+    // shortcut: uma consulta de cada vez na thread da janela; fonte grande pede reimportar (fica nas falhas).
+    pub(in crate::app) fn atualizar_consultas(&mut self, so_ao_abrir: bool) {
         let ids: Vec<String> = registro::listar(&self.workbook).unwrap_or_default().into_iter()
-            .filter(|s| registro::atualiza_ao_abrir(&s.dados))
+            .filter(|s| !so_ao_abrir || registro::atualiza_ao_abrir(&s.dados))
             .filter_map(|s| s.dados["id"].as_str().map(str::to_owned)).collect();
-        if ids.is_empty() { return; }
+        if ids.is_empty() {
+            if !so_ao_abrir { self.status = tr!("FeatherQuery: nenhuma consulta salva nesta pasta.").into(); }
+            return;
+        }
         let vista = (self.folha, self.linha, self.coluna, self.fim_selecao, self.nome_aba.clone(), self.endereco.clone());
         let mut falhas = Vec::new();
         for id in &ids {
@@ -443,10 +780,15 @@ impl App {
             if let Some(e) = self.openquery.take() { falhas.push(if e.erro.is_empty() { id.clone() } else { e.erro }); }
         }
         (self.folha, self.linha, self.coluna, self.fim_selecao, self.nome_aba, self.endereco) = vista;
-        self.status = if falhas.is_empty() { trf!("FeatherQuery: {} consulta(s) atualizada(s) ao abrir", ids.len()) }
-            else { trf!("FeatherQuery: falhou ao atualizar ao abrir: {}", falhas.join("; ")) };
+        self.status = match (falhas.is_empty(), so_ao_abrir) {
+            (true, true) => trf!("FeatherQuery: {} consulta(s) atualizada(s) ao abrir", ids.len()),
+            (false, true) => trf!("FeatherQuery: falhou ao atualizar ao abrir: {}", falhas.join("; ")),
+            (true, false) => trf!("FeatherQuery: {} consulta(s) atualizada(s)", ids.len()),
+            (false, false) => trf!("FeatherQuery: {} de {} consulta(s) não atualizaram: {}", falhas.len(), ids.len(), falhas.join("; ")),
+        };
     }
 
+    #[cfg(test)]
     pub(super) fn atualizar_consulta_salva(&mut self, id: &str) {
         if self.abrir_consulta_salva(id) {
             self.concluir_openquery();
@@ -709,4 +1051,80 @@ mod testes {
         assert_eq!(app.workbook.valor(1, 2, 0), Value::Empty);
         assert_eq!(app.workbook.valor(1, 8, 8), Value::Text("Não tocar".into()));
     }
+}
+
+/// As colunas do resultado ((índice na fonte, nome), em ordem) quando as etapas só escolhem,
+/// ordenam e renomeiam colunas; `None` se alguma mexe nos valores ou nas linhas. A ordem sai
+/// da execução das próprias etapas numa linha com o índice de cada coluna.
+pub(super) fn colunas_simples(cabecalho: &[String], passos: &[Passo]) -> Option<Vec<(usize, String)>> {
+    let so_colunas = passos.iter().all(|p| matches!(p,
+        Passo::Colunas { .. } | Passo::Renomear { .. } | Passo::RenomearColunas { .. } | Passo::Reordenar { .. }));
+    if !so_colunas { return None; }
+    let sonda = Tabela {
+        cabecalho: cabecalho.to_vec(),
+        linhas: vec![(0..cabecalho.len()).map(|i| Value::Number(i as f64)).collect()],
+    };
+    let saida = executar_query_limitado(sonda, passos, &HashMap::new(), u64::MAX).ok()?;
+    let linha = saida.linhas.first()?;
+    saida.cabecalho.iter().zip(linha).map(|(nome, v)| match v {
+        Value::Number(i) => Some((*i as usize, nome.clone())),
+        _ => None,
+    }).collect()
+}
+
+/// #172: a consulta sobre um CSV lido aos pedaços de 16.384 registros (`CsvEmLotes`), cada
+/// pedaço importado como a importação inteira.
+pub(super) fn carregar_csv_em_lotes(caminho: &std::path::Path, tsv: bool, area: &Rect, passos: &[Passo],
+    fontes: &HashMap<String, Tabela>, destino: &mut feathersheet_core::planilha::sheet::Sheet,
+    vigia: &mut dyn FnMut(u64) -> Result<(), String>) -> Result<Rect, String> {
+    let mut lotes = feathersheet_io::csv_workbook::CsvEmLotes::abrir(caminho, tsv, 16_384)?;
+    let Some(primeiro) = lotes.proximo()? else { return Err(tr!("Arquivo sem colunas").into()) };
+    carregar_em_lotes(primeiro, &mut || lotes.proximo(), area, passos, fontes, destino, vigia)
+}
+
+/// #172: a consulta sobre a aba `aba` de um `.fshz` lida lote a lote (`ler_fshz_em_lotes`, numa
+/// thread que entrega um lote de cada vez). `None`: o arquivo só se lê inteiro (fórmulas, FSH2).
+pub(super) fn carregar_fshz_em_lotes(caminho: &std::path::Path, aba: &str, area: &Rect, passos: &[Passo],
+    fontes: &HashMap<String, Tabela>, destino: &mut feathersheet_core::planilha::sheet::Sheet,
+    vigia: &mut dyn FnMut(u64) -> Result<(), String>) -> Result<Option<Rect>, String> {
+    const PAROU: &str = "consulta parou";
+    let (envia, recebe) = std::sync::mpsc::sync_channel::<Workbook>(1);
+    let (caminho, aba) = (caminho.to_owned(), aba.to_owned());
+    let leitor = std::thread::spawn(move || feathersheet_io::fshz_read::ler_fshz_em_lotes(&caminho, &aba,
+        &mut |_, _, wb| envia.send(wb).map_err(|_| PAROU.to_owned())));
+    let resultado = match recebe.recv() {
+        Ok(primeiro) => carregar_em_lotes(primeiro, &mut || Ok(recebe.recv().ok()), area, passos, fontes, destino, vigia).map(Some),
+        Err(_) => Ok(None),
+    };
+    drop(recebe); // a consulta parou antes do fim: o leitor para no próximo lote
+    match leitor.join().map_err(|_| tr!("Falha na leitura do arquivo").to_string())? {
+        Err(erro) if erro != PAROU => Err(erro),
+        Ok(false) => Ok(None),
+        _ => resultado,
+    }
+}
+
+/// As etapas sobre uma fonte em pedaços (pastas de uma aba; o cabeçalho na linha `area.r0` do
+/// primeiro); as linhas vão para `destino`.
+fn carregar_em_lotes(primeiro: Workbook, proximo: &mut dyn FnMut() -> Result<Option<Workbook>, String>, area: &Rect,
+    passos: &[Passo], fontes: &HashMap<String, Tabela>, destino: &mut feathersheet_core::planilha::sheet::Sheet,
+    vigia: &mut dyn FnMut(u64) -> Result<(), String>) -> Result<Rect, String> {
+    use feathersheet_core::consulta::sheet_query::{cabecalho_da_area, executar_linhas_para_aba, linha_da_aba};
+    let a = area.normalized();
+    let c1 = a.c1.min(feathersheet_core::celulas::refs::MAX_COLS - 1);
+    let mut atual = primeiro;
+    let cabecalho = cabecalho_da_area(&atual, 0, &a)?;
+    let ultima = |wb: &Workbook| wb.aba(0).map_or(0, |x| x.sheet.used_rect().r1);
+    let (mut r, mut fim, mut antes) = (a.r0, ultima(&atual), 0u64);
+    let mut fonte = |filtros: &[feathersheet_core::consulta::query::TesteDeLinha], lidas: Option<&[bool]>| -> Result<Option<(Option<Vec<Value>>, u64)>, String> {
+        r += 1;
+        if r > fim {
+            let Some(seguinte) = proximo()? else { return Ok(None) };
+            antes += u64::from(fim) + 1;
+            atual = seguinte;
+            (r, fim) = (0, ultima(&atual));
+        }
+        Ok(Some((linha_da_aba(&atual, 0, r, a.c0, c1, filtros, lidas), antes + u64::from(r))))
+    };
+    executar_linhas_para_aba(cabecalho, &mut fonte, passos, fontes, destino, vigia)
 }

@@ -237,9 +237,12 @@ impl Sheet {
         for k in orfas {
             self.descartar_ancora(k);
         }
+        // Sem a pasta, a âncora que lê outra aba fica pendente (`provisorio`): não marca como garantida,
+        // senão a leitura seguinte, com a pasta, não a calcularia.
+        let resta = host.is_none() && self.deps.array_cells.iter().any(|&k| self.ancora_pendente(k));
         let mut d = self.derrame.borrow_mut();
         d.garantindo = false;
-        d.garantida = Some(self.geracao.get());
+        d.garantida = (!resta).then(|| self.geracao.get());
     }
 
     /// `k` tinha área de matriz mas a fórmula dele já não pode derramar

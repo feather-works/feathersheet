@@ -352,6 +352,77 @@ fn previa(tipo: Tipo, tabela: &str) -> String {
     }
 }
 
+/// As primeiras `n` linhas de um SQL qualquer (a prévia do editor, #172).
+pub(super) fn sql_previa(tipo: Tipo, sql: &str, n: usize) -> String {
+    match tipo {
+        Tipo::SqlServer => format!("SELECT TOP {n} * FROM ({sql}) AS q"),
+        _ => format!("SELECT * FROM ({sql}) AS q LIMIT {n}"),
+    }
+}
+
+/// "Query folding" do Power Query: os filtros do começo da consulta viram `WHERE` no servidor,
+/// e só as linhas que passam atravessam a rede. Devolve o SQL e quantas etapas foram para ele.
+/// As etapas rodam de novo aqui: o WHERE só precisa não perder linha (o MySQL e o SQL Server
+/// comparam sem maiúscula; sobra linha, nunca falta).
+/// `tipos[c]`: `Some(true)` coluna numérica, `Some(false)` texto (pela prévia), `None` misturada.
+// shortcut: só comparação com número em coluna numérica e igualdade de texto (sem curinga, sem
+// distinguir maiúscula) em coluna de texto, que dão no SQL o mesmo que no FeatherQuery; o resto roda aqui.
+pub(super) fn dobrar(tipo: Tipo, sql: &str, cabecalho: &[String], tipos: &[Option<bool>], passos: &[Passo]) -> (String, usize) {
+    let mut condicoes = Vec::new();
+    for passo in passos {
+        let c = match passo {
+            Passo::Filtrar { col, criterio } => {
+                let (Some(nome), Some(Some(numerica))) = (cabecalho.get(*col), tipos.get(*col)) else { break };
+                condicao(tipo, &citar(tipo, nome), *numerica, criterio)
+            }
+            // A lista do cabeçalho (a mais usada): `IN (...)`. Vazio na lista fica aqui (NULL não casa com IN).
+            Passo::FiltrarValores { col, valores } if !valores.is_empty() && valores.len() <= 1000 => {
+                let (Some(nome), Some(Some(numerica))) = (cabecalho.get(*col), tipos.get(*col)) else { break };
+                let itens: Option<Vec<String>> = valores.iter().map(|v| match v {
+                    Value::Number(n) if *numerica && n.is_finite() => Some(n.to_string()),
+                    Value::Text(t) if !*numerica && !t.is_empty() => Some(literal(tipo, t)),
+                    _ => None,
+                }).collect();
+                itens.map(|i| format!("{} IN ({})", citar(tipo, nome), i.join(", ")))
+            }
+            _ => None,
+        };
+        let Some(c) = c else { break };
+        condicoes.push(c);
+    }
+    if condicoes.is_empty() { return (sql.to_owned(), 0); }
+    (format!("SELECT * FROM ({sql}) AS q WHERE {}", condicoes.join(" AND ")), condicoes.len())
+}
+
+/// Texto como literal SQL: aspas dobradas; no MySQL a barra também; no SQL Server `N'...'`.
+fn literal(tipo: Tipo, t: &str) -> String {
+    let mut s = t.replace('\'', "''");
+    if tipo == Tipo::MySql { s = s.replace('\\', "\\\\"); }
+    let prefixo = if tipo == Tipo::SqlServer { "N" } else { "" };
+    format!("{prefixo}'{s}'")
+}
+
+fn condicao(tipo: Tipo, coluna: &str, numerica: bool, criterio: &Value) -> Option<String> {
+    let numero = |t: &str| t.trim().parse::<f64>().ok().filter(|n| n.is_finite());
+    match criterio {
+        Value::Number(n) if numerica && *n != 0.0 && n.is_finite() => Some(format!("{coluna} = {n}")),
+        Value::Text(t) => {
+            let t = t.trim();
+            // Maiores primeiro: ">=" antes de ">".
+            for op in [">=", "<=", ">", "<"] {
+                if let Some(resto) = t.strip_prefix(op) {
+                    return (numerica).then(|| numero(resto)).flatten().map(|n| format!("{coluna} {op} {n}"));
+                }
+            }
+            if numerica || t.is_empty() || t.starts_with(['=', '<', '>']) || t.contains(['*', '?', '~']) || numero(t).is_some() {
+                return None;
+            }
+            Some(format!("LOWER({coluna}) = LOWER({})", literal(tipo, t)))
+        }
+        _ => None,
+    }
+}
+
 /// Lê uma opção do Navegador (abre outra conexão: a da listagem já fechou).
 pub(super) fn ler_item(c: &Conexao, senha: &str, sql: &str) -> Result<Tabela, String> {
     consultar(&mut c.conectar(senha)?, sql)
@@ -460,6 +531,28 @@ mod testes {
     }
 
     #[test]
+    fn filtros_do_comeco_viram_where() {
+        let cab: Vec<String> = ["Região", "Valor", "Obs"].map(String::from).to_vec();
+        let tipos = [Some(false), Some(true), None];
+        let f = |col, c: &str| Passo::Filtrar { col, criterio: Value::Text(c.into()) };
+        let (sql, n) = dobrar(Tipo::Postgres, "SELECT * FROM t", &cab, &tipos, &[f(1, ">=10"), f(0, "Sul'x"), f(2, "a"), f(1, "<5")]);
+        assert_eq!(n, 2, "a coluna misturada para a dobra");
+        assert_eq!(sql, "SELECT * FROM (SELECT * FROM t) AS q WHERE \"Valor\" >= 10 AND LOWER(\"Região\") = LOWER('Sul''x')");
+        let (sql, n) = dobrar(Tipo::MySql, "SELECT * FROM t", &cab, &tipos, &[f(0, "a\\b")]);
+        assert_eq!((sql.as_str(), n), ("SELECT * FROM (SELECT * FROM t) AS q WHERE LOWER(`Região`) = LOWER('a\\\\b')", 1));
+        for nao in [f(0, "Su*"), f(0, ">a"), f(1, "abc"), f(0, "12"), f(1, "<>3")] {
+            assert_eq!(dobrar(Tipo::SqlServer, "x", &cab, &tipos, &[nao.clone()]).1, 0, "{nao:?}");
+        }
+        assert_eq!(dobrar(Tipo::SqlServer, "x", &cab, &tipos, &[f(0, "Sul")]).0, "SELECT * FROM (x) AS q WHERE LOWER([Região]) = LOWER(N'Sul')");
+        assert_eq!(sql_previa(Tipo::SqlServer, "SELECT 1", 5), "SELECT TOP 5 * FROM (SELECT 1) AS q");
+        let lista = |col, v: Vec<Value>| Passo::FiltrarValores { col, valores: v };
+        assert_eq!(dobrar(Tipo::Postgres, "x", &cab, &tipos, &[lista(0, vec![Value::Text("Sul".into()), Value::Text("O'e".into())])]).0,
+            "SELECT * FROM (x) AS q WHERE \"Região\" IN ('Sul', 'O''e')");
+        assert_eq!(dobrar(Tipo::Postgres, "x", &cab, &tipos, &[lista(1, vec![Value::Number(2.5)])]).0, "SELECT * FROM (x) AS q WHERE \"Valor\" IN (2.5)");
+        assert_eq!(dobrar(Tipo::Postgres, "x", &cab, &tipos, &[lista(0, vec![Value::Text(String::new())])]).1, 0, "vazio fica aqui");
+    }
+
+    #[test]
     fn sql_escrito_e_um_comando_so() {
         assert_eq!(um_comando(" select 1; ").unwrap(), "select 1");
         assert_eq!(um_comando("select ';' -- a;b\n").unwrap(), "select ';' -- a;b");
@@ -470,6 +563,45 @@ mod testes {
         assert!(sql_da_pessoa(Tipo::SqlServer, "select [commit], 'commit' from t").is_ok());
         assert_eq!(citar(Tipo::SqlServer, "a]b"), "[a]]b]");
         assert_eq!(previa(Tipo::SqlServer, "[dbo].[t]"), "SELECT TOP 8 * FROM [dbo].[t]");
+    }
+
+    /// #172 contra um banco de verdade (`FEATHERSHEET_TESTE_PG`, tabela `vendas(id, regiao, valor)`):
+    /// o editor recebe só a prévia e os filtros do começo vão para o WHERE, com o mesmo resultado.
+    #[test]
+    #[ignore]
+    fn banco_grande_previa_e_where() {
+        let url = std::env::var("FEATHERSHEET_TESTE_PG").expect("FEATHERSHEET_TESTE_PG");
+        let (esquema, resto) = url.split_once("://").unwrap();
+        let (cred, resto) = resto.split_once('@').unwrap();
+        let (usuario, senha) = cred.split_once(':').unwrap();
+        let (c, _) = Conexao::da_origem(&format!("Banco: {esquema}://{usuario}@{resto}")).unwrap();
+        let (itens, _) = listar(&c, senha, "").unwrap();
+        let item = itens.into_iter().find(|i| i.nome.ends_with("vendas")).unwrap();
+        let (previa, _, grande) = item.ler_para_editor().unwrap();
+        assert_eq!(previa.linhas.len(), super::super::LINHAS_PREVIA_EDITOR as usize);
+        let (c, senha, sql, p) = grande.as_ref().unwrap().banco().unwrap();
+        let passos = [Passo::Filtrar { col: 1, criterio: Value::Text("sul".into()) }, Passo::Filtrar { col: 2, criterio: Value::Text(">=200".into()) }];
+        let (dobrado, n) = dobrar(c.tipo, sql, &p.cabecalho, &[Some(true), Some(false), Some(true)], &passos);
+        assert_eq!(n, 2, "{dobrado}");
+        let t = std::time::Instant::now();
+        let filtrado = ler_item(c, senha, &dobrado).unwrap();
+        eprintln!("WHERE: {} linhas em {:?}", filtrado.linhas.len(), t.elapsed());
+        let t = std::time::Instant::now();
+        let inteira = ler_item(c, senha, sql).unwrap();
+        let local = feathersheet_core::consulta::query::executar_query_limitado(inteira, &passos, &HashMap::new(), u64::MAX).unwrap();
+        eprintln!("tudo + filtro aqui: {} linhas em {:?}", local.linhas.len(), t.elapsed());
+        // Sem ORDER BY o banco não garante a ordem (nem na leitura inteira): as mesmas linhas.
+        let ordenar = |mut l: Vec<Vec<Value>>| { l.sort_by_key(|x| format!("{x:?}")); l };
+        assert_eq!(ordenar(filtrado.linhas.clone()), ordenar(local.linhas));
+        assert_eq!(filtrado.linhas.len(), 12_000);
+        // A lista do cabeçalho vira IN; o resultado passa pelas etapas de novo, como na carga.
+        let lista = [Passo::FiltrarValores { col: 1, valores: vec![Value::Text("Sul".into()), Value::Text("Leste".into())] }];
+        let (dobrado, n) = dobrar(c.tipo, sql, &p.cabecalho, &[Some(true), Some(false), Some(true)], &lista);
+        assert_eq!(n, 1, "{dobrado}");
+        let pelo_banco = feathersheet_core::consulta::query::executar_query_limitado(ler_item(c, senha, &dobrado).unwrap(), &lista, &HashMap::new(), u64::MAX).unwrap();
+        let aqui = feathersheet_core::consulta::query::executar_query_limitado(ler_item(c, senha, sql).unwrap(), &lista, &HashMap::new(), u64::MAX).unwrap();
+        assert_eq!(ordenar(pelo_banco.linhas.clone()), ordenar(aqui.linhas));
+        assert_eq!(pelo_banco.linhas.len(), 120_000);
     }
 
     /// Usa o cofre de verdade da máquina: `cargo test -- --ignored cofre_ida_e_volta`.

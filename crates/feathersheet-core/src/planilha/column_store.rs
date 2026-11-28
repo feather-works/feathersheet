@@ -231,6 +231,8 @@ impl<T: Valor> RetratoColuna<T> {
 /// referências, e escrever num bloco que está sendo gravado copia só ele
 /// (`Arc::make_mut`). Antes a gravação copiava a coluna inteira: 39 colunas de
 /// 13,7 milhões de linhas eram 4,3 GB a mais ao salvar (28/10/2026).
+/// Clonar também só conta referências (o FeatherQuery leva colunas a outra aba assim, #172).
+#[derive(Clone)]
 pub struct ChunkedColumn<T: Valor> {
     chunks: Vec<Option<Bloco<T>>>,
     presence: Vec<Option<Arc<Vec<u8>>>>,

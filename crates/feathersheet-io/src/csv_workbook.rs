@@ -36,6 +36,95 @@ pub fn importar_csv_tsv_arquivo(
     Ok(workbook)
 }
 
+/// A prévia do FeatherQuery (#172): só as primeiras `max_linhas` linhas do arquivo, lidas como
+/// a importação lê (mesmo separador e mesma leitura de número por coluna), e quantas linhas o
+/// arquivo tem, contadas sem guardar o resto. Quebra de linha dentro de aspas não conta como
+/// registro nem corta a prévia.
+pub fn importar_csv_tsv_previa(caminho: &std::path::Path, tsv: bool, max_linhas: usize) -> Result<(Workbook, u64), String> {
+    use std::io::BufRead;
+    let arquivo = std::fs::File::open(caminho).map_err(|e| e.to_string())?;
+    let mut leitor = std::io::BufReader::with_capacity(1 << 20, arquivo);
+    let mut bytes = Vec::new();
+    let (mut lidas, mut dentro_de_aspas) = (0u64, false);
+    while (lidas as usize) < max_linhas || dentro_de_aspas {
+        let antes = bytes.len();
+        if leitor.read_until(b'\n', &mut bytes).map_err(|e| e.to_string())? == 0 { break; }
+        if bytes[antes..].iter().filter(|&&b| b == b'"').count() % 2 == 1 { dentro_de_aspas = !dentro_de_aspas; }
+        if !dentro_de_aspas { lidas += 1; }
+    }
+    let mut total = lidas;
+    let mut ultimo = bytes.last().copied();
+    loop {
+        let pedaco = leitor.fill_buf().map_err(|e| e.to_string())?;
+        if pedaco.is_empty() { break; }
+        if !dentro_de_aspas && !pedaco.contains(&b'"') {
+            total += pedaco.iter().filter(|&&b| b == b'\n').count() as u64;
+        } else {
+            for &b in pedaco {
+                if b == b'"' { dentro_de_aspas = !dentro_de_aspas; } else if b == b'\n' && !dentro_de_aspas { total += 1; }
+            }
+        }
+        ultimo = pedaco.last().copied();
+        let n = pedaco.len();
+        leitor.consume(n);
+    }
+    if ultimo.is_some_and(|b| b != b'\n') && total > lidas { total += 1; }
+    let mut workbook = Workbook::new();
+    let aba = &mut workbook.aba_mut(0).unwrap().sheet;
+    let (delim, linguas, leitor) = crate::csv_colunas::separador_e_leitor(std::io::Cursor::new(bytes), tsv, None)
+        .map_err(|e| feathersheet_core::trf!("Não consegui ler CSV/TSV UTF-8: {e}"))?;
+    if delim.is_ascii() {
+        crate::csv_colunas::importar(leitor, delim as u8, &linguas, aba)?;
+    } else {
+        importar_celula_a_celula(leitor, delim, aba)?;
+    }
+    Ok((workbook, total))
+}
+
+/// O CSV lido aos pedaços (#172, a carga do FeatherQuery): cada pedaço de até `por_lote`
+/// registros vira uma pasta pequena, importada como a importação inteira importa (o separador
+/// e a leitura de número de cada coluna saem da amostra do começo do arquivo, uma vez). A
+/// memória fica no tamanho de um pedaço, qualquer que seja o tamanho do arquivo.
+pub struct CsvEmLotes {
+    leitor: Box<dyn std::io::BufRead + Send>,
+    delim: char,
+    linguas: Vec<crate::csv_colunas::ColunaCsv>,
+    por_lote: usize,
+}
+
+impl CsvEmLotes {
+    pub fn abrir(caminho: &std::path::Path, tsv: bool, por_lote: usize) -> Result<Self, String> {
+        let arquivo = std::fs::File::open(caminho).map_err(|e| e.to_string())?;
+        let leitor = std::io::BufReader::with_capacity(1 << 20, arquivo);
+        let (delim, linguas, leitor) = crate::csv_colunas::separador_e_leitor(leitor, tsv, None)
+            .map_err(|e| feathersheet_core::trf!("Não consegui ler CSV/TSV UTF-8: {e}"))?;
+        Ok(Self { leitor, delim, linguas, por_lote: por_lote.max(1) })
+    }
+
+    /// O próximo pedaço (a primeira linha do arquivo, o cabeçalho, vem no primeiro); `None` no fim.
+    /// O corte só cai entre registros: campo entre aspas com quebra de linha fica inteiro.
+    pub fn proximo(&mut self) -> Result<Option<Workbook>, String> {
+        use std::io::BufRead;
+        let mut bytes = Vec::new();
+        let (mut registros, mut dentro_de_aspas) = (0usize, false);
+        while registros < self.por_lote || dentro_de_aspas {
+            let antes = bytes.len();
+            if self.leitor.read_until(b'\n', &mut bytes).map_err(|e| e.to_string())? == 0 { break; }
+            if bytes[antes..].iter().filter(|&&b| b == b'"').count() % 2 == 1 { dentro_de_aspas = !dentro_de_aspas; }
+            if !dentro_de_aspas { registros += 1; }
+        }
+        if bytes.is_empty() { return Ok(None); }
+        let mut workbook = Workbook::new();
+        let aba = &mut workbook.aba_mut(0).unwrap().sheet;
+        if self.delim.is_ascii() {
+            crate::csv_colunas::importar(std::io::Cursor::new(bytes), self.delim as u8, &self.linguas, aba)?;
+        } else {
+            importar_celula_a_celula(std::io::Cursor::new(bytes), self.delim, aba)?;
+        }
+        Ok(Some(workbook))
+    }
+}
+
 /// Separador fora do ASCII (só por quem chama a biblioteca; a interface
 /// passa `,` ou `;`): o caminho célula a célula.
 fn importar_celula_a_celula(
@@ -215,6 +304,65 @@ pub fn texto_de_bytes(bytes: Vec<u8>) -> String {
 
 #[cfg(test)]
 mod testes {
+
+    /// #172: a prévia lê só o começo e conta as linhas do arquivo inteiro.
+    #[test]
+    fn previa_le_o_comeco_e_conta_o_resto() {
+        let dir = std::env::temp_dir().join(format!("csv_previa_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for final_ in ["\n", ""] {
+            let caminho = dir.join("p.csv");
+            let mut texto = String::from("Nome;Valor\n");
+            for n in 1..=5000 { texto.push_str(&format!("item {n};{n},5\n")); }
+            texto.pop();
+            texto.push_str(final_);
+            std::fs::write(&caminho, texto).unwrap();
+            let (wb, total) = importar_csv_tsv_previa(&caminho, false, 1001).unwrap();
+            assert_eq!(total, 5001, "fim {final_:?}");
+            assert_eq!(wb.aba(0).unwrap().sheet.used_rect().r1, 1000);
+            assert_eq!(wb.valor(0, 1000, 0), feathersheet_core::Value::Text("item 1000".into()));
+            assert_eq!(wb.valor(0, 1000, 1), feathersheet_core::Value::Number(1000.5));
+        }
+        // Quebra dentro de aspas no registro do corte e depois dele: não corta nem conta a mais.
+        let caminho = dir.join("aspas.csv");
+        let mut texto = String::from("Nome;Valor\n");
+        for n in 1..=5000 {
+            if n == 1000 || n == 3000 { texto.push_str(&format!("\"linha\num {n}\";{n}\n")); } else { texto.push_str(&format!("item {n};{n}\n")); }
+        }
+        std::fs::write(&caminho, texto).unwrap();
+        let (wb, total) = importar_csv_tsv_previa(&caminho, false, 1001).unwrap();
+        assert_eq!(total, 5001);
+        assert_eq!(wb.aba(0).unwrap().sheet.used_rect().r1, 1000);
+        assert_eq!(wb.valor(0, 1000, 0), feathersheet_core::Value::Text("linha\num 1000".into()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// #172: lido aos pedaços, o CSV dá as mesmas células que a importação inteira, e o corte
+    /// não parte campo entre aspas com quebra de linha.
+    #[test]
+    fn em_lotes_igual_a_importacao_inteira() {
+        let dir = std::env::temp_dir().join(format!("csv_lotes_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let caminho = dir.join("l.csv");
+        let mut texto = String::from("Nome;Valor;Obs\n");
+        for n in 1..=250 { texto.push_str(&format!("item {n};{n},5;{}\n", if n % 7 == 0 { "\"linha 1\nlinha 2\"" } else { "0123" })); }
+        std::fs::write(&caminho, &texto).unwrap();
+        let inteira = importar_csv_tsv_arquivo(&caminho, false, None).unwrap();
+        let mut lotes = CsvEmLotes::abrir(&caminho, false, 40).unwrap();
+        let mut r = 0u32;
+        let mut pedacos = 0;
+        while let Some(wb) = lotes.proximo().unwrap() {
+            pedacos += 1;
+            let n = wb.aba(0).unwrap().sheet.used_rect().r1;
+            for i in 0..=n {
+                for c in 0..3 { assert_eq!(wb.valor(0, i, c), inteira.valor(0, r + i, c), "linha {} coluna {c}", r + i); }
+            }
+            r += n + 1;
+        }
+        assert_eq!((r, pedacos), (251, 7));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn formato_personalizado_sai_no_csv_como_na_grade() {
         use feathersheet_core::celulas::estilo_parcial::{Campo, EstiloParcial};
