@@ -1253,6 +1253,34 @@ fn grade_limitada_tem_minimo_e_cresce_com_dados_selecao_e_mais() {
     assert_eq!(app.grade().limite.map(|l| l.1), Some(17));
 }
 
+/// Tamanho inicial nas Configurações e excluir colunas/linhas encolhe a grade limitada (pedido do fadi123go).
+#[test]
+fn grade_limitada_usa_o_tamanho_escolhido_e_encolhe_ao_excluir() {
+    let mut app = App::default();
+    let _ = app.update(Msg::GradeLimitada(true));
+    let _ = app.update(Msg::GradeMinima(5, 10));
+    assert_eq!(app.grade().limite, Some((9, 4)), "A–E × 10");
+    let _ = app.update(Msg::GradeCrescer(false));
+    assert_eq!(app.grade().limite, Some((9, 5)));
+    // Excluir a coluna F (a ativa) tira a coluna da grade e a seleção volta para a borda.
+    let _ = app.update(Msg::Selecionar(0, 5));
+    app.estrutura(Estrutura::ExcluirColuna);
+    assert_eq!(app.grade().limite, Some((9, 4)));
+    assert_eq!(app.coluna, 4);
+    // Colunas inteiras C:E pelo menu: a grade fica abaixo do tamanho inicial.
+    let _ = app.update(Msg::SelecionarColuna(2));
+    let _ = app.update(Msg::EstenderColuna(4));
+    app.aplicar_celulas(false, super::celulas_dialogo::Opcao::Colunas);
+    assert_eq!(app.grade().limite.map(|l| l.1), Some(1), "sobram A e B");
+    app.estrutura(Estrutura::ExcluirLinha);
+    assert_eq!(app.grade().limite.map(|l| l.0), Some(8));
+    // Os dados sempre cabem; trocar o tamanho recomeça todas as abas.
+    app.workbook.escrever_celula(0, 0, 6, "x".into());
+    assert_eq!(app.grade().limite.map(|l| l.1), Some(6));
+    let _ = app.update(Msg::GradeMinima(11, 20));
+    assert_eq!(app.grade().limite, Some((19, 10)));
+}
+
 /// Faixa recolhida (pedido de 24/11): as abas são as mesmas da faixa aberta; clicar numa abre a faixa por cima
 /// da planilha, outra aba troca, a mesma aba de novo ou clicar fora fecha, e Expandir também.
 #[test]

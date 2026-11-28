@@ -256,15 +256,17 @@ impl App {
         self.linhas_grade && !self.workbook.aba(self.folha).is_some_and(|a| self.grade_oculta.contains(&a.id))
     }
 
-    /// Grade limitada (#164) da aba `aba`: a última linha/coluna (índices) que aparece. Pelo menos
-    /// A–K × 20 (como o fadi123go propôs na #164); cresce com os dados, a seleção (Enter ou seta além da borda) e o "+". `None`: desligada.
+    /// Grade limitada (#164) da aba `aba`: a última linha/coluna (índices) que aparece. Cada aba começa no
+    /// tamanho das Configurações (`grade_minima`, A–K × 20 por padrão), que o "+" aumenta e excluir colunas/linhas
+    /// diminui (`grade_extra`); os dados e a seleção (Enter ou seta além da borda) sempre cabem. `None`: desligada.
     pub(super) fn limite_da_grade(&self, aba: usize, linha: u32, coluna: u32) -> Option<(u32, u32)> {
-        const MINIMO: (u32, u32) = (19, 10);
         self.config.grade_limitada.then(|| {
             let a = self.workbook.aba(aba);
             let (r, c) = a.map_or((0, 0), |a| (a.sheet.max_row, a.sheet.max_col));
-            let (er, ec) = a.and_then(|a| self.grade_extra.get(&a.id)).copied().unwrap_or_default();
-            (r.max(linha).max(er).max(MINIMO.0), c.max(coluna).max(ec).max(MINIMO.1))
+            let (mc, ml) = self.config.grade_minima;
+            let (er, ec) = a.and_then(|a| self.grade_extra.get(&a.id)).copied()
+                .unwrap_or((ml.max(1) - 1, mc.max(1) - 1));
+            (r.max(linha).max(er), c.max(coluna).max(ec))
         })
     }
 

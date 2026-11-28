@@ -497,6 +497,13 @@ impl App {
                 self.config.gravar();
                 Task::none()
             }
+            Msg::GradeMinima(colunas, linhas) => {
+                // O tamanho novo vale para todas as abas: o que o "+" ou a exclusão fizeram em cada uma recomeça.
+                self.config.grade_minima = (colunas.max(1), linhas.max(1));
+                self.grade_extra.clear();
+                self.config.gravar();
+                Task::none()
+            }
             Msg::Mover(dr,dc) => {
                 if !self.confirmar() { return Task::none(); }
                 let (linha, coluna) = self.passo_visivel((self.linha, self.coluna), dr as i64, dc as i64);

@@ -6607,5 +6607,11 @@
  "Fórmula =SQL": "Fórmula =SQL",
  "SELECT … FROM … WHERE … GROUP BY dentro da planilha, sem servidor nem internet.": "SELECT … FROM … WHERE … GROUP BY dentro de la hoja, sin servidor ni internet.",
  "Várias listas": "Varias listas",
- "Uma lista suspensa com várias listas nomeadas; =CATEGORIA diz de qual veio o valor.": "Una lista desplegable con varias listas con nombre; =CATEGORIA indica de cuál vino el valor."
+ "Uma lista suspensa com várias listas nomeadas; =CATEGORIA diz de qual veio o valor.": "Una lista desplegable con varias listas con nombre; =CATEGORIA indica de cuál vino el valor.",
+ "Tamanho inicial da grade limitada": "Tamaño inicial de la cuadrícula limitada",
+ "Colunas × linhas com que cada aba começa; o + aumenta e excluir colunas ou linhas diminui.": "Columnas × filas con que empieza cada hoja; + agrega y eliminar columnas o filas las quita.",
+ "Grade limitada do tamanho que você escolher": "Cuadrícula limitada del tamaño que elijas",
+ "Grade do seu tamanho": "Cuadrícula a tu medida",
+ "Configurações ▸ Planilha: a grade limitada começa de A–E × 10 até A–Z × 50.": "Configuración ▸ Hoja: la cuadrícula limitada empieza desde A–E × 10 hasta A–Z × 50.",
+ "Grade limitada: excluir colunas ou linhas faz a grade encolher, até abaixo do tamanho inicial.": "Cuadrícula limitada: eliminar columnas o filas la achica, incluso por debajo del tamaño inicial."
 }

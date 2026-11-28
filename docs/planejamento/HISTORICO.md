@@ -4,7 +4,15 @@
 
 ## Depois da v0.4.1 (para a 0.4.2)
 
-(nada ainda)
+- **Grade limitada do tamanho escolhido e encolhendo ao excluir (#184, 28/11/2026)**, reclamação do fadi123go ("A–K é
+  largo demais e excluir colunas não as esconde"): `config.grade_minima` (colunas, linhas; padrão (11, 20)) em
+  Configurações ▸ Planilha ▸ Tamanho inicial da grade limitada (A–E × 10, A–H × 15, A–K × 20, A–Z × 50).
+  `limite_da_grade` deixou de ter `MINIMO` fixo: cada aba usa o `grade_extra` dela ou, sem ele, o tamanho escolhido.
+  `encolher_grade` (em `estrutura` e `aplicar_celulas`, linhas/colunas inteiras): a borda volta N a partir do limite de
+  antes, mesmo abaixo do tamanho inicial, e a célula ativa que ficou fora volta para a borda. Trocar o tamanho limpa o
+  `grade_extra` de todas as abas. Os dados sempre cabem. Limite: a exclusão em segundo plano (lista filtrada grande,
+  `excluir_trechos_em_fundo`) não encolhe. Teste `grade_limitada_usa_o_tamanho_escolhido_e_encolhe_ao_excluir`.
+  Versão do código 0.4.2 (`VERSOES` começa nela).
 
 ## v0.4.1 — 28/11/2026
 

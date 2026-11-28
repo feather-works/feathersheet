@@ -134,6 +134,16 @@ impl App {
         self.grade_extra.insert(aba.id, (lr, lc));
     }
 
+    /// Grade limitada: depois de excluir `n` colunas (ou linhas), a borda volta `n` a partir de `antes` (o limite
+    /// de antes da exclusão), mesmo abaixo do tamanho inicial; a célula ativa que ficou fora volta para a borda.
+    pub(super) fn encolher_grade(&mut self, antes: Option<(u32, u32)>, coluna: bool, n: u32) {
+        let (Some((lr, lc)), Some(aba)) = (antes, self.workbook.aba(self.folha)) else { return };
+        let (lr, lc) = if coluna { (lr, lc.saturating_sub(n)) } else { (lr.saturating_sub(n), lc) };
+        self.grade_extra.insert(aba.id, (lr, lc));
+        let (r, c) = if coluna { (self.linha, self.coluna.min(lc)) } else { (self.linha.min(lr), self.coluna) };
+        if (r, c) != (self.linha, self.coluna) { self.trocar_selecao(r, c); }
+    }
+
     fn sobrepor_puxar_ate<'a>(&'a self, s: &'a Estado, base: Element<'a, Msg>) -> Element<'a, Msg> {
         let campo = text_input("A100", &s.valor).id(ID_CAMPO)
             .on_input(|v| Msg::InserirVarias(Evento::Valor(v)))

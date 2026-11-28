@@ -2,6 +2,10 @@
 //! Layout compartilhado fica em feather-ui; nenhuma ação fictícia é exposta.
 use super::*;
 
+/// Tamanhos iniciais da grade limitada: rótulo e (colunas, linhas).
+const GRADE_MINIMA: &[(&str, (u32, u32))] = &[("A–E × 10", (5, 10)), ("A–H × 15", (8, 15)), ("A–K × 20", (11, 20)), ("A–Z × 50", (26, 50))];
+const GRADE_MINIMA_ROTULOS: &[&str] = &["A–E × 10", "A–H × 15", "A–K × 20", "A–Z × 50"];
+
 const ZOOM_OPCOES: &[&str] = &[
     "25%", "50%", "75%", "90%", "100%", "110%", "125%", "150%",
     "175%", "200%", "250%", "300%", "400%",
@@ -314,6 +318,12 @@ pub(super) fn visualizar(app: &App) -> Element<'_, Msg> {
                 toggler("", app.config.realce_eixos).on_toggle(Msg::RealceEixos).color(COR_AZUL_ACENTO())),
             linha(tr!("Grade limitada"), tr!("Só a área de trabalho, com + para acrescentar linhas e colunas (Exibir ▸ Grade limitada)."),
                 toggler("", app.config.grade_limitada).on_toggle(Msg::GradeLimitada).color(COR_AZUL_ACENTO())),
+            linha(tr!("Tamanho inicial da grade limitada"), tr!("Colunas × linhas com que cada aba começa; o + aumenta e excluir colunas ou linhas diminui."),
+                feather_ui::componentes::lista_suspensa(
+                    tr!("Tamanho"), GRADE_MINIMA_ROTULOS,
+                    GRADE_MINIMA.iter().find(|(_, t)| *t == app.config.grade_minima).map(|(r, _)| *r),
+                    |v| { let (c, l) = GRADE_MINIMA.iter().find(|(r, _)| *r == v).map_or((11, 20), |(_, t)| *t); Msg::GradeMinima(c, l) },
+                    120.0)),
             linha(tr!("Faixa de opções"), tr!("Ctrl+F1 recolhe ou expande a faixa."),
                 toggler("", !app.config.faixa_recolhida).on_toggle(|_| Msg::Faixa).color(COR_AZUL_ACENTO())),
             linha(tr!("Modo micro"), tr!("Com a faixa recolhida, menus e pesquisa ficam na barra de título."),

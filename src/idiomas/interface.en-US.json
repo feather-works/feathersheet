@@ -6607,5 +6607,11 @@
  "Fórmula =SQL": "=SQL formula",
  "SELECT … FROM … WHERE … GROUP BY dentro da planilha, sem servidor nem internet.": "SELECT … FROM … WHERE … GROUP BY inside the sheet, with no server and no internet.",
  "Várias listas": "Several lists",
- "Uma lista suspensa com várias listas nomeadas; =CATEGORIA diz de qual veio o valor.": "One dropdown with several named lists; =CATEGORY tells which list a value came from."
+ "Uma lista suspensa com várias listas nomeadas; =CATEGORIA diz de qual veio o valor.": "One dropdown with several named lists; =CATEGORY tells which list a value came from.",
+ "Tamanho inicial da grade limitada": "Limited grid starting size",
+ "Colunas × linhas com que cada aba começa; o + aumenta e excluir colunas ou linhas diminui.": "Columns × rows each sheet starts with; + adds more and deleting columns or rows removes them.",
+ "Grade limitada do tamanho que você escolher": "A limited grid in the size you choose",
+ "Grade do seu tamanho": "A grid your size",
+ "Configurações ▸ Planilha: a grade limitada começa de A–E × 10 até A–Z × 50.": "Settings ▸ Sheet: the limited grid starts anywhere from A–E × 10 to A–Z × 50.",
+ "Grade limitada: excluir colunas ou linhas faz a grade encolher, até abaixo do tamanho inicial.": "Limited grid: deleting columns or rows shrinks the grid, even below the starting size."
 }

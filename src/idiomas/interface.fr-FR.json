@@ -6607,5 +6607,11 @@
  "Fórmula =SQL": "Formule =SQL",
  "SELECT … FROM … WHERE … GROUP BY dentro da planilha, sem servidor nem internet.": "SELECT … FROM … WHERE … GROUP BY dans la feuille, sans serveur ni internet.",
  "Várias listas": "Plusieurs listes",
- "Uma lista suspensa com várias listas nomeadas; =CATEGORIA diz de qual veio o valor.": "Une liste déroulante avec plusieurs listes nommées ; =CATEGORY indique de quelle liste vient la valeur."
+ "Uma lista suspensa com várias listas nomeadas; =CATEGORIA diz de qual veio o valor.": "Une liste déroulante avec plusieurs listes nommées ; =CATEGORY indique de quelle liste vient la valeur.",
+ "Tamanho inicial da grade limitada": "Taille initiale de la grille limitée",
+ "Colunas × linhas com que cada aba começa; o + aumenta e excluir colunas ou linhas diminui.": "Colonnes × lignes au départ de chaque feuille ; + en ajoute et supprimer des colonnes ou lignes les retire.",
+ "Grade limitada do tamanho que você escolher": "Une grille limitée à la taille de votre choix",
+ "Grade do seu tamanho": "Une grille à votre taille",
+ "Configurações ▸ Planilha: a grade limitada começa de A–E × 10 até A–Z × 50.": "Paramètres ▸ Feuille : la grille limitée commence de A–E × 10 à A–Z × 50.",
+ "Grade limitada: excluir colunas ou linhas faz a grade encolher, até abaixo do tamanho inicial.": "Grille limitée : supprimer des colonnes ou des lignes la réduit, même sous la taille initiale."
 }

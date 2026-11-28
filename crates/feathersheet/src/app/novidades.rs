@@ -10,6 +10,18 @@ pub use feather_ui::novidades::Versao;
 /// Da mais nova para a mais antiga. A primeira é a desta compilação.
 pub const VERSOES: &[Versao] = &[
     Versao {
+        numero: "0.4.2",
+        data: "28/11/2026",
+        resumo: "Grade limitada do tamanho que você escolher",
+        ilustracao: Ilustracao::Atualizacao,
+        destaques: &[
+            ("layout-grid", "Grade do seu tamanho", "Configurações ▸ Planilha: a grade limitada começa de A–E × 10 até A–Z × 50."),
+        ],
+        tambem: &[
+            "Grade limitada: excluir colunas ou linhas faz a grade encolher, até abaixo do tamanho inicial.",
+        ],
+    },
+    Versao {
         numero: "0.4.1",
         data: "28/11/2026",
         resumo: "Barra lateral, fórmula =SQL, várias listas e eixo X em vários níveis",

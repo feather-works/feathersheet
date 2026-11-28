@@ -315,6 +315,8 @@ impl App {
 
     pub(super) fn estrutura(&mut self, acao: Estrutura) {
         self.confirmar();
+        let (pr, pc) = self.ponta_da_selecao_para_a_grade();
+        let antes = self.limite_da_grade(self.folha, pr, pc);
         let foto = self.foto_antes_da_estrutura();
         let resultado = match acao {
             Estrutura::InserirLinha => self.workbook.inserir_linhas(self.folha,self.linha,1),
@@ -339,6 +341,7 @@ impl App {
             if let Some(aba) = self.workbook.aba_mut(self.folha) { aba.sheet.esquecer_historico(); }
             self.alterado=true;
             self.trocar_selecao(self.linha,self.coluna);
+            if removendo { self.encolher_grade(antes, coluna, 1); }
             self.status=match (tabela, mescla) {
                 (Ok(()),Ok(()))=>tr!("Estrutura, tabelas e mesclagens atualizadas").into(),
                 (Err(e),Ok(()))=>trf!("Estrutura alterada; tabela requer revisão: {e}"),

@@ -134,6 +134,8 @@ impl App {
             self.excluir_trechos_em_fundo(trechos, foto, status_ok);
             return;
         }
+        let (pr, pc) = self.ponta_da_selecao_para_a_grade();
+        let antes = self.limite_da_grade(self.folha, pr, pc);
         let r = aplicar_trechos(&mut self.workbook, self.folha, coluna, inserir, &trechos, &|_| {});
         if r.falhou {
             self.status = tr!("Não foi possível alterar a estrutura").into();
@@ -147,6 +149,7 @@ impl App {
         if let Some(aba) = self.workbook.aba_mut(self.folha) { aba.sheet.esquecer_historico(); }
         self.alterado = true;
         self.trocar_selecao(self.linha, self.coluna);
+        if !inserir { self.encolher_grade(antes, coluna, total); }
         let nome = if coluna { format!("{}:{}", col_name(at), col_name(at + quantas - 1)) }
             else { format!("{}:{}", at + 1, at + quantas) };
         self.status = match (tabela, mescla) {
