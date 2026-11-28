@@ -16,11 +16,11 @@ pub const VERSOES: &[Versao] = &[
         ilustracao: Ilustracao::Atualizacao,
         destaques: &[
             ("layout-sidebar", "Barra lateral", "Fórmula, abas e comandos numa barra ao lado, com mais altura para os dados."),
-            ("database", "Fórmula =SQL", "SELECT … FROM … WHERE … GROUP BY dentro da planilha, sem servidor nem internet."),
+            ("code", "Fórmula =SQL", "SELECT … FROM … WHERE … GROUP BY dentro da planilha, sem servidor nem internet."),
             ("list", "Várias listas", "Uma lista suspensa com várias listas nomeadas; =CATEGORIA diz de qual veio o valor."),
             ("chart-bar", "Eixo X em vários níveis", "Agrupe o eixo por mais de uma coluna, como no Power BI (Dados ▸ Eixo X ▸ Adicionar nível)."),
             ("pointer", "Várias formas de uma vez", "Ctrl+clique junta formas: arraste, exclua ou agrupe todas juntas."),
-            ("database", "FeatherQuery com abas grandes", "Milhões de linhas leves: prévia no editor e Fechar e Carregar em segundo plano."),
+            ("table", "FeatherQuery com abas grandes", "Milhões de linhas leves: prévia no editor e Fechar e Carregar em segundo plano."),
         ],
         tambem: &[
             "FeatherQuery: CSV lido aos pedaços, filtros que olham só a coluna filtrada e Agrupar que guarda só os totais; respeita o limite de memória.",
@@ -153,7 +153,7 @@ pub const VERSOES: &[Versao] = &[
         resumo: "FeatherQuery em bancos de dados, Revisão completa e autocompletar nas macros",
         ilustracao: Ilustracao::Atualizacao,
         destaques: &[
-            ("database", "FeatherQuery em bancos de dados", "Leia tabelas do SQLite, PostgreSQL, MySQL/MariaDB e SQL Server."),
+            ("table", "FeatherQuery em bancos de dados", "Leia tabelas do SQLite, PostgreSQL, MySQL/MariaDB e SQL Server."),
             ("checks", "Revisão completa", "Ortografia (F7), Mostrar alterações e Permitir edição de intervalos."),
             ("layout-grid", "Organizar e Painel de Seleção", "Alinhe e gire objetos; o painel lista, oculta e reordena os objetos da aba."),
             ("code", "Autocompletar nas macros", "Ao digitar sheet. abre a lista dos métodos, com a forma de usar e um exemplo."),
