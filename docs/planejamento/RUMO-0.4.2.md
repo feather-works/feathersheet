@@ -17,12 +17,15 @@ O FeatherSheet é "o Excel sem as dores", para quem usa o Excel pesado todo dia.
 - [x] Grade limitada do tamanho escolhido e encolhendo ao excluir (#164).
 - [x] Dados ▸ Agrupar iguais, Pseudo-mesclar e a alça travada na classificação temporária (#182).
 - [x] `[@Coluna]`, esta linha da tabela, como no Excel (#185).
+- [x] Tabelas (Ctrl+T) gravadas no `.xlsx` como tabelas do Excel.
+- [x] `=SQL` com `JOIN`/`LEFT JOIN`, apelidos e colunas qualificadas (#186).
 - [x] Auditorias de 30/11: `LOCALIZAR`/`LIKE` sem travar com curingas, `=SQL` mais rápido (GROUP BY, colunas),
       cópia de recuperação quando o salvamento automático falha, vínculo ao vivo espaçado pelo custo.
 
 ## Antes de lançar
 
-- [ ] Postar as respostas ao fadi123go (#164 fechar, #175, #182, #185) depois do push.
+- [x] Respostas ao fadi123go postadas em 30/11 (#164 fechada, #175, #182, #185, #186); issues de bug #27, #166,
+      #171, #172, #173, #174 fechadas.
 - [x] Conferir `[@Coluna]` num `.xlsx`: achou que as tabelas nem iam para o `.xlsx`; corrigido e conferido no
       LibreOffice 26.8 (ver HISTORICO). Falta: um `.xlsx` de tabela com coluna calculada feito pelo Excel.
 - [ ] Fotos da Ajuda dos tópicos que mudaram (`SO="dados tabelas"` no `scripts/ajuda_fotos.sh`).
