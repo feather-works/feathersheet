@@ -849,7 +849,7 @@
   "YIELDDISC": "Rendimiento anual de un valor descontado.",
   "YIELDMAT": "Rendimiento anual de un valor que paga intereses al vencimiento.",
   "Z.TEST": "Valor P de una cola de la prueba z. Sin sigma usa la desviación estándar muestral. Ej.: =Z.TEST(A1:A10,4).",
-  "SQL": "Consulta SQL sobre un rango con encabezado; el resultado se desborda: =SQL(\"SELECT Categoría, SUM(Valor) FROM A1:C100 GROUP BY Categoría\"). FROM acepta un rango, otra hoja, una tabla o t1, t2 (los rangos pasados después); columnas por título o por #3. Admite WHERE (=, <>, <, >, LIKE, IN, IS NULL, AND, OR), GROUP BY, ORDER BY, LIMIT, DISTINCT y SUM, COUNT, AVG, MIN, MAX. Forma corta: =SQL(\"sum Valor where Categoría = 'Clavos'\"; A1:C100) devuelve solo el número. No existe en Excel.",
+  "SQL": "Consulta SQL sobre un rango con encabezado; el resultado se desborda: =SQL(\"SELECT Categoría, SUM(Valor) FROM A1:C100 GROUP BY Categoría\"). FROM acepta un rango, otra hoja, una tabla o t1, t2 (los rangos pasados después); columnas por título o por #3. Admite WHERE (=, <>, <, >, LIKE, IN, IS NULL, AND, OR), GROUP BY, ORDER BY, LIMIT, DISTINCT y SUM, COUNT, AVG, MIN, MAX. Forma corta: =SQL(\"sum Valor where Categoría = 'Clavos'\"; A1:C100) devuelve solo el número. No existe en Excel. Unir tablas: FROM A1:C100 v JOIN E1:F20 c ON v.Categoría = c.Categoría (también LEFT JOIN); la columna se califica con el alias o el nombre de la tabla (v.Valor, Ventas.Valor).",
   "CATEGORY": "El nombre de la lista de la que vino el valor de la celda, cuando usa Validación ▸ Lista ▸ Varias listas: con B8 = \"Clavo 2cm\" elegido en la lista Clavos, =CATEGORIA(B8) da \"Clavos\". Sin lista o sin coincidencia: #N/D. No existe en Excel."
  },
  "erros": {

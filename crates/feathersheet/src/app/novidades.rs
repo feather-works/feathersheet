@@ -21,6 +21,7 @@ pub const VERSOES: &[Versao] = &[
             "Grade limitada: excluir colunas ou linhas faz a grade encolher, até abaixo do tamanho inicial.",
             "Dados ▸ Agrupar iguais junta as linhas de mesmo valor, na ordem em que aparecem; Pseudo-mesclar mostra iguais seguidos como uma célula só, sem mesclar de verdade.",
             "Com uma classificação temporária, a alça não preenche na área até você escolher Ordem original ou Manter ordem.",
+            "=SQL liga tabelas com JOIN e LEFT JOIN (ON a = b) e aceita apelidos e colunas qualificadas (v.Preço), como num banco de dados.",
             "Tabelas (Ctrl+T) agora vão para o .xlsx como tabelas do Excel, com nome, estilo e filtro; fórmulas como Vendas[Preço] e [@Preço] funcionam no Excel.",
             "Fórmula com [@Preço] (esta linha da tabela, como no Excel): a coluna calculada vale para cada linha, mesmo depois de inserir colunas ou classificar.",
         ],

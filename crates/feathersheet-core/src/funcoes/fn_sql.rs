@@ -123,9 +123,155 @@ fn separar_from(q: &str) -> (String, Option<String>) {
 struct Tabela {
     titulos: Vec<String>,
     linhas: Vec<Vec<Value>>,
+    /// Por coluna, os nomes que a qualificam (`v` em `v.preco`, `vendas` em `vendas.preco`), já dobrados.
+    prefixos: Vec<Vec<String>>,
 }
 
+/// O FROM inteiro: uma fonte, ou várias com `[INNER|LEFT [OUTER]] JOIN fonte [apelido] ON condição`.
 fn ler_fonte(fonte: Option<&str>, dados: &[Node], ev: &Evaluator<'_>) -> Result<Tabela, CellError> {
+    let Some(texto) = fonte.map(str::trim).filter(|f| !f.is_empty()) else { return ler_uma(None, dados, ev) };
+    let mut pedacos = partes_do_from(texto).into_iter();
+    let (_, primeiro) = pedacos.next().unwrap_or_default();
+    let mut tabela = ler_uma(Some(&primeiro), dados, ev)?;
+    for (esquerda, resto) in pedacos {
+        let i = achar_palavra(&resto, &["on"]).ok_or_else(|| falha(crate::tr!("SQL: JOIN pede ON com a condição").into()))?;
+        let direita = ler_uma(Some(&resto[..i]), dados, ev)?;
+        let mut leitor = Leitor::novo(&resto[i + 2..]).map_err(falha)?;
+        let mut cond = leitor.expr().map_err(falha)?;
+        if let Some(sobra) = leitor.fonte.get(leitor.i) {
+            return Err(falha(crate::trf!("SQL: não entendi \"{sobra}\"")));
+        }
+        tabela = juntar(tabela, direita, &mut cond, esquerda).map_err(falha)?;
+    }
+    Ok(tabela)
+}
+
+/// `Vendas v LEFT JOIN Clientes c ON …` → `[(false, "Vendas v"), (true, "Clientes c ON …")]` (o `true` é LEFT).
+fn partes_do_from(texto: &str) -> Vec<(bool, String)> {
+    let mut saida = Vec::new();
+    let mut resto = texto;
+    let mut esquerda = false;
+    while let Some(i) = achar_palavra(resto, &["join"]) {
+        let antes = resto[..i].trim_end();
+        let (antes, proximo_e_left) = tirar_tipo_de_join(antes);
+        saida.push((esquerda, antes.to_string()));
+        esquerda = proximo_e_left;
+        resto = &resto[i + 4..];
+    }
+    saida.push((esquerda, resto.trim().to_string()));
+    saida
+}
+
+/// Tira `INNER`, `LEFT` ou `LEFT OUTER` do fim do pedaço antes de um JOIN; diz se era LEFT.
+fn ultima_palavra(t: &str) -> (&str, &str) {
+    t.rsplit_once(char::is_whitespace).map_or(("", t), |(a, b)| (a.trim_end(), b))
+}
+
+fn tirar_tipo_de_join(antes: &str) -> (&str, bool) {
+    let ultima = ultima_palavra;
+    let (a, p) = ultima(antes);
+    if p.eq_ignore_ascii_case("inner") { return (a, false); }
+    if p.eq_ignore_ascii_case("left") { return (a, true); }
+    if p.eq_ignore_ascii_case("outer") {
+        let (a2, p2) = ultima(a);
+        if p2.eq_ignore_ascii_case("left") { return (a2, true); }
+    }
+    (antes, false)
+}
+
+/// `Vendas v`, `Vendas AS v`, `'Aba 2'!A:D d` → (fonte, apelido). O apelido é a última palavra fora de aspas.
+fn fonte_e_apelido(texto: &str) -> (&str, Option<&str>) {
+    let t = texto.trim();
+    let mut aspas = false;
+    let mut corte = None;
+    for (i, c) in t.char_indices() {
+        if c == '\'' { aspas = !aspas; }
+        if c.is_whitespace() && !aspas { corte = Some(i); }
+    }
+    let Some(i) = corte else { return (t, None) };
+    let apelido = t[i..].trim();
+    let fonte = t[..i].trim_end();
+    let fonte = fonte.strip_suffix(" as").or_else(|| fonte.strip_suffix(" AS")).or_else(|| fonte.strip_suffix(" As")).unwrap_or(fonte).trim_end();
+    if apelido.chars().all(|c| c.is_alphanumeric() || c == '_') { (fonte, Some(apelido)) } else { (t, None) }
+}
+
+/// Uma fonte com apelido opcional; os nomes que qualificam as colunas dela.
+fn ler_uma(texto: Option<&str>, dados: &[Node], ev: &Evaluator<'_>) -> Result<Tabela, CellError> {
+    let (fonte, apelido) = texto.map_or((None, None), |t| { let (f, a) = fonte_e_apelido(t); (Some(f), a) });
+    let mut tabela = ler_fonte_simples(fonte, dados, ev)?;
+    let mut nomes: Vec<String> = apelido.map(dobrar).into_iter().collect();
+    // Nome de tabela ou de aba (`Vendas`, `Dados!A:D` → `dados`) também qualifica.
+    if let Some(f) = fonte {
+        let base = f.rsplit_once('!').map_or(f, |(aba, _)| aba).trim_matches('\'');
+        if base.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ' ') { nomes.push(dobrar(base)); }
+    }
+    tabela.prefixos = vec![nomes; tabela.titulos.len()];
+    Ok(tabela)
+}
+
+/// `esquerda JOIN direita ON cond`. Igualdade entre uma coluna de cada lado vai por tabela de espalhamento
+/// (sem isso, 10 mil × 10 mil linhas seriam 100 milhões de comparações); outra condição, linha a linha.
+fn juntar(esq: Tabela, dir: Tabela, cond: &mut Expr, left: bool) -> Result<Tabela, String> {
+    let largura_esq = esq.titulos.len();
+    let largura_dir = dir.titulos.len();
+    let mut juntos = Tabela {
+        titulos: esq.titulos.iter().chain(&dir.titulos).cloned().collect(),
+        linhas: Vec::new(),
+        prefixos: esq.prefixos.iter().chain(&dir.prefixos).cloned().collect(),
+    };
+    resolver(cond, &juntos)?;
+    let chave = |v: &Value| -> Option<String> {
+        match v {
+            Value::Number(n) => Some(format!("n{n}")),
+            Value::Text(t) => Some(format!("t{}", dobrar(t))),
+            // Na comparação do =SQL o lógico vale 1/0.
+            Value::Bool(b) => Some(format!("n{}", u8::from(*b))),
+            _ => None,
+        }
+    };
+    let igualdade = match cond {
+        Expr::Bin(op, a, b) if op == "=" => match (a.as_ref(), b.as_ref()) {
+            (Expr::Indice(x), Expr::Indice(y)) if *x < largura_esq && *y >= largura_esq => Some((*x, *y - largura_esq)),
+            (Expr::Indice(x), Expr::Indice(y)) if *y < largura_esq && *x >= largura_esq => Some((*y, *x - largura_esq)),
+            _ => None,
+        },
+        _ => None,
+    };
+    let mut indice: std::collections::HashMap<String, Vec<usize>> = std::collections::HashMap::new();
+    if let Some((_, d)) = igualdade {
+        for (k, l) in dir.linhas.iter().enumerate() {
+            if let Some(c) = l.get(d).and_then(chave) { indice.entry(c).or_default().push(k); }
+        }
+    }
+    let todas: Vec<usize> = (0..dir.linhas.len()).collect();
+    let mut linhas = Vec::new();
+    for l in &esq.linhas {
+        let candidatas: &[usize] = match igualdade {
+            Some((e, _)) => l.get(e).and_then(chave).and_then(|c| indice.get(&c)).map_or(&[], Vec::as_slice),
+            None => &todas,
+        };
+        let mut achou = false;
+        for &k in candidatas {
+            let mut linha = l.clone();
+            linha.resize(largura_esq, Value::Empty);
+            linha.extend(dir.linhas[k].iter().cloned());
+            linha.resize(largura_esq + largura_dir, Value::Empty);
+            if igualdade.is_some() || verdade(&avaliar(cond, &juntos, &linha, &[])?) {
+                achou = true;
+                linhas.push(linha);
+            }
+        }
+        if left && !achou {
+            let mut linha = l.clone();
+            linha.resize(largura_esq + largura_dir, Value::Empty);
+            linhas.push(linha);
+        }
+    }
+    juntos.linhas = linhas;
+    Ok(juntos)
+}
+
+fn ler_fonte_simples(fonte: Option<&str>, dados: &[Node], ev: &Evaluator<'_>) -> Result<Tabela, CellError> {
     let argumento = |i: usize| -> Result<Vec<Vec<Value>>, CellError> {
         let no = dados.get(i).ok_or_else(|| falha(crate::trf!("SQL: falta o intervalo t{}", i + 1)))?;
         Ok(match node_rect(no, ev) {
@@ -152,7 +298,7 @@ fn ler_fonte(fonte: Option<&str>, dados: &[Node], ev: &Evaluator<'_>) -> Result<
     let titulos = linhas.next().unwrap_or_default().iter().map(to_text).collect();
     // Linha toda vazia não é registro (o fim de uma coluna inteira, A:D).
     let linhas = linhas.filter(|l| l.iter().any(|v| !matches!(v, Value::Empty))).collect();
-    Ok(Tabela { titulos, linhas })
+    Ok(Tabela { titulos, linhas, prefixos: Vec::new() })
 }
 
 /// Os valores do retângulo, parando na última linha usada da aba (coluna inteira não lê 1 milhão de vazias).
@@ -280,7 +426,11 @@ impl Leitor {
                         Some(Tok::Palavra(n) | Tok::Coluna(n) | Tok::Texto(n)) => { self.i += 1; n }
                         _ => return Err(crate::tr!("SQL: falta o nome depois de AS").into()),
                     }
-                } else { self.fonte[ini..self.i].join("") };
+                } else {
+                    let texto = self.fonte[ini..self.i].join("");
+                    // `v.preco` sozinho vira a coluna `preco` (como nos bancos de dados).
+                    match &expr { Expr::Coluna(_) => texto.rsplit_once('.').filter(|(_, c)| !c.is_empty()).map_or(texto.clone(), |(_, c)| c.to_string()), _ => texto }
+                };
                 v.push(Item { expr, nome });
                 if !self.comer_simb(",") { break; }
             }
@@ -413,9 +563,21 @@ fn coluna(tabela: &Tabela, nome: &str) -> Result<usize, String> {
     if let Some(n) = nome.strip_prefix('#').and_then(|n| n.parse::<usize>().ok()) {
         if (1..=tabela.titulos.len()).contains(&n) { return Ok(n - 1); }
     }
-    let alvo = dobrar(nome);
-    tabela.titulos.iter().position(|t| dobrar(t) == alvo)
-        .ok_or_else(|| crate::trf!("SQL: coluna \"{nome}\" não existe no cabeçalho"))
+    // `v.preco`: só as colunas da fonte `v`. Título com ponto (`Nº.`) sem fonte com esse nome vale inteiro.
+    let qualificada = nome.rsplit_once('.').map(|(p, c)| (dobrar(p), c))
+        .filter(|(p, c)| !c.is_empty() && tabela.prefixos.iter().any(|ps| ps.contains(p)));
+    let (prefixo, nome_col) = match &qualificada { Some((p, c)) => (Some(p), *c), None => (None, nome) };
+    let alvo = dobrar(nome_col);
+    let achadas: Vec<usize> = tabela.titulos.iter().enumerate()
+        .filter(|(i, t)| dobrar(t) == alvo && prefixo.is_none_or(|p| tabela.prefixos.get(*i).is_some_and(|ps| ps.contains(p))))
+        .map(|(i, _)| i).collect();
+    match achadas.as_slice() {
+        [i] => Ok(*i),
+        [] => Err(crate::trf!("SQL: coluna \"{nome}\" não existe no cabeçalho")),
+        // Numa fonte só, títulos repetidos: o primeiro, como antes.
+        [i, ..] if tabela.prefixos.iter().all(|p| p == &tabela.prefixos[0]) => Ok(*i),
+        _ => Err(crate::trf!("SQL: a coluna \"{nome}\" existe em mais de uma tabela; escreva tabela.{nome}")),
+    }
 }
 
 fn comparar(a: &Value, b: &Value) -> Option<Ordering> {
@@ -669,6 +831,33 @@ mod testes {
         // `ẞ` vira `ß` (um byte a menos): o FROM saía cortado no lugar errado.
         s.set_cell(0, 5, "=SQL(\"SELECT Valor AS 'ẞ' FROM A1:C2\")");
         assert_eq!(coluna_f(&s, 5, 2), ["ẞ", "10"]);
+    }
+
+    /// SQL de verdade para ligar tabelas (a "chave estrangeira" do fadi123go): nome qualificado, apelido,
+    /// INNER e LEFT JOIN, condição que não é igualdade, e o erro da coluna que existe nos dois lados.
+    #[test]
+    fn join_nomes_qualificados_e_apelidos() {
+        let mut s = folha();
+        // Categorias em E1:F4: nome e prazo.
+        for (r, (a, b)) in [("Categoria", "Prazo"), ("Pregos", "2"), ("Parafusos", "5"), ("Serras", "9")].iter().enumerate() {
+            s.set_cell(r as u32, 4, a);
+            s.set_cell(r as u32, 5, b);
+        }
+        s.set_cell(0, 8, "=SQL(\"SELECT p.Produto, c.Prazo FROM A1:C6 p JOIN E1:F4 c ON p.Categoria = c.Categoria ORDER BY p.Produto\")");
+        assert_eq!(coluna_f(&s, 8, 6), ["Produto", "Bucha", "Parafuso", "Prego 2cm", "Prego 5cm", ""]);
+        assert_eq!(coluna_f(&s, 9, 5), ["Prazo", "5", "5", "2", "2"]);
+        // LEFT JOIN: o Martelo (Ferramentas) não tem prazo e fica com vazio.
+        s.set_cell(0, 8, "=SQL(\"SELECT p.Produto, c.Prazo FROM A1:C6 AS p LEFT OUTER JOIN E1:F4 AS c ON p.Categoria = c.Categoria WHERE c.Prazo IS NULL\")");
+        assert_eq!(coluna_f(&s, 8, 3), ["Produto", "Martelo", ""]);
+        // Condição que não é igualdade vai linha a linha.
+        s.set_cell(0, 8, "=SQL(\"SELECT COUNT(*) FROM A1:C6 p JOIN E1:F4 c ON p.Valor > c.Prazo * 3\")");
+        assert_eq!(coluna_f(&s, 8, 2), ["COUNT(*)", "4"]);
+        // Categoria existe nos dois lados: sem qualificar, o erro diz o que fazer.
+        s.set_cell(0, 8, "=SQL(\"SELECT Categoria FROM A1:C6 p JOIN E1:F4 c ON p.Categoria = c.Categoria\")");
+        assert!(matches!(s.get_value(0, 8), Value::Error(_)));
+        // Uma fonte só, qualificada pelo apelido.
+        s.set_cell(0, 8, "=SQL(\"SELECT d.Produto FROM A1:C6 d WHERE d.Valor >= 10\")");
+        assert_eq!(coluna_f(&s, 8, 4), ["Produto", "Prego 2cm", "Martelo", ""]);
     }
 
     #[test]

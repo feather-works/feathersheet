@@ -405,7 +405,7 @@ pub static HELP: &[(&str, FunctionHelp)] = &[
         "SQL",
         FunctionHelp {
             args: &["consulta", "dados1"],
-            doc: "Consulta em SQL sobre um intervalo com cabeçalho e derrama o resultado: =SQL(\"SELECT Categoria, SUM(Valor) FROM A1:C100 GROUP BY Categoria\"). FROM aceita intervalo, outra aba, tabela ou t1, t2 (os intervalos passados depois); colunas pelo título ou por #3. Aceita WHERE (=, <>, <, >, LIKE, IN, IS NULL, AND, OR), GROUP BY, ORDER BY, LIMIT, DISTINCT e SUM, COUNT, AVG, MIN, MAX. Forma curta: =SQL(\"sum Valor where Categoria = 'Pregos'\"; A1:C100) devolve só o número. Não existe no Excel.",
+            doc: "Consulta em SQL sobre um intervalo com cabeçalho e derrama o resultado: =SQL(\"SELECT Categoria, SUM(Valor) FROM A1:C100 GROUP BY Categoria\"). FROM aceita intervalo, outra aba, tabela ou t1, t2 (os intervalos passados depois); colunas pelo título ou por #3. Aceita WHERE (=, <>, <, >, LIKE, IN, IS NULL, AND, OR), GROUP BY, ORDER BY, LIMIT, DISTINCT e SUM, COUNT, AVG, MIN, MAX. Forma curta: =SQL(\"sum Valor where Categoria = 'Pregos'\"; A1:C100) devolve só o número. Ligar tabelas: FROM A1:C100 v JOIN E1:F20 c ON v.Categoria = c.Categoria (também LEFT JOIN); a coluna se qualifica pelo apelido ou pelo nome da tabela (v.Valor, Vendas.Valor). Não existe no Excel.",
         },
     ),
     (

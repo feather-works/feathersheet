@@ -4,6 +4,16 @@
 
 ## Depois da v0.4.1 (para a 0.4.2)
 
+- **`=SQL` com JOIN, apelidos e colunas qualificadas (#186, 30/11/2026)**: o fadi123go pediu `select aba.coluna
+  where …` (sem FROM) para ligar drs por chave estrangeira; decidido manter SQL de verdade e dar o que o SQL já tem.
+  `ler_fonte` lê o FROM inteiro (`partes_do_from`, `tirar_tipo_de_join`, `fonte_e_apelido`, `ler_uma`): fonte com
+  apelido (`A1:C6 p`, `Vendas AS v`), `[INNER|LEFT [OUTER]] JOIN fonte [apelido] ON condição`. `Tabela::prefixos`
+  diz por coluna quem a qualifica (apelido e nome da tabela/aba); `coluna()` aceita `v.preco`, e a coluna sem
+  qualificar que existe nos dois lados dá erro dizendo para qualificar. `juntar`: igualdade entre uma coluna de cada
+  lado vai por `HashMap` (chave com o tipo; lógico vale 1/0 como no `comparar`), outra condição linha a linha; LEFT
+  completa com vazio. O nome do item `v.preco` sai como `preco`. Apontar com o mouse depois de JOIN já valia. Teste
+  `join_nomes_qualificados_e_apelidos`. Ajuda: catálogo e Fórmulas nas quatro línguas. Não entrou: RIGHT/FULL JOIN,
+  `v.*`, subconsulta.
 - **Tabelas vão para o `.xlsx` e `[@Coluna]` vai e volta (30/11/2026)**, achado ao conferir o `[@…]` no LibreOffice:
   o gravador nunca escreveu tabela (Ctrl+T) no `.xlsx`, só um `<autoFilter>` da primeira da aba; no Excel o nome
   `Vendas` não existia (toda fórmula `Vendas[…]`, `Vendas[@…]`, `Vendas.dr` dava erro) e, ao reabrir aqui, a tabela
