@@ -6628,5 +6628,17 @@
  "Tabelas (Ctrl+T) agora vão para o .xlsx como tabelas do Excel, com nome, estilo e filtro; fórmulas como Vendas[Preço] e [@Preço] funcionam no Excel.": "Las tablas (Ctrl+T) ahora van al .xlsx como tablas de Excel, con nombre, estilo y filtro; fórmulas como Ventas[Precio] y [@Precio] funcionan en Excel.",
  "=SQL liga tabelas com JOIN e LEFT JOIN (ON a = b) e aceita apelidos e colunas qualificadas (v.Preço), como num banco de dados.": "=SQL une tablas con JOIN y LEFT JOIN (ON a = b) y acepta alias y columnas calificadas (v.Precio), como en una base de datos.",
  "SQL: JOIN pede ON com a condição": "SQL: JOIN necesita ON con la condición",
- "SQL: a coluna \"{nome}\" existe em mais de uma tabela; escreva tabela.{nome}": "SQL: la columna \"{nome}\" está en más de una tabla; escriba tabla.{nome}"
+ "SQL: a coluna \"{nome}\" existe em mais de uma tabela; escreva tabela.{nome}": "SQL: la columna \"{nome}\" está en más de una tabla; escriba tabla.{nome}",
+ "Tabelas no .xlsx, =SQL com JOIN e a linha da tabela com [@Coluna]": "Tablas en .xlsx, =SQL con JOIN y la fila de la tabla con [@Columna]",
+ "Tabelas no .xlsx": "Tablas en .xlsx",
+ "=SQL com JOIN": "=SQL con JOIN",
+ "Ligue tabelas com JOIN e LEFT JOIN, com apelidos e colunas qualificadas (v.Preço).": "Une tablas con JOIN y LEFT JOIN, con alias y columnas calificadas (v.Precio).",
+ "[@Coluna]": "[@Columna]",
+ "Mais robusto": "Más robusto",
+ "=SQL mais rápido em GROUP BY com muitos grupos e em consultas de muitas linhas.": "=SQL más rápido en GROUP BY con muchos grupos y en consultas de muchas filas.",
+ "Vínculo ao vivo entre janelas com área grande não pesa mais na janela de origem.": "Un vínculo en vivo entre ventanas con un área grande ya no pesa en la ventana de origen.",
+ "Tabelas (Ctrl+T) vão para o .xlsx como tabelas do Excel, com nome, estilo e filtro.": "Las tablas (Ctrl+T) van al .xlsx como tablas de Excel, con nombre, estilo y filtro.",
+ "Esta linha da tabela, como no Excel: =[@Preço]*15% vale para cada linha.": "Esta fila de la tabla, como en Excel: =[@Precio]*15% vale para cada fila.",
+ "Junta as linhas de mesmo valor; Pseudo-mesclar mostra iguais seguidos como uma célula.": "Junta las filas con el mismo valor; Pseudocombinar muestra iguales seguidos como una celda.",
+ "LOCALIZAR e LIKE sem travar com curingas; cópia de recuperação mesmo se salvar falhar.": "HALLAR y LIKE sin colgarse con comodines; copia de recuperación aunque falle el guardado."
 }

@@ -2,7 +2,13 @@
 
 > **Decisão atual (12/10/2026):** não desenvolver nem manter o frontend TypeScript/Tauri. A interface oficial é Rust/Iced; uma interface web futura utilizará os motores Rust via WebAssembly. A UI TS histórica está em `descarte/feathersheet/legacy-frontend/src/`. Entradas antigas neste documento servem como referência de migração, não como estado vigente.
 
-## Depois da v0.4.1 (para a 0.4.2)
+## Depois da v0.4.2 (para a 0.4.3)
+
+## v0.4.2 — 30/11/2026
+
+Lançada a pedido ("faça o 0.4.2", 30/11): `VERSOES` com 6 destaques (tabelas no `.xlsx`, `=SQL` com JOIN,
+`[@Coluna]`, Agrupar iguais, grade do seu tamanho, mais robusto), README "New in v0.4.2". Respostas ao fadi123go
+postadas (#164 fechada, #175, #182, #185, #186) e bugs #27, #166, #171–#174 fechados. Plano em `RUMO-0.4.2.md`.
 
 - **`=SQL` com JOIN, apelidos e colunas qualificadas (#186, 30/11/2026)**: o fadi123go pediu `select aba.coluna
   where …` (sem FROM) para ligar drs por chave estrangeira; decidido manter SQL de verdade e dar o que o SQL já tem.

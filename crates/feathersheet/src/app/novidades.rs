@@ -11,19 +11,22 @@ pub use feather_ui::novidades::Versao;
 pub const VERSOES: &[Versao] = &[
     Versao {
         numero: "0.4.2",
-        data: "28/11/2026",
-        resumo: "Grade limitada do tamanho que você escolher",
+        data: "30/11/2026",
+        resumo: "Tabelas no .xlsx, =SQL com JOIN e a linha da tabela com [@Coluna]",
         ilustracao: Ilustracao::Atualizacao,
         destaques: &[
+            ("table", "Tabelas no .xlsx", "Tabelas (Ctrl+T) vão para o .xlsx como tabelas do Excel, com nome, estilo e filtro."),
+            ("code", "=SQL com JOIN", "Ligue tabelas com JOIN e LEFT JOIN, com apelidos e colunas qualificadas (v.Preço)."),
+            ("columns", "[@Coluna]", "Esta linha da tabela, como no Excel: =[@Preço]*15% vale para cada linha."),
+            ("list", "Agrupar iguais", "Junta as linhas de mesmo valor; Pseudo-mesclar mostra iguais seguidos como uma célula."),
             ("layout-grid", "Grade do seu tamanho", "Configurações ▸ Planilha: a grade limitada começa de A–E × 10 até A–Z × 50."),
+            ("lock", "Mais robusto", "LOCALIZAR e LIKE sem travar com curingas; cópia de recuperação mesmo se salvar falhar."),
         ],
         tambem: &[
             "Grade limitada: excluir colunas ou linhas faz a grade encolher, até abaixo do tamanho inicial.",
-            "Dados ▸ Agrupar iguais junta as linhas de mesmo valor, na ordem em que aparecem; Pseudo-mesclar mostra iguais seguidos como uma célula só, sem mesclar de verdade.",
             "Com uma classificação temporária, a alça não preenche na área até você escolher Ordem original ou Manter ordem.",
-            "=SQL liga tabelas com JOIN e LEFT JOIN (ON a = b) e aceita apelidos e colunas qualificadas (v.Preço), como num banco de dados.",
-            "Tabelas (Ctrl+T) agora vão para o .xlsx como tabelas do Excel, com nome, estilo e filtro; fórmulas como Vendas[Preço] e [@Preço] funcionam no Excel.",
-            "Fórmula com [@Preço] (esta linha da tabela, como no Excel): a coluna calculada vale para cada linha, mesmo depois de inserir colunas ou classificar.",
+            "=SQL mais rápido em GROUP BY com muitos grupos e em consultas de muitas linhas.",
+            "Vínculo ao vivo entre janelas com área grande não pesa mais na janela de origem.",
         ],
     },
     Versao {

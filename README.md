@@ -6,7 +6,7 @@
 It opens huge files, calculates in parallel, takes formulas in Portuguese or English,
 and runs entirely on your machine: no account, no login, no telemetry (the only network call is the daily update check, which you can turn off).
 
-> **Status:** under active development. Latest release: **[v0.4.1](https://github.com/feather-works/feathersheet/releases/latest)** (2026-11-28).
+> **Status:** under active development. Latest release: **[v0.4.2](https://github.com/feather-works/feathersheet/releases/latest)** (2026-11-30).
 
 ![FeatherSheet with the Cash flow template and an income/expenses chart, with the mouse tooltip open on June](docs/imagens/planilha-e-grafico.png)
 
@@ -42,10 +42,19 @@ releases list on GitHub; nothing about you or your files is sent) and offers
 
 ## What's new
 
-![The "What's new" window for version 0.4.1: sidebar, =SQL formula, several lists, multi-level X axis, several shapes at once and FeatherQuery with large sheets](docs/imagens/novidades-0.4.1.png)
+![The "What's new" window for version 0.4.2: tables in .xlsx, =SQL with JOIN, [@Column], Group alike, a grid your size and more robust](docs/imagens/novidades-0.4.2.png)
 
 The same window opens by itself the first time after an update (and in the
 Help menu, under *What's new*).
+
+### New in v0.4.2
+
+- **Tables saved to `.xlsx` as Excel tables:** name, style, banding and filter, so formulas like `Sales[Price]` keep working in Excel. Before, a table left only a filter behind.
+- **`=SQL` joins tables** with standard SQL: `FROM Sales s JOIN Customers c ON s.Customer = c.Code`, `LEFT JOIN`, aliases and qualified columns (`s.Price`) (#186).
+- **`[@Column]`, this table row, as in Excel:** `=[@Price]*15%` works on every row of a calculated column, even after inserting columns or sorting, and is saved to `.xlsx` the way Excel expects (#185).
+- **Data ▸ Group alike** puts rows with the same value together; **Pseudo-merge** shows equal neighbours as one cell while the cells stay separate. During a temporary sort the fill handle waits for *Original order* or *Keep order* (#182).
+- **Limited grid your size:** *Settings ▸ Sheet* sets the starting size (A–E × 10 up to A–Z × 50), and deleting columns or rows shrinks it (#164).
+- **More robust:** `SEARCH` and SQL `LIKE` no longer hang on many wildcards; the recovery copy comes back when autosave fails (read-only folder, full disk); faster `=SQL` `GROUP BY`; live links over large areas no longer weigh on the window.
 
 ### New in v0.4.1
 

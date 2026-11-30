@@ -6628,5 +6628,17 @@
  "Tabelas (Ctrl+T) agora vão para o .xlsx como tabelas do Excel, com nome, estilo e filtro; fórmulas como Vendas[Preço] e [@Preço] funcionam no Excel.": "Tables (Ctrl+T) now go to .xlsx as Excel tables, with name, style and filter; formulas like Sales[Price] and [@Price] work in Excel.",
  "=SQL liga tabelas com JOIN e LEFT JOIN (ON a = b) e aceita apelidos e colunas qualificadas (v.Preço), como num banco de dados.": "=SQL joins tables with JOIN and LEFT JOIN (ON a = b) and takes aliases and qualified columns (v.Price), as in a database.",
  "SQL: JOIN pede ON com a condição": "SQL: JOIN needs ON with the condition",
- "SQL: a coluna \"{nome}\" existe em mais de uma tabela; escreva tabela.{nome}": "SQL: column \"{nome}\" is in more than one table; write table.{nome}"
+ "SQL: a coluna \"{nome}\" existe em mais de uma tabela; escreva tabela.{nome}": "SQL: column \"{nome}\" is in more than one table; write table.{nome}",
+ "Tabelas no .xlsx, =SQL com JOIN e a linha da tabela com [@Coluna]": "Tables in .xlsx, =SQL with JOIN and the table row with [@Column]",
+ "Tabelas no .xlsx": "Tables in .xlsx",
+ "=SQL com JOIN": "=SQL with JOIN",
+ "Ligue tabelas com JOIN e LEFT JOIN, com apelidos e colunas qualificadas (v.Preço).": "Join tables with JOIN and LEFT JOIN, with aliases and qualified columns (v.Price).",
+ "[@Coluna]": "[@Column]",
+ "Mais robusto": "More robust",
+ "=SQL mais rápido em GROUP BY com muitos grupos e em consultas de muitas linhas.": "=SQL is faster on GROUP BY with many groups and on queries over many rows.",
+ "Vínculo ao vivo entre janelas com área grande não pesa mais na janela de origem.": "A live link between windows over a large area no longer weighs on the source window.",
+ "Tabelas (Ctrl+T) vão para o .xlsx como tabelas do Excel, com nome, estilo e filtro.": "Tables (Ctrl+T) go to .xlsx as Excel tables, with name, style and filter.",
+ "Esta linha da tabela, como no Excel: =[@Preço]*15% vale para cada linha.": "This table row, as in Excel: =[@Price]*15% works on every row.",
+ "Junta as linhas de mesmo valor; Pseudo-mesclar mostra iguais seguidos como uma célula.": "Puts rows with the same value together; Pseudo-merge shows equal neighbours as one cell.",
+ "LOCALIZAR e LIKE sem travar com curingas; cópia de recuperação mesmo se salvar falhar.": "SEARCH and LIKE no longer hang on wildcards; recovery copy even when saving fails."
 }
