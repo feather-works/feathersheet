@@ -80,7 +80,8 @@ fn forma_longa(texto: &str) -> (String, bool) {
 
 /// Posição (em bytes) da primeira das palavras-chave, fora de aspas e colchetes.
 fn achar_palavra(t: &str, palavras: &[&str]) -> Option<usize> {
-    let minusc = t.to_lowercase();
+    // ASCII: o tamanho em bytes não muda (`İ`/`ẞ` em minúscula mudam e a posição saía errada).
+    let minusc = t.to_ascii_lowercase();
     let b = minusc.as_bytes();
     let mut aspa: Option<u8> = None;
     let mut i = 0;
@@ -169,6 +170,8 @@ enum Tok { Palavra(String), Coluna(String), Texto(String), Num(f64), Simb(String
 enum Expr {
     Valor(Value),
     Coluna(String),
+    /// A coluna já achada no cabeçalho (ver [`resolver`]).
+    Indice(usize),
     Agregada(Agg, Option<Box<Expr>>),
     Bin(String, Box<Expr>, Box<Expr>),
     Nao(Box<Expr>),
@@ -428,18 +431,16 @@ fn verdade(v: &Value) -> bool {
     match v { Value::Bool(b) => *b, Value::Number(n) => *n != 0.0, _ => false }
 }
 
+/// `LIKE`: `%` e `_` viram o `*` e o `?` do casador de curingas (dois ponteiros, sem explodir com muitos `%`).
 fn parecido(texto: &str, padrao: &str) -> bool {
-    fn casa(t: &[char], p: &[char]) -> bool {
-        match p.split_first() {
-            None => t.is_empty(),
-            Some(('%', resto)) => (0..=t.len()).any(|i| casa(&t[i..], resto)),
-            Some(('_', resto)) => !t.is_empty() && casa(&t[1..], resto),
-            Some((c, resto)) => t.first() == Some(c) && casa(&t[1..], resto),
-        }
-    }
+    let curinga: String = dobrar(padrao).chars().map(|c| match c {
+        '%' => "*".to_owned(),
+        '_' => "?".to_owned(),
+        '*' | '?' => format!("~{c}"),
+        c => c.to_string(),
+    }).collect();
     let t: Vec<char> = dobrar(texto).chars().collect();
-    let p: Vec<char> = dobrar(padrao).chars().collect();
-    casa(&t, &p)
+    crate::funcoes::fn_helpers::combina_chars(&crate::funcoes::fn_helpers::compilar_curinga(&curinga), &t, true)
 }
 
 /// Valor da expressão numa linha (`grupo`: as linhas do grupo, para as agregadas).
@@ -447,6 +448,7 @@ fn avaliar(e: &Expr, t: &Tabela, linha: &[Value], grupo: &[&Vec<Value>]) -> Resu
     Ok(match e {
         Expr::Valor(v) => v.clone(),
         Expr::Coluna(c) => linha.get(coluna(t, c)?).cloned().unwrap_or(Value::Empty),
+        Expr::Indice(i) => linha.get(*i).cloned().unwrap_or(Value::Empty),
         Expr::Neg(a) => match to_number(&avaliar(a, t, linha, grupo)?) { Ok(n) => Value::Number(-n), Err(_) => Value::Empty },
         Expr::Nao(a) => Value::Bool(!verdade(&avaliar(a, t, linha, grupo)?)),
         Expr::Nulo(a, nao) => Value::Bool(matches!(avaliar(a, t, linha, grupo)?, Value::Empty) != *nao),
@@ -503,6 +505,19 @@ fn avaliar(e: &Expr, t: &Tabela, linha: &[Value], grupo: &[&Vec<Value>]) -> Resu
     })
 }
 
+/// Troca cada coluna pelo número dela no cabeçalho, uma vez por consulta (procurar o título em cada
+/// linha passava os títulos para minúscula milhões de vezes).
+fn resolver(e: &mut Expr, t: &Tabela) -> Result<(), String> {
+    match e {
+        Expr::Coluna(c) => *e = Expr::Indice(coluna(t, c)?),
+        Expr::Agregada(_, Some(a)) | Expr::Nao(a) | Expr::Neg(a) | Expr::Nulo(a, _) => resolver(a, t)?,
+        Expr::Bin(_, a, b) => { resolver(a, t)?; resolver(b, t)?; }
+        Expr::Em(a, l) => { resolver(a, t)?; for x in l { resolver(x, t)?; } }
+        _ => {}
+    }
+    Ok(())
+}
+
 fn tem_agregada(e: &Expr) -> bool {
     match e {
         Expr::Agregada(..) => true,
@@ -515,29 +530,32 @@ fn tem_agregada(e: &Expr) -> bool {
 
 /// O resultado com o cabeçalho na primeira linha.
 fn executar(q: &Consulta, t: &Tabela) -> Result<Vec<Vec<Value>>, String> {
+    let mut onde = q.onde.clone();
+    if let Some(c) = &mut onde { resolver(c, t)?; }
     let mut passam: Vec<&Vec<Value>> = Vec::new();
     for l in &t.linhas {
-        if match &q.onde { Some(c) => verdade(&avaliar(c, t, l, &[])?), None => true } { passam.push(l); }
+        if match &onde { Some(c) => verdade(&avaliar(c, t, l, &[])?), None => true } { passam.push(l); }
     }
-    let itens: Vec<Item> = match &q.itens {
+    let mut itens: Vec<Item> = match &q.itens {
         Some(v) => v.iter().map(|i| Item { expr: i.expr.clone(), nome: i.nome.clone() }).collect(),
-        None => t.titulos.iter().enumerate().map(|(i, n)| Item { expr: Expr::Coluna(format!("#{}", i + 1)), nome: n.clone() }).collect(),
+        None => (0..t.titulos.len()).map(|i| Item { expr: Expr::Indice(i), nome: t.titulos[i].clone() }).collect(),
     };
-    let agrupa = !q.grupo.is_empty() || itens.iter().any(|i| tem_agregada(&i.expr));
+    for i in &mut itens { resolver(&mut i.expr, t)?; }
+    let mut grupo = q.grupo.clone();
+    for g in &mut grupo { resolver(g, t)?; }
+    let agrupa = !grupo.is_empty() || itens.iter().any(|i| tem_agregada(&i.expr));
     let mut saida: Vec<Vec<Value>> = Vec::new();
     if agrupa {
         // Grupos na ordem em que aparecem (como o GROUPBY sem classificar).
-        let mut chaves: Vec<String> = Vec::new();
+        let mut chaves: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
         let mut grupos: Vec<Vec<&Vec<Value>>> = Vec::new();
         for l in passam {
-            let chave = q.grupo.iter().map(|g| avaliar(g, t, l, &[]).map(|v| dobrar(&to_text(&v))))
+            let chave = grupo.iter().map(|g| avaliar(g, t, l, &[]).map(|v| dobrar(&to_text(&v))))
                 .collect::<Result<Vec<_>, _>>()?.join("\u{0}");
-            match chaves.iter().position(|c| *c == chave) {
-                Some(i) => grupos[i].push(l),
-                None => { chaves.push(chave); grupos.push(vec![l]); }
-            }
+            let i = *chaves.entry(chave).or_insert_with(|| { grupos.push(Vec::new()); grupos.len() - 1 });
+            grupos[i].push(l);
         }
-        if grupos.is_empty() && q.grupo.is_empty() { grupos.push(Vec::new()); }
+        if grupos.is_empty() && grupo.is_empty() { grupos.push(Vec::new()); }
         for g in &grupos {
             let primeira = g.first().map(|l| l.as_slice()).unwrap_or(&[]);
             saida.push(itens.iter().map(|i| avaliar(&i.expr, t, primeira, g)).collect::<Result<_, _>>()?);
@@ -558,7 +576,7 @@ fn executar(q: &Consulta, t: &Tabela) -> Result<Vec<Vec<Value>>, String> {
             let i = match tok {
                 Tok::Num(n) if *n >= 1.0 && (*n as usize) <= itens.len() => *n as usize - 1,
                 Tok::Palavra(n) | Tok::Coluna(n) => nomes.iter().position(|x| *x == dobrar(n))
-                    .or_else(|| coluna(t, n).ok().and_then(|c| itens.iter().position(|i| matches!(&i.expr, Expr::Coluna(x) if coluna(t, x).ok() == Some(c)))))
+                    .or_else(|| coluna(t, n).ok().and_then(|c| itens.iter().position(|i| matches!(&i.expr, Expr::Indice(x) if *x == c))))
                     .ok_or_else(|| crate::trf!("SQL: ORDER BY {n}: a coluna precisa estar no SELECT"))?,
                 _ => return Err(crate::tr!("SQL: ORDER BY pede uma coluna do SELECT").into()),
             };
@@ -634,6 +652,23 @@ mod testes {
         s.set_cell(0, 5, "=SQL(\"SELECT Categoria, SUM(Valor) AS Total FROM A1:C6 GROUP BY Categoria ORDER BY Total DESC\")");
         assert_eq!(coluna_f(&s, 5, 5), ["Categoria", "Ferramentas", "Pregos", "Parafusos", ""]);
         assert_eq!(coluna_f(&s, 6, 4), ["Total", "30", "16", "6"]);
+    }
+
+    #[test]
+    fn like_com_muitos_curingas_ordem_por_coluna_e_letra_que_muda_de_tamanho() {
+        let mut s = folha();
+        s.set_cell(7, 0, &"a".repeat(80));
+        s.set_cell(7, 2, "1");
+        // Recursivo, isto não terminava: cada `%` multiplicava as tentativas.
+        let inicio = std::time::Instant::now();
+        s.set_cell(0, 5, "=SQL(\"SELECT Produto FROM A1:C8 WHERE Produto LIKE '%a%a%a%a%a%a%a%a%a%b'\")");
+        assert!(inicio.elapsed().as_secs() < 2);
+        assert_eq!(coluna_f(&s, 5, 2), ["Produto", ""]);
+        s.set_cell(0, 5, "=SQL(\"SELECT Produto FROM A1:C6 WHERE Produto LIKE 'p_ego%' ORDER BY Produto DESC\")");
+        assert_eq!(coluna_f(&s, 5, 3), ["Produto", "Prego 5cm", "Prego 2cm"]);
+        // `ẞ` vira `ß` (um byte a menos): o FROM saía cortado no lugar errado.
+        s.set_cell(0, 5, "=SQL(\"SELECT Valor AS 'ẞ' FROM A1:C2\")");
+        assert_eq!(coluna_f(&s, 5, 2), ["ẞ", "10"]);
     }
 
     #[test]

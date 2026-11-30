@@ -356,22 +356,12 @@ pub fn fn_search(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
 
     let h: Vec<char> = haystack.chars().collect();
-    let p: Vec<char> = needle.chars().collect();
-    match (start - 1..=h.len()).find(|&i| casa_prefixo_curinga(&p, &h[i..])) {
+    // "Começa com o padrão" = o padrão seguido de `*`; o casador de dois ponteiros não explode com muitos `*`.
+    let mut p = super::fn_helpers::compilar_curinga(&needle);
+    p.push(super::fn_helpers::Pedaco::Tudo);
+    match (start - 1..=h.len()).find(|&i| super::fn_helpers::combina_chars(&p, &h[i..], true)) {
         Some(i) => Computed::Scalar(Value::Number((i + 1) as f64)),
         None => Computed::Scalar(Value::Error(crate::celulas::values::CellError::new(crate::celulas::values::ErrorCode::Value))),
-    }
-}
-
-/// O padrão (`?` um caractere, `*` qualquer trecho, `~` escapa) casa o começo
-/// do texto? Usado por `LOCALIZAR`/`SEARCH`, que aceita curingas.
-fn casa_prefixo_curinga(p: &[char], t: &[char]) -> bool {
-    match p.first() {
-        None => true,
-        Some('*') => (0..=t.len()).any(|k| casa_prefixo_curinga(&p[1..], &t[k..])),
-        Some('?') => !t.is_empty() && casa_prefixo_curinga(&p[1..], &t[1..]),
-        Some('~') if p.len() > 1 => t.first() == Some(&p[1]) && casa_prefixo_curinga(&p[2..], &t[1..]),
-        Some(c) => t.first() == Some(c) && casa_prefixo_curinga(&p[1..], &t[1..]),
     }
 }
 
@@ -1141,6 +1131,15 @@ mod tests {
         assert_eq!(sheet.get_value(1, 1), Value::Number(1.0));
         sheet.set_cell_raw(1, 2, "=LOCALIZAR(\"b*\";\"abc\")".into(), None);
         assert_eq!(sheet.get_value(1, 2), Value::Number(2.0));
+        // Muitos `*` sem casar: a busca recursiva não terminava (cada `*` multiplicava as tentativas).
+        let inicio = std::time::Instant::now();
+        sheet.set_cell_raw(2, 0, "=LOCALIZAR(\"*a*a*a*a*a*a*a*a*b\";REPT(\"a\";60))".into(), None);
+        assert!(matches!(sheet.get_value(2, 0), Value::Error(_)));
+        assert!(inicio.elapsed().as_secs() < 2);
+        sheet.set_cell_raw(2, 1, "=LOCALIZAR(\"c?e\";\"abcde\";2)".into(), None);
+        assert_eq!(sheet.get_value(2, 1), Value::Number(3.0));
+        sheet.set_cell_raw(2, 2, "=LOCALIZAR(\"~*\";\"a*b\")".into(), None);
+        assert_eq!(sheet.get_value(2, 2), Value::Number(2.0));
         sheet.set_cell_raw(1, 3, "=PROCURAR(\"b\";\"abc\")".into(), None);
         assert_eq!(sheet.get_value(1, 3), Value::Number(2.0));
 

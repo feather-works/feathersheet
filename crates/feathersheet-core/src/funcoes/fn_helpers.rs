@@ -312,7 +312,7 @@ fn alvo_do_criterio(resto: &str) -> Value {
 
 /// Um pedaço de um curinga já entendido.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Pedaco {
+pub(crate) enum Pedaco {
     /// `*` — qualquer coisa, inclusive nada.
     Tudo,
     /// `?` — um caractere qualquer.
@@ -322,7 +322,7 @@ enum Pedaco {
 }
 
 /// `~*` e `~?` escapam o curinga, como no Excel.
-fn compilar_curinga(padrao: &str) -> Vec<Pedaco> {
+pub(crate) fn compilar_curinga(padrao: &str) -> Vec<Pedaco> {
     let cs: Vec<char> = padrao.chars().collect();
     let mut out = Vec::with_capacity(cs.len());
     let mut i = 0;
@@ -362,6 +362,13 @@ fn terminador_de_linha_js(c: char) -> bool {
 /// pessoa em expressão regular é como se convida uma injeção para entrar.
 fn combina_curinga(padrao: &[Pedaco], texto: &str) -> bool {
     let t: Vec<char> = texto.chars().map(minuscula).collect();
+    combina_chars(padrao, &t, false)
+}
+
+/// O mesmo casamento sobre caracteres já em minúscula. `livre`: o curinga atravessa quebra de linha
+/// (LOCALIZAR e o LIKE do =SQL; os critérios seguem o TypeScript, que não atravessava).
+pub(crate) fn combina_chars(padrao: &[Pedaco], t: &[char], livre: bool) -> bool {
+    let terminador_de_linha_js = |c: char| !livre && terminador_de_linha_js(c);
     let (mut ti, mut pi) = (0usize, 0usize);
     let mut volta: Option<(usize, usize)> = None;
 

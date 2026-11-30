@@ -4,6 +4,15 @@
 
 ## Depois da v0.4.1 (para a 0.4.2)
 
+- **Auditoria de 30/11/2026 (correções)**: `LOCALIZAR`/`SEARCH` e o `LIKE` do `=SQL` tinham casadores recursivos que
+  não terminavam com muitos curingas (`=LOCALIZAR("*a*a*a*a*a*a*a*a*b";REPT("a";60))` travava o cálculo); os dois usam
+  agora o de dois ponteiros do `fn_helpers` (`compilar_curinga` + `combina_chars`, com `livre` = o curinga atravessa
+  quebra de linha). `=SQL`: a coluna é achada no cabeçalho uma vez por consulta (`Expr::Indice`, `resolver`), o GROUP
+  BY acha o grupo num `HashMap` (era uma busca na lista por linha) e `achar_palavra` usa `to_ascii_lowercase` (`İ`/`ẞ`
+  mudavam o tamanho em bytes e o FROM saía cortado). Agrupar iguais numa tabela é um Ctrl+Z só (ordem + pseudo-mescla).
+  Testes `like_com_muitos_curingas_ordem_por_coluna_e_letra_que_muda_de_tamanho`, `test_text_g20` e
+  `agrupar_iguais_pseudo_mescla_e_trava_da_alca`. Mantido: o `=SQL` volátil (shortcut já anotado; tirá-lo pede
+  reescrever o texto do FROM ao inserir linhas).
 - **Agrupar iguais, Pseudo-mesclar e alça travada na classificação temporária (#182, 30/11/2026)**, comentários do
   fadi123go de 29/11 e as planilhas `sorting.xlsx`/`manupivot.xlsx`. Dados ▸ Classificar e filtrar ganhou uma pilha:
   **Agrupar iguais** (`Msg::AgruparIguais`, `ordem_agrupada` em `app/dados.rs`): grupos na ordem em que cada valor

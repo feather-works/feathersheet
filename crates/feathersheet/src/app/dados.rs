@@ -372,10 +372,13 @@ impl App {
         }
         let ordem = ordem_agrupada(first, last, |r| feathersheet_core::celulas::values::to_text(&self.workbook.valor(self.folha, r, self.coluna)));
         let mudou = ordem.iter().enumerate().any(|(i, &r)| r != first + i as u32);
+        // Reordenar e ligar a pseudo-mescla num Ctrl+Z só.
+        if let Some(a) = self.workbook.aba_mut(self.folha) { a.sheet.abrir_transacao(); }
         if mudou { self.workbook.editar(self.folha, |s| s.permutar_linhas(first, area.c0, area.c1, &ordem)); }
         if let Some((id, a)) = &tabela {
             let _ = tabelas::alternar_pseudo(&mut self.workbook, self.folha, id, self.coluna - a.c0, Some(true));
         }
+        if let Some(a) = self.workbook.aba_mut(self.folha) { a.sheet.fechar_transacao(); }
         self.alterado = true;
         self.recarregar_barra_fx();
         self.status = if mudou {
@@ -926,6 +929,15 @@ mod testes {
         let _ = app.update(Msg::OrdemPermanente);
         app.preencher_pela_alca(Rect::new(1, 1, 3, 1));
         assert_ne!(s(&app, 2, 1), "3", "depois de Manter ordem preenche");
+        // Um Ctrl+Z desfaz o agrupamento inteiro: a ordem e a pseudo-mescla.
+        let mut outro = App::default();
+        for (r, v) in ["Cidade", "Rio", "SP", "Rio"].iter().enumerate() { outro.workbook.escrever_celula(0, r as u32, 0, (*v).into()); }
+        tabelas::criar(&mut outro.workbook, 0, Rect::new(0, 0, 3, 0), "T", true, false).unwrap();
+        let _ = outro.update(Msg::Selecionar(1, 0));
+        let _ = outro.update(Msg::AgruparIguais);
+        assert_eq!(s(&outro, 2, 0), "Rio");
+        let _ = outro.update(Msg::Desfazer);
+        assert_eq!((s(&outro, 2, 0), pseudo(&outro).len()), ("SP".into(), 0));
         // Pseudo-mesclar desliga e liga de novo na coluna ativa.
         let _ = app.update(Msg::Selecionar(1, 0));
         let _ = app.update(Msg::PseudoMesclar);
