@@ -31,12 +31,15 @@ O FeatherSheet é "o Excel sem as dores", para quem usa o Excel pesado todo dia.
 
 Bugs abertos, os que travam ou perdem dados primeiro:
 
-- [ ] #166 janela "não responde" numa pasta com tabela dinâmica grande.
-- [ ] #172 FeatherQuery numa aba enorme come a memória (25 GB) sem aviso de carga.
-- [ ] #174 FeatherQuery: classificar coluna que mistura número, texto, vazio e erro pode entrar em pânico.
-- [ ] #173 `+` digitado depois de apontar com as setas entra antes da referência.
+- [x] #174 FeatherQuery: classificar coluna misturada (a ordem total já estava; teste da ordem em todos os trios
+      e 5 mil linhas, `Fixes #174` no commit).
+- [x] #173 `+` depois de apontar com as setas (a correção já estava; teste do caso das setas, `Fixes #173`).
+- [x] #172 FeatherQuery numa aba enorme: prévia de 1000 linhas e carga em fundo desde 25/11 (HISTORICO). Falta
+      fechar a issue.
+- [x] #166 janela presa com dinâmica grande: o caminho que prendia era o MCP ao vivo, mandado para o fundo em 24/11;
+      fora dele não reproduziu (HISTORICO). Falta fechar a issue com essa explicação.
 - [ ] #171 várias formas com Ctrl+clique ou arrastando juntas.
-- [ ] #27 Excel tira o desenho da aba de gráfico do `.xlsx` exportado.
+- [ ] #27 Excel tira o desenho da aba de gráfico do `.xlsx` exportado (conferir sem Excel: ECMA + LibreOffice).
 
 Conferências com dados reais (eu mesmo, até 1 milhão de linhas, com o teto de memória):
 
