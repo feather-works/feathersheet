@@ -4,6 +4,20 @@
 
 ## Depois da v0.4.1 (para a 0.4.2)
 
+- **Agrupar iguais, Pseudo-mesclar e alça travada na classificação temporária (#182, 30/11/2026)**, comentários do
+  fadi123go de 29/11 e as planilhas `sorting.xlsx`/`manupivot.xlsx`. Dados ▸ Classificar e filtrar ganhou uma pilha:
+  **Agrupar iguais** (`Msg::AgruparIguais`, `ordem_agrupada` em `app/dados.rs`): grupos na ordem em que cada valor
+  aparece primeiro, por `permutar_linhas` (então "Ordem original" volta); na tabela/AutoFiltro sob o cursor usa a área
+  dela e liga a pseudo-mescla da coluna. **Pseudo-mesclar** (`Msg::PseudoMesclar`): `pseudo` no JSON da tabela, por
+  coluna relativa como os `tipos` (`tabelas::alternar_pseudo`, um Ctrl+Z); a grade calcula os trechos de iguais a cada
+  quadro (`grade/pseudo_mescla.rs`) e os junta às mesclas só no desenho (setas e seleção andam célula a célula; a
+  seleção pinta só as linhas selecionadas). Alça/Ctrl+D/Puxar até/Série recusam destino dentro da área com
+  `ordem_original` (`aplicar_preenchimento`). Teste `agrupar_iguais_pseudo_mescla_e_trava_da_alca`.
+  Limites: coluna inserida dentro da tabela não desloca o `pseudo` (igual aos `tipos`); grupo com mais de 2000 linhas
+  fora da tela centraliza pelo pedaço lido; o `pseudo` não vai ao `.xlsx`. Não feitos: número de linha "embaralhado"
+  como id (referências seguem a posição na tela, mostrar outro número confundiria), um dr por aba, sintaxe `C@(row)`
+  (#185) e o dr em modo consulta/dinâmica (já é a aba de saída do FeatherQuery com Atualizar Tudo, e a dinâmica com
+  Atualizar).
 - **Grade limitada do tamanho escolhido e encolhendo ao excluir (#184, 28/11/2026)**, reclamação do fadi123go ("A–K é
   largo demais e excluir colunas não as esconde"): `config.grade_minima` (colunas, linhas; padrão (11, 20)) em
   Configurações ▸ Planilha ▸ Tamanho inicial da grade limitada (A–E × 10, A–H × 15, A–K × 20, A–Z × 50).

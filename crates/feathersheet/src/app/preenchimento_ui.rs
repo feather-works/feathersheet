@@ -151,6 +151,14 @@ impl App {
     /// a seleção cobre o destino inteiro depois de preencher.
     pub(super) fn aplicar_preenchimento(&mut self, origem: &Rect, destino: &Rect, selecionar_destino: bool, ctrl: bool) {
         let (origem, destino) = (origem.clone(), destino.clone());
+        // Classificação temporária (#182): puxar agora gravaria na ordem embaralhada; primeiro decidir.
+        let classificada = self.workbook.aba(self.folha).and_then(|a| a.sheet.ordem_original.as_ref())
+            .is_some_and(|o| destino.r0 < o.first + o.origem.len() as u32 && destino.r1 >= o.first
+                && destino.c0 <= o.c1 && destino.c1 >= o.c0);
+        if classificada {
+            self.status = tr!("Há uma classificação temporária aqui: escolha Dados ▸ Ordem original ou Manter ordem antes de preencher").into();
+            return;
+        }
         let quantidade = tamanho(&destino).saturating_sub(tamanho(&origem));
         if quantidade == 0 {
             self.status = tr!("Não há células de destino para preencher.").into();

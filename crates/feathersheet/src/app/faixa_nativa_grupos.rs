@@ -364,6 +364,11 @@ impl App {
                             self.workbook.aba(self.folha).and_then(|a| a.sheet.ordem_original.as_ref())
                                 .map(|_| Msg::OrdemPermanente), false),
                     ]),
+                    self.faixa_pilha(vec![
+                        // Modelo do fadi123go (#182): grupos na ordem em que aparecem, e iguais vistos como mescla.
+                        self.faixa_pequeno(tr!("Agrupar iguais"), "list", Some(Msg::AgruparIguais), false),
+                        self.faixa_pequeno(tr!("Pseudo-mesclar"), "layout-rows", Some(Msg::PseudoMesclar), false),
+                    ]),
                 ])));
                 grupos.push(self.faixa_grupo(tr!("Ferramentas de dados"), self.faixa_linha(vec![
                     // Ação principal abre a janela diretamente: sem menu intermediário.

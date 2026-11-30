@@ -59,6 +59,18 @@ fn cortar(texto: &str, maximo: usize) -> String {
     curto
 }
 
+/// Ordem do "Agrupar iguais": cada linha de `first..=last` vai para o grupo do seu texto, os grupos na
+/// ordem em que aparecem; dentro do grupo a ordem não muda. `ordem[k]` = linha que vai para `first + k`.
+fn ordem_agrupada(first: u32, last: u32, texto: impl Fn(u32) -> String) -> Vec<u32> {
+    let mut grupos: Vec<Vec<u32>> = Vec::new();
+    let mut onde: std::collections::HashMap<String, usize> = Default::default();
+    for r in first..=last {
+        let i = *onde.entry(texto(r)).or_insert_with(|| { grupos.push(Vec::new()); grupos.len() - 1 });
+        grupos[i].push(r);
+    }
+    grupos.concat()
+}
+
 impl App {
     /// Define as abas da consulta sem navegar por guias ocultas. O TS
     /// pesquisava na pasta; na Iced só as abas visíveis podem receber foco.
@@ -323,6 +335,67 @@ impl App {
     pub(super) fn tornar_ordem_permanente(&mut self) {
         if let Some(a) = self.workbook.aba_mut(self.folha) { a.sheet.ordem_original = None; }
         self.status = tr!("Ordem mantida: \"Ordem original\" não volta mais. As fórmulas que apontam para estas linhas já seguem a nova ordem").into();
+    }
+
+    /// A tabela (ou AutoFiltro) sob a célula ativa: `(id, área)`.
+    fn tabela_sob_cursor(&self) -> Option<(String, Rect)> {
+        let t = tabelas::sob_qualquer(&self.workbook, self.folha, self.linha, self.coluna)?;
+        Some((t["id"].as_str()?.to_owned(), tabelas::area_de(&t)?))
+    }
+
+    /// Dados ▸ Agrupar iguais (#182): junta as linhas com o mesmo valor na coluna ativa, na ordem em que
+    /// cada valor aparece primeiro (não é A–Z). É uma classificação: "Ordem original" volta. Numa
+    /// tabela, liga também a pseudo-mesclagem da coluna. Um Ctrl+Z para a classificação.
+    pub(super) fn agrupar_iguais(&mut self) {
+        self.confirmar();
+        let Some(aba) = self.workbook.aba(self.folha) else { return };
+        let tabela = self.tabela_sob_cursor();
+        let (area, cabecalho) = match &tabela {
+            Some((_, a)) => {
+                let t = tabelas::sob_qualquer(&self.workbook, self.folha, self.linha, self.coluna);
+                (a.clone(), t.is_some_and(|t| t["temCabecalho"] != false))
+            }
+            None => {
+                let area = self.area_selecionada().normalized();
+                if area.r0 == area.r1 && area.c0 == area.c1 {
+                    let area = ops::regiao_atual(&aba.sheet, area);
+                    let cab = ops::parece_cabecalho(area.clone(), |r, c| self.workbook.valor(self.folha, r, c));
+                    (area, cab)
+                } else { (area, self.cabecalho_dados) }
+            }
+        };
+        let first = area.r0 + u32::from(cabecalho);
+        let last = area.r1.min(aba.sheet.used_rect().r1);
+        if first >= last {
+            self.status = tr!("Seleção já ordenada ou sem linhas suficientes").into();
+            return;
+        }
+        let ordem = ordem_agrupada(first, last, |r| feathersheet_core::celulas::values::to_text(&self.workbook.valor(self.folha, r, self.coluna)));
+        let mudou = ordem.iter().enumerate().any(|(i, &r)| r != first + i as u32);
+        if mudou { self.workbook.editar(self.folha, |s| s.permutar_linhas(first, area.c0, area.c1, &ordem)); }
+        if let Some((id, a)) = &tabela {
+            let _ = tabelas::alternar_pseudo(&mut self.workbook, self.folha, id, self.coluna - a.c0, Some(true));
+        }
+        self.alterado = true;
+        self.recarregar_barra_fx();
+        self.status = if mudou {
+            tr!("Linhas agrupadas pela coluna ativa; \"Ordem original\" volta, \"Manter ordem\" fixa").into()
+        } else { tr!("As linhas já estavam agrupadas").into() };
+    }
+
+    /// Dados ▸ Pseudo-mesclar (#182): na coluna ativa da tabela, iguais seguidos aparecem como uma célula
+    /// mesclada, mas continuam separados (setas, filtro e classificação andam célula a célula). Liga/desliga.
+    pub(super) fn alternar_pseudo_mescla(&mut self) {
+        self.confirmar();
+        let Some((id, a)) = self.tabela_sob_cursor() else {
+            self.status = tr!("Pseudo-mesclar vale numa tabela ou AutoFiltro: coloque o cursor dentro de um").into();
+            return;
+        };
+        match tabelas::alternar_pseudo(&mut self.workbook, self.folha, &id, self.coluna - a.c0, None) {
+            Ok(true) => { self.alterado = true; self.status = tr!("Pseudo-mesclagem ligada nesta coluna da tabela").into(); }
+            Ok(false) => { self.alterado = true; self.status = tr!("Pseudo-mesclagem desligada nesta coluna da tabela").into(); }
+            Err(e) => self.status = e,
+        }
     }
 
     /// Processamento streaming, sem carregar a seleção inteira na memória.
@@ -827,6 +900,39 @@ mod testes {
         assert_eq!(app.workbook.valor(0,1,1),Value::Number(1.));
         let _ = app.update(Msg::Desfazer);
         assert_eq!(app.workbook.valor(0,1,0),Value::Text("b".into()));
+    }
+
+    #[test]
+    fn agrupar_iguais_pseudo_mescla_e_trava_da_alca() {
+        let mut app = App::default();
+        for (r, v) in ["Cidade", "Rio", "SP", "Rio", "BH", "SP"].iter().enumerate() {
+            app.workbook.escrever_celula(0, r as u32, 0, (*v).into());
+            app.workbook.escrever_celula(0, r as u32, 1, r.to_string());
+        }
+        tabelas::criar(&mut app.workbook, 0, Rect::new(0, 0, 5, 1), "Vendas", true, false).unwrap();
+        let _ = app.update(Msg::Selecionar(2, 0));
+        let _ = app.update(Msg::AgruparIguais);
+        let s = |app: &App, r, c| app.workbook.aba(0).unwrap().sheet.get_raw(r, c);
+        // Grupos na ordem em que aparecem (Rio, SP, BH), a linha inteira anda junto, cabeçalho fica.
+        let col: Vec<_> = (0..6).map(|r| s(&app, r, 0)).collect();
+        assert_eq!(col, ["Cidade", "Rio", "Rio", "SP", "SP", "BH"]);
+        assert_eq!((s(&app, 2, 1), s(&app, 4, 1)), ("3".into(), "5".into()));
+        let pseudo = |app: &App| tabelas::pseudo_colunas(&tabelas::visuais(&app.workbook.aba(0).unwrap().sheet));
+        assert_eq!(pseudo(&app), vec![(0, 1, 5)], "a tabela liga a pseudo-mesclagem da coluna");
+        // Classificação temporária: a alça não preenche na área, fora dela sim.
+        let _ = app.update(Msg::Selecionar(1, 1));
+        app.preencher_pela_alca(Rect::new(1, 1, 3, 1));
+        assert_eq!(s(&app, 2, 1), "3", "{}", app.status);
+        let _ = app.update(Msg::OrdemPermanente);
+        app.preencher_pela_alca(Rect::new(1, 1, 3, 1));
+        assert_ne!(s(&app, 2, 1), "3", "depois de Manter ordem preenche");
+        // Pseudo-mesclar desliga e liga de novo na coluna ativa.
+        let _ = app.update(Msg::Selecionar(1, 0));
+        let _ = app.update(Msg::PseudoMesclar);
+        let vazio: Vec<(u32, u32, u32)> = Vec::new();
+        assert_eq!(pseudo(&app), vazio);
+        let _ = app.update(Msg::PseudoMesclar);
+        assert_eq!(pseudo(&app).len(), 1);
     }
 
     #[test]

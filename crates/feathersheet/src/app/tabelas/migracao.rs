@@ -34,6 +34,19 @@ pub(in crate::app) fn definir_tipo_coluna(w: &mut Workbook, aba: usize, id: &str
     salvar(w, aba, &lista)
 }
 
+/// Liga/desliga a pseudo-mesclagem da coluna `rel` da tabela `id` (#182), um Ctrl+Z. Devolve se ficou ligada.
+pub(in crate::app) fn alternar_pseudo(w: &mut Workbook, aba: usize, id: &str, rel: u32, ligar: Option<bool>) -> Result<bool, String> {
+    let mut lista = listar(&w.aba(aba).ok_or(tr!("Aba ausente."))?.sheet)?;
+    let i = indice(&lista, id).ok_or(tr!("Tabela não encontrada."))?;
+    let area = area_de(&lista[i]).ok_or(tr!("Tabela não encontrada."))?;
+    if !lista[i]["pseudo"].is_object() { lista[i]["pseudo"] = json!({}); }
+    let ligada = ligar.unwrap_or(lista[i]["pseudo"][rel.to_string()] != true);
+    let mapa = lista[i]["pseudo"].as_object_mut().expect("objeto criado acima");
+    if ligada { mapa.insert(rel.to_string(), json!(true)); } else { mapa.remove(&rel.to_string()); }
+    salvar_com_historico(w, aba, &lista, &area)?;
+    Ok(ligada)
+}
+
 fn salvar(w: &mut Workbook, aba: usize, tabelas: &[Json]) -> Result<(), String> {
     let raw = serde_json::to_string(tabelas).map_err(|e| e.to_string())?;
     let viva = w.aba_mut(aba).ok_or(tr!("Aba ausente."))?;

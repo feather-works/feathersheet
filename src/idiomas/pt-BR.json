@@ -120,7 +120,9 @@
           "• Tabela Dinâmica ▸ Ferramentas ▸ Gráfico dinâmico desenha um gráfico que segue a dinâmica: mudou o filtro ou os campos, o gráfico muda junto, e o vínculo vai e volta no .xlsx. Tabela Dinâmica ▸ Layout ▸ Repetir rótulos repete o nome do item em cada linha do layout tabular, como no Excel.",
           "• Modelo de grade (#182): numa fórmula, Tabela1.dr são os dados da tabela (sem cabeçalho nem rodapé), Tabela1.dr.Preço, Tabela1.dr.2 ou Tabela1.dr.F uma coluna deles; Tabela1.cabecalho, .ultima e .rodape dão o número da linha (o rodapé é a linha logo depois do último dado). Ex.: =PROCV(A9;Clientes.dr;2;FALSO), =SOMA(Vendas.dr.Preço). Linha inserida logo abaixo do último dado entra na tabela.",
           "• Design da Tabela ▸ Congelar cabeçalho congela até o cabeçalho e mostra, logo abaixo, uma faixa sem número com o tipo de cada coluna (Texto, Número, Data, Lógico, Porcentagem). Clique no tipo para trocar: ele vira formato e validação dos dados. \"Ligada a…\" (ex.: Clientes.dr.Nome) faz a seta da célula listar a coluna da outra tabela, com busca, e o ↗ da célula leva à linha de origem.",
-          "• Dados ▸ Manter ordem: depois de classificar, deixa a ordem nova como definitiva (a Ordem original não volta mais)."
+          "• Dados ▸ Manter ordem: depois de classificar, deixa a ordem nova como definitiva (a Ordem original não volta mais). Enquanto a classificação é temporária, a alça e o Ctrl+D não preenchem na área: escolha Ordem original ou Manter ordem antes.",
+          "• Dados ▸ Agrupar iguais junta as linhas com o mesmo valor na coluna ativa, na ordem em que cada valor aparece primeiro (não é A–Z); é uma classificação, a Ordem original volta. Numa tabela, liga também o Pseudo-mesclar da coluna.",
+          "• Dados ▸ Pseudo-mesclar (cursor numa tabela ou AutoFiltro) liga/desliga na coluna ativa: valores iguais seguidos aparecem como uma célula mesclada, mas continuam separados (setas, filtro e classificação andam célula a célula) e acompanham a edição."
         ],
         "legenda": "A aba Inserir, com Tabela, Tabela dinâmica e Gráficos."
       },

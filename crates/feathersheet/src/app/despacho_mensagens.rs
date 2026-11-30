@@ -669,6 +669,8 @@ impl App {
             Msg::Ordenar(crescente) => { self.ordenar(crescente); Task::none() },
             Msg::OrdemOriginal => { self.voltar_ordem_original(); Task::none() },
             Msg::OrdemPermanente => { self.tornar_ordem_permanente(); Task::none() },
+            Msg::AgruparIguais => { self.agrupar_iguais(); Task::none() },
+            Msg::PseudoMesclar => { self.alternar_pseudo_mescla(); Task::none() },
             Msg::CabecalhoDados(v) => { self.cabecalho_dados = v; Task::none() },
             Msg::RemoverDuplicados => self.abrir_duplicados(),
             Msg::Duplicados(ev) => self.evento_duplicados(ev),

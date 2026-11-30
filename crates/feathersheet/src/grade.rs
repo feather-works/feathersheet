@@ -25,6 +25,7 @@ pub mod impressao;
 pub use impressao::ImpressaoVisual;
 mod desenho_auxiliar;
 mod mesclas_visuais;
+mod pseudo_mescla;
 mod referencias;
 pub(crate) mod barras;
 mod setas;
@@ -228,9 +229,18 @@ impl canvas::Program<Msg> for Grade<'_> {
         // Parseia os metadados de mesclagem uma única vez por desenho.
         // O texto das células da região (inclusive âncora) será renderizado
         // SOMENTE na passagem final, já com o retângulo completo.
-        let mesclas = self.workbook.aba(self.aba)
+        let mut mesclas = self.workbook.aba(self.aba)
             .map(|aba| crate::app::mesclas::ler(&aba.sheet))
             .unwrap_or_default();
+        // Pseudo-mesclas (#182) entram só no desenho, depois das de verdade.
+        let mesclas_reais = mesclas.len();
+        let linhas_na_tela: Vec<u32> = linhas_visiveis.iter().map(|&(r, _, _)| r).collect();
+        for (c, ini, fim) in crate::app::tabelas::pseudo_colunas(&tabelas_visuais) {
+            if !colunas_visiveis.iter().any(|&(i, _, _)| i == c) { continue; }
+            for (a, b) in pseudo_mescla::trechos(&linhas_na_tela, ini, fim, |r| self.texto(r, c)) {
+                mesclas.push(feathersheet_core::celulas::refs::Rect::new(a, c, b, c));
+            }
+        }
         // Caixas de seleção (Inserir > Checkbox): regras lidas uma vez por quadro.
         let caixas = self.workbook.aba(self.aba)
             .map(|aba| crate::caixas::Regras::da(&aba.sheet))
@@ -866,7 +876,7 @@ impl canvas::Program<Msg> for Grade<'_> {
         // retângulo visível, depois desenha SOMENTE o texto da célula âncora.
         // Calcula interseção com o viewport antes de somar alturas/larguras.
         if let Some(aba) = self.workbook.aba(self.aba) {
-            for m in &mesclas {
+            for (i_mescla, m) in mesclas.iter().enumerate() {
                 // Interseção APENAS com a grade desenhada: somar o intervalo
                 // entre a linha congelada e A100000000 seria O(100 milhões).
                 let cols: Vec<_> = colunas_visiveis.iter()
@@ -910,7 +920,14 @@ impl canvas::Program<Msg> for Grade<'_> {
                     .or_else(|| crate::app::tabelas::fundo(&tabelas_visuais, m.r0, m.c0, self.escuro))
                     .unwrap_or(bg);
                 f.fill_rectangle(Point::new(x,y), Size::new(w,h), cor_fundo);
-                if m.r0 <= self.area.r1 && m.r1 >= self.area.r0
+                if i_mescla >= mesclas_reais {
+                    // Pseudo-mescla: só as linhas selecionadas ficam marcadas (as células são separadas).
+                    let sel: Vec<_> = rows.iter().filter(|(r,_,_)| *r >= self.area.r0 && *r <= self.area.r1).collect();
+                    if let (Some(p), true) = (sel.first(), m.c0 >= self.area.c0 && m.c0 <= self.area.c1) {
+                        let alt = sel.iter().map(|(_,_,a)| *a).sum::<f32>().min(bounds.height - p.1).max(0.0);
+                        f.fill_rectangle(Point::new(x,p.1), Size::new(w,alt), selecao);
+                    }
+                } else if m.r0 <= self.area.r1 && m.r1 >= self.area.r0
                     && m.c0 <= self.area.c1 && m.c1 >= self.area.c0 {
                     f.fill_rectangle(Point::new(x,y), Size::new(w,h), selecao);
                 }

@@ -9,7 +9,7 @@ pub(in crate::app) mod filtro_popup;
 pub(in crate::app) mod filtro_extra;
 mod mcp;
 pub(crate) use painel::Acao;
-pub(super) use migracao::{definir_tipo_coluna, sob_celula, sob_qualquer, sob_id, renomear, redimensionar, estilo, Estilo, converter, filtrar, limpar_todos_filtros, ordenar, ordenar_por, reaplicar, crescer, crescer_colagem, distintos_lote, refluir, alternar_auto_filtro};
+pub(super) use migracao::{definir_tipo_coluna, alternar_pseudo, sob_celula, sob_qualquer, sob_id, renomear, redimensionar, estilo, Estilo, converter, filtrar, limpar_todos_filtros, ordenar, ordenar_por, reaplicar, crescer, crescer_colagem, distintos_lote, refluir, alternar_auto_filtro};
 
 use feathersheet_core::{
     celulas::refs::{Rect, MAX_COLS, MAX_ROWS},
@@ -211,6 +211,8 @@ pub(crate) struct Visual {
     totais: Vec<(u32,String)>,
     filtros: Vec<u32>,
     so_filtro: bool,
+    /// Colunas (relativas) com pseudo-mesclagem (#182).
+    pseudo: Vec<u32>,
 }
 /// Só os retângulos das tabelas e AutoFiltros da aba.
 pub(crate) fn areas(sheet: &Sheet) -> Vec<Rect> {
@@ -236,8 +238,16 @@ pub(crate) fn visuais(sheet: &Sheet) -> Vec<Visual> {
             filtros: item["filtros"].as_array().map(|lista| lista.iter()
                 .filter_map(|t| t["col"].as_u64().and_then(|c|u32::try_from(c).ok()))
                 .collect()).unwrap_or_default(),
+            pseudo: item["pseudo"].as_object().map(|m| m.iter()
+                .filter(|(_, v)| **v == true).filter_map(|(k, _)| k.parse().ok()).collect()).unwrap_or_default(),
         })
     }).collect()
+}
+
+/// Colunas com pseudo-mesclagem e as linhas de dados de cada uma: `(coluna, primeira, última)`.
+pub(crate) fn pseudo_colunas(visuais: &[Visual]) -> Vec<(u32, u32, u32)> {
+    visuais.iter().flat_map(|v| v.pseudo.iter().filter(|&&rel| v.area.c0 + rel <= v.area.c1)
+        .map(move |&rel| (v.area.c0 + rel, v.area.r0 + u32::from(v.cabecalho), v.area.r1))).collect()
 }
 
 /// Nome da tabela cuja área é exatamente a seleção (a caixa de nome mostra

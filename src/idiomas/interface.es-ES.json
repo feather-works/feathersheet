@@ -6613,5 +6613,15 @@
  "Grade limitada do tamanho que você escolher": "Cuadrícula limitada del tamaño que elijas",
  "Grade do seu tamanho": "Cuadrícula a tu medida",
  "Configurações ▸ Planilha: a grade limitada começa de A–E × 10 até A–Z × 50.": "Configuración ▸ Hoja: la cuadrícula limitada empieza desde A–E × 10 hasta A–Z × 50.",
- "Grade limitada: excluir colunas ou linhas faz a grade encolher, até abaixo do tamanho inicial.": "Cuadrícula limitada: eliminar columnas o filas la achica, incluso por debajo del tamaño inicial."
+ "Grade limitada: excluir colunas ou linhas faz a grade encolher, até abaixo do tamanho inicial.": "Cuadrícula limitada: eliminar columnas o filas la achica, incluso por debajo del tamaño inicial.",
+ "Agrupar iguais": "Agrupar iguales",
+ "Pseudo-mesclar": "Pseudocombinar",
+ "Linhas agrupadas pela coluna ativa; \"Ordem original\" volta, \"Manter ordem\" fixa": "Filas agrupadas por la columna activa; \"Orden original\" vuelve, \"Mantener orden\" lo fija",
+ "As linhas já estavam agrupadas": "Las filas ya estaban agrupadas",
+ "Pseudo-mesclar vale numa tabela ou AutoFiltro: coloque o cursor dentro de um": "Pseudocombinar funciona en una tabla o Autofiltro: coloque el cursor dentro de uno",
+ "Pseudo-mesclagem ligada nesta coluna da tabela": "Pseudocombinación activada en esta columna de la tabla",
+ "Pseudo-mesclagem desligada nesta coluna da tabela": "Pseudocombinación desactivada en esta columna de la tabla",
+ "Há uma classificação temporária aqui: escolha Dados ▸ Ordem original ou Manter ordem antes de preencher": "Hay una ordenación temporal aquí: elija Datos ▸ Orden original o Mantener orden antes de rellenar",
+ "Dados ▸ Agrupar iguais junta as linhas de mesmo valor, na ordem em que aparecem; Pseudo-mesclar mostra iguais seguidos como uma célula só, sem mesclar de verdade.": "Datos ▸ Agrupar iguales junta las filas con el mismo valor, en el orden en que aparecen; Pseudocombinar muestra iguales seguidos como una sola celda, sin combinar de verdad.",
+ "Com uma classificação temporária, a alça não preenche na área até você escolher Ordem original ou Manter ordem.": "Con una ordenación temporal, el controlador de relleno no rellena el área hasta que elija Orden original o Mantener orden."
 }

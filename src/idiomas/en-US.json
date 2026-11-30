@@ -120,7 +120,9 @@
           "• PivotTable ▸ Tools ▸ PivotChart draws a chart that follows the PivotTable: change a filter or the fields and the chart changes too, and the link is kept in .xlsx. PivotTable ▸ Layout ▸ Repeat labels repeats the item name on every row of the tabular layout, as in Excel.",
           "• Grid model (#182): in a formula, Table1.dr is the table data (no header or footer), Table1.dr.Price, Table1.dr.2 or Table1.dr.F one of its columns; Table1.header, .last and .footer give the row number (the footer is the row right after the last data row). E.g. =VLOOKUP(A9,Customers.dr,2,FALSE), =SUM(Sales.dr.Price). A row inserted right below the last data row joins the table.",
           "• Table Design ▸ Freeze header freezes down to the header and shows, right below it, an unnumbered band with each column's type (Text, Number, Date, Logical, Percentage). Click a type to change it: it becomes the data's format and validation. \"Linked to…\" (e.g. Customers.dr.Name) makes the cell arrow list the other table's column, with search, and the cell's ↗ goes to the source row.",
-          "• Data ▸ Keep order: after sorting, makes the new order permanent (Original order no longer goes back)."
+          "• Data ▸ Keep order: after sorting, makes the new order permanent (Original order no longer goes back). While the sort is temporary, the fill handle and Ctrl+D do not fill inside the area: choose Original order or Keep order first.",
+          "• Data ▸ Group alike puts rows with the same value in the active column together, in the order each value first appears (not A–Z); it is a sort, so Original order goes back. In a table it also turns on Pseudo-merge for the column.",
+          "• Data ▸ Pseudo-merge (cursor in a table or AutoFilter) toggles it for the active column: equal values in a row look like one merged cell but stay separate (arrows, filter and sort move cell by cell) and follow your edits."
         ],
         "legenda": "The Insert tab, with Table, PivotTable and Charts."
       },

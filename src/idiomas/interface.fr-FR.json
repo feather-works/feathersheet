@@ -6613,5 +6613,15 @@
  "Grade limitada do tamanho que você escolher": "Une grille limitée à la taille de votre choix",
  "Grade do seu tamanho": "Une grille à votre taille",
  "Configurações ▸ Planilha: a grade limitada começa de A–E × 10 até A–Z × 50.": "Paramètres ▸ Feuille : la grille limitée commence de A–E × 10 à A–Z × 50.",
- "Grade limitada: excluir colunas ou linhas faz a grade encolher, até abaixo do tamanho inicial.": "Grille limitée : supprimer des colonnes ou des lignes la réduit, même sous la taille initiale."
+ "Grade limitada: excluir colunas ou linhas faz a grade encolher, até abaixo do tamanho inicial.": "Grille limitée : supprimer des colonnes ou des lignes la réduit, même sous la taille initiale.",
+ "Agrupar iguais": "Regrouper les identiques",
+ "Pseudo-mesclar": "Pseudo-fusionner",
+ "Linhas agrupadas pela coluna ativa; \"Ordem original\" volta, \"Manter ordem\" fixa": "Lignes regroupées selon la colonne active ; « Ordre d’origine » revient, « Garder l’ordre » le fixe",
+ "As linhas já estavam agrupadas": "Les lignes étaient déjà regroupées",
+ "Pseudo-mesclar vale numa tabela ou AutoFiltro: coloque o cursor dentro de um": "Pseudo-fusionner fonctionne dans un tableau ou un filtre automatique : placez le curseur dedans",
+ "Pseudo-mesclagem ligada nesta coluna da tabela": "Pseudo-fusion activée pour cette colonne du tableau",
+ "Pseudo-mesclagem desligada nesta coluna da tabela": "Pseudo-fusion désactivée pour cette colonne du tableau",
+ "Há uma classificação temporária aqui: escolha Dados ▸ Ordem original ou Manter ordem antes de preencher": "Il y a un tri temporaire ici : choisissez Données ▸ Ordre d’origine ou Garder l’ordre avant de remplir",
+ "Dados ▸ Agrupar iguais junta as linhas de mesmo valor, na ordem em que aparecem; Pseudo-mesclar mostra iguais seguidos como uma célula só, sem mesclar de verdade.": "Données ▸ Regrouper les identiques rassemble les lignes de même valeur, dans l’ordre où elles apparaissent ; Pseudo-fusionner affiche les voisines identiques comme une seule cellule, sans vraie fusion.",
+ "Com uma classificação temporária, a alça não preenche na área até você escolher Ordem original ou Manter ordem.": "Avec un tri temporaire, la poignée de recopie ne remplit pas la zone tant que vous n’avez pas choisi Ordre d’origine ou Garder l’ordre."
 }

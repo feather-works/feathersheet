@@ -19,6 +19,8 @@ pub const VERSOES: &[Versao] = &[
         ],
         tambem: &[
             "Grade limitada: excluir colunas ou linhas faz a grade encolher, até abaixo do tamanho inicial.",
+            "Dados ▸ Agrupar iguais junta as linhas de mesmo valor, na ordem em que aparecem; Pseudo-mesclar mostra iguais seguidos como uma célula só, sem mesclar de verdade.",
+            "Com uma classificação temporária, a alça não preenche na área até você escolher Ordem original ou Manter ordem.",
         ],
     },
     Versao {
