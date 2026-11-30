@@ -4,6 +4,19 @@
 
 ## Depois da v0.4.1 (para a 0.4.2)
 
+- **Tabelas vão para o `.xlsx` e `[@Coluna]` vai e volta (30/11/2026)**, achado ao conferir o `[@…]` no LibreOffice:
+  o gravador nunca escreveu tabela (Ctrl+T) no `.xlsx`, só um `<autoFilter>` da primeira da aba; no Excel o nome
+  `Vendas` não existia (toda fórmula `Vendas[…]`, `Vendas[@…]`, `Vendas.dr` dava erro) e, ao reabrir aqui, a tabela
+  sumia (o leitor só lê `tableN.xml`). Agora `xlsx_write_tabelas::tabela_xml`: um `xl/tables/tableN.xml` por tabela
+  (id único na pasta, colunas com o texto do cabeçalho e nomes únicos, filtro da tabela dentro dela, estilo pelo tema:
+  azul Medium2, laranja/vermelho Medium3, cinza Medium1, verde Medium7), `tableParts`, relação e tipo de conteúdo;
+  o `<autoFilter>` da aba ficou só para o AutoFiltro sem tabela (`soFiltro`). Fórmulas: o Excel grava
+  `Tabela1[[#This Row],[Preço]]` (o `@` é da tela): `formula_to_excel` troca `[@…]` por essa forma
+  (`esta_linha_para_excel`) e `formula_from_excel` volta (`esta_linha_do_excel`); o leitor parava no primeiro `]` e
+  trocava a vírgula de `[[#This Row],[X]]` por `;` (agora casa os colchetes aninhados, vale para `[[#Headers],…]`).
+  Conferido: o LibreOffice 26.8 calcula `Vendas[@Preço]*10%` e `SOMA(Vendas[Imposto])` no arquivo gravado (antes
+  `Erro:507`). Testes `esta_linha_da_tabela_ida_e_volta`, `tabela_com_cabecalho_colunas_unicas_e_estilo`. Limites
+  (shortcut no código): vermelho e roxo saem como laranja e azul; a linha de totais da tabela não vai como `totalsRow`.
 - **`[@Coluna]`, esta linha da tabela (#185, 30/11/2026)**: o `preço@(row)` do fadi123go na sintaxe do Excel.
   `Tabela1[@Preço]`, `[@Preço]` e `[@[Preço unit]]`. Tokenizer: `[@` no começo vira um nome até o colchete que fecha.
   `Evaluator::resolver_nome` (no lugar dos três `ctx.resolve_name`): resolve `Tabela[Coluna]` e corta na linha do

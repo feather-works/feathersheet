@@ -99,6 +99,15 @@ fn escrever_coluna(out: &mut String, col: u32) {
 
 // ============================================================== fórmulas
 
+/// `Tabela1[@Preço]` / `[@[Preço unit]]` (como se digita) → `Tabela1[[#This Row],[Preço]]`, a forma que o Excel
+/// grava no arquivo (o `@` é só da tela). Sem o nome da tabela fica sem: a gramática da ISO 29500 permite.
+fn esta_linha_para_excel(texto: &str) -> std::borrow::Cow<'_, str> {
+    let Some(arroba) = texto.find("[@") else { return texto.into() };
+    let Some(coluna) = texto[arroba + 2..].strip_suffix(']') else { return texto.into() };
+    let coluna = coluna.strip_prefix('[').and_then(|c| c.strip_suffix(']')).unwrap_or(coluna);
+    format!("{}[[#This Row],[{coluna}]]", &texto[..arroba]).into()
+}
+
 /// `formulaToExcel`: `=SOMA(A1:A3;2,5)` -> `SUM(A1:A3,2.5)`, sem o `=`.
 ///
 /// Dentro de `{}` a pontuação já é a mesma dos dois lados (`;` muda de
@@ -156,7 +165,7 @@ pub fn formula_to_excel(raw: &str) -> String {
                     // Sem parêntese é nome definido ou parâmetro: só VERDADEIRO/FALSO se traduzem.
                     // Antes um nome "Taxa" saía como RATE (a função TAXA) e a fórmula virava #NOME?.
                     let constante = matches!(nome, "TRUE" | "FALSE");
-                    out.push_str(if constante { nome } else { &t.text });
+                    if constante { out.push_str(nome) } else { out.push_str(&esta_linha_para_excel(&t.text)) }
                 }
             }
             TokenType::LParen => {
@@ -632,7 +641,7 @@ const MAX_COLS_XLSX: u32 = 16_384;
 const MAX_ROWS_XLSX: u32 = 1_048_576;
 const NS_REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const NS_PKG_REL: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
-const XML_DECL: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+pub(crate) const XML_DECL: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 
 /// O Excel mede em ponto e em "caracteres"; aqui é pixel (96 dpi), e a
 /// largura de coluna gravada no arquivo é `pixels / 7` (MDW 7 da Calibri 11, já
@@ -1626,7 +1635,8 @@ fn aba_xml(
 
     let tabelas = lista_json(&sheet.tb);
     let auto_filtro = tabelas
-        .first()
+        .iter()
+        .find(|t| t["soFiltro"] == true)
         .and_then(|t| Some((t, retangulo(t.get("area")?)?)))
         .map(|(t, area)| crate::xlsx_write_autofiltro::autofiltro_xml(area, t, &mut |e| estilos.dxf(e)))
         .unwrap_or_default();
@@ -1787,6 +1797,9 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
     let mut estilos = TabelaDeEstilos::nova();
     let mut textos = TextosCompartilhados::default();
     let mut abas = Vec::with_capacity(pasta.len());
+    // `xl/tables/tableN.xml`: o número é único na pasta inteira, como o `id` da tabela.
+    let mut tabelas_partes: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut tabelas_partes_id = 0usize;
     // Tinta da aba Desenhar: formas livres num `xl/drawings/drawingN.xml`.
     let mut desenhos: Vec<(usize, String, Option<String>)> = Vec::new();
     // Gráficos (`xl/charts/…`), no mesmo desenho da aba: `xlsx_write_graficos`.
@@ -1910,6 +1923,29 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
             });
             dinamicas.extend(novas);
         }
+        // Tabelas: `tableParts` vem depois de `drawing`/`legacyDrawing` e antes do `extLst`.
+        let das_tabelas: Vec<(serde_json::Value, (u32, u32, u32, u32))> = pasta.aba(i).map(|a| lista_json(&a.sheet.tb)).unwrap_or_default()
+            .into_iter().filter(|t| t["soFiltro"] != true).filter_map(|t| { let a = retangulo(t.get("area")?)?; Some((t, a)) }).collect();
+        if !das_tabelas.is_empty() {
+            let mut lista = String::new();
+            let mut relacao = String::new();
+            for (t, area) in &das_tabelas {
+                tabelas_partes_id += 1;
+                let id = tabelas_partes_id;
+                let titulo = |c: u32| feathersheet_core::celulas::values::to_text(&pasta.valor(i, area.0, c));
+                let tabela = crate::xlsx_write_tabelas::tabela_xml(t, *area, id, titulo, &mut |e| estilos.dxf(e));
+                tabelas_partes.push((format!("xl/tables/table{id}.xml"), tabela.into_bytes()));
+                let _ = write!(lista, "<tablePart r:id=\"rIdTabela{id}\"/>");
+                let _ = write!(relacao, "<Relationship Id=\"rIdTabela{id}\" Type=\"{NS_REL}/table\" Target=\"../tables/table{id}.xml\"/>");
+            }
+            if let Some(fim) = xml.rfind("</worksheet>") {
+                xml.insert_str(fim, &format!("<tableParts count=\"{}\">{lista}</tableParts>", das_tabelas.len()));
+            }
+            rels = Some(match rels {
+                Some(mut r) => { if let Some(fim) = r.rfind("</Relationships>") { r.insert_str(fim, &relacao); } r }
+                None => format!("{XML_DECL}<Relationships xmlns=\"{NS_PKG_REL}\">{relacao}</Relationships>"),
+            });
+        }
         // Minigráficos e segmentações: o `extLst` é o último filho do CT_Worksheet, um só para os dois.
         let mut ext = pasta.aba(i).and_then(|a| crate::xlsx_write_minigraficos::ext_da_aba(&a.sheet)).unwrap_or_default();
         if segmentacoes_da_aba.is_some() {
@@ -2024,6 +2060,8 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
         .chain(std::iter::once(crate::xlsx_write_dinamica::tipos_de_conteudo(&dinamicas)))
         .chain(std::iter::once(crate::xlsx_write_vinculos::tipos_de_conteudo(&livros_externos)))
         .chain(std::iter::once(segmentacoes.tipos_de_conteudo()))
+        .chain(tabelas_partes.iter().map(|(caminho, _)| format!(
+            "<Override PartName=\"/{caminho}\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml\"/>")))
         .collect();
     let tipo_vml = if comentarios.is_empty() {
         String::new()
@@ -2149,6 +2187,7 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
         partes.push((format!("xl/drawings/vmlDrawing{i}.vml"), vml.into_bytes()));
     }
     partes.extend(crate::xlsx_write_dinamica::arquivos(dinamicas));
+    partes.extend(tabelas_partes);
     partes.extend(segmentacoes.arquivos());
     partes.extend(arquivos_segmentacoes);
     partes.extend(crate::xlsx_write_vinculos::arquivos(pasta, &livros_externos));

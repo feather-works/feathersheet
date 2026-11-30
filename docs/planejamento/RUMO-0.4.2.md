@@ -23,7 +23,8 @@ O FeatherSheet é "o Excel sem as dores", para quem usa o Excel pesado todo dia.
 ## Antes de lançar
 
 - [ ] Postar as respostas ao fadi123go (#164 fechar, #175, #182, #185) depois do push.
-- [ ] Conferir `[@Coluna]` com um `.xlsx` de tabela feito no Excel (arquivo público ou gerado pelo LibreOffice).
+- [x] Conferir `[@Coluna]` num `.xlsx`: achou que as tabelas nem iam para o `.xlsx`; corrigido e conferido no
+      LibreOffice 26.8 (ver HISTORICO). Falta: um `.xlsx` de tabela com coluna calculada feito pelo Excel.
 - [ ] Fotos da Ajuda dos tópicos que mudaram (`SO="dados tabelas"` no `scripts/ajuda_fotos.sh`).
 - [ ] `VERSOES` com a data do lançamento; README "New in v0.4.2".
 

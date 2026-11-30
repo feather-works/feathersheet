@@ -27,6 +27,19 @@ fn is_ident_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '$' || ('\u{00c0}'..='\u{024f}').contains(&c)
 }
 
+/// `[[#This Row],[Preço]]` (a forma do arquivo) → `[@[Preço]]` (a da tela, que o motor entende). Outras
+/// partes (`[#Headers]`, várias colunas) ficam como estão.
+fn esta_linha_do_excel(grupo: &str) -> String {
+    const ESTA: &str = "[[#this row],";
+    if grupo.len() > ESTA.len() && grupo.is_char_boundary(ESTA.len()) && grupo[..ESTA.len()].eq_ignore_ascii_case(ESTA) {
+        let resto = grupo[ESTA.len()..].trim_start();
+        if let Some(coluna) = resto.strip_suffix(']').filter(|c| c.starts_with('[') && c.ends_with(']') && !c.contains(':')) {
+            return format!("[@{coluna}]");
+        }
+    }
+    grupo.to_owned()
+}
+
 /// `SUM(A1:A3,2.5)` -> `=SOMA(A1:A3;2,5)`.
 pub fn formula_from_excel(text: &str) -> String {
     let sem_prefixo = text.strip_prefix('=').unwrap_or(text);
@@ -116,9 +129,15 @@ pub fn formula_from_excel(text: &str) -> String {
             continue;
         }
         if c == '[' {
-            let start = i;
-            let fim = src[i..].iter().position(|&c| c == ']').map(|p| i + p + 1).unwrap_or(src.len());
-            out.extend(&src[start..fim]);
+            // Até o colchete que fecha este: `Tabela1[[#This Row],[Preço]]` tem colchetes dentro, e parar no
+            // primeiro `]` trocava a vírgula do meio pelo `;` do separador.
+            let mut fundo = 0usize;
+            let fim = src[i..].iter().position(|&c| {
+                if c == '[' { fundo += 1 } else if c == ']' { fundo -= 1 }
+                fundo == 0
+            }).map(|p| i + p + 1).unwrap_or(src.len());
+            let grupo: String = src[i..fim].iter().collect();
+            out.push_str(&esta_linha_do_excel(&grupo));
             i = fim;
             continue;
         }
@@ -171,6 +190,19 @@ pub use formula_from_excel as safe_formula;
 
 #[cfg(test)]
 mod tests {
+    /// O Excel grava a coluna calculada como `Tabela1[[#This Row],[Preço]]`: o `[@…]` só existe na tela.
+    /// Ida e volta; e o colchete de dentro não pode virar `;` no lugar da vírgula.
+    #[test]
+    fn esta_linha_da_tabela_ida_e_volta() {
+        assert_eq!(formula_from_excel("Tabela1[[#This Row],[Preço]]*0.15"), "=Tabela1[@[Preço]]*0,15");
+        assert_eq!(formula_from_excel("[[#This Row],[Preço unit]]"), "=[@[Preço unit]]");
+        assert_eq!(formula_from_excel("SUM(T[[#Headers],[A]:[C]],1)"), "=SOMA(T[[#Headers],[A]:[C]];1)");
+        assert_eq!(crate::xlsx_write::formula_to_excel("=Tabela1[@Preço]*0,15"), "Tabela1[[#This Row],[Preço]]*0.15");
+        assert_eq!(crate::xlsx_write::formula_to_excel("=[@[Preço unit]]"), "[[#This Row],[Preço unit]]");
+        let volta = formula_from_excel(&crate::xlsx_write::formula_to_excel("=Vendas[@Produto]&\"!\""));
+        assert_eq!(volta, "=Vendas[@[Produto]]&\"!\"");
+    }
+
     use super::*;
 
     #[test]

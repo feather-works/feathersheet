@@ -588,8 +588,8 @@ dependencies = [
 
 [[package]]
 name = "feather-charts"
-version = "0.3.5"
-source = "git+https://github.com/feather-works/feather-charts?tag=v0.3.5#02bead2d9251ecb1cb8c501728f16ea5e653aa70"
+version = "0.3.6"
+source = "git+https://github.com/feather-works/feather-charts?tag=v0.3.6#b948fe89878f2fceb6ab446bb32f55443da91bf3"
 dependencies = [
  "feather-draw",
  "serde",
@@ -652,7 +652,7 @@ dependencies = [
  "calamine",
  "cbc",
  "cfb",
- "feather-charts 0.3.5",
+ "feather-charts 0.3.6",
  "feather-draw",
  "feather-io",
  "feather-shapes",
