@@ -6,7 +6,7 @@
 It opens huge files, calculates in parallel, takes formulas in Portuguese or English,
 and runs entirely on your machine: no account, no login, no telemetry (the only network call is the daily update check, which you can turn off).
 
-> **Status:** under active development. Latest release: **[v0.3.0](https://github.com/feather-works/feathersheet/releases/latest)** (2026-11-08).
+> **Status:** under active development. Latest release: **[v0.4.1](https://github.com/feather-works/feathersheet/releases/latest)** (2026-11-28).
 
 ![FeatherSheet with the Cash flow template and an income/expenses chart, with the mouse tooltip open on June](docs/imagens/planilha-e-grafico.png)
 
@@ -40,17 +40,7 @@ releases list on GitHub; nothing about you or your files is sent) and offers
 
 ---
 
-## New in v0.2.0: Excel macros
-
-FeatherSheet opens an `.xlsm` with its VBA macro inside, converts it to
-JavaScript on the fly and runs it. A month-end closing macro over 196 thousand
-sales (cleaning names, fixing dates, computing commissions, highlighting
-targets, a ranking and one sheet per region) runs in ~8 s; in Excel, the same
-macro took 25 s.
-
-- **Our own JavaScript engine:** macros run on [Falcão](https://github.com/feather-works/falcao), written from scratch in Rust (~4× faster than the previous engine).
-- **A long macro doesn't freeze the window:** "Running… N s" and a **Stop** button that undoes what it wrote.
-- **A more complete VBA converter:** block `Range.Value`, dates, `RemoveDuplicates`, `FormatConditions`, `On Error Resume Next`, `Worksheets.Add`, UserForms.
+## What's new
 
 ![The "What's new" window for version 0.4.1: sidebar, =SQL formula, several lists, multi-level X axis, several shapes at once and FeatherQuery with large sheets](docs/imagens/novidades-0.4.1.png)
 
