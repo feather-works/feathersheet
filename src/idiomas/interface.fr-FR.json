@@ -6640,5 +6640,10 @@
  "Tabelas (Ctrl+T) vão para o .xlsx como tabelas do Excel, com nome, estilo e filtro.": "Les tableaux (Ctrl+T) vont dans le .xlsx comme tableaux Excel : nom, style, filtre.",
  "Esta linha da tabela, como no Excel: =[@Preço]*15% vale para cada linha.": "Cette ligne du tableau, comme dans Excel : =[@Prix]*15% vaut pour chaque ligne.",
  "Junta as linhas de mesmo valor; Pseudo-mesclar mostra iguais seguidos como uma célula.": "Rassemble les lignes de même valeur ; Pseudo-fusionner affiche les identiques en une cellule.",
- "LOCALIZAR e LIKE sem travar com curingas; cópia de recuperação mesmo se salvar falhar.": "CHERCHE et LIKE ne bloquent plus ; copie de récupération même si l’enregistrement échoue."
+ "LOCALIZAR e LIKE sem travar com curingas; cópia de recuperação mesmo se salvar falhar.": "CHERCHE et LIKE ne bloquent plus ; copie de récupération même si l’enregistrement échoue.",
+ "Fórmulas como no Excel 365": "Formules comme dans Excel 365",
+ "em preparo": "en préparation",
+ "Função derrama": "La fonction déborde",
+ "=NÚM.CARACT(A2:A10) ou =ARRED(B2:B10;1) devolvem uma resposta por linha.": "=NBCAR(A2:A10) ou =ARRONDI(B2:B10;1) renvoient une réponse par ligne.",
+ "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.": "En enregistrant en .xlsx : un texte comme « 12:00 » ou « 00123 » reste du texte, l’image dans la cellule reste une image et la ligne de total du tableau fonctionne dans Excel."
 }

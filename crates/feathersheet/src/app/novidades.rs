@@ -10,6 +10,18 @@ pub use feather_ui::novidades::Versao;
 /// Da mais nova para a mais antiga. A primeira é a desta compilação.
 pub const VERSOES: &[Versao] = &[
     Versao {
+        numero: "0.5.0",
+        data: "em preparo",
+        resumo: "Fórmulas como no Excel 365",
+        ilustracao: Ilustracao::Atualizacao,
+        destaques: &[
+            ("code", "Função derrama", "=NÚM.CARACT(A2:A10) ou =ARRED(B2:B10;1) devolvem uma resposta por linha."),
+        ],
+        tambem: &[
+            "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.",
+        ],
+    },
+    Versao {
         numero: "0.4.2",
         data: "30/11/2026",
         resumo: "Tabelas no .xlsx, =SQL com JOIN e a linha da tabela com [@Coluna]",

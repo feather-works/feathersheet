@@ -6640,5 +6640,10 @@
  "Tabelas (Ctrl+T) vão para o .xlsx como tabelas do Excel, com nome, estilo e filtro.": "Tables (Ctrl+T) go to .xlsx as Excel tables, with name, style and filter.",
  "Esta linha da tabela, como no Excel: =[@Preço]*15% vale para cada linha.": "This table row, as in Excel: =[@Price]*15% works on every row.",
  "Junta as linhas de mesmo valor; Pseudo-mesclar mostra iguais seguidos como uma célula.": "Puts rows with the same value together; Pseudo-merge shows equal neighbours as one cell.",
- "LOCALIZAR e LIKE sem travar com curingas; cópia de recuperação mesmo se salvar falhar.": "SEARCH and LIKE no longer hang on wildcards; recovery copy even when saving fails."
+ "LOCALIZAR e LIKE sem travar com curingas; cópia de recuperação mesmo se salvar falhar.": "SEARCH and LIKE no longer hang on wildcards; recovery copy even when saving fails.",
+ "Fórmulas como no Excel 365": "Formulas as in Excel 365",
+ "em preparo": "in progress",
+ "Função derrama": "Functions spill",
+ "=NÚM.CARACT(A2:A10) ou =ARRED(B2:B10;1) devolvem uma resposta por linha.": "=LEN(A2:A10) or =ROUND(B2:B10,1) return one answer per row.",
+ "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.": "Saving to .xlsx: text like \"12:00\" or \"00123\" stays text, a picture in a cell stays a picture and the table total row works in Excel."
 }

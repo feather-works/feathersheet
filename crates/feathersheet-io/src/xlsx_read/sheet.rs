@@ -400,6 +400,17 @@ mod testes_xhhhh {
         assert_eq!(d("ação_x"), "ação_x");
         assert_eq!(d("sem nada"), "sem nada");
     }
+
+    /// Fórmula antiga (sem `cm`) com função escalar sobre intervalo: o Excel de antes do 365 pegava a linha da
+    /// célula, então vem com SINGLE; com `cm` (365) ou dentro de SOMA, derrama/soma como está.
+    #[test]
+    fn funcao_escalar_antiga_com_intervalo_vem_com_single() {
+        let l = super::intersecao_legada;
+        assert_eq!(l("LEN(A1:A3)", false, None).as_deref(), Some("_xlfn.SINGLE(LEN(A1:A3))"));
+        assert_eq!(l("_xlfn.TEXTBEFORE(A1:A3,\" \")", false, None).as_deref(), Some("_xlfn.SINGLE(_xlfn.TEXTBEFORE(A1:A3,\" \"))"));
+        assert_eq!(l("LEN(A1:A3)", true, None), None);
+        assert_eq!(l("SUM(A1:A3)", false, None), None);
+    }
 }
 
 pub(super) fn cell_raw<C: FonteCelula + ?Sized>(c: &C, strings: &[String], xf: Option<&XfStyle>, shared: &mut HashMap<String, SharedFormula>, row: i64, col: i64) -> String {
@@ -465,10 +476,26 @@ pub(super) fn intersecao_legada(texto: &str, cm: bool, f_t: Option<&str>) -> Opt
         .then(|| format!("_xlfn.SINGLE({texto})"))
 }
 
-/// A fórmula chama uma função em que o Excel antigo intersectava o intervalo (`IF(`, `YEAR(`…; no
-/// `.xlsx` o nome vem em inglês). Também acerta `MYIF(`: só faz converter à toa, não muda o resultado.
+/// A fórmula chama uma função em que o Excel antigo intersectava o intervalo (`IF(`, `LEN(`, `ROUND(`…: as que
+/// hoje derramam item a item, `intersecao_nos_argumentos`).
 fn chama_escalar(texto: &str) -> bool {
-    ["IF(", "YEAR(", "MONTH(", "DAY(", "WEEKDAY("].iter().any(|f| texto.contains(f))
+    // Cada nome seguido de `(` (no `.xlsx` vem em inglês, às vezes com `_xlfn.`), conferido na lista do motor.
+    let b = texto.as_bytes();
+    let mut ini = None;
+    for (i, &c) in b.iter().enumerate() {
+        if c.is_ascii_alphanumeric() || c == b'.' || c == b'_' {
+            ini.get_or_insert(i);
+        } else {
+            if c == b'(' {
+                if let Some(k) = ini {
+                    let nome = texto[k..i].trim_start_matches("_xlfn.");
+                    if feathersheet_core::funcoes::functions::intersecao_nos_argumentos(nome) { return true; }
+                }
+            }
+            ini = None;
+        }
+    }
+    false
 }
 
 fn dois_pontos_solto(texto: &str) -> bool {

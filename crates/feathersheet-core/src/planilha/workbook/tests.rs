@@ -1346,3 +1346,37 @@ fn referencia_estruturada_desta_linha() {
     w.escrever_celula(0, 9, 1, "=SUBTOTAL(109;[Preço unit])".into());
     assert_eq!(w.valor(0, 9, 1), Value::Number(77.0));
 }
+
+/// Excel 365: função de argumento escalar com intervalo derrama uma resposta por item (01/12/2026).
+#[test]
+fn funcao_escalar_com_intervalo_derrama_como_no_excel_365() {
+    let mut w = Workbook::new();
+    for (r, (a, b)) in [("abc", "1,26"), ("", "2,5"), ("feather", "-3,49")].iter().enumerate() {
+        w.escrever_celula(0, r as u32, 0, (*a).into());
+        w.escrever_celula(0, r as u32, 1, (*b).into());
+    }
+    let col = |w: &Workbook, c: u32, n: u32| (0..n).map(|r| w.valor(0, r, c)).collect::<Vec<_>>();
+    let num = |x: f64| Value::Number(x);
+    // Texto, com a célula vazia no meio (vale 0, como no Excel).
+    w.escrever_celula(0, 0, 3, "=NÚM.CARACT(A1:A3)".into());
+    assert_eq!(col(&w, 3, 3), [num(3.0), num(0.0), num(7.0)]);
+    // Número com argumento fixo; e o nome em inglês.
+    w.escrever_celula(0, 0, 4, "=ARRED(B1:B3;1)".into());
+    assert_eq!(col(&w, 4, 3), [num(1.3), num(2.5), num(-3.5)]);
+    w.escrever_celula(0, 0, 5, "=LEFT(A1:A3;2)".into());
+    assert_eq!(col(&w, 5, 3), ["ab", "", "fe"].map(|t| Value::Text(t.into())));
+    // Matriz calculada no argumento e SEERRO item a item.
+    w.escrever_celula(0, 0, 6, "=SEERRO(1/B1:B3*0+ABS(B1:B3);\"x\")".into());
+    assert_eq!(col(&w, 6, 3), [num(1.26), num(2.5), num(3.49)]);
+    // Dentro de uma soma: o total, numa célula só.
+    w.escrever_celula(0, 5, 0, "=SOMA(NÚM.CARACT(A1:A3))".into());
+    assert_eq!(w.valor(0, 5, 0), num(10.0));
+    // Tamanhos diferentes: o que falta dá #N/D.
+    w.escrever_celula(0, 0, 7, "=ESQUERDA(A1:A3;{1;2})".into());
+    assert_eq!(w.valor(0, 1, 7), Value::Text("".into()));
+    assert!(matches!(w.valor(0, 2, 7), Value::Error(_)));
+    // SINGLE (o @ do Excel) continua pegando um item só.
+    w.escrever_celula(0, 1, 9, "=SINGLE(NÚM.CARACT(A1:A3))".into());
+    assert_eq!(w.valor(0, 1, 9), num(0.0));
+    assert_eq!(w.valor(0, 2, 9), Value::Empty);
+}

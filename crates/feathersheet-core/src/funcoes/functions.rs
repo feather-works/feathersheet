@@ -1233,6 +1233,37 @@ static DINAMICAS: &[&str] = &[
 static LEVANTAM_MATRIZ: &[&str] =
     &["IF", "YEAR", "MONTH", "DAY", "WEEKDAY", "LARGE", "SMALL"];
 
+/// Funções de argumentos só escalares que o avaliador levanta sozinho ([`Evaluator`](crate::formula::evaluator::Evaluator)
+/// `levantar`): com um intervalo ou matriz no argumento, uma chamada por item, como o Excel 365
+/// (`=NÚM.CARACT(B1:B3)` derrama três números). Antes de 01/12/2026 davam um valor só.
+static LEVANTA_POR_ITEM: &[&str] = &[
+    "LEN", "LENB", "LEFT", "LEFTB", "RIGHT", "RIGHTB", "MID", "MIDB", "UPPER", "LOWER", "PROPER", "TRIM",
+    "SUBSTITUTE", "REPT", "FIND", "FINDB", "SEARCH", "SEARCHB", "TEXT", "VALUE", "N", "TEXTBEFORE", "TEXTAFTER",
+    "CONCATENATE", "ABS", "ROUND", "ROUNDUP", "ROUNDDOWN", "INT", "TRUNC", "MOD", "POWER", "SQRT", "EXP", "LN", "LOG",
+    "LOG10", "SIGN", "CEILING", "FLOOR", "FACT", "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN", "ATAN2", "SINH", "COSH",
+    "TANH", "RADIANS", "DEGREES", "ISEVEN", "ISODD", "NOT", "ISBLANK", "ISNUMBER", "ISTEXT", "ISNONTEXT", "ISLOGICAL",
+    "ISERROR", "ISERR", "ISNA", "IFERROR", "IFNA", "ERROR.TYPE", "DATE", "EDATE", "EOMONTH", "WEEKNUM", "DATEDIF",
+];
+
+/// As que já calculam item a item por conta própria (`por_elemento`): só faltava a célula saber que derramam.
+/// Fora: NETWORKDAYS.INTL e WORKDAY.INTL, em que o intervalo é a lista de feriados.
+static POR_ELEMENTO: &[&str] = &[
+    "ARABIC", "ASC", "BAHTTEXT", "BASE", "BETA.DIST", "BETA.INV", "BETADIST", "BETAINV", "BINOM.DIST",
+    "BINOM.DIST.RANGE", "BINOM.INV", "BINOMDIST", "CEILING.MATH", "CEILING.PRECISE", "CHAR", "CHIDIST", "CHIINV",
+    "CHISQ.DIST.RT", "CHISQ.INV", "CHISQ.INV.RT", "CLEAN", "CODE", "COMBINA", "COMPLEX", "CONFIDENCE",
+    "CONFIDENCE.NORM", "CONFIDENCE.T", "CRITBINOM", "CUMIPMT", "CUMPRINC", "DATEVALUE", "DAYS", "DAYS360", "DB",
+    "DBCS", "DDB", "DECIMAL", "DELTA", "DOLLAR", "DOLLARDE", "DOLLARFR", "EFFECT", "ERF", "ERF.PRECISE", "ERFC",
+    "EVEN", "EXACT", "EXPON.DIST", "EXPONDIST", "F.DIST", "F.DIST.RT", "F.INV", "F.INV.RT", "FACTDOUBLE", "FDIST",
+    "FINV", "FISHER", "FISHERINV", "FIXED", "FLOOR.MATH", "FLOOR.PRECISE", "FV", "GAMMA", "GAMMA.DIST", "GAMMA.INV",
+    "GAMMADIST", "GAMMAINV", "GAMMALN", "GAUSS", "GESTEP", "HOUR", "HYPGEOM.DIST", "HYPGEOMDIST", "IMPOWER", "IPMT",
+    "ISOWEEKNUM", "ISPMT", "LOGINV", "LOGNORM.DIST", "LOGNORM.INV", "LOGNORMDIST", "MINUTE", "MROUND",
+    "NEGBINOM.DIST", "NEGBINOMDIST", "NOMINAL", "NORM.S.INV", "NORMSDIST", "NORMSINV", "NPER", "NUMBERVALUE",
+    "ODD", "PDURATION", "PERMUTATIONA", "PHI", "PMT", "POISSON", "POISSON.DIST", "PPMT", "PV", "QUOTIENT", "RATE",
+    "REGEXTEST", "REPLACE", "ROMAN", "RRI", "SECOND", "SLN", "SQRTPI", "STANDARDIZE", "SYD", "T", "T.DIST.2T",
+    "T.DIST.RT", "T.INV", "T.INV.2T", "TDIST", "TIME", "TIMEVALUE", "TINV", "UNICHAR", "UNICODE", "VALUETOTEXT",
+    "VDB", "WEIBULL", "WEIBULL.DIST", "YEARFRAC",
+];
+
 /// Que cara tem o resultado de uma função que devolve data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DateResult {
@@ -1308,13 +1339,18 @@ pub fn is_dynamic(nome: &str) -> bool {
 
 /// Se a função vira matriz quando o argumento é matriz (aceita apelido).
 pub fn array_lifting(nome: &str) -> bool {
-    na_lista(LEVANTAM_MATRIZ, nome)
+    na_lista(LEVANTAM_MATRIZ, nome) || na_lista(LEVANTA_POR_ITEM, nome) || na_lista(POR_ELEMENTO, nome)
+}
+
+/// O avaliador chama a função uma vez por item quando um argumento é intervalo ou matriz ([`LEVANTA_POR_ITEM`]).
+pub fn levanta_por_item(nome: &str) -> bool {
+    na_lista(LEVANTA_POR_ITEM, nome)
 }
 
 /// Funções escalares em que o Excel antigo fazia interseção implícita do intervalo nos argumentos
 /// (`=SE(A1:A10>5;…)` numa célula valia a linha dela). MAIOR/MENOR querem o intervalo inteiro.
 pub fn intersecao_nos_argumentos(nome: &str) -> bool {
-    na_lista(&["IF", "YEAR", "MONTH", "DAY", "WEEKDAY"], nome)
+    na_lista(&["IF", "YEAR", "MONTH", "DAY", "WEEKDAY"], nome) || na_lista(LEVANTA_POR_ITEM, nome) || na_lista(POR_ELEMENTO, nome)
 }
 
 /// Se o resultado da função é uma data, e de que tipo (aceita apelido).

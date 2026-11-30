@@ -418,6 +418,13 @@ impl<'a> Evaluator<'a> {
                     "SUBTOTAL" if crate::funcoes::fn_subtotal::e_desloc(args) => crate::funcoes::fn_subtotal::desloc_por_item(args, self)
                         .unwrap_or_else(|| sem_zero_negativo(crate::funcoes::fn_subtotal::fn_subtotal(&self.resolver_referencias(args), self))),
                     _ => match functions::lookup(&maiusculo) {
+                        Some(f) if functions::levanta_por_item(&maiusculo) => {
+                            let args = self.resolver_referencias(args);
+                            match self.levantar(f, &args) {
+                                Some(c) => c,
+                                None => sem_zero_negativo(f(&args, self)),
+                            }
+                        }
                         Some(f) => sem_zero_negativo(f(&self.resolver_referencias(args), self)),
                         None if self.ctx.funcao_externa(&maiusculo) => self.chamar_externa(&maiusculo, args),
                         None => Computed::Scalar(Value::Error(CellError::com_motivo(
@@ -594,6 +601,67 @@ impl<'a> Evaluator<'a> {
                 })
                 .collect(),
         )
+    }
+
+    /// A função de argumentos escalares com um intervalo ou matriz no argumento: uma chamada por item, como
+    /// o Excel 365 (`=NÚM.CARACT(B1:B3)` derrama três números). O item de um intervalo vai como referência à
+    /// própria célula (a função vê a célula vazia como vazia); o de uma matriz calculada, como valor. Tamanhos
+    /// diferentes: o de 1 se repete, o que falta dá `#N/D`. `None` quando nenhum argumento é matriz.
+    fn levantar(&self, f: crate::funcoes::fn_helpers::FnImpl, args: &[Node]) -> Option<Computed> {
+        enum Fonte { Fixo, Faixa(Rect), Matriz(Matrix) }
+        let matriz_ou_fixo = |a: &Node| match self.eval_array(a) {
+            Computed::Matrix(m) if m.size() > 1 => Fonte::Matriz(m),
+            _ => Fonte::Fixo,
+        };
+        let fontes: Vec<Fonte> = args.iter().map(|a| match a {
+            Node::Range { r0, c0, r1, c1, sheet } if (r1 > r0 || c1 > c0) && !sheet.as_deref().is_some_and(|s| s.contains(':')) =>
+                Fonte::Faixa(Rect { r0: *r0, c0: *c0, r1: *r1, c1: *c1, sheet: sheet.clone() }),
+            Node::Name(_) | Node::Array { .. } => matriz_ou_fixo(a),
+            Node::Call { .. } | Node::Binary { .. } | Node::Unary { .. } if crate::planilha::sheet_spill::maybe_matrix(a) => matriz_ou_fixo(a),
+            _ => Fonte::Fixo,
+        }).collect();
+        let forma = |f: &Fonte| match f {
+            Fonte::Fixo => (1, 1),
+            Fonte::Faixa(r) => ((r.r1 - r.r0 + 1) as usize, (r.c1 - r.c0 + 1) as usize),
+            Fonte::Matriz(m) => (m.height(), m.width()),
+        };
+        if fontes.iter().all(|f| matches!(f, Fonte::Fixo)) {
+            return None;
+        }
+        let (altura, largura) = fontes.iter().map(forma).fold((1, 1), |(a, l), (h, w)| (a.max(h), l.max(w)));
+        if (altura * largura) as u64 > MATRIX_LIMIT {
+            return Some(Computed::Scalar(Value::erro(ErrorCode::Num)));
+        }
+        let item = |n: usize, i: usize| if n == 1 { Some(0) } else { (i < n).then_some(i) };
+        let no_do_valor = |v: &Value| match v {
+            Value::Number(n) => Node::Num(*n),
+            Value::Text(t) => Node::Str(t.clone()),
+            Value::Bool(b) => Node::Bool(*b),
+            Value::Error(e) => Node::Error(e.code.as_str().to_string()),
+            _ => Node::Blank,
+        };
+        let mut linhas = Vec::with_capacity(altura);
+        let mut nos: Vec<Node> = Vec::with_capacity(args.len());
+        for r in 0..altura {
+            let mut linha = Vec::with_capacity(largura);
+            for c in 0..largura {
+                nos.clear();
+                let mut fora = false;
+                for (a, fonte) in args.iter().zip(&fontes) {
+                    let (h, w) = forma(fonte);
+                    let pos = item(h, r).zip(item(w, c));
+                    nos.push(match (fonte, pos) {
+                        (Fonte::Fixo, _) => a.clone(),
+                        (Fonte::Faixa(f), Some((i, j))) => Node::Ref { row: f.r0 + i as u32, col: f.c0 + j as u32, sheet: f.sheet.clone() },
+                        (Fonte::Matriz(m), Some((i, j))) => no_do_valor(m.at(i, j)),
+                        (_, None) => { fora = true; Node::Blank }
+                    });
+                }
+                linha.push(if fora { Value::erro(ErrorCode::Na) } else { sem_zero_negativo(f(&nos, self)).scalar() });
+            }
+            linhas.push(linha);
+        }
+        Some(Computed::Matrix(Matrix::new(linhas)))
     }
 
     /// Um intervalo vira matriz — é isso que faz `B2:B9>10` produzir uma

@@ -2,7 +2,17 @@
 
 > **Decisão atual (12/10/2026):** não desenvolver nem manter o frontend TypeScript/Tauri. A interface oficial é Rust/Iced; uma interface web futura utilizará os motores Rust via WebAssembly. A UI TS histórica está em `descarte/feathersheet/legacy-frontend/src/`. Entradas antigas neste documento servem como referência de migração, não como estado vigente.
 
-## Depois da v0.4.2 (para a 0.4.3)
+## Depois da v0.4.2 (para a 0.5.0)
+
+- **Função escalar derrama sobre intervalo, como no Excel 365 (01/12/2026)**: `=NÚM.CARACT(A1:A3)` dava um valor só.
+  `functions::LEVANTA_POR_ITEM` (≈75 funções de argumentos escalares: texto, arredondamento, IS*, SEERRO, DATA…) e
+  `Evaluator::levantar`: com intervalo ou matriz no argumento, uma chamada por item (o item de intervalo vai como
+  `Node::Ref` da célula, então vazio é vazio; tamanhos diferentes dão #N/D). `POR_ELEMENTO` (as 128 que já calculavam
+  item a item) entram no `array_lifting` para a célula derramar; fora NETWORKDAYS.INTL/WORKDAY.INTL (feriados).
+  As duas listas também em `intersecao_nos_argumentos`: `.xlsx` antigo (sem `cm`) com `LEN(A1:A3)` vem com SINGLE
+  (`chama_escalar` do leitor confere cada nome antes de `(`), e o gravador manda com `cm` (o `embed_image05` agora
+  bate no LibreOffice). Testes `funcao_escalar_com_intervalo_derrama_como_no_excel_365` e
+  `funcao_escalar_antiga_com_intervalo_vem_com_single`. Versão do app 0.5.0 (em preparo).
 
 - **Bateria de `.xlsx` reais (30/11/2026)**: `feathersheet-io/examples/bateria_xlsx.rs` abre cada arquivo da pasta,
   grava `.xlsx`, reabre e compara texto e valor célula a célula (pânico e lentidão viram linha do relatório). Rodada

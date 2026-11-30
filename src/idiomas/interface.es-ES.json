@@ -6640,5 +6640,10 @@
  "Tabelas (Ctrl+T) vão para o .xlsx como tabelas do Excel, com nome, estilo e filtro.": "Las tablas (Ctrl+T) van al .xlsx como tablas de Excel, con nombre, estilo y filtro.",
  "Esta linha da tabela, como no Excel: =[@Preço]*15% vale para cada linha.": "Esta fila de la tabla, como en Excel: =[@Precio]*15% vale para cada fila.",
  "Junta as linhas de mesmo valor; Pseudo-mesclar mostra iguais seguidos como uma célula.": "Junta las filas con el mismo valor; Pseudocombinar muestra iguales seguidos como una celda.",
- "LOCALIZAR e LIKE sem travar com curingas; cópia de recuperação mesmo se salvar falhar.": "HALLAR y LIKE sin colgarse con comodines; copia de recuperación aunque falle el guardado."
+ "LOCALIZAR e LIKE sem travar com curingas; cópia de recuperação mesmo se salvar falhar.": "HALLAR y LIKE sin colgarse con comodines; copia de recuperación aunque falle el guardado.",
+ "Fórmulas como no Excel 365": "Fórmulas como en Excel 365",
+ "em preparo": "en preparación",
+ "Função derrama": "La función se derrama",
+ "=NÚM.CARACT(A2:A10) ou =ARRED(B2:B10;1) devolvem uma resposta por linha.": "=LARGO(A2:A10) o =REDONDEAR(B2:B10;1) devuelven una respuesta por fila.",
+ "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.": "Al guardar en .xlsx: un texto como \"12:00\" o \"00123\" sigue siendo texto, la imagen en la celda sigue siendo imagen y la fila de total de la tabla funciona en Excel."
 }
