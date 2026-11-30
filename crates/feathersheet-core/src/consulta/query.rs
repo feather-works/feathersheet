@@ -1230,3 +1230,38 @@ mod testes {
         assert_eq!(converter(Value::Text("abc".into()), "data"), Value::Empty);
     }
 }
+
+/// #174: o Classificar comparava com `compare_exato`, que não é ordem total numa coluna misturada
+/// (vazio = 0 contra número e "" contra texto, 0 < "" pela classe, erro empata com tudo) e o
+/// `sort_by` do Rust pode entrar em pânico. Confere a ordem total em todos os trios e classifica 5 mil linhas.
+#[cfg(test)]
+mod testes_ordem_total {
+    use super::*;
+    use crate::celulas::values::{CellError, ErrorCode};
+
+    fn mistura() -> Vec<Value> {
+        vec![Value::Empty, Value::Number(0.0), Value::Number(-3.5), Value::Number(7.0), Value::Text(String::new()),
+            Value::Text("a".into()), Value::Text("B".into()), Value::Text("0".into()), Value::Bool(false), Value::Bool(true),
+            Value::Error(CellError::new(ErrorCode::Na)), Value::Error(CellError::new(ErrorCode::Div0))]
+    }
+
+    #[test]
+    fn classificar_coluna_misturada_e_ordem_total() {
+        let v = mistura();
+        for a in &v {
+            for b in &v {
+                assert_eq!(comparar_para_classificar(a, b), comparar_para_classificar(b, a).reverse(), "{a:?} {b:?}");
+                for c in &v {
+                    let (ab, bc) = (comparar_para_classificar(a, b), comparar_para_classificar(b, c));
+                    if ab != Ordering::Greater && bc != Ordering::Greater {
+                        assert_ne!(comparar_para_classificar(a, c), Ordering::Greater, "{a:?} {b:?} {c:?}");
+                    }
+                }
+            }
+        }
+        let mut linhas: Vec<Vec<Value>> = (0..5000).map(|i| vec![v[(i * 7 + i / 13) % v.len()].clone()]).collect();
+        let por = [ChaveOrdenacao { col: 0, desc: None }];
+        linhas.sort_by(|a, b| comparar_linhas(a, b, &por));
+        assert!(matches!(linhas[0][0], Value::Empty) && matches!(linhas[4999][0], Value::Error(_)));
+    }
+}
