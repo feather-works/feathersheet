@@ -38,8 +38,13 @@ Bugs abertos, os que travam ou perdem dados primeiro:
       fechar a issue.
 - [x] #166 janela presa com dinâmica grande: o caminho que prendia era o MCP ao vivo, mandado para o fundo em 24/11;
       fora dele não reproduziu (HISTORICO). Falta fechar a issue com essa explicação.
-- [ ] #171 várias formas com Ctrl+clique ou arrastando juntas.
-- [ ] #27 Excel tira o desenho da aba de gráfico do `.xlsx` exportado (conferir sem Excel: ECMA + LibreOffice).
+- [x] #171 várias formas: Ctrl+clique, arrastar e excluir juntas desde 25/11 (HISTORICO). Falta fechar a issue; o
+      laço de seleção foi para "Ideias guardadas".
+- [x] #27 gráfico da aba Gráficos no Excel: conferido sem Excel em 30/11. O `amostra-ouro.xlsx` de hoje comparado
+      parte a parte com um histograma gravado pelo Excel 16 (`SimpleHistogram.xlsx`, dos testes do LibreOffice):
+      mesmo nome oculto `_xlchart.v1.N`, tipos de conteúdo, relações, `mc:AlternateContent` e corpo do `chartEx`; e o
+      LibreOffice 26.8 lê o nosso histograma como `chart:histogram` e a cascata como `WaterfallChartType`, como lê o
+      do Excel. Falta fechar a issue com esse resumo.
 
 Conferências com dados reais (eu mesmo, até 1 milhão de linhas, com o teto de memória):
 
@@ -53,6 +58,7 @@ Conferências com dados reais (eu mesmo, até 1 milhão de linhas, com o teto de
 - Sintaxe própria de referência (`C@(row)`, sem `$`, `aba.A1`), um dr só por aba, número de linha como id durante a
   classificação (fadi123go, #182/#185): recusadas por quebrar o `.xlsx`; o útil já entrou nas Tabelas.
 - `[@…]` sem nome numa aba com várias tabelas (hoje pede `Tabela[@…]`).
+- Laço de seleção de formas (Selecionar objetos do Excel), sobra do #171.
 - `=SQL` fora das voláteis (pede reescrever o texto do FROM ao inserir linhas).
 - `.ods` (OpenDocument), ler e gravar.
 - Os itens grandes do ROADMAP: #145 segmentação, #146 complementos, #141 mais idiomas, #70 conectores.
