@@ -28,6 +28,12 @@
   (recalculando o arquivo do Excel, `[Coluna]` na linha de total também dá #NOME? nele). Ficou para depois:
   `NÚM.CARACT(B1:B3)` e outras funções escalares não derramam como no Excel 365 (só SE/ANO/MÊS/DIA/DIA.DA.SEMANA
   levantam matriz, `LEVANTAM_MATRIZ`); nome de coluna com `'`, `[`, `]` (`[Column'']`) não é lido.
+- **`=SQL` com JOIN e `[@Coluna]` em 1 milhão de linhas (30/11/2026)**, `feathersheet-io/examples/medir_sql_join.rs`
+  (Vendas 1 M × Produtos 10 mil, release, MemoryMax 6 G): JOIN + GROUP BY de 10 mil grupos 1,3 s (140 MB); LEFT JOIN
+  com IS NULL 0,57 s; WHERE + SUM numa tabela 0,22 s. `=[@Preco]*[@Qtd]` na coluna inteira: **não cabe na coluna
+  empacotada** (`pattern_check` recusa `Node::Name`, que precisa do grafo), vai uma fórmula por célula: preencher
+  3,4 s, calcular 6,1 s, RSS 692 → 924 MB (a 100 mil: 0,3 s + 0,5 s). Resultado certo. Pendente para a 0.4.3:
+  empacotar `[@Coluna]` (a coluna lida entra nas referências do padrão para invalidar certo).
 
 ## v0.4.2 — 30/11/2026
 
