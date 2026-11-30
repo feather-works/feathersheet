@@ -6623,5 +6623,6 @@
  "Pseudo-mesclagem desligada nesta coluna da tabela": "Pseudo-fusion désactivée pour cette colonne du tableau",
  "Há uma classificação temporária aqui: escolha Dados ▸ Ordem original ou Manter ordem antes de preencher": "Il y a un tri temporaire ici : choisissez Données ▸ Ordre d’origine ou Garder l’ordre avant de remplir",
  "Dados ▸ Agrupar iguais junta as linhas de mesmo valor, na ordem em que aparecem; Pseudo-mesclar mostra iguais seguidos como uma célula só, sem mesclar de verdade.": "Données ▸ Regrouper les identiques rassemble les lignes de même valeur, dans l’ordre où elles apparaissent ; Pseudo-fusionner affiche les voisines identiques comme une seule cellule, sans vraie fusion.",
- "Com uma classificação temporária, a alça não preenche na área até você escolher Ordem original ou Manter ordem.": "Avec un tri temporaire, la poignée de recopie ne remplit pas la zone tant que vous n’avez pas choisi Ordre d’origine ou Garder l’ordre."
+ "Com uma classificação temporária, a alça não preenche na área até você escolher Ordem original ou Manter ordem.": "Avec un tri temporaire, la poignée de recopie ne remplit pas la zone tant que vous n’avez pas choisi Ordre d’origine ou Garder l’ordre.",
+ "Fórmula com [@Preço] (esta linha da tabela, como no Excel): a coluna calculada vale para cada linha, mesmo depois de inserir colunas ou classificar.": "Formule avec [@Prix] (cette ligne du tableau, comme dans Excel) : la colonne calculée vaut pour chaque ligne, même après avoir inséré des colonnes ou trié."
 }

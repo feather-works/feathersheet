@@ -1314,3 +1314,32 @@ fn modelo_dr_das_tabelas_colunas_e_linhas() {
         assert_eq!(w.valor(0, 9, 4), esperado, "{f}");
     }
 }
+
+/// `[@Preço]` do Excel ("esta linha", o `preço@(row)` do fadi123go, #185): a célula da coluna na
+/// linha da fórmula, com e sem o nome da tabela, e com o nome entre colchetes.
+#[test]
+fn referencia_estruturada_desta_linha() {
+    let mut w = Workbook::new();
+    for (r, (a, b)) in [("Produto", "Preço unit"), ("Prego", "2"), ("Martelo", "40"), ("Serrote", "25")].iter().enumerate() {
+        w.escrever_celula(0, r as u32, 0, (*a).into());
+        w.escrever_celula(0, r as u32, 1, (*b).into());
+    }
+    w.escrever_celula(0, 0, 2, "Imposto".into());
+    w.aba_mut(0).unwrap().sheet.tb = Some(r#"[{"id":"t1","nome":"Vendas","area":{"r0":0,"c0":0,"r1":3,"c1":2},"temCabecalho":true,"filtros":[]}]"#.into());
+    w.escrever_celula(0, 1, 2, "=[@[Preço unit]]*10%".into());
+    w.escrever_celula(0, 2, 2, "=Vendas[@[Preço unit]]*10%".into());
+    w.escrever_celula(0, 3, 2, "=[@Produto]".into());
+    assert_eq!(w.valor(0, 1, 2), Value::Number(0.2));
+    assert_eq!(w.valor(0, 2, 2), Value::Number(4.0));
+    assert_eq!(w.valor(0, 3, 2), Value::Text("Serrote".into()));
+    // Mudou o preço: a linha acompanha.
+    w.escrever_celula(0, 2, 1, "50".into());
+    assert_eq!(w.valor(0, 2, 2), Value::Number(5.0));
+    // A mesma fórmula a coluna toda (vira padrão, a coluna empacotada): cada linha lê a sua.
+    for r in 1..=3 { w.escrever_celula(0, r, 5, "=Vendas[@Produto]".into()); }
+    let col: Vec<_> = (1..=3).map(|r| w.valor(0, r, 5)).collect();
+    assert_eq!(col, ["Prego", "Martelo", "Serrote"].map(|t| Value::Text(t.into())));
+    // Fora das linhas da tabela não existe.
+    w.escrever_celula(0, 8, 2, "=Vendas[@Produto]".into());
+    assert!(matches!(w.valor(0, 8, 2), Value::Error(_)));
+}

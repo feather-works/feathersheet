@@ -393,6 +393,15 @@ fn achar_fechamento_colchete(s: &[char], inicio: usize) -> Option<usize> {
             }
         }
 
+        // `[@Preço]`: a coluna da tabela nesta linha (Excel), sem o nome da tabela.
+        if c == '[' && olhar(i + 1) == Some('@') {
+            if let Some(fim) = achar_fechamento_colchete(&s, i) {
+                i = fim + 1;
+                tokens.push(Token::novo(TokenType::Ident, em(inicio, i), inicio));
+                continue;
+            }
+        }
+
         // Nome de função, intervalo nomeado ou referência.
         if e_letra(c) || c == '$' || c == '_' {
             while i < n && (e_letra_de_nome(s[i]) || s[i] == '$') {

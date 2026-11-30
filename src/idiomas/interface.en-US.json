@@ -6623,5 +6623,6 @@
  "Pseudo-mesclagem desligada nesta coluna da tabela": "Pseudo-merge off for this table column",
  "Há uma classificação temporária aqui: escolha Dados ▸ Ordem original ou Manter ordem antes de preencher": "There is a temporary sort here: choose Data ▸ Original order or Keep order before filling",
  "Dados ▸ Agrupar iguais junta as linhas de mesmo valor, na ordem em que aparecem; Pseudo-mesclar mostra iguais seguidos como uma célula só, sem mesclar de verdade.": "Data ▸ Group alike puts rows with the same value together, in the order they appear; Pseudo-merge shows equal neighbours as one cell without really merging.",
- "Com uma classificação temporária, a alça não preenche na área até você escolher Ordem original ou Manter ordem.": "With a temporary sort, the fill handle does not fill in the area until you choose Original order or Keep order."
+ "Com uma classificação temporária, a alça não preenche na área até você escolher Ordem original ou Manter ordem.": "With a temporary sort, the fill handle does not fill in the area until you choose Original order or Keep order.",
+ "Fórmula com [@Preço] (esta linha da tabela, como no Excel): a coluna calculada vale para cada linha, mesmo depois de inserir colunas ou classificar.": "Formula with [@Price] (this table row, as in Excel): a calculated column works on every row, even after inserting columns or sorting."
 }

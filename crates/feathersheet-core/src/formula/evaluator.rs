@@ -200,6 +200,18 @@ impl<'a> Evaluator<'a> {
         Evaluator { ctx, env: HashMap::new(), here: None }
     }
 
+    /// Intervalo do nome. `Tabela1[@Preço]` / `[@Preço]` (Excel: "esta linha") é a célula da coluna
+    /// `Preço` na linha da fórmula; fora das linhas da tabela não existe.
+    fn resolver_nome(&self, name: &str) -> Option<Rect> {
+        let Some(arroba) = name.find("[@") else { return self.ctx.resolve_name(name) };
+        let coluna = name[arroba + 2..].strip_suffix(']')?.trim();
+        // `Tabela1[@[Preço unitário]]`: nome com espaço vem entre colchetes.
+        let coluna = coluna.strip_prefix('[').and_then(|c| c.strip_suffix(']')).unwrap_or(coluna);
+        let r = self.ctx.resolve_name(&format!("{}[{coluna}]", &name[..arroba]))?;
+        let (linha, _) = self.here?;
+        (r.r0..=r.r1).contains(&linha).then(|| Rect { r0: linha, r1: linha, ..r })
+    }
+
     pub fn na_celula(ctx: &'a dyn EvalContext, row: u32, col: u32) -> Evaluator<'a> {
         Evaluator { ctx, env: HashMap::new(), here: Some((row, col)) }
     }
@@ -366,7 +378,7 @@ impl<'a> Evaluator<'a> {
                 if let Some(v) = self.env.get(&maiusculo) {
                     return v.clone();
                 }
-                match self.ctx.resolve_name(name) {
+                match self.resolver_nome(name) {
                     Some(rect) => self.matrix_of(&rect),
                     None => match self.ctx.resolve_name_formula(name) {
                         Some(no) => avaliar_nome_formula(self, name, &no),
@@ -697,7 +709,7 @@ impl<'a> Evaluator<'a> {
                 c1: *col,
                 sheet: sheet.clone(),
             }),
-            Node::Name(name) => self.ctx.resolve_name(name).ok_or_else(|| {
+            Node::Name(name) => self.resolver_nome(name).ok_or_else(|| {
                 CellError::com_motivo(ErrorCode::Name, crate::trf!("\"{name}\" não existe"))
             }),
             _ => Err(CellError::com_motivo(ErrorCode::Value, crate::tr!("Esperava um intervalo"))),
@@ -744,7 +756,7 @@ impl<'a> Evaluator<'a> {
             }),
             // Variável de LET/LAMBDA não é intervalo nomeado: vai pelo valor.
             Node::Name(name) if self.env.contains_key(&name.to_uppercase()) => None,
-            Node::Name(name) => match self.ctx.resolve_name(name) {
+            Node::Name(name) => match self.resolver_nome(name) {
                 Some(r) => Some(r),
                 None => {
                     return Some(CellError::com_motivo(

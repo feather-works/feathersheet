@@ -4,6 +4,13 @@
 
 ## Depois da v0.4.1 (para a 0.4.2)
 
+- **`[@Coluna]`, esta linha da tabela (#185, 30/11/2026)**: o `preço@(row)` do fadi123go na sintaxe do Excel.
+  `Tabela1[@Preço]`, `[@Preço]` e `[@[Preço unit]]`. Tokenizer: `[@` no começo vira um nome até o colchete que fecha.
+  `Evaluator::resolver_nome` (no lugar dos três `ctx.resolve_name`): resolve `Tabela[Coluna]` e corta na linha do
+  `here`; fora das linhas da tabela não existe. Sem o nome da tabela, `nome_na_aba` qualifica com a aba da fórmula.
+  Limite: com várias tabelas na aba, o `[@…]` sem nome não sabe qual (escrever o nome). Teste
+  `referencia_estruturada_desta_linha` (também numa coluna empacotada). A sintaxe nova inteira (`C@(row)`, sem `$`,
+  `aba.A1`) foi recusada: quebraria todo `.xlsx`.
 - **Auditoria de 30/11/2026, segunda rodada (correções)**: com o salvamento automático ligado num `.fshz`, a cópia
   de recuperação era pulada (o arquivo "é a cópia") mesmo quando a gravação falhava (pendrive protegido, pasta sem
   permissão, disco cheio): um travamento perdia tudo desde a abertura. `recuperacao.gravacao_falhou` (ligado no `Err`

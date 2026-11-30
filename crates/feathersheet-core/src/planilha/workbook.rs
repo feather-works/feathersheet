@@ -1475,6 +1475,11 @@ impl Hospedeiro for Workbook {
 
     /// O nome da aba (escopo) vence o da pasta, como no Excel.
     fn nome_na_aba(&self, nome: &str, aba: Option<&str>) -> Option<Rect> {
+        // `[Preço]` sem tabela (vem do `[@Preço]`): a tabela da aba da fórmula.
+        // shortcut: com várias tabelas na aba, o `[@…]` sem nome não acha qual; escrever Tabela1[@Preço].
+        if let (true, Some(aba)) = (nome.starts_with('[') && nome.ends_with(']'), aba) {
+            return self.resolver_estruturada(&format!("'{aba}'!{nome}"));
+        }
         if let Some(r) = self.resolver_estruturada(nome).or_else(|| self.resolver_dr(nome)) {
             return Some(r);
         }
