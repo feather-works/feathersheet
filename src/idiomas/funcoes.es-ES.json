@@ -600,7 +600,7 @@
   "ISTEXT": "VERDADERO si el valor es texto.",
   "JOIN": "Une valores con un delimitador.",
   "KURT": "Curtosis: qué tan puntiaguda es la distribución.",
-  "LAMBDA": "Crea una función personalizada reutilizable.",
+  "LAMBDA": "Crea una función personalizada reutilizable. Guardada en un nombre (Administrador de nombres: IMPUESTO = LAMBDA(x;x*15%)), se convierte en función: =IMPUESTO(A2).",
   "LARGE": "El k-ésimo valor mayor.",
   "LCM": "Mínimo común múltiplo de los números.",
   "LEFT": "Primeros caracteres del texto.",

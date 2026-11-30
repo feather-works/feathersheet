@@ -4,6 +4,14 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **LAMBDA com nome (01/12/2026)**: `IMPOSTO = LAMBDA(x;x*15%)` no Gerenciador de Nomes e `=IMPOSTO(A2)` na célula
+  (antes #NOME?). No `eval_array`, a função que não existe procura `resolve_name_formula`; se dá `Computed::Lambda`,
+  `invoke_lambda` (recursão pelo nome, `FATORIAL(n-1)`, no limite de sempre). `functions::pode_ser_lambda_com_nome`
+  (não é função nem LET/LAMBDA/MAP/REDUCE) faz a chamada contar como `Node::Name` em `le_de_fora`, no grafo
+  (`sheet_deps`), no `pattern_check` e no sujar por aba: mudar a definição recalcula quem usa. `.xlsx`: o nome vai
+  como `_xlfn.LAMBDA(_xlpm.x,_xlpm.x*15%)` e volta (já existia). Testes `lambda_com_nome_e_chamada_como_funcao` e
+  `lambda_com_nome_vai_e_volta_no_xlsx`. Não entrou: a LAMBDA com nome derramar sobre intervalo (`=IMPOSTO(A2:A9)`
+  dá um valor só) e aparecer no autocompletar.
 - **Função escalar derrama sobre intervalo, como no Excel 365 (01/12/2026)**: `=NÚM.CARACT(A1:A3)` dava um valor só.
   `functions::LEVANTA_POR_ITEM` (≈75 funções de argumentos escalares: texto, arredondamento, IS*, SEERRO, DATA…) e
   `Evaluator::levantar`: com intervalo ou matriz no argumento, uma chamada por item (o item de intervalo vai como

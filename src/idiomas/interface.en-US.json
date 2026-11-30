@@ -6645,5 +6645,7 @@
  "em preparo": "in progress",
  "Função derrama": "Functions spill",
  "=NÚM.CARACT(A2:A10) ou =ARRED(B2:B10;1) devolvem uma resposta por linha.": "=LEN(A2:A10) or =ROUND(B2:B10,1) return one answer per row.",
- "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.": "Saving to .xlsx: text like \"12:00\" or \"00123\" stays text, a picture in a cell stays a picture and the table total row works in Excel."
+ "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.": "Saving to .xlsx: text like \"12:00\" or \"00123\" stays text, a picture in a cell stays a picture and the table total row works in Excel.",
+ "LAMBDA com nome": "Named LAMBDA",
+ "Guarde =LAMBDA(x;x*15%) no nome IMPOSTO e use =IMPOSTO(A2) em qualquer célula.": "Save =LAMBDA(x,x*15%) as the name TAX and use =TAX(A2) in any cell."
 }

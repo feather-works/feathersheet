@@ -600,7 +600,7 @@
   "ISTEXT": "True if the value is text.",
   "JOIN": "Joins values with a delimiter.",
   "KURT": "Kurtosis: how peaked the distribution is.",
-  "LAMBDA": "Creates a reusable custom function.",
+  "LAMBDA": "Creates a reusable custom function. Stored in a name (Name Manager: TAX = LAMBDA(x,x*15%)), it becomes a function: =TAX(A2).",
   "LARGE": "The k-th largest value.",
   "LCM": "Least common multiple of the numbers.",
   "LEFT": "First characters of the text.",

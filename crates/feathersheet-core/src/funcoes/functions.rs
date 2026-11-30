@@ -1342,6 +1342,13 @@ pub fn array_lifting(nome: &str) -> bool {
     na_lista(LEVANTAM_MATRIZ, nome) || na_lista(LEVANTA_POR_ITEM, nome) || na_lista(POR_ELEMENTO, nome)
 }
 
+/// Chamada a um nome que não é função da planilha (nem do avaliador: LET, LAMBDA, MAP…): pode ser uma LAMBDA
+/// com nome, então quem a usa depende do nome, como um `Node::Name`.
+pub fn pode_ser_lambda_com_nome(nome: &str) -> bool {
+    lookup(nome).is_none() && !["LET", "DEIXAR", "LAMBDA", "APLICAR.LAMBDA", "MAP", "MAPEAR", "REDUCE", "REDUZIR"]
+        .iter().any(|n| n.eq_ignore_ascii_case(nome))
+}
+
 /// O avaliador chama a função uma vez por item quando um argumento é intervalo ou matriz ([`LEVANTA_POR_ITEM`]).
 pub fn levanta_por_item(nome: &str) -> bool {
     na_lista(LEVANTA_POR_ITEM, nome)

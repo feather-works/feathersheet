@@ -16,6 +16,7 @@ pub const VERSOES: &[Versao] = &[
         ilustracao: Ilustracao::Atualizacao,
         destaques: &[
             ("code", "Função derrama", "=NÚM.CARACT(A2:A10) ou =ARRED(B2:B10;1) devolvem uma resposta por linha."),
+            ("math-function", "LAMBDA com nome", "Guarde =LAMBDA(x;x*15%) no nome IMPOSTO e use =IMPOSTO(A2) em qualquer célula."),
         ],
         tambem: &[
             "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.",

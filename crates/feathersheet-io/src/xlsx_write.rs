@@ -2374,6 +2374,23 @@ pub fn gerar_delimitado(pasta: &mut Workbook, indice: usize, separador: char) ->
 
 #[cfg(test)]
 mod testes {
+    /// LAMBDA com nome vai como o Excel grava (`_xlfn.LAMBDA(_xlpm.x,…)`) e a célula que a chama volta calculando.
+    #[test]
+    fn lambda_com_nome_vai_e_volta_no_xlsx() {
+        let mut pasta = Workbook::new();
+        pasta.escrever_celula(0, 0, 0, "200".into());
+        pasta.definir_nome_formula("IMPOSTO", "=LAMBDA(x;x*15%)", None);
+        pasta.escrever_celula(0, 0, 1, "=IMPOSTO(A1)".into());
+        let bytes = gerar_xlsx(&pasta).unwrap();
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes.clone())).unwrap();
+        let mut wb = String::new();
+        std::io::Read::read_to_string(&mut z.by_name("xl/workbook.xml").unwrap(), &mut wb).unwrap();
+        assert!(wb.contains("<definedName name=\"IMPOSTO\">_xlfn.LAMBDA(_xlpm.x,_xlpm.x*15%)</definedName>"), "{wb}");
+        let (volta, _) = crate::xlsx_read::ler_xlsx_workbook(bytes).unwrap();
+        assert_eq!(volta.aba(0).unwrap().sheet.get_raw(0, 1), "=IMPOSTO(A1)");
+        assert_eq!(volta.valor(0, 0, 1), Value::Number(30.0));
+    }
+
     /// Bateria com os arquivos do Excel (30/11/2026): controle e `_xHHHH_` literal voltam iguais.
     #[test]
     fn texto_de_celula_com_controle_e_escape_literal() {

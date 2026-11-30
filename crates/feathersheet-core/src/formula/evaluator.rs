@@ -427,10 +427,18 @@ impl<'a> Evaluator<'a> {
                         }
                         Some(f) => sem_zero_negativo(f(&self.resolver_referencias(args), self)),
                         None if self.ctx.funcao_externa(&maiusculo) => self.chamar_externa(&maiusculo, args),
-                        None => Computed::Scalar(Value::Error(CellError::com_motivo(
-                            ErrorCode::Name,
-                            crate::trf!("Função {name} não existe"),
-                        ))),
+                        // LAMBDA com nome (Gerenciador de Nomes), como no Excel: `IMPOSTO = LAMBDA(x; x*15%)` e
+                        // `=IMPOSTO(A2)`. A recursão pelo nome fica no limite do `invoke_lambda`.
+                        None => match self.ctx.resolve_name_formula(name).map(|no| avaliar_nome_formula(self, name, &no)) {
+                            Some(Computed::Lambda(l)) => {
+                                let nos: Vec<ArgOrValue<'_>> = args.iter().map(ArgOrValue::Node).collect();
+                                self.invoke_lambda(&l, &nos)
+                            }
+                            _ => Computed::Scalar(Value::Error(CellError::com_motivo(
+                                ErrorCode::Name,
+                                crate::trf!("Função {name} não existe"),
+                            ))),
+                        },
                     },
                 }
             }

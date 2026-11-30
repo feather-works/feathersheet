@@ -1380,3 +1380,24 @@ fn funcao_escalar_com_intervalo_derrama_como_no_excel_365() {
     assert_eq!(w.valor(0, 1, 9), num(0.0));
     assert_eq!(w.valor(0, 2, 9), Value::Empty);
 }
+
+/// LAMBDA com nome, como no Gerenciador de Nomes do Excel (01/12/2026): chamar pelo nome, recursão pelo
+/// nome, e mudar a definição recalcula quem usa.
+#[test]
+fn lambda_com_nome_e_chamada_como_funcao() {
+    let mut w = Workbook::new();
+    w.escrever_celula(0, 0, 0, "200".into());
+    w.definir_nome_formula("IMPOSTO", "=LAMBDA(x;x*15%)", None);
+    w.definir_nome_formula("FATORIAL", "=LAMBDA(n;SE(n<=1;1;n*FATORIAL(n-1)))", None);
+    w.escrever_celula(0, 0, 1, "=IMPOSTO(A1)".into());
+    w.escrever_celula(0, 0, 2, "=fatorial(5)+IMPOSTO(100)".into());
+    assert_eq!(w.valor(0, 0, 1), Value::Number(30.0));
+    assert_eq!(w.valor(0, 0, 2), Value::Number(135.0));
+    w.definir_nome_formula("IMPOSTO", "=LAMBDA(x;x*10%)", None);
+    assert_eq!(w.valor(0, 0, 1), Value::Number(20.0));
+    // Nome que não é LAMBDA, chamado como função: #NOME?, como antes.
+    w.definir_nome_formula("ALIQUOTA", "=0,15", None);
+    w.escrever_celula(0, 0, 3, "=ALIQUOTA(1)".into());
+    let v = w.valor(0, 0, 3);
+    assert!(matches!(&v, Value::Error(e) if e.code == crate::celulas::values::ErrorCode::Name), "{v:?}");
+}

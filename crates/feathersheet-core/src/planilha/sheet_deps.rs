@@ -433,6 +433,10 @@ impl DependencyGraph {
             Node::Name(_) => {
                 external = true;
             }
+            // LAMBDA com nome: depende do nome.
+            Node::Call { name, .. } if crate::funcoes::functions::pode_ser_lambda_com_nome(name) => {
+                external = true;
+            }
             _ => {}
         });
 

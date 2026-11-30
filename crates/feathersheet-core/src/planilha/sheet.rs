@@ -190,6 +190,7 @@ pub(crate) fn pattern_check(raw: &str) -> bool {
         // 17/10/2026 (`FaixaPadrao`): `MÍNIMOSES(AO:AO;A:A;A2;…)` em 13,7
         // milhões de linhas não cabia no caminho de uma fórmula por célula.
         Node::Name(_) => precisa_do_grafo = true,
+        Node::Call { name, .. } if crate::funcoes::functions::pode_ser_lambda_com_nome(name) => precisa_do_grafo = true,
         // Outro arquivo (`[Vendas.fshz]Dados!A1`) também cabe no padrão desde 01/11/2026 (#136):
         // a atualização acha a coluna pelas referências do padrão (`sujar_vinculo`). Eram 1,3
         // milhão de fórmulas avulsas num `.xlsx` de sorteios, 3,7 s só para gravá-las ao abrir.
@@ -2231,6 +2232,7 @@ pub(crate) fn le_de_fora(node: &Node, propria: &str) -> bool {
     let mut fora = false;
     node.walk(&mut |n| match n {
         Node::Name(_) => fora = true,
+        Node::Call { name, .. } if crate::funcoes::functions::pode_ser_lambda_com_nome(name) => fora = true,
         // A referência mora no texto da consulta (`FROM Dados!A:D`) ou na validação (CATEGORIA).
         Node::Call { name, args } if name.eq_ignore_ascii_case("SQL")
             && matches!(args.first(), Some(Node::Str(t)) if t.contains('!')) => fora = true,

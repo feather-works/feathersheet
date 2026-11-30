@@ -468,7 +468,7 @@ pub static HELP: &[(&str, FunctionHelp)] = &[
         "LAMBDA",
         FunctionHelp {
             args: &["param1", "…", "formula"],
-            doc: "Cria uma função personalizada reutilizável.",
+            doc: "Cria uma função personalizada reutilizável. Guardada num nome (Gerenciador de Nomes: IMPOSTO = LAMBDA(x;x*15%)), vira uma função: =IMPOSTO(A2).",
         },
     ),
     (
