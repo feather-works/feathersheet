@@ -593,6 +593,40 @@ pub fn precisa_intersecao_legada(corpo: &str) -> bool {
     crate::formula::parser::parse_formula(corpo).is_ok_and(|no| tem_intervalo(&no))
 }
 
+/// A fórmula faz conta com um intervalo em qualquer ponto (`SOMA(B1:C1*B2:C2)`, `SE(A1:A3>0;…)` dentro de
+/// função). O motor calcula como matriz; sem a marca `cm` o Excel antigo e o LibreOffice fazem a interseção
+/// implícita e dão #VALOR!, então o gravador do `.xlsx` a manda como matriz de uma célula, como o Excel 365.
+/// `SINGLE` (o `@`) já diz a interseção: o que está dentro dele não conta. `corpo` é a fórmula sem o "=".
+pub fn precisa_marca_de_matriz(corpo: &str) -> bool {
+    fn conta_com_intervalo(no: &Node) -> bool {
+        match no {
+            Node::Binary { left, right, .. } => {
+                matches!(**left, Node::Range { .. }) || matches!(**right, Node::Range { .. })
+                    || conta_com_intervalo(left) || conta_com_intervalo(right)
+            }
+            Node::Unary { operand, .. } => matches!(**operand, Node::Range { .. }) || conta_com_intervalo(operand),
+            Node::Call { name, .. } if name.eq_ignore_ascii_case("SINGLE") => false,
+            Node::Call { args, .. } => args.iter().any(conta_com_intervalo),
+            _ => false,
+        }
+    }
+    precisa_intersecao_legada(corpo) || crate::formula::parser::parse_formula(corpo).is_ok_and(|no| conta_com_intervalo(&no))
+}
+
+#[cfg(test)]
+mod testes_marca_de_matriz {
+    #[test]
+    fn conta_com_intervalo_em_qualquer_ponto() {
+        let m = super::precisa_marca_de_matriz;
+        assert!(m("SOMA(B1:C1*B2:C2)"));
+        assert!(m("SOMA(SE(A1:A3>0;1;0))"));
+        assert!(m("A1:A3*2"));
+        assert!(!m("SOMA(A1:A3)"));
+        assert!(!m("A1*2+SOMA(B1:B9)"));
+        assert!(!m("SINGLE(A1:A3*10)"));
+    }
+}
+
 #[cfg(test)]
 mod testes_single {
     use crate::planilha::workbook::Workbook;

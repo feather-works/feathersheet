@@ -38,7 +38,10 @@ pub(crate) fn tabela_xml(t: &Json, area: (u32, u32, u32, u32), id: usize, titulo
         let _ = write!(colunas, "<tableColumn id=\"{}\" name=\"{}\"/>", k + 1, escape_xml(&nome_col));
         usados.push(nome_col);
     }
-    let referencia = format!("{}:{}", cell_name(r0, c0), cell_name(r1, c1));
+    // A linha de total (`mostrarTotais`) é a de baixo da área: entra no `ref` com `totalsRowCount`, senão o
+    // `[Coluna]` dela fica fora da tabela e o Excel/LibreOffice não acham a coluna (bateria de 30/11/2026).
+    let totais = t["mostrarTotais"] == true && r1 < 1_048_575;
+    let referencia = format!("{}:{}", cell_name(r0, c0), cell_name(r1 + u32::from(totais), c1));
     // Sem cabeçalho não há botão de filtro.
     let filtro = if cabecalho { crate::xlsx_write_autofiltro::autofiltro_xml(area, t, dxf) } else { String::new() };
     let faixas = u8::from(t["faixas"] != false);
@@ -46,7 +49,7 @@ pub(crate) fn tabela_xml(t: &Json, area: (u32, u32, u32, u32), id: usize, titulo
     format!(
         "{}<table xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" id=\"{id}\" name=\"{nome}\" displayName=\"{nome}\" ref=\"{referencia}\"{}>{filtro}<tableColumns count=\"{}\">{colunas}</tableColumns><tableStyleInfo name=\"{estilo}\" showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"{faixas}\" showColumnStripes=\"0\"/></table>",
         crate::xlsx_write::XML_DECL,
-        if cabecalho { "" } else { " headerRowCount=\"0\"" },
+        format!("{}{}", if cabecalho { "" } else { " headerRowCount=\"0\"" }, if totais { " totalsRowCount=\"1\"" } else { "" }),
         c1 - c0 + 1,
     )
 }
@@ -72,6 +75,11 @@ mod testes {
         assert!(xml.contains(r#"id="4" name="Vendas" displayName="Vendas" ref="A1:C4""#), "{xml}");
         assert!(xml.contains(r#"<tableColumn id="1" name="Produto"/><tableColumn id="2" name="Coluna2"/><tableColumn id="3" name="produto2"/>"#), "{xml}");
         assert!(xml.contains(r#"<autoFilter ref="A1:C4""#) && xml.contains("TableStyleMedium7"), "{xml}");
+        // Com a linha de total, ela entra no `ref` (o filtro continua só nos dados).
+        let mut com_total = t.clone();
+        com_total["mostrarTotais"] = true.into();
+        let xml = tabela_xml(&com_total, (0, 0, 3, 2), 4, |c| ["Produto", "Preço", "Produto"][c as usize].into(), &mut |_| None);
+        assert!(xml.contains(r#"ref="A1:C5" totalsRowCount="1""#) && xml.contains(r#"<autoFilter ref="A1:C4""#), "{xml}");
         assert_eq!(nome_valido("Minha tabela", 1), "Minha_tabela");
         assert_eq!(nome_valido("2026", 3), "Tabela3");
     }

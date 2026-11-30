@@ -4,6 +4,31 @@
 
 ## Depois da v0.4.2 (para a 0.4.3)
 
+- **Bateria de `.xlsx` reais (30/11/2026)**: `feathersheet-io/examples/bateria_xlsx.rs` abre cada arquivo da pasta,
+  grava `.xlsx`, reabre e compara texto e valor célula a célula (pânico e lentidão viram linha do relatório). Rodada
+  nos 944 arquivos de referência do `rust_xlsxwriter` (feitos pelo Excel, em `~/.cargo/registry/src/*/rust_xlsxwriter-*/tests/input`):
+  4 s, nenhum pânico. Depois o LibreOffice 26.8 abriu os 956 gravados e o CSV dele foi comparado com o do original.
+  Corrigido (o que mudava o arquivo ao salvar):
+  - **Texto que parece número/hora** ("12:00", "00123") vindo do `.xlsx` voltava como hora/número: o
+    `memo_do_texto` passava o texto do pool pelo `parse_literal`. Agora o pool é o valor (só VERDADEIRO/FALSO viram lógico).
+  - **Caractere de controle e `_xHHHH_` literal**: o gravador apagava o controle (célula com só `\0` sumia) e não
+    protegia `_x0000_`. `escrever_texto_celula` grava `_x001B_` e `_x005F_x0000_`, o inverso do leitor. A marca de
+    texto (`\u{3}`) do `snapshot` não vai mais ao arquivo (o escape antigo a escondia). Limite: célula cujo texto é só
+    U+0003 sai vazia (`shortcut:` no código).
+  - **`[Coluna]` sem nome da tabela** (linha de total do Excel: `SUBTOTAL(109;[Preço])`): o tokenizador não lia, a
+    fórmula ia ao arquivo com `;` e dava erro. Agora é identificador (vazio ou colado num nome continua erro).
+  - **Linha de total da tabela** (`mostrarTotais`) entra no `ref` com `totalsRowCount="1"`; fora dele o Excel não acha a coluna.
+  - **Fórmula de matriz antiga** (`{=SOMA(B1:C1*B2:C2)}`): ia como fórmula comum e o Excel antigo/LibreOffice davam
+    #VALOR!. `fn_info::precisa_marca_de_matriz` (conta com intervalo em qualquer ponto, fora de SINGLE) manda como
+    matriz de uma célula (`cm="1"`), também na fórmula empacotada (`Padrao::matriz`).
+  - **Imagem na célula** ("Colocar na célula") saía como o texto `data:image/…`, cortado em 32.767 caracteres:
+    `xlsx_write_imagens_celula.rs` grava `t="e" vm="N"`, `xl/richData/` e `xl/media/celulaN`; o `metadata.xml`
+    junta matriz dinâmica (tipo 1) e imagens.
+  Resultado: 954/956 idênticos na ida e volta; no LibreOffice só sobram diferenças que ele mesmo tem com o original
+  (recalculando o arquivo do Excel, `[Coluna]` na linha de total também dá #NOME? nele). Ficou para depois:
+  `NÚM.CARACT(B1:B3)` e outras funções escalares não derramam como no Excel 365 (só SE/ANO/MÊS/DIA/DIA.DA.SEMANA
+  levantam matriz, `LEVANTAM_MATRIZ`); nome de coluna com `'`, `[`, `]` (`[Column'']`) não é lido.
+
 ## v0.4.2 — 30/11/2026
 
 Lançada a pedido ("faça o 0.4.2", 30/11): `VERSOES` com 6 destaques (tabelas no `.xlsx`, `=SQL` com JOIN,

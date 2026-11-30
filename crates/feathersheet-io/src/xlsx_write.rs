@@ -76,6 +76,19 @@ fn escrever_escapado(out: &mut String, texto: &str) {
     }
 }
 
+/// Texto de célula como o Excel grava: caractere de controle vira `_xHHHH_` (o XML 1.0 não o aceita) e um
+/// `_xHHHH_` literal ganha `_x005F` na frente, senão a leitura o decodifica (o inverso do `xlsx_read/sheet.rs`).
+fn escrever_texto_celula(out: &mut String, texto: &str) {
+    let parece_escape = |s: &[u8]| s.len() >= 7 && s.starts_with(b"_x") && s[2..6].iter().all(u8::is_ascii_hexdigit) && s[6] == b'_';
+    for (i, ch) in texto.char_indices() {
+        match ch {
+            '_' if parece_escape(&texto.as_bytes()[i..]) => out.push_str("_x005F_"),
+            c if c < ' ' && c != '\t' && c != '\n' => { let _ = write!(out, "_x{:04X}_", c as u32); }
+            _ => escrever_escapado(out, &texto[i..i + ch.len_utf8()]),
+        }
+    }
+}
+
 /// A referência A1 escrita direto em `out`, sem montar `String` — é o
 /// mesmo que o [`cell_name`], uma vez por célula de milhões.
 fn escrever_ref(out: &mut String, row: u32, col: u32) {
@@ -607,9 +620,23 @@ pub fn textos_cortados() -> usize {
 struct TextosCompartilhados {
     indice: HashMap<String, usize>,
     lista: Vec<String>,
+    /// Imagens na célula (`data:image/…`), cada uma uma vez: o `vm` da célula é a posição + 1.
+    imagens: Vec<(&'static str, Vec<u8>)>,
+    indice_imagens: HashMap<String, usize>,
 }
 
 impl TextosCompartilhados {
+    /// O `vm` da imagem na célula, ou `None` se o texto não é uma imagem que o Excel aceita.
+    fn imagem(&mut self, url: &str) -> Option<usize> {
+        if let Some(&i) = self.indice_imagens.get(url) {
+            return Some(i + 1);
+        }
+        let imagem = crate::xlsx_write_imagens_celula::decodificar(url)?;
+        self.imagens.push(imagem);
+        self.indice_imagens.insert(url.to_string(), self.imagens.len() - 1);
+        Some(self.imagens.len())
+    }
+
     fn add(&mut self, t: &str) -> usize {
         if let Some(&i) = self.indice.get(t) {
             return i;
@@ -623,7 +650,7 @@ impl TextosCompartilhados {
         let mut itens = String::new();
         for s in &self.lista {
             itens.push_str("<si><t xml:space=\"preserve\">");
-            escrever_escapado(&mut itens, no_limite_do_excel(s));
+            escrever_texto_celula(&mut itens, no_limite_do_excel(s));
             itens.push_str("</t></si>");
         }
         let n = self.lista.len();
@@ -708,6 +735,9 @@ struct Padrao {
     /// da próxima célula válida. Montado do `#REF!` ele errava nas outras colunas do mesmo
     /// padrão e a coluna inteira era traduzida célula a célula.
     esperando_celula_valida: bool,
+    /// Conta com intervalo dentro de função ([`precisa_marca_de_matriz`](feathersheet_core::funcoes::fn_info::precisa_marca_de_matriz)):
+    /// cada célula vai pelo caminho de sempre, que põe a marca de matriz.
+    matriz: bool,
 }
 
 /// A fórmula de um `<c>`: nenhuma, um texto a escapar, ou um padrão em
@@ -773,8 +803,7 @@ type ChaveXf = (Option<usize>, Option<&'static str>);
 enum MemoTexto {
     /// O texto vai para a tabela compartilhada.
     Compartilhado { indice: u32, xf: u32 },
-    /// O texto vira número ou lógico (`R$ 5`, `VERDADEIRO`).
-    Numero { n: f64, xf: u32 },
+    /// O lógico, que o pool guarda como `VERDADEIRO`/`FALSO`.
     Logico { b: bool, xf: u32 },
     /// Caso raro (vazio, começa com `=`): vai pelo caminho de sempre.
     Geral,
@@ -883,7 +912,13 @@ impl Escritor<'_> {
         let snap = sheet.snapshot(row, col)?;
         let raw = snap.raw.as_str();
         let formula = raw.starts_with('=');
-        let valor = if formula { self.pasta.valor(self.indice, row, col) } else { parse_literal(raw).value };
+        // O `snapshot` marca o texto que o analisador leria como outra coisa ("= Hello", "00123"); a marca não vai ao arquivo.
+        // shortcut: célula cujo texto é só U+0003 (a própria marca) sai vazia; trocar a marca se aparecer um caso real.
+        let valor = match raw.strip_prefix(feathersheet_core::planilha::data_table::MARCA_TEXTO) {
+            Some(t) => Value::Text(t.into()),
+            None if formula => self.pasta.valor(self.indice, row, col),
+            None => parse_literal(raw).value,
+        };
         let implicito = implied_format(raw);
         let (xf, link) = if self.externo { self.xf_combinado(row, col, implicito) }
             else { self.xf(sheet.get_style_idx(row, col), implicito, snap.style.as_ref()) };
@@ -893,7 +928,10 @@ impl Escritor<'_> {
         }
         // Matriz bloqueada (#DESPEJO!) também é dinâmica: sem o `cm`, ao reabrir ela seria lida como fórmula
         // antiga e embrulhada em SINGLE, mudando o resultado. Vai como o Excel 365 grava: matriz de uma célula.
-        if matriz.is_none() && formula && matches!(&valor, Value::Error(e) if e.code == feathersheet_core::celulas::values::ErrorCode::Spill) {
+        // Conta com intervalo dentro de função (a fórmula de matriz antiga, Ctrl+Shift+Enter) também: sem a marca,
+        // o Excel antigo e o LibreOffice fazem a interseção implícita e dão #VALOR!.
+        if matriz.is_none() && formula && (matches!(&valor, Value::Error(e) if e.code == feathersheet_core::celulas::values::ErrorCode::Spill)
+            || feathersheet_core::funcoes::fn_info::precisa_marca_de_matriz(&raw[1..])) {
             matriz = Some(feathersheet_core::celulas::refs::Rect::cell(row, col));
         }
         let ingles = formula.then(|| formula_to_excel(raw));
@@ -1001,9 +1039,6 @@ impl Escritor<'_> {
                         simples(out, xf, " t=\"s\"><v>");
                         let _ = write!(out, "{indice}</v></c>");
                     }
-                    MemoTexto::Numero { n, xf } => {
-                        escrever_c(out, row, col, xf as usize, &Formula::Nenhuma, &Value::Number(n), self.textos);
-                    }
                     MemoTexto::Logico { b, xf } => {
                         simples(out, xf, if b { " t=\"b\"><v>1</v></c>" } else { " t=\"b\"><v>0</v></c>" });
                     }
@@ -1014,26 +1049,20 @@ impl Escritor<'_> {
         }
     }
 
-    /// O [`MemoTexto`] de um texto do pool. O texto digitado seria ele mesmo:
-    /// o `display_raw` de um texto é o texto, e o de `VERDADEIRO`/`FALSO`
-    /// (que o pool guarda como texto e a célula lê como lógico) é a palavra.
+    /// O [`MemoTexto`] de um texto do pool. O pool guarda o *valor*: texto, ou `VERDADEIRO`/`FALSO`
+    /// para o lógico (o texto "VERDADEIRO" vem com a marca, #66). Não passa pelo analisador: o texto
+    /// "12:00" ou "00123" vindo do `.xlsx` voltava como hora ou número.
     fn memo_do_texto(&mut self, raw: &str) -> MemoTexto {
-        if raw.is_empty() || raw.starts_with('=') {
+        // A imagem na célula vai pelo caminho de sempre (`escrever_c`), que a grava como imagem.
+        if raw.is_empty() || raw.starts_with('=') || raw.starts_with("data:image/") {
             return MemoTexto::Geral;
         }
-        // Texto "VERDADEIRO" (#66): sai como texto, não pelo analisador.
-        if let Some(t) = raw.strip_prefix(feathersheet_core::planilha::data_table::MARCA_TEXTO) {
-            let (xf, _) = self.xf(None, formato_do_literal(None), None);
-            return MemoTexto::Compartilhado { indice: self.textos.add(t) as u32, xf: xf as u32 };
-        }
-        let lit = parse_literal(raw);
-        let (xf, _) = self.xf(None, formato_do_literal(lit.format), None);
+        let (xf, _) = self.xf(None, formato_do_literal(None), None);
         let xf = xf as u32;
-        match lit.value {
-            Value::Text(t) => MemoTexto::Compartilhado { indice: self.textos.add(&t) as u32, xf },
-            Value::Number(n) => MemoTexto::Numero { n, xf },
-            Value::Bool(b) => MemoTexto::Logico { b, xf },
-            _ => MemoTexto::Geral,
+        match raw {
+            "VERDADEIRO" => MemoTexto::Logico { b: true, xf },
+            "FALSO" => MemoTexto::Logico { b: false, xf },
+            t => MemoTexto::Compartilhado { indice: self.textos.add(feathersheet_core::planilha::data_table::sem_marca(t)) as u32, xf },
         }
     }
 
@@ -1044,15 +1073,22 @@ impl Escritor<'_> {
         let celula_a_celula = || formula_to_excel(&expand_pattern(padrao, row as i32, col as i32));
         let mut texto: Option<String> = None;
         if self.padroes.len() <= id { self.padroes.resize_with(id + 1, || None); }
+        if self.padroes[id].as_ref().is_some_and(|p| p.matriz) {
+            return false;
+        }
         match self.padroes[id].as_mut() {
             None => {
                 let raw = expand_pattern(padrao, row as i32, col as i32);
+                if feathersheet_core::funcoes::fn_info::precisa_marca_de_matriz(raw.trim_start_matches('=')) {
+                    self.padroes[id] = Some(Padrao { ingles: None, conferidas: 0, xf: 0, implicito: None, esperando_celula_valida: false, matriz: true });
+                    return false;
+                }
                 let ingles = formula_to_excel(&raw);
                 let implicito = implied_format(&raw);
                 let xf = self.estilos.add(EstiloParcial::new(), implicito);
                 let esperando = raw.contains("#REF!");
                 let atalho = if esperando { None } else { padrao_em_ingles(&ingles, row, col) };
-                self.padroes[id] = Some(Padrao { ingles: atalho, conferidas: 1, xf, implicito, esperando_celula_valida: esperando });
+                self.padroes[id] = Some(Padrao { ingles: atalho, conferidas: 1, xf, implicito, esperando_celula_valida: esperando, matriz: false });
                 texto = Some(ingles);
             }
             Some(p) if p.esperando_celula_valida => {
@@ -1172,12 +1208,13 @@ fn escrever_c(
             out.push_str(" t=\"str\">");
             fx(out);
             out.push_str("<v>");
-            escrever_escapado(out, no_limite_do_excel(t));
+            escrever_texto_celula(out, no_limite_do_excel(t));
             out.push_str("</v></c>");
         }
-        Value::Text(t) => {
-            let _ = write!(out, " t=\"s\"><v>{}</v></c>", textos.add(t));
-        }
+        Value::Text(t) => match t.starts_with("data:image/").then(|| textos.imagem(t)).flatten() {
+            Some(vm) => { let _ = write!(out, " t=\"e\" vm=\"{vm}\"><v>#VALUE!</v></c>"); }
+            None => { let _ = write!(out, " t=\"s\"><v>{}</v></c>", textos.add(t)); }
+        },
         Value::Empty if formula.existe() => {
             out.push('>');
             fx(out);
@@ -1709,9 +1746,6 @@ pub fn data_w3c_agora() -> String {
     format!("{a:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", r / 3600, r / 60 % 60, r % 60)
 }
 
-/// `xl/metadata.xml` do Excel 365 para matrizes dinâmicas (`cm="1"`).
-const METADATA_MATRIZ_DINAMICA: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<metadata xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray"><metadataTypes count="1"><metadataType name="XLDAPR" minSupportedVersion="120000" copy="1" pasteAll="1" pasteValues="1" merge="1" splitFirst="1" rowColShift="1" clearFormats="1" clearComments="1" assign="1" coerce="1" cellMeta="1"/></metadataTypes><futureMetadata name="XLDAPR" count="1"><bk><extLst><ext uri="{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}"><xda:dynamicArrayProperties fDynamic="1" fCollapsed="0"/></ext></extLst></bk></futureMetadata><cellMetadata count="1"><bk><rc t="1" v="0"/></bk></cellMetadata></metadata>"#;
 
 pub fn montar_partes(pasta: &Workbook) -> Vec<(String, Vec<u8>)> {
     montar_partes_formato(pasta, false)
@@ -2068,13 +2102,17 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
     } else {
         format!("<Default Extension=\"vml\" ContentType=\"{}\"/>", crate::xlsx_write_comentarios::TIPO_VML)
     };
-    let tipo_metadata = if ha_metadata {
-        "<Override PartName=\"/xl/metadata.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml\"/>"
+    let (partes_imagens, tipos_imagens, rels_imagens) = if textos.imagens.is_empty() { Default::default() }
+        else { crate::xlsx_write_imagens_celula::partes(&textos.imagens) };
+    let metadata = (ha_metadata || !textos.imagens.is_empty())
+        .then(|| crate::xlsx_write_imagens_celula::metadata_xml(ha_metadata, textos.imagens.len()));
+    let tipo_metadata = if metadata.is_some() {
+        format!("<Override PartName=\"/xl/metadata.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml\"/>{tipos_imagens}")
     } else {
-        ""
+        String::new()
     };
-    let rel_metadata = if ha_metadata {
-        format!("<Relationship Id=\"rIdMetadata\" Type=\"{NS_REL}/sheetMetadata\" Target=\"metadata.xml\"/>")
+    let rel_metadata = if metadata.is_some() {
+        format!("<Relationship Id=\"rIdMetadata\" Type=\"{NS_REL}/sheetMetadata\" Target=\"metadata.xml\"/>{rels_imagens}")
     } else {
         String::new()
     };
@@ -2141,9 +2179,10 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
         ("xl/styles.xml".into(), estilos_xml(&estilos).into_bytes()),
         ("xl/sharedStrings.xml".into(), textos.xml().into_bytes()),
     ];
-    if ha_metadata {
-        partes.push(("xl/metadata.xml".into(), METADATA_MATRIZ_DINAMICA.as_bytes().to_vec()));
+    if let Some(m) = metadata {
+        partes.push(("xl/metadata.xml".into(), m.into_bytes()));
     }
+    partes.extend(partes_imagens);
     if !props.vazia() {
         // Ordem livre no core.xml; vazio não vai (o Excel mostra o campo em branco igual).
         let mut core = String::new();
@@ -2335,6 +2374,14 @@ pub fn gerar_delimitado(pasta: &mut Workbook, indice: usize, separador: char) ->
 
 #[cfg(test)]
 mod testes {
+    /// Bateria com os arquivos do Excel (30/11/2026): controle e `_xHHHH_` literal voltam iguais.
+    #[test]
+    fn texto_de_celula_com_controle_e_escape_literal() {
+        let mut out = String::new();
+        super::escrever_texto_celula(&mut out, "a\u{1b}[32m\0 _x0041_ _x00 <b>\r\n");
+        assert_eq!(out, "a_x001B_[32m_x0000_ _x005F_x0041_ _x00 &lt;b&gt;_x000D_\n");
+    }
+
     /// #80: o tema da pasta vai como `theme1.xml` (cores na ordem do arquivo, fontes, "Padrão" vira Calibri) e
     /// volta como o mesmo tema; sem tema, nenhum `theme1.xml` (o Excel usa o padrão).
     #[test]

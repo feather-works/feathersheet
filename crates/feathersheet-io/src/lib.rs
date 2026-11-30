@@ -57,6 +57,7 @@ mod xlsx_write_condicional;
 mod xlsx_write_futuras;
 mod xlsx_write_autofiltro;
 mod xlsx_write_tabelas;
+mod xlsx_write_imagens_celula;
 mod xlsx_write_comentarios;
 mod xlsx_write_dinamica;
 mod xlsx_write_segmentacao;

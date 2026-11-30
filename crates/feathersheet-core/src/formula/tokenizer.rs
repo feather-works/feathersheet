@@ -393,9 +393,11 @@ fn achar_fechamento_colchete(s: &[char], inicio: usize) -> Option<usize> {
             }
         }
 
-        // `[@Preço]`: a coluna da tabela nesta linha (Excel), sem o nome da tabela.
-        if c == '[' && olhar(i + 1) == Some('@') {
-            if let Some(fim) = achar_fechamento_colchete(&s, i) {
+        // `[@Preço]` (a coluna nesta linha) e `[Preço]` (a coluna inteira): referência à tabela onde está a
+        // fórmula, sem o nome dela, como o Excel grava na linha de total.
+        if c == '[' {
+            // Vazio ou colado num nome (`[]Dados`, `[x]Aba`) é o pedaço de uma referência a arquivo, não coluna.
+            if let Some(fim) = achar_fechamento_colchete(&s, i).filter(|&f| f > i + 1 && !olhar(f + 1).is_some_and(|d| e_letra_de_nome(d) || d == '!')) {
                 i = fim + 1;
                 tokens.push(Token::novo(TokenType::Ident, em(inicio, i), inicio));
                 continue;
@@ -692,9 +694,11 @@ mod testes {
         );
         assert_eq!(textos("'/home/x/[Vendas.fshz]Dados'!$B$2")[0], "/home/x/[Vendas.fshz]Dados!$B$2");
         assert_eq!(textos("[Vendas.fshz]Dados!A:A")[0], "[Vendas.fshz]Dados!A:A");
-        // Colchete solto continua sendo erro.
-        assert!(tokenize("[Vendas.fshz]").is_err());
+        // Colchete sozinho é a coluna da tabela onde está a fórmula (`[Preço]`, linha de total do Excel);
+        // vazio ou colado num nome continua sendo erro.
+        assert_eq!(tipos("[Preço]"), vec![TokenType::Ident, TokenType::Eof]);
         assert!(tokenize("[]Dados!A1").is_err());
+        assert!(tokenize("[x]Dados").is_err());
     }
 
     #[test]

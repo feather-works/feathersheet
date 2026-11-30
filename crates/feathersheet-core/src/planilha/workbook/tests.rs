@@ -1342,4 +1342,7 @@ fn referencia_estruturada_desta_linha() {
     // Fora das linhas da tabela não existe.
     w.escrever_celula(0, 8, 2, "=Vendas[@Produto]".into());
     assert!(matches!(w.valor(0, 8, 2), Value::Error(_)));
+    // Linha de total do Excel: a coluna inteira sem o nome da tabela.
+    w.escrever_celula(0, 9, 1, "=SUBTOTAL(109;[Preço unit])".into());
+    assert_eq!(w.valor(0, 9, 1), Value::Number(77.0));
 }
