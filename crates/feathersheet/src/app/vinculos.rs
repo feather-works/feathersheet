@@ -107,6 +107,9 @@ pub(crate) struct Estado {
     /// O `App::caminho` quando o anúncio foi feito (muda ao salvar com outro nome).
     registrado_de: Option<PathBuf>,
     pub(crate) assinantes: HashMap<u64, Assinante>,
+    /// Quanto a última publicação levou e quando foi: com área grande, espaça a próxima.
+    custo_publicar: Duration,
+    publicou_em: Option<Instant>,
     pub(crate) origens: Vec<Origem>,
     /// Versão das abas na última conta das áreas citadas.
     /// Geração das fórmulas externas de cada aba na última lista (ver `Sheet::geracao_externas`).
@@ -449,12 +452,17 @@ impl App {
             self.vinculos.registrado_de = self.caminho.clone();
         }
         // 2. Origem: o que mudou desde o último tique, a quem assina.
-        if !self.vinculos.assinantes.is_empty() {
+        // A publicação relê a área assinada inteira (as fórmulas dela mudam sem ser tocadas): com
+        // área grande, espera 10× o que a última levou, para a janela gastar no máximo ~10% nisso.
+        let folga = self.vinculos.publicou_em.is_none_or(|t| t.elapsed() >= self.vinculos.custo_publicar * 10);
+        if !self.vinculos.assinantes.is_empty() && folga {
+            let inicio = Instant::now();
             for (id, msg) in publicar(&self.workbook, &mut self.vinculos.assinantes) {
                 if !canal::enviar(id, &msg) {
                     self.vinculos.assinantes.remove(&id);
                 }
             }
+            (self.vinculos.custo_publicar, self.vinculos.publicou_em) = (inicio.elapsed(), Some(Instant::now()));
         }
         // 3. Destino: as origens citadas.
         if self.workbook.tem_vinculos_externos() || !self.vinculos.origens.is_empty() {

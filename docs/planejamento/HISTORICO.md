@@ -4,6 +4,14 @@
 
 ## Depois da v0.4.1 (para a 0.4.2)
 
+- **Auditoria de 30/11/2026, segunda rodada (correções)**: com o salvamento automático ligado num `.fshz`, a cópia
+  de recuperação era pulada (o arquivo "é a cópia") mesmo quando a gravação falhava (pendrive protegido, pasta sem
+  permissão, disco cheio): um travamento perdia tudo desde a abertura. `recuperacao.gravacao_falhou` (ligado no `Err`
+  de `gravacao_terminou`, desligado no `Ok`) devolve a cópia. Vínculo ao vivo: `publicar` relê a área assinada inteira
+  na thread da janela (precisa: as fórmulas da área mudam sem ser tocadas, o rastro das células escritas não basta);
+  agora espera 10× o custo da última publicação (`custo_publicar`, `publicou_em`). Testes
+  `auto_salvar_que_falha_nao_desliga_a_recuperacao` e `publicacao_cara_espaca_a_seguinte`. Fica: a cópia completa dos
+  valores enviados (`Assinante::enviados`) na memória enquanto o vínculo existe.
 - **Auditoria de 30/11/2026 (correções)**: `LOCALIZAR`/`SEARCH` e o `LIKE` do `=SQL` tinham casadores recursivos que
   não terminavam com muitos curingas (`=LOCALIZAR("*a*a*a*a*a*a*a*a*b";REPT("a";60))` travava o cálculo); os dois usam
   agora o de dois ponteiros do `fn_helpers` (`compilar_curinga` + `combina_chars`, com `livre` = o curinga atravessa

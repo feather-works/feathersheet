@@ -40,6 +40,8 @@ pub(super) struct Orfa {
 #[derive(Default)]
 pub(super) struct Estado {
     pub(super) gravando: bool,
+    /// A última gravação do documento falhou: o arquivo não é cópia de nada, a recuperação volta a valer.
+    pub(super) gravacao_falhou: bool,
     /// Versões das abas na última cópia: sem mudança, não grava de novo.
     pub(super) versoes: Option<Vec<(u32, u32)>>,
     ultima: Option<Instant>,
@@ -160,7 +162,7 @@ impl App {
         let capturando = !cfg!(test) && std::env::var_os("FEATHERSHEET_CAPTURAR").is_some();
         // Com o salvamento automático cobrindo o documento (.fshz salvo), o
         // próprio arquivo é a cópia: gravar outra só dobraria o trabalho.
-        let coberto_pelo_auto_salvar = self.config.auto_salvar && self.caminho.as_ref()
+        let coberto_pelo_auto_salvar = self.config.auto_salvar && !self.recuperacao.gravacao_falhou && self.caminho.as_ref()
             .is_some_and(|p| p.extension().and_then(|e| e.to_str()) == Some("fshz"));
         if capturando || !self.config.recuperacao_automatica || coberto_pelo_auto_salvar || self.senha_documento.is_some()
             || self.recuperacao.gravando || self.salvando || self.carregando
@@ -320,6 +322,25 @@ mod testes {
         a.alterado = false;
         let _ = a.pulso_recuperacao();
         assert!(!fshz.exists() && !json.exists());
+    }
+
+    /// Salvamento automático num .fshz que não grava (pendrive protegido, disco cheio): sem a cópia de
+    /// recuperação, um travamento perdia tudo desde a abertura.
+    #[test]
+    fn auto_salvar_que_falha_nao_desliga_a_recuperacao() {
+        let mut a = App::default();
+        a.config.recuperacao_automatica = true;
+        a.config.auto_salvar = true;
+        a.caminho = Some(PathBuf::from("/caminho/que/nao/existe/planilha.fshz"));
+        let _ = a.update(Msg::Colar("x\t1".into()));
+        a.auto_salvar_desde = Some(Instant::now() - Duration::from_secs(10));
+        let _ = a.pulso_recuperacao();
+        assert!(!a.recuperacao.gravando, "o arquivo salvo é a cópia");
+        let _ = a.gravacao_terminou(PathBuf::from("/caminho/que/nao/existe/planilha.fshz"), false, Err("somente leitura".into()));
+        let _ = a.pulso_recuperacao();
+        assert!(a.recuperacao.gravando, "a gravação falhou: a cópia de recuperação volta");
+        let (fshz, json) = minhas();
+        apagar(&fshz, &json);
     }
 
     #[test]

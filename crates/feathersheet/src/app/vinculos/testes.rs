@@ -214,3 +214,23 @@ fn pasta_do_disco_espera_atualizar_valores() {
     assert!(app.vinculos.lendo.contains(&o.chave), "o clique lê");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Área assinada grande: a publicação relê tudo, então a seguinte espera 10× o que ela levou.
+/// Sem socket nos testes o envio falha e o assinante sai, o que mostra se houve publicação.
+#[test]
+fn publicacao_cara_espaca_a_seguinte() {
+    let mut app = App::default();
+    app.workbook.escrever_celula(0, 0, 0, "1".into());
+    let assinante = |app: &mut App| { app.vinculos.assinantes.insert(7, Assinante {
+        areas: vec![AreaPedida { aba: app.workbook.nomes()[0].clone(), area: Rect::new(0, 0, 9, 0) }],
+        ..Default::default()
+    }); };
+    assinante(&mut app);
+    app.vinculos.custo_publicar = Duration::from_secs(3600);
+    app.vinculos.publicou_em = Some(Instant::now());
+    let _ = app.pulso_vinculos();
+    assert!(app.vinculos.assinantes.contains_key(&7), "dentro da folga não publica");
+    app.vinculos.publicou_em = None;
+    let _ = app.pulso_vinculos();
+    assert!(!app.vinculos.assinantes.contains_key(&7), "fora da folga publica (e o envio sem socket falha)");
+}

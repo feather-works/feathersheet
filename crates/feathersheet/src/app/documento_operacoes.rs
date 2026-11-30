@@ -779,6 +779,7 @@ impl App {
             }
             Ok(ms) => {
                 self.auto_salvar_ultimo_custo_ms = ms;
+                self.recuperacao.gravacao_falhou = false;
                 self.caminho = Some(path.clone());
                 self.registrar_arquivo_recente(&path);
                 let tamanho = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
@@ -816,7 +817,7 @@ impl App {
                 if let Some(p) = self.apos_gravar.take() { self.fechar_sem_evento = true; return self.proteger(p); }
             }
             Err(e) => {
-                if !copia { self.alterado = true; }
+                if !copia { self.alterado = true; self.recuperacao.gravacao_falhou = true; }
                 self.apos_gravar = None;
                 self.status = trf!("Erro ao salvar: {e}");
             }
