@@ -773,6 +773,17 @@ fn modelo_orcamento_domestico_preenche_pasta_pelo_motor_real() {
         app.update(Msg::Confirmar);
         assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(0,0),"=$A$1+B2+C3");
     }
+    /// #173: `=`, seta para baixo e `+` dava `=+A2`: o cursor ficava logo depois do `=`.
+    #[test]
+    fn apontar_com_as_setas_deixa_o_cursor_depois_da_referencia() {
+        let mut app=App::default();
+        app.update(Msg::Editar("=".into()));
+        let id=crate::compat::window::novo_id();
+        app.update(Msg::Teclado(id,keyboard::Key::Named(keyboard::key::Named::ArrowDown),
+            keyboard::Modifiers::default()));
+        assert_eq!(app.edicao,"=A2");
+        assert_eq!(app.editor_formula.posicao(&app.edicao),3, "o próximo caractere entra depois de A2");
+    }
     #[test]
     fn edicao_em_meio_preserva_texto_da_formula_e_posicao() {
         let mut app=App::default();
