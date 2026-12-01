@@ -424,8 +424,8 @@ desse arquivo (medido em 02/11/2026).
 ## v0.6 a v1.0 — proposta (confirmar)
 
 ### v0.6 — visual e impressão
-- [ ] Minigráficos (sparklines) na célula.
-- [ ] Temas de cor da pasta (como os temas do Excel) aplicados a tabelas,
+- [x] Minigráficos (sparklines) na célula.
+- [x] Temas de cor da pasta (como os temas do Excel) aplicados a tabelas,
       gráficos e dinâmicas.
 - [x] Impressão e PDF iguais à tela: cabeçalho/rodapé, repetir linhas,
       ajustar à página, quebras manuais.
@@ -433,10 +433,10 @@ desse arquivo (medido em 02/11/2026).
 - [ ] Gráficos de mapa e funil.
 
 ### v0.7 — desempenho e memória
-- [ ] Plano dos 400 MB inteiro (`PLANO-MEMORIA-400MB.md`).
+- [~] Plano dos 400 MB inteiro (`PLANO-MEMORIA-400MB.md`). *24/11/2026: no app, 312 MB com a Planilha Pesada pronta; pico ao abrir `.fshz` 0,49 GB, `.xlsx` 0,82 GB.*
 - [ ] 100 milhões de linhas abrem e rolam sem travar (rolagem ≥ 60 quadros/s).
-- [ ] Planilha Pesada (7 milhões de fórmulas): abrir + calcular **≤ 5 s**
-      (hoje 9,7 s).
+- [x] Planilha Pesada (7 milhões de fórmulas): abrir + calcular **≤ 5 s**
+      (era 9,7 s; 24/11/2026: `.xlsx` 4,9 s, `.fshz` 1,5 s, `medir_abrir_calcular`).
 - [ ] Abertura incremental: dá para ler a primeira tela antes de terminar de carregar.
 
 ### v0.8 — arquivo, histórico e revisão
@@ -456,7 +456,7 @@ desse arquivo (medido em 02/11/2026).
 ### v1.0 — estabilidade
 - [ ] Paridade com o Excel fechada na lista de `PARIDADE-EXCEL.md`.
 - [ ] Nenhum bug grave conhecido; nenhuma perda de dado conhecida.
-- [ ] Autocompletar no editor de macros (`sh` → `sheet`, `sheet.r` → `range`).
+- [x] Autocompletar no editor de macros (`sh` → `sheet`, `sheet.r` → `range`).
 - [ ] Ajuda F1 cobrindo todas as janelas e funções, nos três idiomas.
 - [ ] Teste de uso: abrir, editar e salvar 100 `.xlsx` reais sem diferença
       ao reabrir no Excel.
