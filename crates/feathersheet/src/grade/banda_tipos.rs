@@ -41,7 +41,7 @@ impl Grade<'_> {
     pub(super) fn desenhar_setas_ligadas(&self, f: &mut Frame, colunas: &[congelado::Faixa], linhas: &[congelado::Faixa]) {
         let Some(b) = self.banda_ativa() else { return };
         let cor = if self.escuro { Color::rgb8(0x6f, 0xb7, 0xff) } else { Color::rgb8(0x1f, 0x6f, 0xc4) };
-        for &(c, x, w) in colunas.iter().filter(|(c, _, _)| b.ligadas.get(c.wrapping_sub(b.c0) as usize).is_some_and(Option::is_some)) {
+        for &(_, x, w) in colunas.iter().filter(|(c, _, _)| b.ligadas.get(c.wrapping_sub(b.c0) as usize).is_some_and(Option::is_some)) {
             for &(_, y, h) in linhas.iter().filter(|(r, _, _)| *r > b.linha && *r <= b.r1) {
                 f.fill_text(Text {
                     content: "↗".into(),
