@@ -438,7 +438,7 @@
    "name": "El nombre de la hoja donde empezó a ejecutarse la macro.",
    "goToSheet": "Va a otra hoja, como hacer clic en su pestaña. Útil para un botón de macro que navega. El resto de la macro sigue escribiendo en la hoja donde empezó.",
    "showComponent": "Abre un componente (una pantalla HTML y CSS creada en el editor de macros, Alt+F11) en una ventana pequeña. Dentro, un elemento con data-macro=\"module\" ejecuta ese módulo al hacer clic (los campos con nombre llegan en la variable valores) y data-fechar cierra la ventana.",
-   "defineFunction": "Crea una función para usar en las celdas (=TAX(D2)). Los rangos llegan como lista. Marque \"Ejecutar al abrir\" para que siga funcionando.",
+   "defineFunction": "Crea una función para usar en las celdas (=TAX(D2)). Los rangos llegan como lista. Funciona con las macros habilitadas, sin ejecutar la macro; la función recibe los valores por los argumentos.",
    "log": "Escribe en el cuadro de salida del panel.",
    "status": "Muestra un mensaje corto en la barra de estado.",
    "get": "El valor calculado de la celda (en un rango, la de arriba a la izquierda). El `Range.Value` de VBA.",

@@ -4,6 +4,14 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Função de macro na fórmula (01/12/2026)**: `sheet.defineFunction("DOBRO", f)` (e a `Function` do VBA convertida,
+  que gera essa linha) vale em `=DOBRO(A1)` com as macros ativadas, sem rodar a macro. `feathersheet_macros::
+  nomes_de_funcoes` acha os nomes no código; o pulso do `app/web_ui.rs` os passa a `definir_funcoes_externas` (macros
+  desativadas: lista vazia, a fórmula dá #NOME? como no Excel) e despacha `macro:NOME` + argumentos a
+  `chamar_funcao`, que roda o módulo numa pasta vazia fora da janela (prazo de sempre do Falcão) e devolve o retorno
+  (lista de listas derrama). Código mudado: `esquecer("macro:")` e recalcula. Rodando a macro, `defineFunction` não faz
+  mais nada (antes avisava "definida só nesta macro"). Limite: a função não lê a planilha (`shortcut:` no código).
+  Testes `funcao_da_macro_e_chamada_pela_formula` e `funcao_de_macro_vale_na_formula_so_com_macros_ativadas`.
 - **IMPORTARDADOS, IMPORTARJSON e BUSCARTEXTO respondem (#187, 01/12/2026)**: o motor anotava a pergunta e o
   app nunca a atendia (ficava em #CALCULANDO! para sempre). `app/web_ui.rs`: o pulso de 1 s (e um de 200 ms enquanto
   há busca no ar) pega `tomar_pendentes` de cada aba, busca fora da janela (`spawn_blocking`, 25 s, 3 redireções,

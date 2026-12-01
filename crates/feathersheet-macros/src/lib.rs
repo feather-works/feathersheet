@@ -959,6 +959,43 @@ pub fn executar_com(pasta: &mut Workbook, aba: usize, codigo: &str, contexto: Co
     }
 }
 
+/// Os nomes que o código cria com `sheet.defineFunction("NOME", …)`, em maiúsculas.
+pub fn nomes_de_funcoes(codigo: &str) -> Vec<String> {
+    let mut nomes = Vec::new();
+    for pedaco in codigo.split("defineFunction(").skip(1) {
+        let p = pedaco.trim_start();
+        let Some(aspa) = p.chars().next().filter(|c| matches!(c, '"' | '\'' | '`')) else { continue };
+        let Some(fim) = p[1..].find(aspa) else { continue };
+        let nome = p[1..1 + fim].trim().to_uppercase();
+        if !nome.is_empty() && nome.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.') && !nomes.contains(&nome) {
+            nomes.push(nome);
+        }
+    }
+    nomes
+}
+
+/// Marca da linha que traz a resposta da função no `log`.
+const MARCA_RESPOSTA: char = '\u{1}';
+
+/// `=DOBRO(A1)` com `DOBRO` criada por `sheet.defineFunction` em `codigo`: roda o código numa pasta vazia
+/// (quem chama está fora da janela e a pasta de verdade fica onde está) e devolve o que a função retornou.
+/// `args` é a lista de argumentos em JSON, como o motor monta na chave `macro:NOME`.
+// shortcut: a função não lê a planilha (a pasta é vazia); quem precisa de célula recebe o valor por argumento, como no Excel bem-comportado.
+pub fn chamar_funcao(codigo: &str, nome: &str, args: &str) -> Result<Json, String> {
+    let nome_js = serde_json::to_string(&nome.to_uppercase()).unwrap_or_default();
+    // Tudo na mesma linha da 1ª linha do código, para o erro apontar a linha certa.
+    let antes = "globalThis.__udf={};sheet.defineFunction=(n,f)=>{__udf[String(n).toUpperCase()]=f;return sheet;};";
+    let depois = format!(
+        "\n;{{const f=__udf[{nome_js}];if(typeof f!=='function')throw new Error('defineFunction sem função');\
+         const r=f(...{args});log('{MARCA_RESPOSTA}'+JSON.stringify(r===undefined?null:r));}}"
+    );
+    let mut pasta = Workbook::new();
+    let r = executar(&mut pasta, 0, &format!("{antes}{codigo}{depois}"));
+    if let Some(e) = r.erro { return Err(e); }
+    let linha = r.saida.iter().rev().find_map(|l| l.strip_prefix(MARCA_RESPOSTA)).ok_or("a função não devolveu nada")?;
+    serde_json::from_str(linha).map_err(|e| e.to_string())
+}
+
 const API: &str = r#"
 // O Boa vem sem `intl` (seriam MB de dados ICU): toLocaleString ignorava a
 // língua e devolvia "Mon Oct 19 2026…". Aqui, pt-BR (padrão), en-US, es-ES e fr-FR.
@@ -1235,7 +1272,8 @@ function __sheet(indice) {
             if(r)sheet.copy(r,String(opts.copyTo),opts.sheet?{sheet:String(opts.sheet)}:{});return sheet;},
         autoFilterOff:()=>{__ft('filtro',[i,'remover',null,null,null]);return sheet;},
         unprotect:(password=null)=>{__ft('protecao',[i,false,password==null?null:String(password),[]]);return sheet;},
-        defineFunction:(nome)=>{log('Função '+nome+' definida só nesta macro: as fórmulas da planilha ainda não a usam.');},
+        // Rodando a macro, não faz nada: a fórmula acha a função pelo código (`nomes_de_funcoes`, `chamar_funcao`).
+        defineFunction:()=>sheet,
         status:m=>app.status(m),
         // Abre o formulário quando a macro terminar; `dados` preenche os campos.
         showComponent:(nome,dados)=>{__ft('mostrarFormulario',[String(nome),dados===undefined?null:dados]);return sheet;},

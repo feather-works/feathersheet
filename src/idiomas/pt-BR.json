@@ -438,7 +438,7 @@
       "name": "O nome da aba onde a macro começou a rodar.",
       "goToSheet": "Vai para outra aba, como clicar na guia. Bom para um botão de macro que navega. O resto da macro continua escrevendo na aba onde ela começou.",
       "showComponent": "Abre um componente (tela em HTML e CSS feita no editor de macros, Alt+F11) numa janelinha. Dentro dele, um elemento com data-macro=\"modulo\" roda aquele módulo ao clicar (os campos com name chegam na variável valores) e data-fechar fecha a janelinha.",
-      "defineFunction": "Cria uma função para usar nas células (=IMPOSTO(D2)). Intervalos chegam como lista. Marque \"Executar ao abrir\" para ela continuar valendo.",
+      "defineFunction": "Cria uma função para usar nas células (=IMPOSTO(D2)). Intervalos chegam como lista. Vale com as macros ativadas, sem precisar rodar a macro; a função recebe os valores pelos argumentos.",
       "log": "Escreve no quadro de saída do painel.",
       "status": "Mostra uma mensagem curta no rodapé.",
       "get": "O valor calculado da célula (se for um intervalo, a de cima à esquerda). É o `Range.Value` do VBA.",

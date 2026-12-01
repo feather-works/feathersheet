@@ -719,3 +719,15 @@ fn to_locale_string_segue_a_lingua_pedida() {
         "1\u{202f}234\u{202f}567,50 €",
     ]);
 }
+
+#[test]
+fn funcao_da_macro_e_chamada_pela_formula() {
+    let codigo = "function Dobro(x) { return x * 2; }\nfunction Junta(l) { return l.join('-'); }\nsheet.defineFunction(\"DOBRO\", (...a) => Dobro(...a));\nsheet.defineFunction('junta', Junta);";
+    assert_eq!(crate::nomes_de_funcoes(codigo), vec!["DOBRO".to_string(), "JUNTA".to_string()]);
+    assert_eq!(crate::chamar_funcao(codigo, "DOBRO", "[21]").unwrap(), serde_json::json!(42));
+    assert_eq!(crate::chamar_funcao(codigo, "junta", "[[1,2,3]]").unwrap(), serde_json::json!("1-2-3"));
+    assert!(crate::chamar_funcao(codigo, "OUTRA", "[]").is_err());
+    // A função não escreve na planilha de ninguém: a pasta é vazia e descartada.
+    let erro = crate::chamar_funcao("sheet.defineFunction('X', () => { throw new Error('ruim'); });", "X", "[]").unwrap_err();
+    assert!(erro.contains("ruim"), "{erro}");
+}

@@ -6650,5 +6650,6 @@
  "Guarde =LAMBDA(x;x*15%) no nome IMPOSTO e use =IMPOSTO(A2) em qualquer célula.": "Save =LAMBDA(x,x*15%) as the name TAX and use =TAX(A2) in any cell.",
  "Este arquivo busca dados na Web. Ative só se você confia na origem do arquivo.": "This file fetches data from the Web. Enable it only if you trust where the file came from.",
  "Ativar conteúdo": "Enable content",
- "Função de macro ainda não calcula dentro da fórmula": "Macro functions do not calculate inside formulas yet"
+ "A função {nome} não existe mais nas macros": "The function {nome} no longer exists in the macros",
+ "pergunta desconhecida": "unknown request"
 }

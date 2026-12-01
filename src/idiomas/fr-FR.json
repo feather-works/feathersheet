@@ -438,7 +438,7 @@
       "name": "Le nom de la feuille où la macro a commencé à s'exécuter.",
       "goToSheet": "Va sur une autre feuille, comme un clic sur son onglet. Pratique pour un bouton de macro qui navigue. Le reste de la macro continue d'écrire dans la feuille où elle a commencé.",
       "showComponent": "Ouvre un composant (un écran HTML et CSS créé dans l'éditeur de macros, Alt+F11) dans une petite fenêtre. À l'intérieur, un élément avec data-macro=\"module\" exécute ce module au clic (les champs ayant un name arrivent dans la variable valores) et data-fechar ferme la fenêtre.",
-      "defineFunction": "Crée une fonction à utiliser dans les cellules (=TAXE(D2)). Les plages arrivent sous forme de liste. Cochez \"Exécuter à l'ouverture\" pour qu'elle continue de fonctionner.",
+      "defineFunction": "Crée une fonction à utiliser dans les cellules (=TAXE(D2)). Les plages arrivent sous forme de liste. Elle fonctionne tant que les macros sont activées, sans lancer la macro ; la fonction reçoit les valeurs par ses arguments.",
       "log": "Écrit dans la zone de sortie du volet.",
       "status": "Affiche un court message dans la barre d'état.",
       "get": "La valeur calculée de la cellule (pour une plage, celle du coin supérieur gauche). Le `Range.Value` de VBA.",

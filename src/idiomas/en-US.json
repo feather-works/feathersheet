@@ -438,7 +438,7 @@
       "name": "The name of the sheet where the macro started running.",
       "goToSheet": "Goes to another sheet, like clicking its tab. Good for a macro button that navigates. The rest of the macro keeps writing to the sheet where it started.",
       "showComponent": "Opens a component (an HTML and CSS screen built in the macro editor, Alt+F11) in a small window. Inside it, an element with data-macro=\"module\" runs that module on click (fields with a name arrive in the variable valores) and data-fechar closes the window.",
-      "defineFunction": "Creates a function to use in cells (=TAX(D2)). Ranges arrive as a list. Check \"Run on open\" so it keeps working.",
+      "defineFunction": "Creates a function to use in cells (=TAX(D2)). Ranges arrive as a list. It works while macros are enabled, without running the macro; the function gets its values through the arguments.",
       "log": "Writes to the panel output box.",
       "status": "Shows a short message in the status bar.",
       "get": "The calculated value of the cell (for a range, the top-left one). The VBA `Range.Value`.",
