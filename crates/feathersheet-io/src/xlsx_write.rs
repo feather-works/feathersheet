@@ -1349,7 +1349,8 @@ fn validacoes_xml(sheet: &Sheet) -> String {
                     },
                 }
             }
-            Regra::Numero { op, a, b, inteiro } => {
+            Regra::Numero { op, a, b, .. } | Regra::Comprimento { op, a, b } => {
+                let inteiro = matches!(&v.regra, Regra::Numero { inteiro: true, .. });
                 let operador = match op {
                     NumeroOp::Entre => "between",
                     NumeroOp::Fora => "notBetween",
@@ -1362,7 +1363,8 @@ fn validacoes_xml(sheet: &Sheet) -> String {
                 };
                 let dois = matches!(op, NumeroOp::Entre | NumeroOp::Fora);
                 let f2 = if dois { Some(to_js_string(b.unwrap_or(*a))) } else { None };
-                (if *inteiro { "whole" } else { "decimal" }, Some(operador), to_js_string(*a), f2)
+                let tipo = if matches!(&v.regra, Regra::Comprimento { .. }) { "textLength" } else if inteiro { "whole" } else { "decimal" };
+                (tipo, Some(operador), to_js_string(*a), f2)
             }
             Regra::Data { op, a, b } => {
                 let Some(sa) = serie_da_data(a) else { continue };

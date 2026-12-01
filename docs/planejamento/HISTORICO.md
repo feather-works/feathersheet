@@ -4,6 +4,9 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Validação Comprimento do texto (01/12/2026)**: `Regra::Comprimento { op, a, b }` (caracteres, operadores do
+  número). O `type="textLength"` do `.xlsx` era descartado ao abrir; agora vem e volta. Permitir ▸ Comprimento do
+  texto. Testes `comprimento_do_texto` e `comprimento_do_texto_do_excel_vem`.
 - **Validação Personalizado (01/12/2026)**: `Regra::Personalizada { formula }`, escrita para a primeira célula da
   regra (como o Excel grava) e levada a cada célula com `shift_formula`; vale se der VERDADEIRO ou número ≠ 0.
   `Workbook::validar_regra` (colagem e Circular dados inválidos: a referência à própria célula vê o valor) e

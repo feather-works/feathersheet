@@ -89,6 +89,12 @@ fn converter(dv: &XmlNode) -> Option<Validacao> {
             let b = if matches!(op, NumeroOp::Entre | NumeroOp::Fora) { Some(b?) } else { None };
             Regra::Numero { op, a, b, inteiro: tipo == "whole" }
         }
+        "textLength" => {
+            let a = numero(f1.as_deref()?)?;
+            let op = operator_numero(operador)?;
+            let b = if matches!(op, NumeroOp::Entre | NumeroOp::Fora) { Some(numero(f2.as_deref()?)?) } else { None };
+            Regra::Comprimento { op, a, b }
+        }
         "date" => {
             let a = data(f1.as_deref()?)?;
             let b = f2.as_deref().and_then(data);
@@ -211,5 +217,16 @@ mod testes {
         let Regra::Personalizada { formula } = &v[0].regra else { panic!("{:?}", v[0].regra) };
         assert_eq!(formula, "=CONT.SE($A:$A;A2)=1");
         assert_eq!(crate::xlsx_write::formula_to_excel(formula), "COUNTIF($A:$A,A2)=1");
+    }
+
+    #[test]
+    fn comprimento_do_texto_do_excel_vem() {
+        let xml = r#"<worksheet><sheetData/><dataValidations count="1">
+<dataValidation type="textLength" operator="lessThanOrEqual" showErrorMessage="1" sqref="B2:B9"><formula1>10</formula1></dataValidation>
+</dataValidations></worksheet>"#;
+        let root = super::super::xml::parse_xml(xml).unwrap();
+        let (v, fora) = ler(&root);
+        assert_eq!((v.len(), fora), (1, 0));
+        assert_eq!(v[0].regra, Regra::Comprimento { op: NumeroOp::MenorIgual, a: 10.0, b: None });
     }
 }

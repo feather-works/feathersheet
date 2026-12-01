@@ -88,6 +88,7 @@ fn aba_configuracoes<'a>(f: &'a Formulario, erro: Option<&'a str>) -> Element<'a
         Criterio::Numero => tr!("Primeiro valor numérico"),
         Criterio::Texto => tr!("Texto de comparação"),
         Criterio::Personalizado => "=CONT.SE($A:$A;A2)=1",
+        Criterio::Comprimento => tr!("Número de caracteres"),
     };
     let (rotulo_a, rotulo_b) = f.rotulos_valor();
 

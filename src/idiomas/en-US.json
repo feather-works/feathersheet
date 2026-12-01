@@ -233,7 +233,7 @@
           "• Find and replace: Ctrl+H.",
           "• On the Data tab: Duplicates, Trim spaces, Split text (separator and type of each column, with preview), Statistics and Column profile (distribution, blanks, distinct values and outliers).",
           "• In Split text, the preview shows every column (scroll sideways). Click a column name to pick it; Ctrl+click adds another and Shift+click selects the range. The type you choose applies to all selected columns.",
-          "• Data validation (ribbon, Data tab): drop-down list, number between limits, date, text or Custom, a formula that must return TRUE (=COUNTIF($A:$A,A2)=1 blocks repeats) — warning or rejecting on entry.",
+          "• Data validation (ribbon, Data tab): drop-down list, number between limits, date, text, text length or Custom, a formula that must return TRUE (=COUNTIF($A:$A,A2)=1 blocks repeats) — warning or rejecting on entry.",
           "• Validation ▸ List ▸ several, named: each list has a name and a source (=Catalog!A2:A20 or items with ;), arrows for the order, A–Z and separators. In the cell, the arrow shows the names; pick one to see its items, with ← Back. =CATEGORY(B8) returns the name of the list the value came from (not in Excel; in .xlsx it becomes a single list).",
           "• With the dropdown list open, type to filter: only items containing the text stay, ignoring case and accents. Backspace deletes, Esc closes.",
           "• Data ▸ Outline ▸ Subtotal inserts a total at each change in a column (sum, average, count…) and groups the rows; Show detail and Hide detail open and close the groups. Data ▸ Data tools ▸ Current region selects the block of data around the cell, up to the first empty row and column."

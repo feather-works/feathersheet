@@ -6668,5 +6668,9 @@
  "Fórmula inválida: {e}": "Formule non valide : {e}",
  "Escrita para a primeira célula da seleção e levada às outras como a alça levaria. O valor é aceito quando a fórmula dá VERDADEIRO; =CONT.SE($A:$A;A2)=1 não deixa repetir.": "Écrite pour la première cellule de la sélection et reportée aux autres comme le ferait la poignée de recopie. La valeur est acceptée quand la formule renvoie VRAI ; =NB.SI($A:$A;A2)=1 empêche les doublons.",
  "O valor não atende à fórmula da validação.": "La valeur ne respecte pas la formule de validation.",
- "Validação Personalizado: uma fórmula decide o que entra (=CONT.SE($A:$A;A2)=1 não deixa repetir) e vem do .xlsx.": "Validation Personnalisé : une formule décide ce qui entre (=NB.SI($A:$A;A2)=1 empêche les doublons) et elle vient du .xlsx."
+ "Validação Personalizado: uma fórmula decide o que entra (=CONT.SE($A:$A;A2)=1 não deixa repetir) e vem do .xlsx.": "Validation Personnalisé : une formule décide ce qui entre (=NB.SI($A:$A;A2)=1 empêche les doublons) et elle vient du .xlsx.",
+ "Comprimento do texto": "Longueur du texte",
+ "Comprimento": "Longueur",
+ "Número de caracteres": "Nombre de caractères",
+ "O texto tem {n} caracteres, fora do comprimento permitido.": "Le texte a {n} caractères, hors de la longueur permise."
 }

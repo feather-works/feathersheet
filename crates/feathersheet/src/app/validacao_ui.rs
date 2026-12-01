@@ -19,6 +19,8 @@ pub enum Criterio {
     Caixa,
     /// "Personalizado" do Excel: uma fórmula que dá VERDADEIRO para o valor aceito.
     Personalizado,
+    /// "Comprimento do texto": quantos caracteres, com os operadores do número.
+    Comprimento,
 }
 
 #[derive(Debug, Clone)]
@@ -147,6 +149,12 @@ impl Formulario {
                 f.primeiro = a.clone();
                 f.segundo = b.clone().unwrap_or_default();
             }
+            Regra::Comprimento { op, a, b } => {
+                f.criterio = Criterio::Comprimento;
+                f.operador = nome_op_numero(*op).into();
+                f.primeiro = a.to_string();
+                f.segundo = b.map(|n| n.to_string()).unwrap_or_default();
+            }
             Regra::Personalizada { formula } => {
                 f.criterio = Criterio::Personalizado;
                 f.primeiro = formula.clone();
@@ -269,6 +277,12 @@ impl Formulario {
                 }
                 Regra::Intervalo { origem }
             }
+            Criterio::Comprimento => {
+                let op = op_numero(&self.operador);
+                let a = numero(&self.primeiro)?;
+                let b = if matches!(op, NumeroOp::Entre | NumeroOp::Fora) { Some(numero(&self.segundo)?) } else { None };
+                Regra::Comprimento { op, a, b }
+            }
             Criterio::Personalizado => {
                 let texto = self.primeiro.trim().trim_start_matches('=').trim();
                 if texto.is_empty() { return Err(tr!("Digite a fórmula, como =CONT.SE($A:$A;A2)=1").into()); }
@@ -291,7 +305,7 @@ impl Formulario {
     /// critério não compara com operador (lista, intervalo, caixa).
     pub fn operadores(criterio: Criterio) -> &'static [Opcao] {
         match criterio {
-            Criterio::Numero | Criterio::Hora => &OPERADORES_NUMERO,
+            Criterio::Numero | Criterio::Hora | Criterio::Comprimento => &OPERADORES_NUMERO,
             Criterio::Data => &OPERADORES_DATA,
             Criterio::Texto => &OPERADORES_TEXTO,
             _ => &[],
@@ -315,6 +329,7 @@ impl Formulario {
             (Criterio::Intervalo, _) => "intervalo",
             (Criterio::Lista, _) => "lista",
             (Criterio::Personalizado, _) => "personalizado",
+            (Criterio::Comprimento, _) => "comprimento",
         }
     }
 
@@ -330,6 +345,7 @@ impl Formulario {
             "caixa" => (Criterio::Caixa, false),
             "intervalo" => (Criterio::Intervalo, false),
             "personalizado" => (Criterio::Personalizado, false),
+            "comprimento" => (Criterio::Comprimento, false),
             _ => (Criterio::Lista, false),
         };
         if criterio != self.criterio {
@@ -343,7 +359,7 @@ impl Formulario {
     /// O segundo limite existe em "está entre" / "não está entre" e na caixa.
     pub fn usa_segundo(&self) -> bool {
         self.criterio == Criterio::Caixa ||
-            (matches!(self.criterio, Criterio::Numero | Criterio::Data | Criterio::Hora) &&
+            (matches!(self.criterio, Criterio::Numero | Criterio::Data | Criterio::Hora | Criterio::Comprimento) &&
                 (self.operador.is_empty() || self.operador == "entre" || self.operador == "fora"))
     }
 
@@ -365,6 +381,8 @@ impl Formulario {
             Criterio::Intervalo => (tr!("Origem"), ""),
             Criterio::Caixa => (tr!("Valor marcado"), tr!("Valor desmarcado")),
             Criterio::Personalizado => (tr!("Fórmula"), ""),
+            Criterio::Comprimento if self.usa_segundo() => (tr!("Mínimo"), tr!("Máximo")),
+            Criterio::Comprimento => (tr!("Comprimento"), ""),
         }
     }
 }
@@ -384,7 +402,7 @@ impl std::fmt::Display for Opcao {
 
 /// Lista "Permitir". "Número inteiro" e "Decimal" são o mesmo critério numérico,
 /// separados pelo campo `inteiro` do formulário.
-pub const PERMITIR: [Opcao; 9] = [
+pub const PERMITIR: [Opcao; 10] = [
     Opcao { valor: "inteiro", rotulo: "Número inteiro" },
     Opcao { valor: "decimal", rotulo: "Decimal" },
     Opcao { valor: "lista", rotulo: "Lista" },
@@ -393,6 +411,7 @@ pub const PERMITIR: [Opcao; 9] = [
     Opcao { valor: "texto", rotulo: "Texto" },
     Opcao { valor: "caixa", rotulo: "Caixa de seleção" },
     Opcao { valor: "intervalo", rotulo: "Intervalo de células" },
+    Opcao { valor: "comprimento", rotulo: "Comprimento do texto" },
     Opcao { valor: "personalizado", rotulo: "Personalizado" },
 ];
 
@@ -511,6 +530,21 @@ mod testes {
         wb.escrever_celula(0, 0, 0, "7".into());
         assert!(alerta_da_celula(&mut wb, 0, 1, 0, "7", std::slice::from_ref(&v)).is_some(), "repetido");
         assert!(alerta_da_celula(&mut wb, 0, 1, 0, "8", std::slice::from_ref(&v)).is_none());
+    }
+
+    #[test]
+    fn comprimento_do_texto() {
+        use feathersheet_core::planilha::workbook::Workbook;
+        let mut f = Formulario::default();
+        f.definir_permitir("comprimento");
+        f.operador = "menorigual".into();
+        f.primeiro = "5".into();
+        let v = f.construir(vec![Rect::new(0, 0, 9, 0)]).unwrap();
+        assert_eq!(v.regra, Regra::Comprimento { op: NumeroOp::MenorIgual, a: 5.0, b: None });
+        assert_eq!(Formulario::carregar(&v).permitir(), "comprimento");
+        let mut wb = Workbook::new();
+        assert!(alerta_da_celula(&mut wb, 0, 0, 0, "abcde", std::slice::from_ref(&v)).is_none());
+        assert!(alerta_da_celula(&mut wb, 0, 0, 0, "abcdef", std::slice::from_ref(&v)).is_some());
     }
 
     #[test]

@@ -102,6 +102,13 @@ pub enum Regra {
     /// (como o Excel grava) e levada a cada célula como a alça levaria: `=CONT.SE($A:$A;A1)=1` não repete.
     /// Quem confere com a pasta em volta é [`crate::planilha::workbook::Workbook::validar_regra`].
     Personalizada { formula: String },
+    /// "Comprimento do texto" do Excel: quantos caracteres, com os operadores do número.
+    Comprimento {
+        op: NumeroOp,
+        a: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        b: Option<f64>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -389,6 +396,11 @@ where
                 ok: false,
                 motivo: Some(crate::trf!("O valor \"{}\" não pertence ao intervalo especificado.", text_val)),
             }
+        }
+        Regra::Comprimento { op, a, b } => {
+            let n = value_to_text(valor).chars().count();
+            let r = validar(&Value::Number(n as f64), &Regra::Numero { op: *op, a: *a, b: *b, inteiro: false }, None::<fn(u32, u32) -> Value>);
+            ResultadoValidacao { motivo: (!r.ok).then(|| crate::trf!("O texto tem {n} caracteres, fora do comprimento permitido.")), ..r }
         }
         Regra::Numero { inteiro: true, .. } if to_number(valor).is_ok_and(|n| n.fract() != 0.0) => {
             ResultadoValidacao { ok: false, motivo: Some(crate::tr!("O valor deve ser um número inteiro.")) }
