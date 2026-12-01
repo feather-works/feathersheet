@@ -271,6 +271,8 @@ struct Extraido {
     cats: Option<Textos>,
     x: Option<Numeros>,
     series: Vec<Serie>,
+    /// `<c:trendline>` de cada série (vazio = sem), na ordem de `series`.
+    tendencias: Vec<String>,
 }
 
 /// `'Aba'!$A$4:$A$9` (ou `'Aba'!$A$3` para uma célula).
@@ -329,6 +331,7 @@ fn literal(cfg: &ChartConfig, dados: &ChartData) -> Extraido {
                 invisivel: false,
             })
             .collect(),
+        tendencias: Vec::new(),
     }
 }
 
@@ -433,7 +436,7 @@ fn extrair(sheet: &Sheet, aba: &str, cfg: &ChartConfig, dados: &ChartData) -> Ex
             }
         })
         .collect();
-    Extraido { cats, x, series }
+    Extraido { cats, x, series, tendencias: Vec::new() }
 }
 
 // ------------------------------------------------------------ escrita c:
@@ -668,6 +671,11 @@ fn ids_eixos() -> String {
     format!("<c:axId val=\"{EIXO_A}\"/><c:axId val=\"{EIXO_B}\"/>")
 }
 
+/// A `<c:trendline>` da série `i`, se tiver (vai antes de `c:cat`/`c:xVal`, como manda o esquema).
+fn tendencia_xml(ex: &Extraido, i: usize) -> &str {
+    ex.tendencias.get(i).map_or("", String::as_str)
+}
+
 /// Séries de barra/coluna.
 fn series_barra(o: &mut String, ex: &Extraido, de: usize, series: &[Serie]) {
     for (k, s) in series.iter().enumerate() {
@@ -676,6 +684,7 @@ fn series_barra(o: &mut String, ex: &Extraido, de: usize, series: &[Serie]) {
         tx_serie(o, &s.nome);
         o.push_str(&sp_cheio(s));
         o.push_str("<c:invertIfNegative val=\"0\"/>");
+        o.push_str(tendencia_xml(ex, i));
         if let Some(c) = &ex.cats {
             o.push_str("<c:cat>");
             fonte_texto(o, c);
@@ -695,6 +704,7 @@ fn series_linha(o: &mut String, ex: &Extraido, de: usize, series: &[Serie], cfg:
         o.push_str(&sp_linha(s, com_linha));
         let forma = feathersheet_core::grafico::chart::get_series_point_shape(&cfg.style, i as u32);
         o.push_str(&marcador(s, simbolo_excel(forma)));
+        o.push_str(tendencia_xml(ex, i));
         if let Some(c) = &ex.cats {
             o.push_str("<c:cat>");
             fonte_texto(o, c);
@@ -859,6 +869,7 @@ fn area_de_plotagem(cfg: &ChartConfig, ex: &Extraido, ap: &Aparencia, pizza_seri
                 o.push_str(&sp_linha(s, com_linha));
                 let forma = feathersheet_core::grafico::chart::get_series_point_shape(&cfg.style, i as u32);
                 o.push_str(&marcador(s, simbolo_excel(forma)));
+                o.push_str(tendencia_xml(ex, i));
                 if let Some(x) = &ex.x {
                     o.push_str("<c:xVal>");
                     fonte_numero(&mut o, x);
@@ -1050,6 +1061,7 @@ fn reserva_classica(cfg: &ChartConfig, ex: &Extraido, ap: &Aparencia) -> String 
             cats: Some(Textos { f: None, v: rotulos }),
             x: None,
             series: vec![Serie { nome: s.nome.clone(), val: Numeros { f: None, v: freq }, cor: s.cor.clone(), invisivel: false }],
+            tendencias: Vec::new(),
         };
         let cfg2 = ChartConfig { tipo: ChartType::Column, ..cfg.clone() };
         return grafico_classico(&cfg2, &ex2, ap, 0);
@@ -1071,6 +1083,7 @@ fn reserva_classica(cfg: &ChartConfig, ex: &Extraido, ap: &Aparencia) -> String 
             Serie { nome: Textos { f: None, v: vec!["Base".into()] }, val: Numeros { f: None, v: base }, cor: s.cor.clone(), invisivel: true },
             Serie { nome: s.nome.clone(), val: Numeros { f: None, v: barra }, cor: s.cor.clone(), invisivel: false },
         ],
+        tendencias: Vec::new(),
     };
     let plot = area_de_plotagem(&ChartConfig { tipo: ChartType::Waterfall, ..cfg.clone() }, &ex2, ap, 0);
     chart_space(&plot, ap, &[0], cfg.plot_vis_only)
@@ -1243,6 +1256,13 @@ pub(crate) fn desenho_da_aba(pasta: &Workbook, aba: usize, tinta: Option<String>
         let papeis: Vec<u32> = serde_json::from_value(v["_featherNative"]["papeis"].clone()).unwrap_or_default();
         let ordem = feathersheet_core::grafico::chart::ordem_dos_papeis(cfg.tipo, &cfg.style.hidden_series, &papeis, ex.series.len());
         ex.series = ordem.into_iter().map(|i| ex.series[i].clone()).collect();
+        // Tendência: a do painel (estilo editado) ou a que veio do Excel e ainda não passou pelo painel.
+        let estilo = &v["_featherNative"]["estilo"];
+        ex.tendencias = (0..ex.series.len()).map(|i| {
+            let t = if estilo.is_object() { &estilo["series"][i.to_string()]["analise"]["tendencia"] } else { &v["_excel"]["tendencias"][i.to_string()] };
+            serde_json::from_value::<feather_charts::analitico::Tendencia>(t.clone()).ok().filter(|_| !t.is_null())
+                .map(|t| crate::xlsx_tendencia::xml(&t)).unwrap_or_default()
+        }).collect();
         let mut ap = aparencia(v, &cfg);
         ap.dinamica = v["pivotSource"].as_str().and_then(|id| dinamicas.get(id)).cloned();
         // O app grava "2 — Meta" (posição a partir de 1), não um número.

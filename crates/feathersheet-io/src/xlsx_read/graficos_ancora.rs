@@ -284,8 +284,13 @@ pub(super) fn estilo_excel(raiz: &XmlNode) -> Option<(serde_json::Value, serde_j
     let area = grafico.child("plotArea")?;
     let tipo = area.children.iter().find(|c| c.name.ends_with("Chart"))?;
     let mut cores = serde_json::Map::new();
+    let mut tendencias = serde_json::Map::new();
     let mut primeira = None;
     for (i, ser) in tipo.children_named("ser").enumerate() {
+        // A linha de tendência: o painel a aplica ao migrar o estilo (`painel::migrar`), o gravador a devolve.
+        if let Some(t) = ser.child("trendline").and_then(crate::xlsx_tendencia::ler) {
+            tendencias.insert(i.to_string(), serde_json::to_value(t).unwrap_or_default());
+        }
         let pr = ser.child("spPr");
         let linha = tipo.name.starts_with("line") || tipo.name.starts_with("scatter") || tipo.name.starts_with("radar");
         let cor = if linha { cor_da_linha(pr) } else { cor_do_sppr(pr).flatten() };
@@ -360,6 +365,7 @@ pub(super) fn estilo_excel(raiz: &XmlNode) -> Option<(serde_json::Value, serde_j
         "grade": eixo_valor.is_some_and(|e| e.child("majorGridlines").is_some()),
         "legendaPos": legenda.and_then(|l| l.child("legendPos")).and_then(|p| p.attr("val")).unwrap_or("r"),
         "tresD": tipo.name.contains("3D"),
+        "tendencias": tendencias,
     });
     Some((nativa, excel))
 }

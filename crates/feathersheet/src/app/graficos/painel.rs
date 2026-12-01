@@ -890,6 +890,12 @@ pub fn migrar(a: &Aparencia, excel: Option<&Map<String, Value>>) -> EstiloGrafic
             e.eixo_y.visivel = Some(false);
         }
         e.margens_grafico = Margens { superior: Some(6.0), inferior: Some(6.0), esquerda: Some(6.0), direita: Some(6.0) };
+        // Linha de tendência de cada série, como veio do `.xlsx` (`xlsx_tendencia`).
+        for (k, t) in x.get("tendencias").and_then(Value::as_object).into_iter().flatten() {
+            if let (Ok(i), Ok(t)) = (k.parse::<usize>(), serde_json::from_value(t.clone())) {
+                e.series.entry(i).or_default().analise.tendencia = Some(t);
+            }
+        }
     }
     e
 }

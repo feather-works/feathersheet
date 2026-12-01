@@ -24,6 +24,7 @@ pub const VERSOES: &[Versao] = &[
         tambem: &[
             "Validação Personalizado: uma fórmula decide o que entra (=CONT.SE($A:$A;A2)=1 não deixa repetir) e vem do .xlsx.",
             "AutoFiltro de um intervalo comum vindo do Excel (sem tabela) abre com os critérios e salva sem pedir Salvar como.",
+            "A linha de tendência do gráfico (com equação e R²) vai para o .xlsx e volta, também a dos gráficos feitos no Excel.",
             "Imprimir títulos: as linhas de cabeçalho ($1:$1) repetem no alto de cada página do PDF e da impressão.",
             "=IMPOSTO(A2:A9) derrama uma resposta por linha, e a LAMBDA com nome aparece no autocompletar da barra fx.",
             "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.",

@@ -37,7 +37,7 @@ mod vba;
 mod vinculos;
 mod vistas;
 pub use vistas::{ler_vistas_arquivo, ler_vistas_bytes, VistaAba};
-mod xml;
+pub(crate) mod xml;
 
 pub use native::{conferir_tamanho_xlsx, ler_xlsx_arquivo, ler_xlsx_workbook};
 

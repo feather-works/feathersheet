@@ -6673,5 +6673,6 @@
  "Comprimento": "Length",
  "Número de caracteres": "Number of characters",
  "O texto tem {n} caracteres, fora do comprimento permitido.": "The text has {n} characters, outside the allowed length.",
- "AutoFiltro de um intervalo comum vindo do Excel (sem tabela) abre com os critérios e salva sem pedir Salvar como.": "An AutoFilter on a plain range from Excel (no table) opens with its criteria and saves without asking Save as."
+ "AutoFiltro de um intervalo comum vindo do Excel (sem tabela) abre com os critérios e salva sem pedir Salvar como.": "An AutoFilter on a plain range from Excel (no table) opens with its criteria and saves without asking Save as.",
+ "A linha de tendência do gráfico (com equação e R²) vai para o .xlsx e volta, também a dos gráficos feitos no Excel.": "The chart trendline (with equation and R²) goes to .xlsx and comes back, including those of charts made in Excel."
 }
