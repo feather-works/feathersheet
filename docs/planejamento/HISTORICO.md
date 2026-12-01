@@ -4,6 +4,11 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Senha no `.fshz` (01/12/2026)**: só o `.xlsx` saía cifrado; o `.fshz` com senha pedia "Salvar como .xlsx".
+  `gravar_retrato` gera o `.fshz` e passa pelo mesmo `xlsx_senha::cifrar` (Agile, AES-256); a abertura reconhece o
+  arquivo cifrado (`tem_senha`), pede a senha pela janela de sempre e decifra antes do `ler_fshz`. Tiradas as recusas do
+  Ctrl+S e do Salvar como. Limite: o `.fshz` cifrado passa inteiro pela memória (`shortcut:`). Teste
+  `fshz_com_senha_sai_cifrado_e_abre_com_ela`; Ajuda F1 (senha) nas quatro línguas.
 - **Aba só de gráfico do `.xlsx` (01/12/2026)**: o `absoluteAnchor` do desenho da chartsheet era ignorado, e o
   gráfico caía na 1ª aba numa posição padrão. `graficos_ancora::lugares` aceita a âncora absoluta: a aba vira aba
   comum com o gráfico em A1, do tamanho do arquivo. `chartsheet01`–`09` do corpus conferidos; bateria 954/956 como antes.

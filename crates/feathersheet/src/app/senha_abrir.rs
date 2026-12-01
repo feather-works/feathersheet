@@ -245,4 +245,23 @@ mod testes {
         assert!(salvar(&mut app).starts_with(b"PK"));
         let _ = std::fs::remove_dir_all(&pasta);
     }
+
+    /// O `.fshz` com senha sai cifrado e só abre com ela.
+    #[test]
+    fn fshz_com_senha_sai_cifrado_e_abre_com_ela() {
+        let _vez = UM_POR_VEZ.lock().unwrap_or_else(|e| e.into_inner());
+        let caminho = std::env::temp_dir().join(format!("fs_senha_fshz_{}.fshz", std::process::id()));
+        let mut wb = Workbook::new();
+        wb.aba_mut(0).unwrap().sheet.set_cell(0, 0, "segredo");
+        super::super::documento_operacoes::gravar_retrato(&feathersheet_io::da_workbook::da_workbook(&wb, 0), &caminho, Some("abc")).unwrap();
+        assert!(tem_senha(&caminho), "cifrado");
+        assert_eq!(App::decodificar_caminho(&caminho, None).err().as_deref(), Some(feathersheet_io::xlsx_senha::PEDE_SENHA));
+        let mut app = App::default();
+        let _ = app.evento_senha_arquivo(Evento::Pedir(caminho.clone(), false));
+        let _ = app.evento_senha_arquivo(Evento::Texto("abc".into()));
+        let _ = app.evento_senha_arquivo(Evento::Abrir);
+        let (volta, _) = App::decodificar_caminho(&caminho, None).expect("abre com a senha");
+        assert_eq!(volta.valor(0, 0, 0), feathersheet_core::celulas::values::Value::Text("segredo".into()));
+        let _ = std::fs::remove_file(&caminho);
+    }
 }

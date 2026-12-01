@@ -533,7 +533,10 @@ impl App {
             return Ok((feathersheet_io::parquet_read::ler_parquet_arquivo(path)?, 0));
         }
         if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("fshz")) {
-            let lida = feathersheet_io::fshz_read::ler_fshz_arquivo_compacto(path)?;
+            let lida = if senha_abrir::tem_senha(path) {
+                let bytes = senha_abrir::decifrado(path).ok_or(feathersheet_io::xlsx_senha::PEDE_SENHA)??;
+                feathersheet_io::fshz_read::ler_fshz(&bytes)?
+            } else { feathersheet_io::fshz_read::ler_fshz_arquivo_compacto(path)? };
             let folha = lida.a as usize;
             feathersheet_io::progresso::fase(feathersheet_io::progresso::Fase::Montando);
             return Ok((feathersheet_io::para_workbook::para_workbook_soltando(lida), folha));
@@ -593,7 +596,7 @@ impl App {
         self.tabela_area = None;
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
         let tentada = self.senha_tentada.take();
-        self.senha_documento = tentada.filter(|_| (ext == "xlsx" || ext == "xlsm") && senha_abrir::tem_senha(&path));
+        self.senha_documento = tentada.filter(|_| (ext == "xlsx" || ext == "xlsm" || ext == "fshz") && senha_abrir::tem_senha(&path));
         self.workbook = workbook;
         // As fotos de inserir/excluir linha são da pasta anterior: Ctrl+Z aqui traria o conteúdo dela.
         self.desfazer_estrutura.clear();
@@ -809,9 +812,6 @@ impl App {
                 if fora > 0 {
                     let aviso = trf!("{fora} macro(s) JavaScript criada(s) ou editada(s) aqui não vão no arquivo do Excel (ele roda só o VBA original): para guardá-las, salve também em .fshz.");
                     self.status = format!("{} {aviso}", self.status);
-                }
-                if self.senha_documento.is_some() && formato_excel(&path).is_none() {
-                    self.status = tr!("Salvo em .fshz, que não leva a senha: para proteger, salve como .xlsx.").into();
                 }
                 self.avisar_textos_cortados(&path);
                 // O que foi digitado durante a gravação não está neste arquivo: `proteger` pergunta de novo.
@@ -1102,9 +1102,8 @@ impl App {
     fn formato_sugerido(&self) -> String {
         self.caminho.as_ref().or(self.origem.as_ref())
             .and_then(|p| p.extension()).and_then(|e| e.to_str()).map(str::to_ascii_lowercase)
-            // Com senha, só o .xlsx sai cifrado: o .fshz não é sugerido.
-            .filter(|e| e == "xlsx" || e == "xlsm" || (e == "fshz" && self.senha_documento.is_none()))
-            .unwrap_or_else(|| if self.config.salvar_xlsx || self.senha_documento.is_some() { "xlsx".into() } else { "fshz".into() })
+            .filter(|e| e == "xlsx" || e == "xlsm" || e == "fshz")
+            .unwrap_or_else(|| if self.config.salvar_xlsx { "xlsx".into() } else { "fshz".into() })
     }
 
     pub(super) fn dialogo_salvar(&self) -> Task<Msg> {
@@ -1330,9 +1329,15 @@ pub(super) fn formato_excel(path: &std::path::Path) -> Option<bool> {
 
 /// Grava o retrato da pasta no formato do caminho: `.fshz`, ou `.xlsx`/`.xlsm` (o `.xlsm` com o
 /// projeto VBA que veio do arquivo). O Excel sai pelo mesmo caminho da exportação.
-/// `senha`: o `.xlsx` sai cifrado (Agile, como o Excel); o `.fshz` não leva senha.
+/// `senha`: o arquivo sai cifrado (Agile, como o Excel), o `.xlsx` e também o `.fshz`.
 pub(super) fn gravar_retrato(pasta: &feathersheet_io::fshz_write::PastaBruta, path: &std::path::Path, senha: Option<&str>) -> Result<(), String> {
     match formato_excel(path) {
+        // shortcut: o .fshz com senha passa inteiro pela memória (gerar e cifrar); em pasta de GB, cifrar em fluxo.
+        None if senha.is_some() => {
+            let bytes = feathersheet_io::fshz_write::gerar_fshz2(pasta)?;
+            let cifrado = feathersheet_io::xlsx_senha::cifrar(&bytes, senha.unwrap_or_default())?;
+            feathersheet_io::arquivo::gravar_atomico(path, &cifrado).map_err(|e| e.to_string())
+        }
         None => feathersheet_io::arquivo::gravar_atomico_com(path, |arquivo| {
             feathersheet_io::fshz_write::gravar_fshz_para(arquivo, pasta).map_err(std::io::Error::other)
         }).map_err(|e| e.to_string()),

@@ -6674,5 +6674,6 @@
  "Número de caracteres": "Número de caracteres",
  "O texto tem {n} caracteres, fora do comprimento permitido.": "El texto tiene {n} caracteres, fuera de la longitud permitida.",
  "AutoFiltro de um intervalo comum vindo do Excel (sem tabela) abre com os critérios e salva sem pedir Salvar como.": "Un Autofiltro de un rango normal de Excel (sin tabla) abre con sus criterios y se guarda sin pedir Guardar como.",
- "A linha de tendência do gráfico (com equação e R²) vai para o .xlsx e volta, também a dos gráficos feitos no Excel.": "La línea de tendencia del gráfico (con ecuación y R²) va al .xlsx y vuelve, también la de los gráficos hechos en Excel."
+ "A linha de tendência do gráfico (com equação e R²) vai para o .xlsx e volta, também a dos gráficos feitos no Excel.": "La línea de tendencia del gráfico (con ecuación y R²) va al .xlsx y vuelve, también la de los gráficos hechos en Excel.",
+ "O .fshz com senha sai cifrado (AES-256, como o .xlsx) e pede a senha ao abrir.": "El .fshz con contraseña sale cifrado (AES-256, como el .xlsx) y pide la contraseña al abrirse."
 }
