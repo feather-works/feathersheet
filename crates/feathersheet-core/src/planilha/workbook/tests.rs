@@ -1400,6 +1400,10 @@ fn lambda_com_nome_e_chamada_como_funcao() {
     w.escrever_celula(0, 0, 3, "=ALIQUOTA(1)".into());
     let v = w.valor(0, 0, 3);
     assert!(matches!(&v, Value::Error(e) if e.code == crate::celulas::values::ErrorCode::Name), "{v:?}");
+    // Com intervalo, derrama uma por item (Excel 365).
+    w.escrever_celula(0, 1, 0, "300".into());
+    w.escrever_celula(0, 0, 5, "=IMPOSTO(A1:A2)".into());
+    assert_eq!((w.valor(0, 0, 5), w.valor(0, 1, 5)), (Value::Number(20.0), Value::Number(30.0)));
 }
 
 /// `[@Coluna]` a coluna toda mora na coluna empacotada (01/12/2026) e recalcula certo: a linha mexida, o

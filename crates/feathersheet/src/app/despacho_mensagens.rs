@@ -1216,14 +1216,15 @@ impl App {
                 Task::focus("feathersheet.fx")
             }
             Msg::AceitarSugestao(i) => {
-                if self.editor_formula.aceitar_sugestao(&mut self.edicao,i,self.config.idioma=="en-US") {
+                let extras=self.nomes_chamaveis();
+                if self.editor_formula.aceitar_sugestao(&mut self.edicao,i,self.config.idioma=="en-US",&extras) {
                     // O caret vai para depois do "(" (=HO + Tab → =HOJE(|).
                     let pos = self.editor_formula.cursor.unwrap_or(self.edicao.chars().count());
                     crate::campo_fx::posicionar(pos)
                 } else { Task::none() }
             }
             Msg::NavegarSugestao(delta) => {
-                let n=self.editor_formula.sugestoes(&self.edicao,self.config.idioma=="en-US").len();
+                let n=self.editor_formula.sugestoes_com(&self.edicao,self.config.idioma=="en-US",&self.nomes_chamaveis()).len();
                 if n>0 {
                     self.editor_formula.sugestao=(self.editor_formula.sugestao as i32+delta)
                         .rem_euclid(n as i32) as usize;
@@ -1231,7 +1232,7 @@ impl App {
                 Task::none()
             }
             Msg::EnviarEditor => {
-                if !self.editor_formula.sugestoes(&self.edicao,self.config.idioma=="en-US").is_empty() {
+                if !self.editor_formula.sugestoes_com(&self.edicao,self.config.idioma=="en-US",&self.nomes_chamaveis()).is_empty() {
                     // Enquanto houver autocomplete, Enter insere a sugestão.
                     self.update(Msg::AceitarSugestao(self.editor_formula.sugestao))
                 } else {

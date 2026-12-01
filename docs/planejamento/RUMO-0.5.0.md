@@ -17,7 +17,7 @@ Lançar (tag, release, snap) continua só com ordem do usuário; o plano deixa t
 | 04–05/12 | **3c. Função de macro na fórmula** (`sheet.defineFunction`, VBA `Function` convertida): chave `macro:NOME`, roda no Falcão fora da janela, só com macros ativadas. | `=DOBRO(A1)` depois da macro rodar; convertido do VBA vale |
 | 01/12 (feito) | **5. `[@Coluna]` na coluna empacotada**: a coluna lida entra nas referências do padrão. | 1 M linhas abaixo de ~700 MB, resultado igual |
 | 08/12 | **4. `=CONSULTA("nome")`** devolve a consulta do FeatherQuery derramada (se couber sem tela nova). | teste no motor |
-| 09/12 | Sobras dos itens 1–2: LAMBDA com nome derramar (`=IMPOSTO(A2:A9)`) e aparecer no autocompletar. | |
+| 01/12 (feito) | Sobras dos itens 1–2: LAMBDA com nome derramar (`=IMPOSTO(A2:A9)`) e aparecer no autocompletar. | |
 | 10–11/12 | Robustez: bateria de `.xlsx` de novo, clippy, testes do core/io, medir 1 M linhas do que mudou. | nada pior que a 0.4.2 |
 | 12/12 | Ajuda F1 nas quatro línguas, `VERSOES`, fotos da Ajuda (`scripts/ajuda_fotos.sh`). | |
 | 13/12 | Revisão do conjunto (regra 11), README "New in v0.5.0", notas da versão. | |

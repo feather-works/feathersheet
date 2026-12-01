@@ -183,7 +183,7 @@ impl App {
         // a assinatura era enviada só à barra de status, fora do campo de visão.
         let mut assistente: Option<Element<'_, Msg>> = None;
         if self.mostrar_fx && self.editor_formula.ativo {
-            let sugestoes = self.editor_formula.sugestoes(&self.edicao,self.config.idioma=="en-US");
+            let sugestoes = self.editor_formula.sugestoes_com(&self.edicao,self.config.idioma=="en-US",&self.nomes_chamaveis());
             if !sugestoes.is_empty() {
                 let mut opcoes = column(Vec::new()).spacing(2);
                 for (i, s) in sugestoes.iter().enumerate() {

@@ -4,6 +4,10 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **LAMBDA com nome derrama e aparece no autocompletar (01/12/2026)**: `=IMPOSTO(A1:A2)` dá uma resposta por item
+  (`maybe_matrix` conta `pode_ser_lambda_com_nome` como função que levanta matriz). A barra fx sugere, na frente das
+  funções, os nomes da pasta que se chamam como função (`App::nomes_chamaveis`: LAMBDA com nome e função de macro;
+  `EditorFormula::sugestoes_com`). Testes `lambda_com_nome_e_chamada_como_funcao` e `autocomplete_portugues`.
 - **`[@Coluna]` na coluna empacotada (01/12/2026)**: `pattern_check` aceita `Node::Name` com `[@` (os outros nomes
   continuam no grafo). `PatternUse::esta_linha`: em `step_pattern_dependents`, mexer numa célula suja a mesma linha
   da coluna; mexer numa linha de `Sheet::linhas_esta_linha` (cabeçalho de cada tabela, as duas de cima, a última)

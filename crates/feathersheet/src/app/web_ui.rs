@@ -195,6 +195,16 @@ impl App {
         }
     }
 
+    /// Os nomes da pasta que se chamam como função, para o autocompletar: LAMBDA com nome e função de macro.
+    pub(super) fn nomes_chamaveis(&self) -> Vec<String> {
+        let mut v: Vec<String> = self.workbook.nomes_formula().into_iter()
+            .filter(|n| n.formula.trim_start_matches('=').trim_start().to_uppercase().starts_with("LAMBDA(")).map(|n| n.nome).collect();
+        v.extend(self.workbook.funcoes_externas.iter().cloned());
+        v.sort();
+        v.dedup();
+        v
+    }
+
     /// Há buscas no ar ou esperando a vez (o pulso rápido segue até acabar).
     pub(super) fn web_ocupada(&self) -> bool {
         self.web.no_ar > 0 || !self.web.chegadas.is_empty() || self.web.fila.iter().any(|(_, k)| liberada(k, self.web.bloqueado))

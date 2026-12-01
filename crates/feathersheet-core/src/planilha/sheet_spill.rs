@@ -61,7 +61,8 @@ pub fn maybe_matrix(ast: &Node) -> bool {
     }
     let spreads = match ast {
         Node::Binary { .. } | Node::Unary { .. } => true,
-        Node::Call { name, .. } => functions::array_lifting(name),
+        // LAMBDA com nome (`=IMPOSTO(A2:A9)`): com intervalo, o corpo devolve uma por item, como no Excel 365.
+        Node::Call { name, .. } => functions::array_lifting(name) || functions::pode_ser_lambda_com_nome(name),
         _ => false,
     };
     if !spreads {
