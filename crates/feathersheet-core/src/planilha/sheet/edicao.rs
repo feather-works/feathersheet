@@ -1908,6 +1908,11 @@ impl Sheet {
     /// Tudo ou nada: volta o que a transação aberta já escreveu e a fecha
     /// sem empilhar. É o que o `transact` do TypeScript faz quando esbarra
     /// numa proteção no meio.
+    /// Há uma transação aberta (colagem, macro): reverter agora desfaria também o que ela já fez.
+    pub fn tem_transacao_aberta(&self) -> bool {
+        self.hist.pendente.is_some()
+    }
+
     pub fn reverter_transacao(&mut self) {
         let feitas = self.hist.pendente.take().unwrap_or_default();
         self.hist.arquivo_divisao = None;

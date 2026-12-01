@@ -87,6 +87,7 @@ fn aba_configuracoes<'a>(f: &'a Formulario, erro: Option<&'a str>) -> Element<'a
         Criterio::Hora => tr!("Hora no formato HH:MM"),
         Criterio::Numero => tr!("Primeiro valor numérico"),
         Criterio::Texto => tr!("Texto de comparação"),
+        Criterio::Personalizado => "=CONT.SE($A:$A;A2)=1",
     };
     let (rotulo_a, rotulo_b) = f.rotulos_valor();
 
@@ -114,6 +115,10 @@ fn aba_configuracoes<'a>(f: &'a Formulario, erro: Option<&'a str>) -> Element<'a
             _ => tr!("Limite superior"),
         };
         campos = campos.push(campo_rotulado(rotulo_b, campo_texto(dica_b, &f.segundo, Msg::ValidacaoSegundo)));
+    }
+    if f.criterio == Criterio::Personalizado {
+        campos = campos.push(text(tr!("Escrita para a primeira célula da seleção e levada às outras como a alça levaria. O valor é aceito quando a fórmula dá VERDADEIRO; =CONT.SE($A:$A;A2)=1 não deixa repetir."))
+            .size(11.5).color(COR_TEXTO_MUTED()));
     }
     if f.criterio == Criterio::Intervalo {
         campos = campos.push(text(tr!("Faixa desta ou de outra aba, nome definido ou INDIRETO(célula) para a lista depender de outra célula. As opções acompanham as mudanças."))
@@ -519,12 +524,13 @@ impl App {
     }
 
     /// O alerta que a digitação provoca (Parar, Aviso ou Informações).
-    pub(super) fn alerta_validacao(&self, folha: usize, linha: u32, coluna: u32, texto: &str)
+    /// `&mut`: a Personalizada põe o valor na célula por um instante para conferir como o Excel.
+    pub(super) fn alerta_validacao(&mut self, folha: usize, linha: u32, coluna: u32, texto: &str)
         -> Result<Option<AlertaErro>, String>
     {
         let json = self.workbook.aba(folha).and_then(|a| a.sheet.va.as_deref());
         let regras = validacao_ui::carregar_regras(json)?;
-        Ok(validacao_ui::alerta_da_celula(&self.workbook, folha, linha, coluna, texto, &regras))
+        Ok(validacao_ui::alerta_da_celula(&mut self.workbook, folha, linha, coluna, texto, &regras))
     }
 }
 

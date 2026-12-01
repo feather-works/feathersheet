@@ -233,7 +233,7 @@
           "• Localizar e substituir: Ctrl+H.",
           "• Na aba Dados: Duplicados, Remover espaços, Dividir texto (separador e tipo de cada coluna, com prévia), Estatísticas e Perfil da coluna (distribuição, vazios, distintos e valores fora da curva).",
           "• Em Dividir texto, a prévia mostra todas as colunas (role para o lado). Clique no nome de uma coluna para escolhê-la; Ctrl+clique soma outra e Shift+clique pega o intervalo. O tipo escolhido vale para todas as selecionadas.",
-          "• Validação de dados (faixa, aba Dados): lista suspensa, número entre limites, data, texto — com aviso ou recusa ao digitar.",
+          "• Validação de dados (faixa, aba Dados): lista suspensa, número entre limites, data, texto ou Personalizado, uma fórmula que precisa dar VERDADEIRO (=CONT.SE($A:$A;A2)=1 não deixa repetir) — com aviso ou recusa ao digitar.",
           "• Validação ▸ Lista ▸ várias, com nome: cada lista tem nome e fonte (=Catálogo!A2:A20 ou itens com ;), setas para a ordem, A–Z e separadores. Na célula, a seta mostra os nomes; escolhido um, os itens dele, com ← Voltar. =CATEGORIA(B8) devolve o nome da lista de onde veio o valor (não existe no Excel; no .xlsx vira uma lista só).",
           "• Com a lista suspensa aberta, digite para filtrar: só ficam os itens que contêm o texto, sem diferenciar maiúsculas nem acentos. Backspace apaga e Esc fecha.",
           "• Dados ▸ Estrutura de tópicos ▸ Subtotal insere um total a cada mudança de uma coluna (soma, média, contagem…) e agrupa as linhas; Mostrar detalhe e Ocultar detalhe abrem e fecham os grupos. Dados ▸ Ferramentas de dados ▸ Região atual seleciona o bloco de dados em volta da célula, até a primeira linha e coluna vazias."

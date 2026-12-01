@@ -1336,6 +1336,7 @@ fn validacoes_xml(sheet: &Sheet) -> String {
                 ("list", None, area, None)
             }
             Regra::Formula { formula } => ("list", None, formula_to_excel(formula), None),
+            Regra::Personalizada { formula } => ("custom", None, formula_to_excel(formula), None),
             // Várias listas (#176) não existem no Excel: vira uma lista só. Com itens escritos, todos juntos;
             // com fonte em fórmula, a do primeiro grupo (as outras se perdem no .xlsx).
             Regra::Listas { grupos } => {

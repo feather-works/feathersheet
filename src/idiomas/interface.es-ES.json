@@ -6662,5 +6662,11 @@
  "Imprimir títulos": "Imprimir títulos",
  "Linhas a repetir na parte superior": "Filas a repetir en extremo superior",
  "Colunas a repetir à esquerda": "Columnas a repetir a la izquierda",
- "Imprimir títulos: as linhas de cabeçalho ($1:$1) repetem no alto de cada página do PDF e da impressão.": "Imprimir títulos: las filas de encabezado ($1:$1) se repiten arriba en cada página del PDF y de la impresión."
+ "Imprimir títulos: as linhas de cabeçalho ($1:$1) repetem no alto de cada página do PDF e da impressão.": "Imprimir títulos: las filas de encabezado ($1:$1) se repiten arriba en cada página del PDF y de la impresión.",
+ "Personalizado": "Personalizado",
+ "Digite a fórmula, como =CONT.SE($A:$A;A2)=1": "Escriba la fórmula, como =CONTAR.SI($A:$A;A2)=1",
+ "Fórmula inválida: {e}": "Fórmula no válida: {e}",
+ "Escrita para a primeira célula da seleção e levada às outras como a alça levaria. O valor é aceito quando a fórmula dá VERDADEIRO; =CONT.SE($A:$A;A2)=1 não deixa repetir.": "Escrita para la primera celda de la selección y llevada a las demás como lo haría el controlador de relleno. El valor se acepta cuando la fórmula da VERDADERO; =CONTAR.SI($A:$A;A2)=1 no deja repetir.",
+ "O valor não atende à fórmula da validação.": "El valor no cumple la fórmula de validación.",
+ "Validação Personalizado: uma fórmula decide o que entra (=CONT.SE($A:$A;A2)=1 não deixa repetir) e vem do .xlsx.": "Validación Personalizado: una fórmula decide qué entra (=CONTAR.SI($A:$A;A2)=1 no deja repetir) y viene del .xlsx."
 }

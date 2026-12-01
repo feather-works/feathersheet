@@ -135,6 +135,52 @@ impl Workbook {
         }
     }
 
+    /// [`Self::validar_na_pasta`] com a regra inteira: a Personalizada precisa saber a primeira célula da regra,
+    /// para onde a fórmula foi escrita. Aqui a célula vale `valor` (o que se cola ou o que já está nela).
+    // shortcut: na Personalizada, só a referência à própria célula vê `valor`; um intervalo que a inclui (CONT.SE($A:$A;A1)) vê o de antes. Digitando, `validar_regra_digitando` é exata.
+    pub fn validar_regra(&self, indice: usize, row: u32, col: u32, valor: &Value, v: &Validacao) -> ResultadoValidacao {
+        let Regra::Personalizada { formula } = &v.regra else { return self.validar_na_pasta(indice, row, col, valor, &v.regra) };
+        if texto(valor).is_none() { return ResultadoValidacao { ok: true, motivo: None }; }
+        let Some(mut no) = formula_personalizada_em(formula, v, row, col) else { return personalizada_falhou() };
+        let literal = match valor {
+            Value::Text(t) => crate::celulas::input::parse_literal(t).value,
+            outro => outro.clone(),
+        };
+        no.walk_mut(&mut |n| if matches!(n, Node::Ref { row: r, col: c, sheet: None } if *r == row && *c == col) {
+            *n = match &literal {
+                Value::Number(x) => Node::Num(*x),
+                Value::Bool(b) => Node::Bool(*b),
+                outro => Node::Str(texto(outro).unwrap_or_default()),
+            };
+        });
+        resultado_personalizada(&self.avaliar_em(indice, row, col, &no))
+    }
+
+    /// A conferência do que se digita: na Personalizada, o valor entra na célula numa transação, a fórmula é
+    /// avaliada como no Excel (com o valor no lugar) e a transação é desfeita. Com outra transação aberta, a
+    /// aproximação de [`Self::validar_regra`].
+    pub fn validar_regra_digitando(&mut self, indice: usize, row: u32, col: u32, digitado: &str, v: &Validacao) -> ResultadoValidacao {
+        let Regra::Personalizada { formula } = &v.regra else {
+            let valor = if digitado.is_empty() { Value::Empty } else { Value::Text(digitado.to_owned()) };
+            return self.validar_regra(indice, row, col, &valor, v);
+        };
+        if digitado.trim().is_empty() { return ResultadoValidacao { ok: true, motivo: None }; }
+        let Some(no) = formula_personalizada_em(formula, v, row, col) else { return personalizada_falhou() };
+        let livre = self.aba(indice).is_some_and(|a| !a.sheet.tem_transacao_aberta());
+        if !livre {
+            return self.validar_regra(indice, row, col, &Value::Text(digitado.to_owned()), v);
+        }
+        let Some(aba) = self.aba_mut(indice) else { return personalizada_falhou() };
+        // Transação por fora: a do `set_cell` não fecha (não vai ao histórico) e o reverter a leva junto.
+        aba.sheet.abrir_transacao();
+        aba.sheet.set_cell(row, col, digitado);
+        aba.sheet.tocar();
+        let resultado = resultado_personalizada(&self.avaliar_em(indice, row, col, &no));
+        // `tocar`: as faixas lidas (CONT.SE de coluna) guardadas com o valor provisório não valem mais.
+        if let Some(aba) = self.aba_mut(indice) { aba.sheet.reverter_transacao(); aba.sheet.tocar(); }
+        resultado
+    }
+
     /// A regra que vale na célula (a primeira que a cobre) entre as `regras`
     /// da aba — a GUI usa para mostrar a mensagem de entrada ao selecionar e
     /// o alerta ao digitar. (O núcleo não lê JSON: quem chama decodifica o
@@ -165,7 +211,7 @@ impl Workbook {
                         continue;
                     }
                     let valor = self.valor(indice, r, c);
-                    if !self.validar_na_pasta(indice, r, c, &valor, &regra.regra).ok {
+                    if !self.validar_regra(indice, r, c, &valor, regra).ok {
                         invalidas.push(par);
                     }
                 }
@@ -174,6 +220,27 @@ impl Workbook {
         invalidas.sort_unstable();
         invalidas
     }
+}
+
+/// A fórmula da Personalizada (escrita para a primeira célula da regra) levada à célula, como a alça levaria.
+fn formula_personalizada_em(formula: &str, v: &Validacao, row: u32, col: u32) -> Option<Node> {
+    let ancora = v.ranges.first()?.normalized();
+    let cru = if formula.trim_start().starts_with('=') { formula.trim().to_owned() } else { format!("={}", formula.trim()) };
+    let movida = crate::operacoes::fill::shift_formula(&cru, row as i32 - ancora.r0 as i32, col as i32 - ancora.c0 as i32);
+    crate::formula::parser::parse_formula(&movida[1..]).ok()
+}
+
+/// VERDADEIRO (ou número diferente de zero) passa; FALSO, erro ou texto não, como no Excel.
+fn resultado_personalizada(v: &Value) -> ResultadoValidacao {
+    match v {
+        Value::Bool(true) => ResultadoValidacao { ok: true, motivo: None },
+        Value::Number(n) if *n != 0.0 => ResultadoValidacao { ok: true, motivo: None },
+        _ => personalizada_falhou(),
+    }
+}
+
+fn personalizada_falhou() -> ResultadoValidacao {
+    ResultadoValidacao { ok: false, motivo: Some(crate::tr!("O valor não atende à fórmula da validação.").into()) }
 }
 
 #[cfg(test)]
@@ -270,5 +337,32 @@ mod testes {
         assert_eq!(w.circular_dados_invalidos(0, &regras), vec![(0, 1), (1, 1), (2, 0), (3, 0)]);
         assert!(Workbook::validacao_da_celula(&regras, 0, 1).unwrap().mensagem_de_entrada().is_some());
         assert!(Workbook::validacao_da_celula(&regras, 5, 5).is_none());
+    }
+
+    /// "Personalizado" do Excel (01/12/2026): `=CONT.SE($A:$A;A1)=1` não deixa repetir; `=B1>A1` compara com o vizinho.
+    #[test]
+    fn personalizada_confere_como_o_excel() {
+        use crate::operacoes::validation::QuandoValidacao;
+        let mut w = Workbook::new();
+        for (r, t) in ["10", "20", "30"].iter().enumerate() { w.escrever_celula(0, r as u32, 0, (*t).into()); }
+        let unico = Validacao { ranges: vec![Rect::new(0, 0, 99, 0)], regra: Regra::Personalizada { formula: "=CONT.SE($A:$A;A1)=1".into() },
+            quando: QuandoValidacao::Recusar, mensagem: None, mensagens: Default::default() };
+        // Digitando: o valor entra no lugar, como no Excel.
+        assert!(w.validar_regra_digitando(0, 3, 0, "40", &unico).ok);
+        assert!(!w.validar_regra_digitando(0, 3, 0, "20", &unico).ok, "20 já existe");
+        assert!(w.validar_regra_digitando(0, 1, 0, "20", &unico).ok, "a própria célula não conta duas vezes");
+        assert_eq!(w.valor(0, 3, 0), Value::Empty, "a conferência não deixa nada escrito");
+        assert!(!w.aba(0).unwrap().sheet.tem_transacao_aberta());
+        assert!(w.validar_regra_digitando(0, 3, 0, "", &unico).ok, "em branco passa");
+        // Circular dados inválidos: com um repetido, as duas células.
+        w.escrever_celula(0, 3, 0, "10".into());
+        assert_eq!(w.circular_dados_invalidos(0, std::slice::from_ref(&unico)), vec![(0, 0), (3, 0)]);
+        // Vizinho, levada a cada linha.
+        w.escrever_celula(0, 0, 1, "5".into());
+        let maior = Validacao { ranges: vec![Rect::new(0, 2, 9, 2)], regra: Regra::Personalizada { formula: "=C1>B1".into() },
+            quando: QuandoValidacao::Recusar, mensagem: None, mensagens: Default::default() };
+        assert!(w.validar_regra_digitando(0, 0, 2, "6", &maior).ok);
+        assert!(!w.validar_regra_digitando(0, 0, 2, "4", &maior).ok);
+        assert!(!w.validar_regra(0, 0, 2, &Value::Text("4".into()), &maior).ok, "a colagem também confere");
     }
 }

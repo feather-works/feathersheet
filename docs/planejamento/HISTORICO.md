@@ -4,6 +4,14 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Validação Personalizado (01/12/2026)**: `Regra::Personalizada { formula }`, escrita para a primeira célula da
+  regra (como o Excel grava) e levada a cada célula com `shift_formula`; vale se der VERDADEIRO ou número ≠ 0.
+  `Workbook::validar_regra` (colagem e Circular dados inválidos: a referência à própria célula vê o valor) e
+  `validar_regra_digitando` (digitando: o valor entra numa transação por fora, a fórmula é avaliada e a transação
+  revertida + `tocar`, como no Excel; com outra transação aberta, a aproximação). `.xlsx`: o `type="custom"` que não é
+  uma das nossas era descartado ao abrir (perda ao salvar); agora vem como Personalizada e volta como `custom`.
+  Diálogo: Permitir ▸ Personalizado, campo Fórmula (confere a sintaxe). Atende o "valores únicos" da #188. Testes
+  `personalizada_confere_como_o_excel`, `personalizada_do_excel_vem_e_volta`, `personalizado_no_formulario_e_ao_digitar`.
 - **Imprimir títulos (01/12/2026)**: `ConfigPagina::titulos_linhas/colunas`; no `impressao_pdf`, os títulos
   descontam do espaço de cada página e `com_titulos` os põe na frente da página que começa depois deles. Janela
   Imprimir: "Linhas a repetir na parte superior" (`$1:$1`) e "Colunas a repetir à esquerda" (`$A:$A`), gravados no

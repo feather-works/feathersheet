@@ -6662,5 +6662,11 @@
  "Imprimir títulos": "Print titles",
  "Linhas a repetir na parte superior": "Rows to repeat at top",
  "Colunas a repetir à esquerda": "Columns to repeat at left",
- "Imprimir títulos: as linhas de cabeçalho ($1:$1) repetem no alto de cada página do PDF e da impressão.": "Print titles: header rows ($1:$1) repeat at the top of every page of the PDF and the printout."
+ "Imprimir títulos: as linhas de cabeçalho ($1:$1) repetem no alto de cada página do PDF e da impressão.": "Print titles: header rows ($1:$1) repeat at the top of every page of the PDF and the printout.",
+ "Personalizado": "Custom",
+ "Digite a fórmula, como =CONT.SE($A:$A;A2)=1": "Type the formula, like =COUNTIF($A:$A,A2)=1",
+ "Fórmula inválida: {e}": "Invalid formula: {e}",
+ "Escrita para a primeira célula da seleção e levada às outras como a alça levaria. O valor é aceito quando a fórmula dá VERDADEIRO; =CONT.SE($A:$A;A2)=1 não deixa repetir.": "Written for the first cell of the selection and carried to the others as the fill handle would. The value is accepted when the formula returns TRUE; =COUNTIF($A:$A,A2)=1 blocks repeats.",
+ "O valor não atende à fórmula da validação.": "The value does not meet the validation formula.",
+ "Validação Personalizado: uma fórmula decide o que entra (=CONT.SE($A:$A;A2)=1 não deixa repetir) e vem do .xlsx.": "Custom validation: a formula decides what goes in (=COUNTIF($A:$A,A2)=1 blocks repeats) and it comes from .xlsx."
 }

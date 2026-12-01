@@ -7,8 +7,8 @@
 //! resolvida pelo motor (`planilha::lista_validacao`). Número inteiro e
 //! decimal com os oito operadores; data com os que o motor tem; hora com os
 //! oito operadores. Personalizada volta como regra do motor quando a fórmula é
-//! a que `xlsx_write` grava (caixa, e-mail, URL, contém, começa com). Tamanho
-//! do texto e outras personalizadas ficam de fora (anotado no diário).
+//! a que `xlsx_write` grava (caixa, e-mail, URL, contém, começa com); a outra
+//! vira `Regra::Personalizada` com a fórmula. Tamanho do texto fica de fora.
 //! Também lê `errorStyle`, `errorTitle`, `error`, `showInputMessage`,
 //! `promptTitle` e `prompt`.
 use super::formula::formula_from_excel;
@@ -111,7 +111,10 @@ fn converter(dv: &XmlNode) -> Option<Validacao> {
         "custom" => {
             let alvo = ranges[0].normalized();
             let celula = feathersheet_core::celulas::refs::cell_name(alvo.r0, alvo.c0);
-            crate::xlsx_validacao_custom::regra_de_custom(f1.as_deref()?, &celula)?
+            let f1 = f1.as_deref()?;
+            // As nossas (caixa, e-mail, "contém"…) voltam como eram; a do Excel vira Personalizada (antes se perdia).
+            crate::xlsx_validacao_custom::regra_de_custom(f1, &celula)
+                .unwrap_or_else(|| Regra::Personalizada { formula: formula_from_excel(&format!("={f1}")) })
         }
         _ => return None,
     };
@@ -194,5 +197,19 @@ mod testes {
         assert_eq!(v[1].quando, QuandoValidacao::Avisar);
         assert_eq!(v[1].mensagem_de_entrada(), None, "sem showInputMessage a mensagem não aparece");
         assert!(matches!(&v[2].regra, Regra::Texto { valor: Some(t), .. } if t == "ab"));
+    }
+
+    /// A Personalizada do Excel (`COUNTIF($A:$A,A2)=1`) era jogada fora ao abrir; agora vem e volta.
+    #[test]
+    fn personalizada_do_excel_vem_e_volta() {
+        let xml = r#"<worksheet><sheetData/><dataValidations count="1">
+<dataValidation type="custom" allowBlank="1" showErrorMessage="1" sqref="A2:A100"><formula1>COUNTIF($A:$A,A2)=1</formula1></dataValidation>
+</dataValidations></worksheet>"#;
+        let root = super::super::xml::parse_xml(xml).unwrap();
+        let (v, fora) = ler(&root);
+        assert_eq!((v.len(), fora), (1, 0));
+        let Regra::Personalizada { formula } = &v[0].regra else { panic!("{:?}", v[0].regra) };
+        assert_eq!(formula, "=CONT.SE($A:$A;A2)=1");
+        assert_eq!(crate::xlsx_write::formula_to_excel(formula), "COUNTIF($A:$A,A2)=1");
     }
 }

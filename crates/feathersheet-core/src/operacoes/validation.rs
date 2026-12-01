@@ -98,6 +98,10 @@ pub enum Regra {
     Formula { formula: String },
     /// Várias listas com nome (#176): a seta mostra os nomes e, escolhido um, os itens dele.
     Listas { grupos: Vec<GrupoLista> },
+    /// "Personalizado" do Excel: vale se a fórmula der VERDADEIRO. Escrita para a primeira célula da regra
+    /// (como o Excel grava) e levada a cada célula como a alça levaria: `=CONT.SE($A:$A;A1)=1` não repete.
+    /// Quem confere com a pasta em volta é [`crate::planilha::workbook::Workbook::validar_regra`].
+    Personalizada { formula: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -560,7 +564,8 @@ where
         }
         // Sem a pasta não dá para montar a lista: quem confere é
         // `Workbook::validar_na_pasta`.
-        Regra::Formula { .. } | Regra::Listas { .. } => ResultadoValidacao { ok: true, motivo: None },
+        // Precisam da pasta em volta (`Workbook::validar_regra`).
+        Regra::Formula { .. } | Regra::Listas { .. } | Regra::Personalizada { .. } => ResultadoValidacao { ok: true, motivo: None },
         Regra::Hora { op, a, b } => {
             let Some(t) = parse_hora_segundos(valor) else {
                 return ResultadoValidacao { ok: false, motivo: Some(crate::tr!("O valor digitado não é uma hora válida.")) };

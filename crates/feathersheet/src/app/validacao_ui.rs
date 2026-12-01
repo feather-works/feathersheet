@@ -17,6 +17,8 @@ pub enum Criterio {
     Lista,
     Intervalo,
     Caixa,
+    /// "Personalizado" do Excel: uma fórmula que dá VERDADEIRO para o valor aceito.
+    Personalizado,
 }
 
 #[derive(Debug, Clone)]
@@ -145,6 +147,10 @@ impl Formulario {
                 f.primeiro = a.clone();
                 f.segundo = b.clone().unwrap_or_default();
             }
+            Regra::Personalizada { formula } => {
+                f.criterio = Criterio::Personalizado;
+                f.primeiro = formula.clone();
+            }
             Regra::Caixa { marcado, desmarcado } => {
                 f.criterio = Criterio::Caixa;
                 f.primeiro = marcado.clone();
@@ -263,6 +269,14 @@ impl Formulario {
                 }
                 Regra::Intervalo { origem }
             }
+            Criterio::Personalizado => {
+                let texto = self.primeiro.trim().trim_start_matches('=').trim();
+                if texto.is_empty() { return Err(tr!("Digite a fórmula, como =CONT.SE($A:$A;A2)=1").into()); }
+                if let Err(e) = feathersheet_core::formula::parser::parse_formula(texto) {
+                    return Err(trf!("Fórmula inválida: {e}"));
+                }
+                Regra::Personalizada { formula: format!("={texto}") }
+            }
             Criterio::Caixa => Regra::Caixa {
                 marcado: if self.primeiro.is_empty() { "VERDADEIRO".into() }
                     else { self.primeiro.clone() },
@@ -300,6 +314,7 @@ impl Formulario {
             (Criterio::Caixa, _) => "caixa",
             (Criterio::Intervalo, _) => "intervalo",
             (Criterio::Lista, _) => "lista",
+            (Criterio::Personalizado, _) => "personalizado",
         }
     }
 
@@ -314,6 +329,7 @@ impl Formulario {
             "texto" => (Criterio::Texto, false),
             "caixa" => (Criterio::Caixa, false),
             "intervalo" => (Criterio::Intervalo, false),
+            "personalizado" => (Criterio::Personalizado, false),
             _ => (Criterio::Lista, false),
         };
         if criterio != self.criterio {
@@ -348,6 +364,7 @@ impl Formulario {
             Criterio::Lista => (tr!("Itens"), ""),
             Criterio::Intervalo => (tr!("Origem"), ""),
             Criterio::Caixa => (tr!("Valor marcado"), tr!("Valor desmarcado")),
+            Criterio::Personalizado => (tr!("Fórmula"), ""),
         }
     }
 }
@@ -367,7 +384,7 @@ impl std::fmt::Display for Opcao {
 
 /// Lista "Permitir". "Número inteiro" e "Decimal" são o mesmo critério numérico,
 /// separados pelo campo `inteiro` do formulário.
-pub const PERMITIR: [Opcao; 8] = [
+pub const PERMITIR: [Opcao; 9] = [
     Opcao { valor: "inteiro", rotulo: "Número inteiro" },
     Opcao { valor: "decimal", rotulo: "Decimal" },
     Opcao { valor: "lista", rotulo: "Lista" },
@@ -376,6 +393,7 @@ pub const PERMITIR: [Opcao; 8] = [
     Opcao { valor: "texto", rotulo: "Texto" },
     Opcao { valor: "caixa", rotulo: "Caixa de seleção" },
     Opcao { valor: "intervalo", rotulo: "Intervalo de células" },
+    Opcao { valor: "personalizado", rotulo: "Personalizado" },
 ];
 
 const OPERADORES_NUMERO: [Opcao; 8] = [
@@ -429,7 +447,7 @@ pub fn validar_celula(
     for regra in regras.iter().filter(|v| v.ranges.iter()
         .any(|r| r.contains(linha, coluna)))
     {
-        let resultado = workbook.validar_na_pasta(folha, linha, coluna, &valor, &regra.regra);
+        let resultado = workbook.validar_regra(folha, linha, coluna, &valor, regra);
         if !resultado.ok {
             let texto = regra.mensagem.clone().or(resultado.motivo)
                 .unwrap_or_else(|| tr!("Valor fora da regra de validação").into());
@@ -448,14 +466,13 @@ pub fn validar_celula(
 /// `texto` provoca na célula, ou `None` se o valor passa em todas as regras
 /// que a cobrem. Parar tem prioridade: basta uma regra Parar violada.
 pub fn alerta_da_celula(
-    workbook: &feathersheet_core::planilha::workbook::Workbook,
+    workbook: &mut feathersheet_core::planilha::workbook::Workbook,
     folha: usize, linha: u32, coluna: u32,
     texto: &str, regras: &[Validacao],
 ) -> Option<AlertaErro> {
-    let valor = if texto.is_empty() { Value::Empty } else { Value::Text(texto.to_owned()) };
     let mut primeiro: Option<AlertaErro> = None;
     for regra in regras.iter().filter(|v| v.ranges.iter().any(|r| r.contains(linha, coluna))) {
-        let resultado = workbook.validar_na_pasta(folha, linha, coluna, &valor, &regra.regra);
+        let resultado = workbook.validar_regra_digitando(folha, linha, coluna, texto, regra);
         if resultado.ok { continue; }
         let mut alerta = regra.alerta_de_erro(resultado.motivo.as_deref());
         // O motor usa o título padrão do Excel; aqui o nome é o da janela.
@@ -479,6 +496,23 @@ pub fn carregar_regras(json: Option<&str>) -> Result<Vec<Validacao>, String> {
 
 #[cfg(test)]
 mod testes {
+    #[test]
+    fn personalizado_no_formulario_e_ao_digitar() {
+        use feathersheet_core::planilha::workbook::Workbook;
+        let mut f = Formulario::default();
+        f.definir_permitir("personalizado");
+        f.primeiro = "CONT.SE($A:$A;A1)=1".into();
+        let v = f.construir(vec![Rect::new(0, 0, 9, 0)]).unwrap();
+        assert_eq!(v.regra, Regra::Personalizada { formula: "=CONT.SE($A:$A;A1)=1".into() });
+        assert_eq!(Formulario::carregar(&v).permitir(), "personalizado");
+        f.primeiro = "SOMA(".into();
+        assert!(f.construir(vec![Rect::new(0, 0, 9, 0)]).is_err(), "fórmula quebrada não entra");
+        let mut wb = Workbook::new();
+        wb.escrever_celula(0, 0, 0, "7".into());
+        assert!(alerta_da_celula(&mut wb, 0, 1, 0, "7", std::slice::from_ref(&v)).is_some(), "repetido");
+        assert!(alerta_da_celula(&mut wb, 0, 1, 0, "8", std::slice::from_ref(&v)).is_none());
+    }
+
     #[test]
     fn varias_listas_pedem_nome_e_fonte_e_voltam_ao_abrir() {
         let mut f = Formulario { criterio: Criterio::Lista, varias: true, ..Default::default() };
@@ -657,23 +691,23 @@ mod testes {
     fn alerta_da_celula_segue_o_estilo() {
         use feathersheet_core::operacoes::validation::EstiloAlerta;
         use feathersheet_core::planilha::workbook::Workbook;
-        let wb = Workbook::new();
+        let mut wb = Workbook::new();
         let regra = |quando| Validacao {
             ranges: vec![Rect::cell(0, 0)],
             regra: Regra::Numero { op: NumeroOp::Maior, a: 5.0, b: None, inteiro: false },
             quando, mensagem: None, mensagens: Default::default(),
         };
-        let parar = alerta_da_celula(&wb, 0, 0, 0, "3", &[regra(QuandoValidacao::Recusar)]).unwrap();
+        let parar = alerta_da_celula(&mut wb, 0, 0, 0, "3", &[regra(QuandoValidacao::Recusar)]).unwrap();
         assert_eq!(parar.estilo, EstiloAlerta::Parar);
         assert!(!parar.permite_continuar);
         assert_eq!(parar.titulo, "Validação de dados");
-        let aviso = alerta_da_celula(&wb, 0, 0, 0, "3", &[regra(QuandoValidacao::Avisar)]).unwrap();
+        let aviso = alerta_da_celula(&mut wb, 0, 0, 0, "3", &[regra(QuandoValidacao::Avisar)]).unwrap();
         assert_eq!(aviso.estilo, EstiloAlerta::Aviso);
-        let info = alerta_da_celula(&wb, 0, 0, 0, "3", &[regra(QuandoValidacao::Informar)]).unwrap();
+        let info = alerta_da_celula(&mut wb, 0, 0, 0, "3", &[regra(QuandoValidacao::Informar)]).unwrap();
         assert!(info.permite_continuar);
-        assert!(alerta_da_celula(&wb, 0, 0, 0, "9", &[regra(QuandoValidacao::Recusar)]).is_none());
+        assert!(alerta_da_celula(&mut wb, 0, 0, 0, "9", &[regra(QuandoValidacao::Recusar)]).is_none());
         // Parar vence o aviso de outra regra na mesma célula.
         let ambos = [regra(QuandoValidacao::Avisar), regra(QuandoValidacao::Recusar)];
-        assert_eq!(alerta_da_celula(&wb, 0, 0, 0, "3", &ambos).unwrap().estilo, EstiloAlerta::Parar);
+        assert_eq!(alerta_da_celula(&mut wb, 0, 0, 0, "3", &ambos).unwrap().estilo, EstiloAlerta::Parar);
     }
 }
