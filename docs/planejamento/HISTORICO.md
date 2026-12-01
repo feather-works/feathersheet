@@ -4,6 +4,12 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **AutoFiltro da aba vindo do `.xlsx` (01/12/2026)**: o `<autoFilter>` da aba fora de tabela (Ctrl+Shift+L num
+  intervalo comum, 16 dos 944 arquivos do Excel) ficava de fora e o Ctrl+S pedia "Salvar como". `sheet::
+  ler_metadados` o lê como o "só filtro" do app (`soFiltro`, com `autofiltro::ler` para critérios e ordenação), que
+  o gravador já devolvia como `<autoFilter>`. Levantamento dos não convertidos nos 944 (sonda descartada): formas e
+  caixas de texto 44, planilha de gráfico 19, texto com formatação em parte 15, hachura 7. Teste
+  `autofiltro_da_aba_vira_so_filtro`; bateria 954/956 como antes.
 - **Validação Comprimento do texto (01/12/2026)**: `Regra::Comprimento { op, a, b }` (caracteres, operadores do
   número). O `type="textLength"` do `.xlsx` era descartado ao abrir; agora vem e volta. Permitir ▸ Comprimento do
   texto. Testes `comprimento_do_texto` e `comprimento_do_texto_do_excel_vem`.

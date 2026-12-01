@@ -131,9 +131,8 @@ pub fn nao_convertidos(bytes: Vec<u8>) -> Result<Vec<NaoConvertido>, String> {
         // guardar a contagem que a leitura já faz (`validacoes::ler`) na abertura.
         if let Ok(f) = z.by_name(&caminho) {
             let mut blocos = trechos(f, &[b"dataValidations", b"conditionalFormattings", b"conditionalFormatting", b"autoFilter"]);
-            // AutoFiltro da aba, fora de tabela (o da tabela mora na parte da tabela): o app só filtra tabela.
+            // AutoFiltro da aba fora de tabela: lido como "só filtro" desde 01/12/2026 (`sheet::ler_metadados`).
             let e_filtro = |b: &String| b.trim_start_matches('<').split([' ', '/', '>']).next().is_some_and(|n| n.ends_with("autoFilter"));
-            somar(Some(nome), "Filtro da planilha (fora de tabela)", blocos.iter().filter(|b| e_filtro(b)).count());
             blocos.retain(|b| !e_filtro(b));
             if !blocos.is_empty() {
                 // Os blocos x14 entram como `extLst/ext`, onde os leitores de sempre procuram.
@@ -224,13 +223,11 @@ mod testes {
             (None, "Comentário em conversa (vira anotação simples)", 1),
             (None, "Conexão de dados externos", 1),
             (Some("Vendas"), "Controle ActiveX", 2),
-            (Some("Vendas"), "Filtro da planilha (fora de tabela)", 1),
             (Some("Vendas"), "Formatação condicional sem equivalente", 1),
             (None, "Planilha de gráfico", 1),
             (None, "Preenchimento com hachura", 1),
             (None, "Preenchimento em degradê", 1),
             (None, "Texto com formatação em parte da célula", 1),
-            (Some("Vendas"), "Validação de dados sem equivalente", 1),
         ]);
         // Pedaço a pedaço: a marca partida entre dois `read` ainda é achada.
         struct AosPoucos<'a>(&'a [u8]);

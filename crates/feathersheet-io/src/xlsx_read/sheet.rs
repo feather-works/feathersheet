@@ -790,6 +790,21 @@ fn aplicar_metadados(
         }
     }
 
+    // AutoFiltro da aba fora de tabela (Ctrl+Shift+L num intervalo comum): o "só filtro" do app, com os
+    // critérios. Antes ficava de fora e o Ctrl+S pedia "Salvar como".
+    if let Some(auto) = root.child("autoFilter") {
+        let texto = auto.attr("ref").unwrap_or("").replace('$', "");
+        let mut partes = texto.split(':');
+        if let (Some(a), Some(b)) = (partes.next().and_then(parse_cell_ref), partes.next().and_then(parse_cell_ref)) {
+            let (filtros, ordenacao) = super::autofiltro::ler(auto, xfs, a.row as u32, a.col as u32);
+            let mut t = serde_json::json!({"id": format!("flt_{}_{}", a.row, a.col), "nome": "Filtro",
+                "area": {"r0": a.row, "c0": a.col, "r1": b.row, "c1": b.col}, "temCabecalho": true,
+                "faixas": false, "soFiltro": true, "filtros": filtros});
+            if let Some(o) = ordenacao { t["ordenacao"] = o; }
+            sheet.tabelas.push(t);
+        }
+    }
+
     // Formatação condicional: `<conditionalFormatting>` e o x14 do `<extLst>`.
     let condicional = super::condicional::ler(root, xfs);
     if !condicional.fora.is_empty() {
@@ -891,6 +906,17 @@ mod tests {
         assert_eq!(sheet.col_widths, vec![(0, 280), (3, 98), (4, 98)]);
         assert_eq!(sheet.row_heights, vec![(0, 29), (2, 32), (3, 0)]);
     }
+    #[test]
+    fn autofiltro_da_aba_vira_so_filtro() {
+        let xml = r#"<worksheet><sheetData/><autoFilter ref="A1:C20"><filterColumn colId="1"><filters><filter val="Sul"/></filters></filterColumn></autoFilter></worksheet>"#;
+        let root = parse_xml(xml).unwrap();
+        let meta = ler_metadados("Plan1", &root, &HashMap::new(), Vec::new(), 0, &[]);
+        assert_eq!(meta.tabelas.len(), 1);
+        let t = &meta.tabelas[0];
+        assert_eq!((t["soFiltro"].as_bool(), t["area"]["r1"].as_i64()), (Some(true), Some(19)));
+        assert_eq!(t["filtros"].as_array().map(Vec::len), Some(1));
+    }
+
     #[test]
     fn celulas_mescladas() {
         let xfs = read_styles("");

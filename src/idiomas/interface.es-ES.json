@@ -6672,5 +6672,6 @@
  "Comprimento do texto": "Longitud del texto",
  "Comprimento": "Longitud",
  "Número de caracteres": "Número de caracteres",
- "O texto tem {n} caracteres, fora do comprimento permitido.": "El texto tiene {n} caracteres, fuera de la longitud permitida."
+ "O texto tem {n} caracteres, fora do comprimento permitido.": "El texto tiene {n} caracteres, fuera de la longitud permitida.",
+ "AutoFiltro de um intervalo comum vindo do Excel (sem tabela) abre com os critérios e salva sem pedir Salvar como.": "Un Autofiltro de un rango normal de Excel (sin tabla) abre con sus criterios y se guarda sin pedir Guardar como."
 }
