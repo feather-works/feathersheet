@@ -211,6 +211,9 @@ pub enum Evento {
     /// Textos do cabeçalho e do rodapé da página (vazios = os padrões).
     TextoCabecalho(String),
     TextoRodape(String),
+    /// Imprimir títulos: linhas a repetir no topo (`$1:$2`) e colunas à esquerda (`$A:$A`).
+    TitulosLinhas(String),
+    TitulosColunas(String),
     Margem(MargemUi),
     Anterior,
     Proxima,
@@ -235,7 +238,27 @@ pub(super) struct Estado {
     margens: Option<Margens>,
     cabecalho: String,
     rodape: String,
+    /// O texto digitado de Imprimir títulos (`$1:$1`, `$A:$A`).
+    titulos_linhas: String,
+    titulos_colunas: String,
     pagina: u32,
+}
+
+/// `$1:$2` e `$A:$B` como o Excel escreve no Configurar Página.
+fn texto_titulos(linhas: Option<[u32; 2]>, colunas: Option<[u32; 2]>) -> (String, String) {
+    (linhas.map(|[a, b]| format!("${}:${}", a + 1, b + 1)).unwrap_or_default(),
+     colunas.map(|[a, b]| format!("${}:${}", col_name(a), col_name(b))).unwrap_or_default())
+}
+
+/// O inverso de [`texto_titulos`]; o que não é linha inteira (ou coluna inteira) fica de fora.
+fn titulos_do_texto(linhas: &str, colunas: &str) -> (Option<[u32; 2]>, Option<[u32; 2]>) {
+    let mut p = PaginaAba::default();
+    pagina_aba::ler_titulos(&mut p, linhas);
+    let l = p.titulos_linhas;
+    let mut p = PaginaAba::default();
+    pagina_aba::ler_titulos(&mut p, colunas);
+    let dentro = |t: Option<[u32; 2]>, max: u32| t.filter(|[a, b]| *a < max && *b < max);
+    (dentro(l, feathersheet_core::MAX_ROWS), dentro(p.titulos_colunas, feathersheet_core::MAX_COLS))
 }
 
 type Quebras = (Rc<Vec<u32>>, Rc<Vec<u32>>);
@@ -305,6 +328,8 @@ impl Estado {
             escala: self.escala.escala(), linhas_de_grade: self.grade,
             cabecalhos: self.cabecalhos, margens: self.margens.unwrap_or(self.margem.margens()),
             cabecalho: self.cabecalho.clone(), rodape: self.rodape.clone(),
+            titulos_linhas: titulos_do_texto(&self.titulos_linhas, &self.titulos_colunas).0,
+            titulos_colunas: titulos_do_texto(&self.titulos_linhas, &self.titulos_colunas).1,
         }
     }
     fn total_paginas(&self, faixa: &Rect) -> u32 {
@@ -410,7 +435,8 @@ impl App {
         let Some(e) = self.impressao.dialogo.as_mut() else { return };
         f(e);
         let (folha, cabecalho, rodape) = (e.folha, e.cabecalho.clone(), e.rodape.clone());
-        self.mudar_pagina_aba(folha, |p| { p.cabecalho = cabecalho; p.rodape = rodape; });
+        let (tl, tc) = titulos_do_texto(&e.titulos_linhas, &e.titulos_colunas);
+        self.mudar_pagina_aba(folha, |p| { p.cabecalho = cabecalho; p.rodape = rodape; p.titulos_linhas = tl; p.titulos_colunas = tc; });
     }
 
     /// A aba Layout da Página da faixa, como no Excel: Configurar Página,
@@ -526,12 +552,14 @@ impl App {
         if self.workbook.aba(self.folha).is_none() { return Task::none(); }
         let tem_area = self.area_impressao().is_some();
         let p = self.pagina_atual();
-        let PaginaAba { cabecalho, rodape, .. } = self.pagina_aba(self.folha);
+        let PaginaAba { cabecalho, rodape, titulos_linhas, titulos_colunas, .. } = self.pagina_aba(self.folha);
+        let (titulos_linhas, titulos_colunas) = texto_titulos(titulos_linhas, titulos_colunas);
         self.impressao.dialogo = Some(Estado {
             folha: self.folha, selecao: self.area_selecionada().normalized(),
             escopo: if tem_area { Escopo::Area } else { Escopo::Planilha },
             orientacao: p.orientacao, papel: p.papel, escala: p.escala,
-            grade: p.grade, cabecalhos: p.cabecalhos, margem: p.margem, margens: p.margens, cabecalho, rodape, pagina: 1,
+            grade: p.grade, cabecalhos: p.cabecalhos, margem: p.margem, margens: p.margens, cabecalho, rodape,
+            titulos_linhas, titulos_colunas, pagina: 1,
         });
         self.alternar(Auxiliar::Imprimir)
     }
@@ -611,6 +639,8 @@ impl App {
             Evento::Cabecalhos(b) => self.mudar_pagina(|p| p.cabecalhos = b),
             Evento::TextoCabecalho(t) => self.mudar_textos(|e| e.cabecalho = t),
             Evento::TextoRodape(t) => self.mudar_textos(|e| e.rodape = t),
+            Evento::TitulosLinhas(t) => self.mudar_textos(|e| e.titulos_linhas = t),
+            Evento::TitulosColunas(t) => self.mudar_textos(|e| e.titulos_colunas = t),
             Evento::Margem(m) => self.mudar_pagina(|p| { p.margem = m; p.margens = None; }),
             Evento::Anterior => if let Some(e) = self.impressao.dialogo.as_mut() {
                 e.pagina = e.pagina.saturating_sub(1).max(1);
@@ -681,7 +711,8 @@ impl App {
         let p = Pagina::de(&pg);
         let config = ConfigPagina { papel: p.papel.papel(), orientacao: p.orientacao, escala: p.escala.escala(),
             margens: p.margens(), linhas_de_grade: p.grade, cabecalhos: p.cabecalhos,
-            cabecalho: pg.cabecalho.clone(), rodape: pg.rodape.clone() };
+            cabecalho: pg.cabecalho.clone(), rodape: pg.rodape.clone(),
+            titulos_linhas: pg.titulos_linhas, titulos_colunas: pg.titulos_colunas };
         let mut faixas = self.areas_da_folha(folha);
         if faixas.is_empty() {
             let u = self.workbook.aba(folha).ok_or("Aba inexistente.")?.sheet.used_rect();
@@ -785,6 +816,16 @@ impl App {
             pelicano::text_input(tr!("Rodapé (vazio: padrão)"), &e.rodape)
                 .on_input(|t| Msg::Impressao(Evento::TextoRodape(t))).size(13),
         ].spacing(5);
+        // O "Imprimir títulos" do Configurar Página do Excel (guia Planilha).
+        let titulos = pelicano::column![
+            secao(tr!("Imprimir títulos")),
+            text(tr!("Linhas a repetir na parte superior")).size(12),
+            pelicano::text_input("$1:$1", &e.titulos_linhas)
+                .on_input(|t| Msg::Impressao(Evento::TitulosLinhas(t))).size(13),
+            text(tr!("Colunas a repetir à esquerda")).size(12),
+            pelicano::text_input("$A:$A", &e.titulos_colunas)
+                .on_input(|t| Msg::Impressao(Evento::TitulosColunas(t))).size(13),
+        ].spacing(5);
         let rotulo_botao = |icone: &str, t: &str| row![
             feather_ui::icones::icone(icone, 14.0), text(t.to_owned()).size(13),
         ].spacing(6).align(pelicano::Align::Center);
@@ -801,7 +842,7 @@ impl App {
         // As opções rolam; os botões ficam sempre embaixo. Sem a rolagem, numa
         // janela baixa as opções espremiam os botões até sumir o texto (19/10/2026).
         let opcoes = feather_ui::tema::rolagem(pelicano::column![
-            escopo, area_botoes, orientacao, papel, escala, exibicao, textos,
+            escopo, area_botoes, orientacao, papel, escala, exibicao, textos, titulos,
         ].spacing(10)).height(Length::FILL);
         let lateral = container(pelicano::column![opcoes, acoes].spacing(10).height(Length::FILL))
             .padding(14).width(Length::Fixed(300.)).height(Length::FILL)
@@ -834,8 +875,13 @@ impl App {
         let r0 = faixa.r0 + (local - 1) * por_pagina;
         let r1 = faixa.r1.min(r0 + por_pagina - 1);
         let mut linhas = Vec::new();
+        // Imprimir títulos: a página que começa depois deles os mostra em cima, como no PDF.
+        let repetidas: Vec<u32> = match titulos_do_texto(&e.titulos_linhas, &e.titulos_colunas).0 {
+            Some([a, b]) if r0 > a.max(b) => (a.min(b)..=a.max(b).min(a.min(b) + 199)).collect(),
+            _ => Vec::new(),
+        };
         if let Some(aba) = self.workbook.aba(e.folha) {
-            for r in r0..=r1 {
+            for r in repetidas.into_iter().chain(r0..=r1) {
                 let mut celulas = Vec::new();
                 for c in faixa.c0..=faixa.c1 {
                     let estilo = aba.sheet.estilo_resolvido(r, c);
@@ -1087,6 +1133,14 @@ mod testes {
         let lido = Pagina::de(&pagina_aba::ler(pg.as_deref()));
         assert_eq!((lido.orientacao, lido.papel, lido.margem, lido.grade, lido.escala),
             (Orientacao::Paisagem, PapelUi::Oficio, MargemUi::Larga, false, EscalaUi::CEM));
+    }
+
+    #[test]
+    fn imprimir_titulos_le_e_escreve_como_o_excel() {
+        assert_eq!(texto_titulos(Some([0, 1]), Some([0, 0])), ("$1:$2".to_string(), "$A:$A".to_string()));
+        assert_eq!(titulos_do_texto("$1:$2", "$A:$A"), (Some([0, 1]), Some([0, 0])));
+        assert_eq!(titulos_do_texto("1:1", "b:c"), (Some([0, 0]), Some([1, 2])));
+        assert_eq!(titulos_do_texto("A1", "lixo"), (None, None), "célula solta não é título");
     }
 
     #[test]

@@ -222,7 +222,8 @@
           "Layout da Página: Margens, Orientação, Tamanho do papel, Área de impressão, Quebras, Dimensionar para Ajustar (páginas de largura e altura, ou escala) e Imprimir linhas de grade. Temas (no começo da aba): Temas aplica um tema pronto inteiro, Cores troca só as cores e Fontes só o par título/corpo. As células e formas com cores do tema (e os tons mais claros e mais escuros delas) passam para as cores do novo tema; cores de fora do tema ficam. Um Ctrl+Z desfaz. O tema vai e volta no .xlsx (xl/theme) e abrir um arquivo do Excel traz o tema dele.",
           "Visualizar mostra as páginas antes de imprimir. Inserir → Cabeçalho e rodapé põe um texto no alto e no pé de cada página.",
           "Tudo isso fica guardado na aba e vai junto no arquivo (.fshz e .xlsx): ao abrir um .xlsx, as margens, o papel, a área de impressão e o cabeçalho que o Excel gravou já vêm prontos.",
-          "• Exibir ▸ Impressão ▸ Quebras de página mostra na grade, em linhas tracejadas, onde cada página termina. Layout da Página ▸ Opções de Planilha ▸ Imprimir títulos (A, B, 1, 2) leva as letras das colunas e os números das linhas para o papel."
+          "• Exibir ▸ Impressão ▸ Quebras de página mostra na grade, em linhas tracejadas, onde cada página termina. Layout da Página ▸ Opções de Planilha ▸ Imprimir títulos (A, B, 1, 2) leva as letras das colunas e os números das linhas para o papel.",
+          "• Imprimir títulos (na janela Imprimir): em \"Linhas a repetir na parte superior\" escreva $1:$1 (ou $1:$2) e o cabeçalho da tabela sai no alto de toda página; \"Colunas a repetir à esquerda\" ($A:$A) faz o mesmo de lado. Fica guardado na aba e vai e volta no .xlsx."
         ],
         "legenda": "A aba Layout da Página: margens, orientação, tamanho e área de impressão."
       },

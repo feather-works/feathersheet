@@ -22,6 +22,7 @@ pub const VERSOES: &[Versao] = &[
             ("bolt", "[@Coluna] em 1 milhão de linhas", "=[@Preço]*[@Qtd] na coluna inteira: preenche na hora, calcula em 1 s, 1/3 da memória."),
         ],
         tambem: &[
+            "Imprimir títulos: as linhas de cabeçalho ($1:$1) repetem no alto de cada página do PDF e da impressão.",
             "=IMPOSTO(A2:A9) derrama uma resposta por linha, e a LAMBDA com nome aparece no autocompletar da barra fx.",
             "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.",
         ],

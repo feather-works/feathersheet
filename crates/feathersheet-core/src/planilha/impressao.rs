@@ -104,6 +104,9 @@ pub struct ConfigPagina {
     pub cabecalho: String,
     /// Texto do rodapé da página.
     pub rodape: String,
+    /// Imprimir títulos: linhas que repetem no topo e colunas à esquerda de cada página (`[início, fim]`).
+    pub titulos_linhas: Option<[u32; 2]>,
+    pub titulos_colunas: Option<[u32; 2]>,
 }
 
 impl Default for ConfigPagina {
@@ -117,6 +120,8 @@ impl Default for ConfigPagina {
             cabecalhos: false,
             cabecalho: String::new(),
             rodape: String::new(),
+            titulos_linhas: None,
+            titulos_colunas: None,
         }
     }
 }

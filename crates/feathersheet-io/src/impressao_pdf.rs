@@ -59,6 +59,9 @@ struct Plano {
     escala: f32,
     faixas_col: Vec<std::ops::Range<usize>>,
     faixas_lin: Vec<std::ops::Range<usize>>,
+    /// Imprimir títulos: as linhas e colunas que repetem nas páginas que não começam nelas.
+    tit_lin: Eixo,
+    tit_col: Eixo,
 }
 
 fn plano_da_area(wb: &Workbook, folha: usize, area: AreaImpressao, config: &ConfigPagina) -> Result<Plano, String> {
@@ -71,20 +74,26 @@ fn plano_da_area(wb: &Workbook, folha: usize, area: AreaImpressao, config: &Conf
     // intervalo antes de percorrer: a área pode ir até a última linha.
     let c_fim = sheet.colunas_ocultas_desde.map_or(c1, |n| c1.min(n.saturating_sub(1)));
     let r_fim = sheet.linhas_ocultas_desde.map_or(r1, |n| r1.min(n.saturating_sub(1)));
-    let colunas: Eixo = (c0..=c_fim)
+    let eixo_col = |de: u32, ate: u32| -> Eixo { (de..=ate)
         .filter(|&c| !sheet.coluna_oculta(c))
         .filter_map(|c| {
             let w = sheet.col_widths.get(&c).map(|v| *v as f32).unwrap_or(LARGURA_PADRAO_PX);
             (w > 0.0).then_some((c, w * PX))
         })
-        .collect();
-    let linhas: Eixo = (r0..=r_fim)
+        .collect() };
+    let eixo_lin = |de: u32, ate: u32| -> Eixo { (de..=ate)
         .filter(|&r| !sheet.linha_oculta(r))
         .filter_map(|r| {
             let h = sheet.row_heights.get(&r).map(|v| *v as f32).unwrap_or(ALTURA_PADRAO_PX);
             (h > 0.0).then_some((r, h * PX))
         })
-        .collect();
+        .collect() };
+    let colunas = eixo_col(c0, c_fim);
+    let linhas = eixo_lin(r0, r_fim);
+    // shortcut: títulos de até 200 linhas/colunas; o Excel aceita mais, mas não cabem na página.
+    let tit_lin = config.titulos_linhas.map(|[a, b]| eixo_lin(a.min(b), a.max(b).min(a.min(b) + 199))).unwrap_or_default();
+    let tit_col = config.titulos_colunas.map(|[a, b]| eixo_col(a.min(b), a.max(b).min(a.min(b) + 199))).unwrap_or_default();
+    let soma = |e: &Eixo| e.iter().map(|x| x.1).sum::<f32>();
 
     // Mesclas que tocam a área.
     let mesclas: Vec<Rect> = sheet
@@ -125,10 +134,11 @@ fn plano_da_area(wb: &Workbook, folha: usize, area: AreaImpressao, config: &Conf
     .max(0.05);
 
     // Quebra em páginas: descer, depois direita.
-    let faixas_col = quebrar(&colunas, (util_l / escala - larg_cab_linha).max(1.0));
-    let faixas_lin = quebrar(&linhas, (util_a / escala - alt_cab_coluna).max(1.0));
+    // Os títulos ocupam o começo de cada página: o resto fica para os dados.
+    let faixas_col = quebrar(&colunas, (util_l / escala - larg_cab_linha - soma(&tit_col)).max(1.0));
+    let faixas_lin = quebrar(&linhas, (util_a / escala - alt_cab_coluna - soma(&tit_lin)).max(1.0));
 
-    Ok(Plano { colunas, linhas, mesclas, larg_cab_linha, alt_cab_coluna, escala, faixas_col, faixas_lin })
+    Ok(Plano { colunas, linhas, mesclas, larg_cab_linha, alt_cab_coluna, escala, faixas_col, faixas_lin, tit_lin, tit_col })
 }
 
 /// Gera o PDF de várias áreas da aba `folha` (as áreas de impressão do
@@ -183,13 +193,22 @@ pub fn gerar_varias(
                     mesclas: &plano.mesclas,
                 };
                 cabecalho_pagina(p, config, nome, &data, margem_x, margem_y, util_l);
-                desenhar_tabela(p, &ctx, &plano.colunas[fc.clone()], &plano.linhas[fl.clone()], util_l, util_a);
+                let (cols, lins) = (&plano.colunas[fc.clone()], &plano.linhas[fl.clone()]);
+                desenhar_tabela(p, &ctx, &com_titulos(&plano.tit_col, cols), &com_titulos(&plano.tit_lin, lins), util_l, util_a);
                 let ry = margem_y + ALTURA_CABECALHO + util_a + 10.0;
                 rodape_pagina(p, config, n, total_paginas, margem_x, ry, util_l);
             }
         }
     }
     doc.finalizar().map_err(|e| format!("{e:?}"))
+}
+
+/// Imprimir títulos: a página que não começa nos títulos (ou antes deles) os repete na frente.
+fn com_titulos(tit: &Eixo, faixa: &[(u32, f32)]) -> Eixo {
+    match (tit.last(), faixa.first()) {
+        (Some(&(fim, _)), Some(&(primeiro, _))) if primeiro > fim => tit.iter().chain(faixa).copied().collect(),
+        _ => faixa.to_vec(),
+    }
 }
 
 /// Parte o eixo em faixas que cabem em `disponivel` (ao menos um item).
@@ -616,6 +635,21 @@ mod testes {
         assert!(contar(&pdf) > 3, "{}", contar(&pdf));
         let pdf = gerar(&wb, 0, area(199, 1), &ConfigPagina { escala: Escala::Paginas { largura: 1, altura: 1 }, ..cfg.clone() }).unwrap();
         assert_eq!(contar(&pdf), 1);
+    }
+
+    #[test]
+    fn imprimir_titulos_repete_a_linha_em_cada_pagina() {
+        let wb = pasta(200);
+        let sem = gerar(&wb, 0, area(199, 1), &ConfigPagina::default()).unwrap();
+        let cfg = ConfigPagina { titulos_linhas: Some([0, 0]), ..ConfigPagina::default() };
+        let com = gerar(&wb, 0, area(199, 1), &cfg).unwrap();
+        assert!(contar(&com) >= contar(&sem));
+        let plano = plano_da_area(&wb, 0, area(199, 1), &cfg).unwrap();
+        assert_eq!(plano.tit_lin.len(), 1);
+        let primeira = com_titulos(&plano.tit_lin, &plano.linhas[plano.faixas_lin[0].clone()]);
+        let segunda = com_titulos(&plano.tit_lin, &plano.linhas[plano.faixas_lin[1].clone()]);
+        assert_eq!(primeira.iter().filter(|l| l.0 == 0).count(), 1, "a primeira página não repete");
+        assert_eq!(segunda[0].0, 0, "a segunda começa pela linha 1");
     }
 
     #[test]

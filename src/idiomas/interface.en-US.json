@@ -6658,5 +6658,9 @@
  "=IMPOSTO(A2:A9) derrama uma resposta por linha, e a LAMBDA com nome aparece no autocompletar da barra fx.": "=TAX(A2:A9) spills one answer per row, and named LAMBDAs show up in the formula bar autocomplete.",
  "IMPORTARDADOS e BUSCARTEXTO trazem a resposta; arquivo recebido espera Ativar conteúdo.": "IMPORTDATA and FETCHTEXT bring the answer; a received file waits for Enable content.",
  "sheet.defineFunction ou a Function do VBA valem em =DOBRO(A2) com as macros ativadas.": "sheet.defineFunction or a VBA Function works in =DOUBLE(A2) while macros are enabled.",
- "=[@Preço]*[@Qtd] na coluna inteira: preenche na hora, calcula em 1 s, 1/3 da memória.": "=[@Price]*[@Qty] down a whole column: fills instantly, calculates in 1 s, 1/3 the memory."
+ "=[@Preço]*[@Qtd] na coluna inteira: preenche na hora, calcula em 1 s, 1/3 da memória.": "=[@Price]*[@Qty] down a whole column: fills instantly, calculates in 1 s, 1/3 the memory.",
+ "Imprimir títulos": "Print titles",
+ "Linhas a repetir na parte superior": "Rows to repeat at top",
+ "Colunas a repetir à esquerda": "Columns to repeat at left",
+ "Imprimir títulos: as linhas de cabeçalho ($1:$1) repetem no alto de cada página do PDF e da impressão.": "Print titles: header rows ($1:$1) repeat at the top of every page of the PDF and the printout."
 }

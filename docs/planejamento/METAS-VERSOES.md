@@ -427,9 +427,9 @@ desse arquivo (medido em 02/11/2026).
 - [ ] Minigráficos (sparklines) na célula.
 - [ ] Temas de cor da pasta (como os temas do Excel) aplicados a tabelas,
       gráficos e dinâmicas.
-- [ ] Impressão e PDF iguais à tela: cabeçalho/rodapé, repetir linhas,
+- [x] Impressão e PDF iguais à tela: cabeçalho/rodapé, repetir linhas,
       ajustar à página, quebras manuais.
-      *Parcial: cabeçalho/rodapé, quebras e ajustar à página feitos; falta repetir linhas (Imprimir títulos).*
+      *Feito: cabeçalho/rodapé, quebras, ajustar à página e Imprimir títulos (01/12/2026).*
 - [ ] Gráficos de mapa e funil.
 
 ### v0.7 — desempenho e memória

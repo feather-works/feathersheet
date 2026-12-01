@@ -4,6 +4,12 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Imprimir títulos (01/12/2026)**: `ConfigPagina::titulos_linhas/colunas`; no `impressao_pdf`, os títulos
+  descontam do espaço de cada página e `com_titulos` os põe na frente da página que começa depois deles. Janela
+  Imprimir: "Linhas a repetir na parte superior" (`$1:$1`) e "Colunas a repetir à esquerda" (`$A:$A`), gravados no
+  `pg` (`titulos_linhas/colunas`, que já iam ao `.xlsx` como `_xlnm.Print_Titles`); a prévia mostra as linhas
+  repetidas; o PDF do MCP também. Testes `imprimir_titulos_repete_a_linha_em_cada_pagina` e
+  `imprimir_titulos_le_e_escreve_como_o_excel`. Limite: até 200 linhas/colunas de título (`shortcut:`).
 - **LAMBDA com nome derrama e aparece no autocompletar (01/12/2026)**: `=IMPOSTO(A1:A2)` dá uma resposta por item
   (`maybe_matrix` conta `pode_ser_lambda_com_nome` como função que levanta matriz). A barra fx sugere, na frente das
   funções, os nomes da pasta que se chamam como função (`App::nomes_chamaveis`: LAMBDA com nome e função de macro;

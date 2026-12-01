@@ -221,7 +221,7 @@ Implementado:
 
 Faltando:
 
-- `pageLayout.printTitles` Imprimir títulos (Configurar página) — as linhas/colunas a repetir (`_xlnm.Print_Titles`) vão e voltam no `.xlsx`, mas não há onde escolhê-las e a impressão não as repete. O botão "Imprimir títulos (A, B, 1, 2)" é o de cabeçalhos, das Opções de Planilha.
+- `pageLayout.printTitles` Imprimir títulos (Configurar página) — feito em 01/12/2026: janela Imprimir ▸ Imprimir títulos; o PDF e a prévia repetem; vai e volta no `.xlsx`.
 - `pageLayout.themeEffects` Efeitos (Temas)
 - `pageLayout.background` Plano de fundo (Configurar página)
 - `view.headings` Exibir títulos (Opções de planilha)
