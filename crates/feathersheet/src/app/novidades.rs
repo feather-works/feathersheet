@@ -17,8 +17,12 @@ pub const VERSOES: &[Versao] = &[
         destaques: &[
             ("code", "Função derrama", "=NÚM.CARACT(A2:A10) ou =ARRED(B2:B10;1) devolvem uma resposta por linha."),
             ("math-function", "LAMBDA com nome", "Guarde =LAMBDA(x;x*15%) no nome IMPOSTO e use =IMPOSTO(A2) em qualquer célula."),
+            ("world", "Dados da Web", "IMPORTARDADOS e BUSCARTEXTO trazem a resposta; arquivo recebido espera Ativar conteúdo."),
+            ("terminal", "Função de macro na fórmula", "sheet.defineFunction ou a Function do VBA valem em =DOBRO(A2) com as macros ativadas."),
+            ("bolt", "[@Coluna] em 1 milhão de linhas", "=[@Preço]*[@Qtd] na coluna inteira: preenche na hora, calcula em 1 s, 1/3 da memória."),
         ],
         tambem: &[
+            "=IMPOSTO(A2:A9) derrama uma resposta por linha, e a LAMBDA com nome aparece no autocompletar da barra fx.",
             "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.",
         ],
     },

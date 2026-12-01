@@ -6651,5 +6651,12 @@
  "Este arquivo busca dados na Web. Ative só se você confia na origem do arquivo.": "This file fetches data from the Web. Enable it only if you trust where the file came from.",
  "Ativar conteúdo": "Enable content",
  "A função {nome} não existe mais nas macros": "The function {nome} no longer exists in the macros",
- "pergunta desconhecida": "unknown request"
+ "pergunta desconhecida": "unknown request",
+ "Dados da Web": "Web data",
+ "Função de macro na fórmula": "Macro functions in formulas",
+ "[@Coluna] em 1 milhão de linhas": "[@Column] over 1 million rows",
+ "=IMPOSTO(A2:A9) derrama uma resposta por linha, e a LAMBDA com nome aparece no autocompletar da barra fx.": "=TAX(A2:A9) spills one answer per row, and named LAMBDAs show up in the formula bar autocomplete.",
+ "IMPORTARDADOS e BUSCARTEXTO trazem a resposta; arquivo recebido espera Ativar conteúdo.": "IMPORTDATA and FETCHTEXT bring the answer; a received file waits for Enable content.",
+ "sheet.defineFunction ou a Function do VBA valem em =DOBRO(A2) com as macros ativadas.": "sheet.defineFunction or a VBA Function works in =DOUBLE(A2) while macros are enabled.",
+ "=[@Preço]*[@Qtd] na coluna inteira: preenche na hora, calcula em 1 s, 1/3 da memória.": "=[@Price]*[@Qty] down a whole column: fills instantly, calculates in 1 s, 1/3 the memory."
 }
