@@ -11,6 +11,7 @@
 pub use feather_io::memoria;
 pub mod arquivo;
 pub mod base64;
+pub mod cenarios;
 pub(crate) mod xlsx_tendencia;
 pub mod power_query;
 mod arrow_fluxo;

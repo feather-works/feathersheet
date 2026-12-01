@@ -87,9 +87,10 @@ O que mais se pede depois de dados e fórmulas.
       Falta largura fixa e tipo por coluna. Teste `dividir_texto_em_colunas_pelo_mcp`.
 - [x] **Atingir meta** (10/11): `sheet_atingir_meta` (definir, para, alterando; grava só se achar).
       Teste `atingir_meta_acha_o_valor_e_grava`.
-- [ ] **Tabela de dados** e **cenários**: o JSON dos cenários (`Sheet::ce`) é lido e gravado só pela
-      interface (`app/cenarios_ui.rs`); levar o formato para o motor antes de dar ferramenta, para não
-      haver duas cópias da regra.
+- [x] **Cenários** (01/12/2026): o formato saiu da tela para `feathersheet-io/src/cenarios.rs` (o motor não tem
+      serde), usado pela tela e por `sheet_cenario` (listar, adicionar, excluir, mostrar, resumo em texto).
+      Teste `cenarios_pelo_mcp_como_no_gerenciador`.
+- [ ] **Tabela de dados** (Teste de hipóteses): falta ferramenta.
 - [ ] **OpenQuery com fonte externa**: CSV/XLSX de outro arquivo, Web/API (só por pedido explícito,
       regra 5) e consultas guardadas no arquivo com atualização. Hoje `sheet_consulta` lê só
       intervalos da própria pasta e não guarda a consulta.

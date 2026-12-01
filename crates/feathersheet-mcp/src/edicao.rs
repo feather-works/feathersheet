@@ -152,6 +152,67 @@ pub fn dividir(h: &mut dyn Hospede, args: &Json) -> Saida {
     Ok(conteudo(format!("{n} linha(s) divididas em até {largura} colunas a partir de {}. Um Ctrl+Z desfaz.", cell_name(dr, dc))))
 }
 
+/// Gerenciador de cenários (Dados → Teste de hipóteses): o formato é o do app (`feathersheet_io::cenarios`),
+/// aplicar e resumir são do motor. `mostrar` é um Ctrl+Z; a lista de cenários, como no app, não entra no Ctrl+Z.
+pub fn cenario(h: &mut dyn Hospede, args: &Json) -> Saida {
+    use feathersheet_core::operacoes::cenarios::{aplicar, resumo};
+    use feathersheet_io::cenarios::{converter, gravar, ler, ler_celulas, CenarioSalvo};
+    let aba = aba_do_arg(h, args)?;
+    let mut lista = ler(&h.pasta().aba(aba).ok_or("Aba inexistente")?.sheet);
+    let nome = arg_texto(args, "nome").map(str::trim).unwrap_or("");
+    let achar = |l: &[CenarioSalvo]| l.iter().position(|c| c.nome.eq_ignore_ascii_case(nome))
+        .ok_or_else(|| format!("Cenário \"{nome}\" não existe nesta aba."));
+    match arg_texto(args, "acao").unwrap_or("listar") {
+        "listar" => {
+            if lista.is_empty() { return Ok(conteudo("Nenhum cenário nesta aba.".to_string())); }
+            Ok(conteudo(lista.iter().map(|c| format!("{}: {}{}", c.nome,
+                c.celulas.iter().zip(&c.valores).map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(", "),
+                if c.comentario.is_empty() { String::new() } else { format!(" ({})", c.comentario) })).collect::<Vec<_>>().join("\n")))
+        }
+        "adicionar" => {
+            if nome.is_empty() { return Err("Falta `nome`.".into()); }
+            let celulas = ler_celulas(arg_texto(args, "celulas").ok_or("Falta `celulas` (ex.: \"B3;B4\" ou \"B3:B5\").")?)?;
+            let valores: Vec<String> = args.get("valores").and_then(Json::as_array).ok_or("Falta `valores` (um por célula).")?
+                .iter().map(|v| match v { Json::String(s) => s.clone(), outro => outro.to_string() }).collect();
+            if valores.len() != celulas.len() {
+                return Err(format!("São {} células e {} valores: precisa de um valor por célula.", celulas.len(), valores.len()));
+            }
+            let novo = CenarioSalvo { nome: nome.to_string(), celulas: celulas.iter().map(|&(r, c)| cell_name(r, c)).collect(), valores,
+                comentario: arg_texto(args, "comentario").unwrap_or("").to_string() };
+            let troca = achar(&lista).ok();
+            match troca { Some(i) => lista[i] = novo, None => lista.push(novo) }
+            h.pasta_mut().editar(aba, |s| gravar(s, &lista));
+            h.marcar_alterado();
+            Ok(conteudo(format!("Cenário \"{nome}\" {}.", if troca.is_some() { "substituído" } else { "adicionado" })))
+        }
+        "excluir" => {
+            let i = achar(&lista)?;
+            lista.remove(i);
+            h.pasta_mut().editar(aba, |s| gravar(s, &lista));
+            h.marcar_alterado();
+            Ok(conteudo(format!("Cenário \"{nome}\" excluído.")))
+        }
+        "mostrar" => {
+            let c = converter(&lista[achar(&lista)?])?;
+            aplicar(h.pasta_mut(), aba, &c);
+            h.marcar_alterado();
+            Ok(conteudo(format!("Valores do cenário \"{nome}\" escritos nas células variáveis. Um Ctrl+Z desfaz.")))
+        }
+        "resumo" => {
+            let resultados = ler_celulas(arg_texto(args, "resultados").ok_or("Falta `resultados` (ex.: \"B10\").")?)?;
+            if lista.is_empty() { return Err("Nenhum cenário nesta aba.".into()); }
+            let cenarios = lista.iter().map(converter).collect::<Result<Vec<_>, _>>()?;
+            let tabela = resumo(h.pasta_mut(), aba, &cenarios, &resultados);
+            let mut t = format!("célula\tatual\t{}", lista.iter().map(|c| c.nome.as_str()).collect::<Vec<_>>().join("\t"));
+            for (k, &(r, c)) in resultados.iter().enumerate() {
+                t.push_str(&format!("\n{}\t{}", cell_name(r, c), tabela[k].iter().map(valor_texto).collect::<Vec<_>>().join("\t")));
+            }
+            Ok(conteudo(t))
+        }
+        outra => Err(format!("Ação desconhecida: {outra} (listar, adicionar, excluir, mostrar, resumo).")),
+    }
+}
+
 /// Atingir meta: a busca mora no motor (`operacoes::atingir_meta::buscar`); cada tentativa
 /// escreve sem histórico e só o valor achado entra no Ctrl+Z, como na janela do app.
 pub fn atingir_meta(h: &mut dyn Hospede, args: &Json) -> Saida {
@@ -521,6 +582,26 @@ mod testes {
         let erro = chamar(&mut h, "sheet_dividir", &json!({ "intervalo": "A5", "separadores": [","] })).unwrap_err();
         assert!(erro.contains("cobriria"), "{erro}");
         assert!(!crate::permissoes::so_le("sheet_dividir", &json!({})));
+    }
+
+    #[test]
+    fn cenarios_pelo_mcp_como_no_gerenciador() {
+        let mut h = Avulso::default();
+        ok(&mut h, "sheet_escrever", json!({ "celula": "A1", "valores": [[10], [3], ["=A1*A2"]] }));
+        ok(&mut h, "sheet_cenario", json!({ "acao": "adicionar", "nome": "Alta", "celulas": "A1:A2", "valores": [20, 5] }));
+        ok(&mut h, "sheet_cenario", json!({ "acao": "adicionar", "nome": "Baixa", "celulas": "A1;A2", "valores": ["5", "1"], "comentario": "pior caso" }));
+        let t = ok(&mut h, "sheet_cenario", json!({}));
+        assert!(t.contains("Alta: A1=20, A2=5") && t.contains("(pior caso)"), "{t}");
+        let t = ok(&mut h, "sheet_cenario", json!({ "acao": "resumo", "resultados": "A3" }));
+        assert!(t.contains("A3\t30\t100\t5"), "{t}");
+        assert_eq!(h.pasta.valor(0, 0, 0), Value::Number(10.0), "o resumo não muda a planilha");
+        ok(&mut h, "sheet_cenario", json!({ "acao": "mostrar", "nome": "baixa" }));
+        assert_eq!(h.pasta.valor(0, 2, 0), Value::Number(5.0));
+        assert!(chamar(&mut h, "sheet_cenario", &json!({ "acao": "adicionar", "nome": "X", "celulas": "A1:A2", "valores": [1] })).is_err());
+        ok(&mut h, "sheet_cenario", json!({ "acao": "excluir", "nome": "Alta" }));
+        assert_eq!(feathersheet_io::cenarios::ler(&h.pasta.aba(0).unwrap().sheet).len(), 1, "o app lê o que a IA gravou");
+        assert!(crate::permissoes::so_le("sheet_cenario", &json!({ "acao": "resumo" })));
+        assert!(!crate::permissoes::so_le("sheet_cenario", &json!({ "acao": "mostrar" })));
     }
 
     #[test]

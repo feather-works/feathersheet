@@ -16,6 +16,8 @@ pub fn so_le(nome: &str, args: &Value) -> bool {
         // Sem destino a consulta só devolve a prévia.
         "sheet_consulta" => args.get("destino").is_none_or(Value::is_null),
         // `contar` só diz quantas sairiam.
+        // O resumo aplica cada cenário sem histórico e devolve tudo como estava.
+        "sheet_cenario" => matches!(acao, "listar" | "resumo"),
         "sheet_duplicados" => args.get("contar").and_then(Value::as_bool).unwrap_or(false),
         _ => false,
     }

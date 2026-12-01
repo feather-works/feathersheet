@@ -7,19 +7,10 @@
 //! Não bloqueia a planilha: com o cursor em "Células variáveis" ou em
 //! "Células de resultado", clicar na grade acrescenta o endereço.
 use super::*;
-use feathersheet_core::celulas::{refs::{parse_cell_ref, parse_range_ref}, values::{to_text, Value}};
+use feathersheet_core::celulas::values::{to_text, Value};
 use feathersheet_core::operacoes::cenarios::{aplicar, resumo, Cenario, MAX_CELULAS};
 use pelicano::column;
-use serde::{Deserialize, Serialize};
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub(super) struct CenarioSalvo {
-    pub nome: String,
-    pub celulas: Vec<String>,
-    pub valores: Vec<String>,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub comentario: String,
-}
+use feathersheet_io::cenarios::{converter, ler, ler_celulas, CenarioSalvo};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Campo { Celulas, Resultados }
@@ -52,34 +43,6 @@ pub(super) struct Estado {
     pub erro: Option<String>,
 }
 
-/// "B3;B4", "B3:B5" ou "B3, C3" viram a lista de endereços (até 32).
-fn ler_celulas(texto: &str) -> Result<Vec<(u32, u32)>, String> {
-    let mut saida = Vec::new();
-    for parte in texto.split([';', ',', ' ']).map(str::trim).filter(|p| !p.is_empty()) {
-        let parte = parte.replace('$', "").to_uppercase();
-        if let Some(p) = parse_cell_ref(&parte) {
-            if !saida.contains(&p) { saida.push(p); }
-        } else if let Some(r) = parse_range_ref(&parte) {
-            let r = r.normalized();
-            for l in r.r0..=r.r1 {
-                for c in r.c0..=r.c1 {
-                    if saida.len() > MAX_CELULAS { break; }
-                    if !saida.contains(&(l, c)) { saida.push((l, c)); }
-                }
-            }
-        } else {
-            return Err(trf!("\"{parte}\" não é uma célula nem um intervalo."));
-        }
-    }
-    if saida.len() > MAX_CELULAS {
-        return Err(trf!("Um cenário aceita até {MAX_CELULAS} células variáveis."));
-    }
-    Ok(saida)
-}
-
-pub(super) fn ler(sheet: &feathersheet_core::planilha::sheet::Sheet) -> Vec<CenarioSalvo> {
-    sheet.ce.as_deref().and_then(|j| serde_json::from_str(j).ok()).unwrap_or_default()
-}
 
 impl App {
     pub(super) fn evento_cenarios(&mut self, evento: Evento) -> Task<Msg> {
@@ -195,8 +158,7 @@ impl App {
 
     fn gravar_cenarios(&mut self) {
         let Some(e) = &self.cenarios else { return };
-        let json = (!e.lista.is_empty()).then(|| serde_json::to_string(&e.lista).unwrap_or_default());
-        if let Some(aba) = self.workbook.aba_mut(e.aba) { aba.sheet.ce = json; }
+        if let Some(aba) = self.workbook.aba_mut(e.aba) { feathersheet_io::cenarios::gravar(&mut aba.sheet, &e.lista); }
         self.alterado = true;
     }
 
@@ -374,14 +336,6 @@ impl App {
         if self.cenarios.is_none() { return centro; }
         self.view_cenarios().sobre(centro)
     }
-}
-
-/// Cenário salvo → o que o motor entende (endereços já conferidos).
-fn converter(c: &CenarioSalvo) -> Result<Cenario, String> {
-    let celulas = ler_celulas(&c.celulas.join(";"))
-        .map_err(|m| trf!("Cenário \"{}\": {m}", c.nome))?;
-    Ok(Cenario { nome: c.nome.clone(),
-        valores: celulas.into_iter().zip(c.valores.iter().cloned()).collect() })
 }
 
 #[cfg(test)]

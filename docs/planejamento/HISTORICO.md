@@ -4,6 +4,10 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **MCP `sheet_cenario` (01/12/2026)**: o JSON dos cenários (`Sheet::ce`) e a leitura de "B3;B4"/"B3:B5" saíram de
+  `app/cenarios_ui.rs` para `feathersheet-io/src/cenarios.rs` (uma regra só, a tela usa dali). A IA lista, adiciona (o
+  mesmo nome substitui), exclui, mostra (um Ctrl+Z, `operacoes::cenarios::aplicar`) e pede o resumo, que volta em texto
+  sem criar aba nem mudar a planilha (`resumo` do motor). Como no app, a lista não entra no Ctrl+Z.
 - **MCP `sheet_dividir` (01/12/2026)**: Texto para colunas delimitado pela IA, com a regra do assistente do app
   (`ops::planejar_divisao` + `aplicar_divisao`, um Ctrl+Z). Escreve a partir da própria coluna, como o Excel; se cobriria
   dados (fora da origem), recusa até `substituir: true` ou um `destino`. Largura fixa e tipo por coluna ficam para depois.
