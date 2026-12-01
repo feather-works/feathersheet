@@ -687,6 +687,8 @@ impl Gerador<'_> {
                 "path" => Ok(V::novo("wb.path", T::Texto)),
                 "fullname" => Ok(V::novo("wb.fullName", T::Texto)),
                 "caller" => Err(Motivo::novo(feathersheet_core::tr!("Application.Caller (quem chamou a macro)"))),
+                // `Application.Transpose(…)` é a mesma de `WorksheetFunction.Transpose`.
+                "transpose" => self.funcao_da_planilha(&n, args),
                 _ => {
                     let o = self.membro_objeto(o, nome, args)?;
                     self.valor_do_objeto(o)
@@ -764,6 +766,7 @@ impl Gerador<'_> {
             "rounddown" => return Ok(V::novo(format!("vba.{}({})", self.ajuda("arredBaixo"), vs.join(", ")), T::Num)),
             "roundup" => return Ok(V::novo(format!("vba.{}({})", self.ajuda("arredCima"), vs.join(", ")), T::Num)),
             "round" => return Ok(V::novo(format!("vba.{}({})", self.ajuda("round"), vs.join(", ")), T::Num)),
+            "transpose" => return Ok(V::novo(format!("vba.{}({})", self.ajuda("transpor"), vs.join(", ")), T::Var)),
             _ => return Err(Motivo::novo(feathersheet_core::trf!("WorksheetFunction.{n} (sem equivalente em app.fn)"))),
         };
         Ok(V::novo(format!("app.fn.{api}({})", vs.join(", ")), T::Var))

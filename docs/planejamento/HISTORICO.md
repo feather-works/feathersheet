@@ -9,6 +9,8 @@
   antes de analisar (linha que continua a anterior com `_` fica). Bateria de 54 `.xlsm`: 87,5% → 87,8%. Teste
   `numeros_de_linha_do_vba_antigo_somem`. O maior bloco que sobra (720) é `CreateObject`, quase todo
   `Scripting.FileSystemObject` gravando texto: as macros não mexem em arquivo, então converter pede decisão do usuário.
+  Mesma tarde: `WorksheetFunction.Transpose`/`Application.Transpose` → `vba.transpor` (como no Excel: começa em 1,
+  uma dimensão vira coluna e coluna vira uma dimensão). 87,8% → 88,0%. Teste `transpose_do_vba_roda_no_motor` (roda no Falcão).
 - **Senha no `.fshz` (01/12/2026)**: só o `.xlsx` saía cifrado; o `.fshz` com senha pedia "Salvar como .xlsx".
   `gravar_retrato` gera o `.fshz` e passa pelo mesmo `xlsx_senha::cifrar` (Agile, AES-256); a abertura reconhece o
   arquivo cifrado (`tem_senha`), pede a senha pela janela de sempre e decifra antes do `ler_fshz`. Tiradas as recusas do

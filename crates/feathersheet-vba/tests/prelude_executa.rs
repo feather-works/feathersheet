@@ -677,3 +677,18 @@ fn listobjects_le_as_partes_da_tabela() {
     assert_eq!(wb.valor(0, 1, 1), Value::Number(99.0));
     assert_eq!(wb.valor(0, 3, 5), Value::Number(4.0));
 }
+
+/// `WorksheetFunction.Transpose` (bateria #143): matriz 2 × 3 vira 3 × 2 na planilha; matriz de uma dimensão vira coluna.
+#[test]
+fn transpose_do_vba_roda_no_motor() {
+    let wb = roda(
+        "Sub T()\n  Dim m(1 To 2, 1 To 3), v(2), i As Long, j As Long\n  For i = 1 To 2\n    For j = 1 To 3\n      m(i, j) = i * 10 + j\n    Next j\n  Next i\n\
+         v(0) = \"a\": v(1) = \"b\": v(2) = \"c\"\n  Range(\"A1:B3\").Value = WorksheetFunction.Transpose(m)\n  Range(\"D1:D3\").Value = Application.Transpose(v)\nEnd Sub\n",
+        "T",
+    );
+    assert_eq!(wb.valor(0, 0, 0), Value::Number(11.0));
+    assert_eq!(wb.valor(0, 0, 1), Value::Number(21.0));
+    assert_eq!(wb.valor(0, 2, 0), Value::Number(13.0));
+    assert_eq!(wb.valor(0, 2, 1), Value::Number(23.0));
+    assert_eq!(wb.valor(0, 2, 3), Value::Text("c".into()));
+}
