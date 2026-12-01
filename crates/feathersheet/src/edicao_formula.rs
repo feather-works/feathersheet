@@ -74,6 +74,7 @@ impl EditorFormula {
         self.cursor=None;
         self.selecao_texto=None;
     }
+    #[cfg(test)]
     pub fn sugestoes(&self, texto:&str, ingles:bool)->Vec<Sugestao> { self.sugestoes_com(texto,ingles,&[]) }
     /// Com os nomes da pasta que se chamam como função (LAMBDA com nome, função de macro) na frente.
     pub fn sugestoes_com(&self, texto:&str, ingles:bool, extras:&[String])->Vec<Sugestao> {
