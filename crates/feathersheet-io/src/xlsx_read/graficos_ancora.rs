@@ -83,11 +83,13 @@ pub(super) fn lugares(
             let (ddir, darq) = d.rsplit_once('/').unwrap_or(("", &d));
             let rels_d = entry_text(archive, &format!("{ddir}/_rels/{darq}.rels")).map(|t| read_rels(&t)).unwrap_or_default();
             for (z, a) in x.children.iter().filter(|c| c.name.ends_with("Anchor")).enumerate() {
-                if !a.name.ends_with("CellAnchor") { continue; }
+                // `absoluteAnchor`: a aba só de gráfico; vira aba comum com o gráfico em A1, do tamanho do arquivo.
+                let absoluto = a.name.ends_with("absoluteAnchor");
+                if !a.name.ends_with("CellAnchor") && !absoluto { continue; }
                 // O gráfico do Office 2016 vem dentro de `mc:AlternateContent`.
                 let Some(id) = id_do_grafico(a) else { continue };
                 let Some(alvo) = rels_d.get(id) else { continue };
-                let Some(de) = a.child("from").map(canto) else { continue };
+                let Some(de) = a.child("from").map(canto).or(absoluto.then(Canto::default)) else { continue };
                 let ate = a.child("to").map(canto);
                 let ext = a.child("ext");
                 let medida = |n: &str| ext.and_then(|e| e.attr(n)).and_then(|v| v.parse::<f64>().ok()).map(|v| v / EMU_POR_PX).unwrap_or(0.0);

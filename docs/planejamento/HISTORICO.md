@@ -4,6 +4,10 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Aba só de gráfico do `.xlsx` (01/12/2026)**: o `absoluteAnchor` do desenho da chartsheet era ignorado, e o
+  gráfico caía na 1ª aba numa posição padrão. `graficos_ancora::lugares` aceita a âncora absoluta: a aba vira aba
+  comum com o gráfico em A1, do tamanho do arquivo. `chartsheet01`–`09` do corpus conferidos; bateria 954/956 como antes.
+  Continua em `nao_convertidos` ("Planilha de gráfico"), porque salvar por cima a troca por aba comum.
 - **MCP: recentes e modelos (01/12/2026)**: `sheet_comando` ao vivo ganhou `recentes`, `modelos` e `modelo` {id}
   (pelo mesmo `executar_pendente(Pendente::Modelo)` da tela inicial; recusa com alterações não salvas, como o `sheet_abrir`).
 - **Linha de tendência no `.xlsx` (01/12/2026)**: existia no painel (Formatar gráfico) mas não ia ao arquivo nem
