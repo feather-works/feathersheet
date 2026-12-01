@@ -13,6 +13,9 @@
   uma dimensão vira coluna e coluna vira uma dimensão). 87,8% → 88,0%. Teste `transpose_do_vba_roda_no_motor` (roda no Falcão).
   E `Constants.ERRO_X` (constante pública citada com o nome do módulo, `expr.rs::membro`): 88,0% → 88,1%
   (+157 instruções). Teste `constante_com_nome_do_modulo_roda`.
+  E `GoSub x` … `x:` … `Return` (no topo do procedimento) vira `const gosub_x = () => { … }` no começo, que enxerga
+  as variáveis como no VBA; `Return` de dentro de `If` vira `return;` (`instr.rs::sub_rotinas`). 88,1% → 88,5%, os 72
+  `GoSub` da bateria sumiram. Limite: `Exit Sub` dentro da sub-rotina só sai dela (`shortcut:`). Teste `gosub_e_return_rodam_no_motor`.
 - **Senha no `.fshz` (01/12/2026)**: só o `.xlsx` saía cifrado; o `.fshz` com senha pedia "Salvar como .xlsx".
   `gravar_retrato` gera o `.fshz` e passa pelo mesmo `xlsx_senha::cifrar` (Agile, AES-256); a abertura reconhece o
   arquivo cifrado (`tem_senha`), pede a senha pela janela de sempre e decifra antes do `ler_fshz`. Tiradas as recusas do

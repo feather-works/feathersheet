@@ -705,3 +705,13 @@ fn constante_com_nome_do_modulo_roda() {
     assert!(r.erro.is_none(), "{:?}\n{js}", r.erro);
     assert_eq!(wb.valor(0, 0, 0), Value::Text("x12".into()));
 }
+
+/// `GoSub rótulo` … `Return` (bateria #143) vira sub-rotina local que enxerga as variáveis do procedimento.
+#[test]
+fn gosub_e_return_rodam_no_motor() {
+    let wb = roda(
+        "Sub T()\n  Dim i As Long\n  For i = 1 To 4\n    GoSub soma\n  Next i\n  Exit Sub\nsoma:\n  If i = 4 Then Return\n  Range(\"A1\").Value = Range(\"A1\").Value + i\n  Return\nEnd Sub\n",
+        "T",
+    );
+    assert_eq!(wb.valor(0, 0, 0), Value::Number(6.0));
+}

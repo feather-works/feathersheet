@@ -4,7 +4,7 @@
 use super::contexto::{e_inteiro, Gerador, Laco, Pendencia};
 use super::funcoes::num;
 use super::tipos::{Motivo, Obj, Tipo, R, T, V};
-use crate::sintaxe::{Caso, Decl, Expr, Instr, Op, TipoInstr};
+use crate::sintaxe::{Arg, Caso, Decl, Expr, Instr, Op, TipoInstr};
 
 /// O nome é atribuído em algum lugar do corpo (para saber se o fim do `For` pode ficar sem cópia).
 fn atribuido_em(nome: &str, corpo: &[Instr]) -> bool {
@@ -21,6 +21,37 @@ fn atribuido_em(nome: &str, corpo: &[Instr]) -> bool {
 }
 
 /// O nome JS do bloco de um rótulo do VBA.
+fn gosub_js(r: &str) -> String {
+    format!("gosub_{}", r.chars().map(|c| if c.is_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect::<String>())
+}
+
+/// O rótulo de um `GoSub rótulo`.
+fn alvo_gosub(e: &Expr) -> Option<&str> {
+    match e {
+        Expr::Chamada(f, args) if matches!(&**f, Expr::Nome(n) if n.eq_ignore_ascii_case("gosub")) => match args.as_slice() {
+            [Arg { nome: None, valor: Some(Expr::Nome(r)) }] => Some(r),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn e_return(i: &Instr) -> bool {
+    matches!(&i.k, TipoInstr::Chamar(Expr::Nome(n)) if n.eq_ignore_ascii_case("return"))
+}
+
+/// Algum `GoSub rotulo` em `i` (também dentro de blocos).
+fn chama_gosub(i: &Instr, rotulo: &str) -> bool {
+    let em = |c: &[Instr]| c.iter().any(|x| chama_gosub(x, rotulo));
+    match &i.k {
+        TipoInstr::Chamar(e) => alvo_gosub(e).is_some_and(|r| r.eq_ignore_ascii_case(rotulo)),
+        TipoInstr::Se { ramos, senao } => ramos.iter().any(|(_, c)| em(c)) || senao.as_deref().is_some_and(em),
+        TipoInstr::Escolha { casos, senao, .. } => casos.iter().any(|(_, c)| em(c)) || senao.as_deref().is_some_and(em),
+        TipoInstr::Para { corpo, .. } | TipoInstr::ParaCada { corpo, .. } | TipoInstr::Faca { corpo, .. } | TipoInstr::Com { corpo, .. } => em(corpo),
+        _ => false,
+    }
+}
+
 fn rotulo_js(r: &str) -> String {
     format!("rotulo_{}", r.chars().map(|c| if c.is_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect::<String>())
 }
@@ -147,6 +178,8 @@ impl Gerador<'_> {
     /// `try { … } catch ($erro) { … }`; um `GoTo fim` para a frente vira `break`
     /// de um bloco rotulado que termina no `fim:`.
     pub fn corpo_do_proc(&mut self, corpo: &[Instr]) {
+        let sem_gosub = self.sub_rotinas(corpo);
+        let corpo = sem_gosub.as_slice();
         let rotulo_em = |nome: &str| corpo.iter().position(|i| matches!(&i.k, TipoInstr::Rotulo(r) if r.eq_ignore_ascii_case(nome)));
         // O primeiro `On Error GoTo trata` (solto ou num `If` do topo, como
         // `If DEPURAR Then On Error GoTo 0 Else On Error GoTo trata`) com `trata:` no topo, depois dele.
@@ -171,6 +204,30 @@ impl Gerador<'_> {
         self.com_rotulos(&corpo[k + 1..]);
         self.nivel -= 1;
         self.linha("}");
+    }
+
+    /// `GoSub x` … `x:` … `Return` (no topo do procedimento): o trecho vira `const gosub_x = () => { … };` no começo,
+    /// que enxerga as variáveis do procedimento como no VBA; devolve o corpo sem esses trechos.
+    // shortcut: `Exit Sub` dentro da sub-rotina só sai dela, e `GoTo` de dentro para fora não converte; reescrever se aparecer.
+    fn sub_rotinas(&mut self, corpo: &[Instr]) -> Vec<Instr> {
+        self.gosubs.clear();
+        let mut fora = vec![false; corpo.len()];
+        for (k, x) in corpo.iter().enumerate() {
+            let TipoInstr::Rotulo(r) = &x.k else { continue };
+            if !corpo.iter().any(|y| chama_gosub(y, r)) { continue }
+            let Some(fim) = corpo[k + 1..].iter().position(e_return).map(|p| k + 1 + p) else { continue };
+            self.linha(format!("const {} = () => {{", gosub_js(r)));
+            self.nivel += 1;
+            self.gosubs.push(r.to_lowercase());
+            self.em_gosub = true;
+            self.instrucoes(&corpo[k + 1..fim]);
+            self.em_gosub = false;
+            self.nivel -= 1;
+            self.linha("};");
+            self.m.convertidas += 2;
+            fora[k..=fim].iter_mut().for_each(|f| *f = true);
+        }
+        corpo.iter().zip(fora).filter(|(_, f)| !f).map(|(x, _)| x.clone()).collect()
     }
 
     /// As instruções, com um bloco `rotulo_x: { … }` para cada rótulo que um `GoTo`
@@ -567,6 +624,12 @@ impl Gerador<'_> {
     }
 
     fn chamar(&mut self, e: &Expr) -> R<String> {
+        if let Some(r) = alvo_gosub(e).filter(|r| self.gosubs.contains(&r.to_lowercase())) {
+            return Ok(format!("{}();", gosub_js(r)));
+        }
+        if self.em_gosub && matches!(e, Expr::Nome(n) if n.eq_ignore_ascii_case("return")) {
+            return Ok("return;".into());
+        }
         match e {
             Expr::Nome(n) => {
                 if let Some(r) = self.p.achar(self.modulo, n) {

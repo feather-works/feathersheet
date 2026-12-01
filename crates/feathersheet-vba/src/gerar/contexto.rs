@@ -209,6 +209,10 @@ pub struct Gerador<'a> {
     /// Depois de `On Error Resume Next` (até o `On Error GoTo 0`): cada instrução vai num
     /// `try`, e o erro só fica anotado no `Err`.
     pub pular_erro: bool,
+    /// Rótulos que viraram sub-rotina local (`GoSub x` … `Return`): `GoSub x` chama `gosub_x()`.
+    pub gosubs: Vec<String>,
+    /// Escrevendo o corpo de uma sub-rotina do `GoSub`: o `Return` vira `return;`.
+    pub em_gosub: bool,
 }
 
 /// Palavras que não podem ser nome de variável no JavaScript (ou que o código gerado usa).
