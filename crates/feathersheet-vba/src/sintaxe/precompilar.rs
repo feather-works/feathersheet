@@ -8,6 +8,7 @@ use std::collections::HashMap;
 
 /// O fonte com só o ramo escolhido de cada `#If`.
 pub fn pre_compilar(fonte: &str) -> String {
+    let fonte = &sem_numeros_de_linha(fonte);
     if !fonte.lines().any(|l| l.trim_start().starts_with('#')) {
         return fonte.to_string();
     }
@@ -53,6 +54,30 @@ pub fn pre_compilar(fonte: &str) -> String {
         saida.push(fim.to_string());
     }
     saida.concat()
+}
+
+/// Tira os números de linha do VBA antigo (`800   On Error GoTo 0`, `10: x = 1`, do MZ-Tools e do `Erl`), que vêm
+/// antes até do `End If` e do `Next`. Linha que continua a anterior (`_`) fica como está: lá o número é dado.
+// shortcut: `GoTo 800` para um número de linha perde o alvo (vira pendência); guardar como rótulo se aparecer em arquivo real.
+fn sem_numeros_de_linha(fonte: &str) -> String {
+    let mut continua = false;
+    let mut saida = String::with_capacity(fonte.len());
+    for linha in fonte.split_inclusive('\n') {
+        let t = linha.trim_start();
+        let digitos = t.len() - t.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let resto = &t[digitos..];
+        let numero = !continua && digitos > 0 && (resto.starts_with([' ', '\t', '\r', '\n']) || resto.starts_with(':') || resto.is_empty());
+        if numero {
+            let resto = resto.strip_prefix(':').unwrap_or(resto);
+            saida.push_str(&linha[..linha.len() - t.len()]);
+            saida.push_str(&" ".repeat(digitos));
+            saida.push_str(resto);
+        } else {
+            saida.push_str(linha);
+        }
+        continua = linha.trim_end().ends_with(" _");
+    }
+    saida
 }
 
 fn depois_de(t: &str, n: usize) -> &str {

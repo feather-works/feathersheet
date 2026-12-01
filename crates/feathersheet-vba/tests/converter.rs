@@ -273,3 +273,12 @@ fn matriz_de_matrizes_larga_converte() {
     let c = converter_texto(&[("Módulo1", &vba)], &[]);
     assert!(c.pendencias.iter().all(|p| p.aviso), "{:#?}", c.pendencias);
 }
+
+#[test]
+fn numeros_de_linha_do_vba_antigo_somem() {
+    let fonte = "Sub Numerada()\n10    Dim i As Long\n20    For i = 1 To 3\n30        If i = 2 Then\n40            Cells(i, 1) = i\n50        End If\n60    Next i\n70    x = Array(1, _\n      2)\nEnd Sub\n";
+    let c = feathersheet_vba::converter_texto(&[("M", fonte)], &[]);
+    assert!(c.pendencias.iter().all(|p| !p.motivo.contains("entendeu")), "{:?}", c.pendencias);
+    let js = macro_(fonte, "Numerada");
+    assert!(js.contains("for (i = 1; i <= 3; i++) {") && js.contains("sheet.set(`A${i}`, i);"), "{js}");
+}

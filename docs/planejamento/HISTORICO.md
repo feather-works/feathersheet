@@ -4,6 +4,11 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **VBA com números de linha (#143, 01/12/2026)**: `800   On Error GoTo 0` e `10: x = 1` (MZ-Tools, `Erl`) viravam
+  "o conversor não entendeu", inclusive no `End If`/`Next` numerados. `precompilar::sem_numeros_de_linha` tira o número
+  antes de analisar (linha que continua a anterior com `_` fica). Bateria de 54 `.xlsm`: 87,5% → 87,8%. Teste
+  `numeros_de_linha_do_vba_antigo_somem`. O maior bloco que sobra (720) é `CreateObject`, quase todo
+  `Scripting.FileSystemObject` gravando texto: as macros não mexem em arquivo, então converter pede decisão do usuário.
 - **Senha no `.fshz` (01/12/2026)**: só o `.xlsx` saía cifrado; o `.fshz` com senha pedia "Salvar como .xlsx".
   `gravar_retrato` gera o `.fshz` e passa pelo mesmo `xlsx_senha::cifrar` (Agile, AES-256); a abertura reconhece o
   arquivo cifrado (`tem_senha`), pede a senha pela janela de sempre e decifra antes do `ler_fshz`. Tiradas as recusas do
