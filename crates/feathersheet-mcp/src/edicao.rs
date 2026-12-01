@@ -110,6 +110,48 @@ pub fn duplicados(h: &mut dyn Hospede, args: &Json) -> Saida {
     Ok(conteudo(format!("{n} linha(s) duplicada(s) removida(s) de {} (comparando {quais}). Um Ctrl+Z desfaz.", nome_area(&area))))
 }
 
+/// Texto para colunas (Dados → Texto para colunas, delimitado): a regra é a do assistente do app
+/// (`ops::planejar_divisao` + `aplicar_divisao`), um Ctrl+Z. Como o Excel, escreve a partir da própria
+/// coluna (ou de `destino`) para a direita; se isso cobriria dados, recusa até `substituir: true`.
+pub fn dividir(h: &mut dyn Hospede, args: &Json) -> Saida {
+    use feathersheet_core::operacoes::ops::{aplicar_divisao, planejar_divisao, OpcoesDivisao};
+    let (aba, area) = intervalo(h, args, "intervalo")?;
+    if area.c0 != area.c1 { return Err("Texto para colunas divide uma coluna por vez (ex.: A2:A500).".into()); }
+    let delimitadores: Vec<String> = match args.get("separadores") {
+        Some(Json::Array(v)) => v.iter().filter_map(Json::as_str).map(str::to_owned).collect(),
+        Some(Json::String(s)) => vec![s.clone()],
+        _ => vec![";".into()],
+    };
+    let opcoes = OpcoesDivisao {
+        delimitadores: delimitadores.into_iter().map(|d| if d == "tab" { "\t".into() } else { d }).filter(|d| !d.is_empty()).collect(),
+        consecutivos_como_um: arg_bool(args, "consecutivos_como_um", false),
+        qualificador_texto: arg_texto(args, "qualificador").and_then(|q| q.chars().next()),
+    };
+    let sheet = &h.pasta().aba(aba).ok_or("Aba inexistente")?.sheet;
+    let area = ate_a_area_usada(sheet, area);
+    let pasta = h.pasta();
+    let Some(linhas) = planejar_divisao(area.clone(), &opcoes, area.r1, |r, c| pasta.valor(aba, r, c)) else {
+        return Ok(conteudo(format!("Nada a dividir em {}: nenhuma célula tem mais de um pedaço com esses separadores.", nome_area(&area))));
+    };
+    let (dr, dc) = match arg_texto(args, "destino") {
+        Some(d) => { let r = parse_range_ref(&d).ok_or_else(|| format!("Destino inválido: {d}"))?; (r.r0, r.c0) }
+        None => (area.r0, area.c0),
+    };
+    let largura = linhas.iter().map(|(_, p)| p.len()).max().unwrap_or(1) as u32;
+    let linhas: Vec<(u32, Vec<String>)> = linhas.into_iter().map(|(r, p)| (r - area.r0 + dr, p)).collect();
+    // A própria coluna de origem pode ser coberta (é o que o Excel faz); o resto, não sem pedir.
+    let origem = |r: u32, c: u32| c == area.c0 && (area.r0..=area.r1).contains(&r);
+    let cobre = linhas.iter().any(|(r, _)| (dc..dc + largura).any(|c| !origem(*r, c) && !sheet.get_raw(*r, c).is_empty()));
+    if cobre && !arg_bool(args, "substituir", false) {
+        return Err(format!("O resultado ocupa {} colunas a partir de {} e cobriria dados. Use `destino` ou `substituir: true`.",
+            largura, cell_name(dr, dc)));
+    }
+    let n = linhas.len();
+    h.pasta_mut().editar(aba, |s| { aplicar_divisao(s, dc, &linhas, None); });
+    h.marcar_alterado();
+    Ok(conteudo(format!("{n} linha(s) divididas em até {largura} colunas a partir de {}. Um Ctrl+Z desfaz.", cell_name(dr, dc))))
+}
+
 /// Atingir meta: a busca mora no motor (`operacoes::atingir_meta::buscar`); cada tentativa
 /// escreve sem histórico e só o valor achado entra no Ctrl+Z, como na janela do app.
 pub fn atingir_meta(h: &mut dyn Hospede, args: &Json) -> Saida {
@@ -462,6 +504,23 @@ mod testes {
         assert!(erro.contains("aplicativo") && erro.contains("sheet_consulta"), "{erro}");
         assert!(crate::permissoes::so_le("sheet_filtrar", &json!({ "acao": "listar" })));
         assert!(!crate::permissoes::so_le("sheet_filtrar", &json!({ "acao": "aplicar" })));
+    }
+
+    #[test]
+    fn dividir_texto_em_colunas_pelo_mcp() {
+        let mut h = Avulso::default();
+        ok(&mut h, "sheet_escrever", json!({ "celula": "A1", "valores": [["Ana;SP;10"], ["Bia;RJ;20"], ["sem separador"]] }));
+        ok(&mut h, "sheet_escrever", json!({ "celula": "C5", "valores": [["fica"]] }));
+        let t = ok(&mut h, "sheet_dividir", json!({ "intervalo": "A1:A3" }));
+        assert!(t.contains("3 linha(s)") && t.contains("3 colunas"), "{t}");
+        assert_eq!(h.pasta.valor(0, 0, 1), Value::Text("SP".into()));
+        assert_eq!(h.pasta.valor(0, 1, 2), Value::Number(20.0));
+        assert_eq!(h.pasta.valor(0, 2, 0), Value::Text("sem separador".into()));
+        // Cobriria o "fica" em C5: recusa.
+        ok(&mut h, "sheet_escrever", json!({ "celula": "A5", "valores": [["x,y,z"]] }));
+        let erro = chamar(&mut h, "sheet_dividir", &json!({ "intervalo": "A5", "separadores": [","] })).unwrap_err();
+        assert!(erro.contains("cobriria"), "{erro}");
+        assert!(!crate::permissoes::so_le("sheet_dividir", &json!({})));
     }
 
     #[test]

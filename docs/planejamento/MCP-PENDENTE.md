@@ -82,9 +82,9 @@ O que mais se pede depois de dados e fórmulas.
 
 - [x] **Remover duplicados** (10/11): `sheet_duplicados` (colunas por letra ou título, `contar` só
       conta). Teste `duplicados_conta_e_remove_pela_coluna_escolhida`.
-- [ ] **Dividir texto em colunas**: a regra mora na interface (`app/assistente_divisao`); mover para o
-      motor antes de dar ferramenta. Até lá, o passo `dividirColunas` do `sheet_consulta` faz o mesmo
-      numa aba de destino.
+- [x] **Dividir texto em colunas** (01/12/2026): `sheet_dividir` (delimitado: separadores, consecutivos como um,
+      qualificador, destino; recusa cobrir dados sem `substituir`). A regra já estava no motor (`ops::planejar_divisao`).
+      Falta largura fixa e tipo por coluna. Teste `dividir_texto_em_colunas_pelo_mcp`.
 - [x] **Atingir meta** (10/11): `sheet_atingir_meta` (definir, para, alterando; grava só se achar).
       Teste `atingir_meta_acha_o_valor_e_grava`.
 - [ ] **Tabela de dados** e **cenários**: o JSON dos cenários (`Sheet::ce`) é lido e gravado só pela

@@ -4,6 +4,9 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **MCP `sheet_dividir` (01/12/2026)**: Texto para colunas delimitado pela IA, com a regra do assistente do app
+  (`ops::planejar_divisao` + `aplicar_divisao`, um Ctrl+Z). Escreve a partir da própria coluna, como o Excel; se cobriria
+  dados (fora da origem), recusa até `substituir: true` ou um `destino`. Largura fixa e tipo por coluna ficam para depois.
 - **VBA com números de linha (#143, 01/12/2026)**: `800   On Error GoTo 0` e `10: x = 1` (MZ-Tools, `Erl`) viravam
   "o conversor não entendeu", inclusive no `End If`/`Next` numerados. `precompilar::sem_numeros_de_linha` tira o número
   antes de analisar (linha que continua a anterior com `_` fica). Bateria de 54 `.xlsm`: 87,5% → 87,8%. Teste
