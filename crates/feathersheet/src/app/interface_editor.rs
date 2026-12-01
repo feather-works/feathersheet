@@ -430,6 +430,7 @@ impl App {
             editor_visivel,
             self.view_faixa_salvamento(),
             self.view_faixa_vinculos(),
+            self.view_faixa_web(),
             self.com_graficos_salvos(centro),
             container(rodape).style(estilo_rodape),
         ].height(Length::FILL);

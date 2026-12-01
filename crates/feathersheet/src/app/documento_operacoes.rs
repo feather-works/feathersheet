@@ -600,6 +600,7 @@ impl App {
         self.refazer_estrutura.clear();
         self.vinculos_novo_documento();
         self.vinculos_pedir_permissao();
+        self.web_novo_documento(true);
         self.recarregar_macros();
         self.inspecoes.clear();
         self.eixos_grade.borrow_mut().limpar();
@@ -942,6 +943,7 @@ impl App {
                 self.desfazer_estrutura.clear();
                 self.refazer_estrutura.clear();
                 self.vinculos_novo_documento();
+                self.web_novo_documento(false);
                 self.recarregar_macros();
                 (self.macros_bloqueadas, self.aviso_macros) = (false, false);
                 self.inspecoes.clear();

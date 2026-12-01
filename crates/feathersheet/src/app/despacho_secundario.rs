@@ -109,6 +109,7 @@ impl App {
             Msg::NomesEvento(evento) => self.evento_nomes(evento),
             Msg::Dinamica(evento) => self.evento_dinamica(evento),
             Msg::Vinculos(evento) => self.evento_vinculos(evento),
+            Msg::Web(evento) => self.evento_web(evento),
             Msg::CondicionalAbrir => {
                 self.bordas_menu_aberto = false;
                 self.tabelas_menu_aberto = false;
@@ -1792,9 +1793,9 @@ impl App {
                 {
                     // Mesmo em falha de disco, aguarda novo intervalo antes de tentar outra vez.
                     self.auto_salvar_desde = Some(Instant::now());
-                    return Task::batch([recuperar, self.update(Msg::Salvar)]);
+                    return Task::batch([recuperar, self.pulso_web(), self.update(Msg::Salvar)]);
                 }
-                recuperar
+                Task::batch([recuperar, self.pulso_web()])
             }
             Msg::MonitorEvento(evento) => self.monitor.atualizar(evento),
             Msg::AjudaAbrirSecao(secao) => {

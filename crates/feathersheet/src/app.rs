@@ -14,6 +14,7 @@ use feather_ui::seletor_cor::{self, Evento as EventoCor};
 
 
 mod dados;
+mod web_ui;
 mod lateral;
 pub(crate) mod tipos_coluna;
 mod caixas_ui;
@@ -362,6 +363,8 @@ pub enum Msg {
     McpAtivo(bool), McpSoLeitura(bool), McpCursor(bool),
     /// Referências a outros arquivos: canal entre janelas, faixa e Editar links.
     Vinculos(vinculos::Evento),
+    /// IMPORTARDADOS/IMPORTARJSON/BUSCARTEXTO: respostas da rede e a faixa "Ativar conteúdo".
+    Web(web_ui::Evento),
     /// Copia um texto da tela (comando de conexão do MCP…).
     CopiarTexto(String),
     /// Personalizar barra de status (botão direito no rodapé).
@@ -1173,6 +1176,7 @@ pub struct App {
     versoes_origem_dinamicas: std::collections::HashMap<String, u32>,
     /// Origens citadas pelas fórmulas e quem assina este arquivo (vinculos.rs).
     vinculos: vinculos::Estado,
+    web: web_ui::Estado,
     /// Segmentações de dados das dinâmicas: escolha do campo e cartões.
     segmentacao: dinamica_ui::Segmentacoes,
     /// Itens de filtro e segmentação de origem grande, lidos aos poucos.
@@ -1188,6 +1192,7 @@ impl Default for App {
         Self {
             versoes_origem_dinamicas: Default::default(),
             vinculos: Default::default(),
+            web: Default::default(),
             segmentacao: Default::default(),
             itens_filtro: Default::default(),
             titulos: Default::default(),
@@ -1812,6 +1817,9 @@ impl App {
             } else { Subscription::none() },
             if self.macro_rodando.is_some() {
                 a_cada(200).map(|_| Msg::MacroPulso)
+            } else { Subscription::none() },
+            if self.web_ocupada() {
+                a_cada(200).map(|_| Msg::Web(web_ui::Evento::Pulso))
             } else { Subscription::none() },
             if self.calculo_rodando.is_some() {
                 a_cada(200).map(|_| Msg::CalculoPulso)

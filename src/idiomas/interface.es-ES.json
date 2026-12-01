@@ -6647,5 +6647,8 @@
  "=NÚM.CARACT(A2:A10) ou =ARRED(B2:B10;1) devolvem uma resposta por linha.": "=LARGO(A2:A10) o =REDONDEAR(B2:B10;1) devuelven una respuesta por fila.",
  "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.": "Al guardar en .xlsx: un texto como \"12:00\" o \"00123\" sigue siendo texto, la imagen en la celda sigue siendo imagen y la fila de total de la tabla funciona en Excel.",
  "LAMBDA com nome": "LAMBDA con nombre",
- "Guarde =LAMBDA(x;x*15%) no nome IMPOSTO e use =IMPOSTO(A2) em qualquer célula.": "Guarde =LAMBDA(x;x*15%) en el nombre IMPUESTO y use =IMPUESTO(A2) en cualquier celda."
+ "Guarde =LAMBDA(x;x*15%) no nome IMPOSTO e use =IMPOSTO(A2) em qualquer célula.": "Guarde =LAMBDA(x;x*15%) en el nombre IMPUESTO y use =IMPUESTO(A2) en cualquier celda.",
+ "Este arquivo busca dados na Web. Ative só se você confia na origem do arquivo.": "Este archivo obtiene datos de la Web. Actívelo solo si confía en el origen del archivo.",
+ "Ativar conteúdo": "Habilitar contenido",
+ "Função de macro ainda não calcula dentro da fórmula": "Las funciones de macro todavía no se calculan dentro de la fórmula"
 }

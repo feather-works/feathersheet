@@ -4,6 +4,14 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **IMPORTARDADOS, IMPORTARJSON e BUSCARTEXTO respondem (#187, 01/12/2026)**: o motor anotava a pergunta e o
+  app nunca a atendia (ficava em #CALCULANDO! para sempre). `app/web_ui.rs`: o pulso de 1 s (e um de 200 ms enquanto
+  há busca no ar) pega `tomar_pendentes` de cada aba, busca fora da janela (`spawn_blocking`, 25 s, 3 redireções,
+  teto 64 MB, até 8 ao mesmo tempo), `feathersheet_io::web::interpretar` e `resolver` + `sujar_celulas`. Arquivo
+  aberto do disco não busca até "Ativar conteúdo" na faixa (mesmo desenho da faixa dos vínculos); pasta nova busca
+  direto. Chegou durante cálculo/macro em fundo: volta para a fila. Pergunta de macro (`macro:NOME`) ainda dá erro
+  dizendo (item 3c do `RUMO-0.5.0.md`). Teste `arquivo_do_disco_so_busca_depois_de_ativar`. Ajuda F1 fica para o
+  lote de 12/12.
 - **LAMBDA com nome (01/12/2026)**: `IMPOSTO = LAMBDA(x;x*15%)` no Gerenciador de Nomes e `=IMPOSTO(A2)` na célula
   (antes #NOME?). No `eval_array`, a função que não existe procura `resolve_name_formula`; se dá `Computed::Lambda`,
   `invoke_lambda` (recursão pelo nome, `FATORIAL(n-1)`, no limite de sempre). `functions::pode_ser_lambda_com_nome`
