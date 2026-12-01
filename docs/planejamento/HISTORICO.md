@@ -16,6 +16,8 @@
   E `GoSub x` … `x:` … `Return` (no topo do procedimento) vira `const gosub_x = () => { … }` no começo, que enxerga
   as variáveis como no VBA; `Return` de dentro de `If` vira `return;` (`instr.rs::sub_rotinas`). 88,1% → 88,5%, os 72
   `GoSub` da bateria sumiram. Limite: `Exit Sub` dentro da sub-rotina só sai dela (`shortcut:`). Teste `gosub_e_return_rodam_no_motor`.
+  E a aba passada a outro procedimento (`Call Rolar(ActiveSheet, "A1")`, `Rolar Worksheets("X")`) vai como objeto
+  (`expr.rs::argumento_de_proc`); parâmetro sem tipo usado como aba ainda não. Teste `aba_passada_como_argumento_roda`.
 - **Senha no `.fshz` (01/12/2026)**: só o `.xlsx` saía cifrado; o `.fshz` com senha pedia "Salvar como .xlsx".
   `gravar_retrato` gera o `.fshz` e passa pelo mesmo `xlsx_senha::cifrar` (Agile, AES-256); a abertura reconhece o
   arquivo cifrado (`tem_senha`), pede a senha pela janela de sempre e decifra antes do `ler_fshz`. Tiradas as recusas do

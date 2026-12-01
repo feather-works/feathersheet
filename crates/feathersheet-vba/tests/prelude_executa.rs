@@ -715,3 +715,13 @@ fn gosub_e_return_rodam_no_motor() {
     );
     assert_eq!(wb.valor(0, 0, 0), Value::Number(6.0));
 }
+
+/// A aba passada para outro procedimento (`Call Rolar(ActiveSheet, "A1")`, bateria #143) vai como objeto.
+#[test]
+fn aba_passada_como_argumento_roda() {
+    let wb = roda(
+        "Sub Marcar(ws As Worksheet, ende As String)\n  ws.Range(ende).Value = ws.Name\nEnd Sub\nSub T()\n  Call Marcar(ActiveSheet, \"B2\")\nEnd Sub\n",
+        "T",
+    );
+    assert!(matches!(wb.valor(0, 1, 1), Value::Text(t) if !t.is_empty()));
+}

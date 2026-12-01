@@ -395,6 +395,10 @@ impl Gerador<'_> {
                 return Ok(f.end);
             }
         }
+        // `Call Rolar(ActiveSheet, …)`, `Rolar Worksheets("X")`: a aba vai como objeto (o parâmetro `As Worksheet` a usa assim).
+        if let Ok(Obj::Aba(js, _)) = self.objeto(e) {
+            return Ok(js);
+        }
         Ok(self.valor(e)?.js)
     }
 
