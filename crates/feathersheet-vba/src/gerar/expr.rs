@@ -2,6 +2,7 @@
 //! JavaScript (`a + b`, `a === b`); com Variant, a função `vba.*` que faz como o VBA.
 
 use super::contexto::{Gerador, RefProc};
+use crate::ovba::TipoDeModulo;
 use super::funcoes::{constante, num, texto};
 use super::tipos::{Motivo, Obj, Tipo, R, T, V};
 use crate::sintaxe::{Arg, Expr, Op, TipoProc};
@@ -301,6 +302,17 @@ impl Gerador<'_> {
             if args.is_empty() && self.var(b).is_none() && self.p.modulos.iter().any(|m| m.ast.enums.iter().any(|e| e.eq_ignore_ascii_case(b))) {
                 if let Some(v) = self.global(nome) {
                     return Ok(V::novo(v.js, T::Num));
+                }
+            }
+        }
+        // `Constants.ERRO_X`: constante pública de um módulo comum, com o nome do módulo na frente.
+        if let Expr::Nome(m) = base {
+            let do_modulo = self.p.modulos.iter().any(|x| x.tipo == TipoDeModulo::Padrao && x.nome.eq_ignore_ascii_case(m)
+                && x.ast.constantes.iter().any(|d| d.nome.eq_ignore_ascii_case(nome)));
+            if args.is_empty() && self.var(m).is_none() && do_modulo {
+                if let Some(v) = self.global(nome) {
+                    let t = match v.tipo { Tipo::Valor(t) => t, _ => T::Var };
+                    return Ok(V::novo(v.js, t));
                 }
             }
         }

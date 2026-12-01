@@ -692,3 +692,16 @@ fn transpose_do_vba_roda_no_motor() {
     assert_eq!(wb.valor(0, 2, 1), Value::Number(23.0));
     assert_eq!(wb.valor(0, 2, 3), Value::Text("c".into()));
 }
+
+/// `Constants.EXCEL2007` (bateria #143): constante pública de outro módulo, citada com o nome do módulo.
+#[test]
+fn constante_com_nome_do_modulo_roda() {
+    let c = converter_texto(&[("Constants", "Public Const EXCEL2007 As Long = 12\nPublic Const NOME = \"x\"\n"),
+        ("Módulo1", "Sub T()\n  If 14 >= Constants.EXCEL2007 Then Range(\"A1\").Value = Constants.NOME & Constants.EXCEL2007\nEnd Sub\n")], &[]);
+    let js = c.macros.iter().find(|m| m.nome == "T").expect("macro").codigo.clone();
+    assert!(c.pendencias.iter().all(|p| p.aviso), "{:#?}\n{js}", c.pendencias);
+    let mut wb = Workbook::new();
+    let r = feathersheet_macros::executar(&mut wb, 0, &js);
+    assert!(r.erro.is_none(), "{:?}\n{js}", r.erro);
+    assert_eq!(wb.valor(0, 0, 0), Value::Text("x12".into()));
+}
