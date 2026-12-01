@@ -4,6 +4,9 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **`sheet_abrir` ao vivo espera a carga (01/12/2026)**: respondia "abrindo" na hora e a IA lia a pasta velha. O
+  pedido fica em `App::mcp_abrindo` e `responder_abertura` responde no fim do `Msg::Aberto` (com o status: tempo,
+  memória, aviso) ou quando o arquivo pede senha (só a pessoa digita). Acima de 120 s vale a espera de sempre do canal.
 - **Guias do MCP (01/12/2026)**: `feathersheet-mcp/src/guias.rs`, como os do FeatherCAD: `prompts/list` e
   `prompts/get` com quatro receitas (relatório, controle financeiro, cadastro com formulário e macro, painel com
   gráfico), cada uma com as regras de sempre no fim; `capabilities.prompts` e uma frase nas `INSTRUCOES`. Vale no

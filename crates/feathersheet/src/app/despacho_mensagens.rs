@@ -828,11 +828,13 @@ impl App {
             Msg::Aberto(resultado) => {
                 self.carregando = false;
                 self.recolher_diario_motor();
+                let mut abriu = false;
                 match resultado {
                     Ok(Some(pasta)) => {
                         let dados = pasta.dados.lock().ok().and_then(|mut guard| guard.take());
                         if let Some((workbook, folha)) = dados {
                             self.instalar(pasta.caminho, workbook, folha);
+                            abriu = true;
                             // Tempo real de leitura (sem o diálogo) e a memória ao final, no console.
                             let memoria = Self::rss_atual_kb()
                                 .map(|kb| trf!(" · {:.0} MB de RAM", kb as f64 / 1024.0))
@@ -847,6 +849,7 @@ impl App {
                     Ok(None) => self.status = tr!("Abertura cancelada; planilha preservada").into(),
                     Err(e) => self.status = e,
                 }
+                self.responder_abertura(abriu);
                 Task::none()
             }
             Msg::Salvar => {

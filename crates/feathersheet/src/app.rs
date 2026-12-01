@@ -760,6 +760,8 @@ pub struct App {
     barra_status_menu: bool,
     /// Última frase do MCP ao vivo (Configurações → IA (MCP)).
     mcp_estado: String,
+    /// `sheet_abrir` ao vivo esperando o arquivo terminar de abrir (responde no `Msg::Aberto`).
+    mcp_abrindo: Option<mcp_vivo::PedidoMcp>,
     tabela_popup_x: f32,
     /// Y do clique no cabeçalho, relativo ao viewport da grade.
     tabela_popup_y: f32,
@@ -1226,7 +1228,7 @@ impl Default for App {
             tabela_filtro_original: None,
             tabela_filtro_editado: false,
             tabela_popup_filtro: false,
-            tabela_popup_totais: false, barra_status_menu: false, mcp_estado: String::new(),
+            tabela_popup_totais: false, barra_status_menu: false, mcp_estado: String::new(), mcp_abrindo: None,
             tabela_popup_x: 0.0,
             tabela_popup_y: 0.0,
             tabela_filtro_pagina: 0,

@@ -85,6 +85,8 @@ impl App {
                 self.carregando = false;
                 self.em_tela_inicio = false;
                 self.status = tr!("O arquivo está protegido por senha.").into();
+                // A senha é da pessoa na frente da tela, não da IA.
+                self.responder_abertura(false);
                 self.senha_arquivo = Some(Estado { caminho, senha: String::new(), errou, confirmar: None });
                 return Task::focus(ID_SENHA);
             }

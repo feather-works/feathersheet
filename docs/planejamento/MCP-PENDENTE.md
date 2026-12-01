@@ -115,8 +115,8 @@ O que mais se pede depois de dados e fórmulas.
       visual também no modo arquivo.
 - [ ] **Desfazer entre abas**: uma chamada que escreve em duas abas gera dois Ctrl+Z (o histórico
       é por aba). Agrupar quando o motor tiver histórico da pasta.
-- [ ] **`sheet_abrir` ao vivo esperando a carga**: hoje responde "abrindo" na hora; o ideal é
-      responder quando o arquivo terminar de abrir.
+- [x] **`sheet_abrir` ao vivo esperando a carga** (01/12/2026): o pedido fica em `App::mcp_abrindo` e é
+      respondido no `Msg::Aberto` (ou na senha pedida, que é da pessoa). Teste `abrir_ao_vivo_responde_quando_o_arquivo_termina_de_abrir`.
 - [ ] **Confirmação para ações destrutivas ao vivo** (excluir aba, limpar área grande): perguntar
       na tela antes, como o app faz com o usuário.
 - [x] **Guias (`prompts`)** (01/12/2026, `guias.rs`): `planilha_relatorio`, `planilha_financeiro`,

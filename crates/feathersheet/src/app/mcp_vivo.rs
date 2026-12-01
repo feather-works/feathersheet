@@ -658,14 +658,31 @@ impl App {
         let macro_mcp = (msg.get("method").and_then(Json::as_str) == Some("tools/call")
             && params["name"] == "sheet_macro" && params["arguments"]["acao"] == "executar")
             .then(|| (std::time::Instant::now(), self.alterado));
+        let abrir = msg.get("method").and_then(Json::as_str) == Some("tools/call") && params["name"] == "sheet_abrir";
         let mut h = HospedeApp { app: self, tarefas: Vec::new() };
         let resposta = rpc::atender(&mut h, &msg);
         let tarefas = std::mem::take(&mut h.tarefas);
+        // Abrindo de verdade: a resposta espera o arquivo terminar (`responder_abertura`), para a IA não ler a pasta velha.
+        if abrir && self.carregando && resposta.as_ref().is_some_and(|r| r["result"]["isError"] != true) {
+            self.mcp_abrindo = Some(pedido);
+            return Task::batch(tarefas);
+        }
         if let (Some((inicio, alterado_antes)), Some(r)) = (macro_mcp, &resposta) {
             self.anotar_macro_mcp(&params["arguments"], r, inicio.elapsed().as_millis(), alterado_antes);
         }
         if let Some(r) = resposta { pedido.responder(r); }
         Task::batch(tarefas)
+    }
+
+    /// O `sheet_abrir` que esperava: o arquivo abriu (ou não).
+    pub(super) fn responder_abertura(&mut self, ok: bool) {
+        let Some(pedido) = self.mcp_abrindo.take() else { return };
+        let texto = if ok {
+            format!("{} Confira com sheet_resumo.", self.status)
+        } else {
+            format!("Não abriu: {}", self.status)
+        };
+        pedido.responder_ferramenta(json!([{ "type": "text", "text": texto }]), !ok);
     }
 
     /// A execução de macro pedida pelo MCP, no histórico: erro quando a
@@ -905,6 +922,23 @@ mod testes {
         assert!(!erro, "{t}");
         let (_, t) = chamar(&mut app, "sheet_filtrar", json!({ "intervalo": "A1", "acao": "listar" }));
         assert!(t.starts_with("Sem AutoFiltro"), "{t}");
+    }
+
+    #[test]
+    fn abrir_ao_vivo_responde_quando_o_arquivo_termina_de_abrir() {
+        let mut app = App::default();
+        let arquivo = std::env::temp_dir().join(format!("fs-mcp-abrir-{}.csv", std::process::id()));
+        std::fs::write(&arquivo, "a;b\n1;2\n").unwrap();
+        let msg = json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+            "params": { "name": "sheet_abrir", "arguments": { "caminho": arquivo.to_string_lossy() } } });
+        let (tx, rx) = mpsc::channel();
+        let _ = app.atender_mcp(PedidoMcp(Arc::new((msg, Mutex::new(Some(tx))))));
+        assert!(app.carregando && rx.try_recv().is_err(), "espera a carga");
+        let _ = app.update(Msg::Aberto(Err("arquivo estragado".into())));
+        let r = rx.try_recv().expect("respondeu no fim da carga");
+        assert_eq!(r["result"]["isError"], true);
+        assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains("arquivo estragado"), "{r}");
+        let _ = std::fs::remove_file(&arquivo);
     }
 
     #[test]
