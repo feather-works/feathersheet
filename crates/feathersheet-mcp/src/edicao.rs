@@ -134,7 +134,7 @@ pub fn dividir(h: &mut dyn Hospede, args: &Json) -> Saida {
         return Ok(conteudo(format!("Nada a dividir em {}: nenhuma célula tem mais de um pedaço com esses separadores.", nome_area(&area))));
     };
     let (dr, dc) = match arg_texto(args, "destino") {
-        Some(d) => { let r = parse_range_ref(&d).ok_or_else(|| format!("Destino inválido: {d}"))?; (r.r0, r.c0) }
+        Some(d) => { let r = parse_range_ref(d).ok_or_else(|| format!("Destino inválido: {d}"))?; (r.r0, r.c0) }
         None => (area.r0, area.c0),
     };
     let largura = linhas.iter().map(|(_, p)| p.len()).max().unwrap_or(1) as u32;
