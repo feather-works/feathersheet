@@ -11,6 +11,7 @@ pub mod arquivo;
 pub mod condicional;
 pub mod validacao;
 pub mod grafico;
+pub mod guias;
 pub mod botao;
 pub mod formulario;
 pub mod dados;

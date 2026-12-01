@@ -4,6 +4,10 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Guias do MCP (01/12/2026)**: `feathersheet-mcp/src/guias.rs`, como os do FeatherCAD: `prompts/list` e
+  `prompts/get` com quatro receitas (relatório, controle financeiro, cadastro com formulário e macro, painel com
+  gráfico), cada uma com as regras de sempre no fim; `capabilities.prompts` e uma frase nas `INSTRUCOES`. Vale no
+  avulso e ao vivo (os dois passam por `rpc::atender`). Teste `guias_listam_abrem_e_so_citam_ferramentas_que_existem`.
 - **AutoFiltro da aba vindo do `.xlsx` (01/12/2026)**: o `<autoFilter>` da aba fora de tabela (Ctrl+Shift+L num
   intervalo comum, 16 dos 944 arquivos do Excel) ficava de fora e o Ctrl+S pedia "Salvar como". `sheet::
   ler_metadados` o lê como o "só filtro" do app (`soFiltro`, com `autofiltro::ler` para critérios e ordenação), que

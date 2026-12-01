@@ -119,8 +119,8 @@ O que mais se pede depois de dados e fórmulas.
       responder quando o arquivo terminar de abrir.
 - [ ] **Confirmação para ações destrutivas ao vivo** (excluir aba, limpar área grande): perguntar
       na tela antes, como o app faz com o usuário.
-- [ ] **Guias (`prompts`)** como o `cad_projeto` do FeatherCAD: receitas para relatório,
-      controle financeiro, cadastro com formulário e macro, painel com gráfico.
+- [x] **Guias (`prompts`)** (01/12/2026, `guias.rs`): `planilha_relatorio`, `planilha_financeiro`,
+      `planilha_cadastro`, `planilha_painel`; `prompts/get`; as instruções dizem quando ler. Teste confere que só citam ferramentas que existem.
 - [ ] **Teste automático do modo ao vivo**: hoje testado à mão; falta um teste que suba o app sem
       janela (ou o `HospedeApp` com socket) e converse pelo binário.
 - [ ] **Clique real na faixa**: `sheet_comando` dispara as mesmas mensagens dos botões, mas não
