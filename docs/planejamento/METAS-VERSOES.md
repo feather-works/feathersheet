@@ -72,11 +72,12 @@
       (número: Soma, Média…; texto: só Contar e Contar distintos).
 - [ ] Interface em inglês sem sobras em português (espessura "Média" da
       borda, linhas do motor no F12, descrição de processador e RAM).
-- [ ] **Bug: inserir/excluir coluna com muitas fórmulas trava** (2 mil
+- [x] **Bug: inserir/excluir coluna com muitas fórmulas trava** (2 mil
       linhas = 3,3 s; 1 milhão > 13 min). `Workbook::mover_estrutura`.
-- [ ] **Bug: excluir a 1ª linha de um intervalo** (`$I$2:$I$2000`, excluir
+      Conferido 01/12/2026: 200 mil linhas × 2 colunas de fórmula, inserir 1,7 s e excluir 1,6 s (release), em fundo no app.
+- [x] **Bug: excluir a 1ª linha de um intervalo** (conferido 01/12/2026: vira `$I$2:$I$1999`) (`$I$2:$I$2000`, excluir
       a linha 2) vira `#REF!:$I$2000`; o Excel encolhe para `$I$2:$I$1999`.
-- [ ] **Bug: fórmulas de G–M trocadas de coluna** na "Planilha Pesada.fshz"
+- [x] **Bug: fórmulas de G–M trocadas de coluna** (conferido 01/12/2026 com `conferir_estrutura_pequena`: 10 operações certas e nada muda ao gravar e reabrir) na "Planilha Pesada.fshz"
       de 16/10 17:19 (#REF! e Resumo zerado). Reproduzir: operação +
       gravar + reabrir (`examples/conferir_estrutura_pequena.rs`).
 - [x] Testes verdes em core, io, gui, macros, vba, mcp e ponte.
