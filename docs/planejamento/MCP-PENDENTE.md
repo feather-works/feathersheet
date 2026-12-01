@@ -90,7 +90,8 @@ O que mais se pede depois de dados e fórmulas.
 - [x] **Cenários** (01/12/2026): o formato saiu da tela para `feathersheet-io/src/cenarios.rs` (o motor não tem
       serde), usado pela tela e por `sheet_cenario` (listar, adicionar, excluir, mostrar, resumo em texto).
       Teste `cenarios_pelo_mcp_como_no_gerenciador`.
-- [ ] **Tabela de dados** (Teste de hipóteses): falta ferramenta.
+- [x] **Tabela de dados** (01/12/2026): `sheet_tabela_dados` (uma ou duas variáveis, valores, um Ctrl+Z), pelo
+      `operacoes::tabela_dados::calcular` do motor. Teste `tabela_de_dados_de_duas_variaveis`.
 - [ ] **OpenQuery com fonte externa**: CSV/XLSX de outro arquivo, Web/API (só por pedido explícito,
       regra 5) e consultas guardadas no arquivo com atualização. Hoje `sheet_consulta` lê só
       intervalos da própria pasta e não guarda a consulta.

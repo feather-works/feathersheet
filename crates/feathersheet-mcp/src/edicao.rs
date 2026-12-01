@@ -213,6 +213,31 @@ pub fn cenario(h: &mut dyn Hospede, args: &Json) -> Saida {
     }
 }
 
+/// Tabela de dados (Dados → Teste de hipóteses), como a janela do app: o motor calcula cada combinação
+/// (`operacoes::tabela_dados::calcular`) e o resultado entra como valores, um Ctrl+Z.
+pub fn tabela_dados(h: &mut dyn Hospede, args: &Json) -> Saida {
+    let (aba, area) = intervalo(h, args, "intervalo")?;
+    let celula = |h: &dyn Hospede, campo: &str| -> Result<Option<(u32, u32)>, String> {
+        if arg_texto(args, campo).is_none() { return Ok(None); }
+        let (a, r) = intervalo(h, args, campo)?;
+        if a != aba { return Err(format!("`{campo}` precisa estar na mesma aba da tabela.")); }
+        Ok(Some((r.r0, r.c0)))
+    };
+    let (linha, coluna) = (celula(h, "entrada_linha")?, celula(h, "entrada_coluna")?);
+    if linha.is_none() && coluna.is_none() {
+        return Err("Informe `entrada_linha`, `entrada_coluna` ou as duas (a célula que cada valor substitui).".into());
+    }
+    let resultado = feathersheet_core::operacoes::tabela_dados::calcular(h.pasta_mut(), aba, &area, linha, coluna)?;
+    let n = resultado.len();
+    h.pasta_mut().editar(aba, |s| {
+        s.abrir_transacao();
+        for (r, c, t) in &resultado { s.set_cell(*r, *c, t); }
+        s.fechar_transacao();
+    });
+    h.marcar_alterado();
+    Ok(conteudo(format!("Tabela de dados em {}: {n} resultado(s) gravado(s) como valores. Um Ctrl+Z desfaz.", nome_area(&area))))
+}
+
 /// Atingir meta: a busca mora no motor (`operacoes::atingir_meta::buscar`); cada tentativa
 /// escreve sem histórico e só o valor achado entra no Ctrl+Z, como na janela do app.
 pub fn atingir_meta(h: &mut dyn Hospede, args: &Json) -> Saida {
@@ -602,6 +627,19 @@ mod testes {
         assert_eq!(feathersheet_io::cenarios::ler(&h.pasta.aba(0).unwrap().sheet).len(), 1, "o app lê o que a IA gravou");
         assert!(crate::permissoes::so_le("sheet_cenario", &json!({ "acao": "resumo" })));
         assert!(!crate::permissoes::so_le("sheet_cenario", &json!({ "acao": "mostrar" })));
+    }
+
+    #[test]
+    fn tabela_de_dados_de_duas_variaveis() {
+        let mut h = Avulso::default();
+        // B1 preço, B2 quantidade; a tabela em D1:F3 com =B1*B2 no canto.
+        ok(&mut h, "sheet_escrever", json!({ "celula": "B1", "valores": [[10], [3]] }));
+        ok(&mut h, "sheet_escrever", json!({ "celula": "D1", "valores": [["=B1*B2", 1, 2], [10, null, null], [20, null, null]] }));
+        let t = ok(&mut h, "sheet_tabela_dados", json!({ "intervalo": "D1:F3", "entrada_linha": "B2", "entrada_coluna": "B1" }));
+        assert!(t.contains("4 resultado"), "{t}");
+        assert_eq!(h.pasta.valor(0, 2, 5), Value::Number(40.0));
+        assert_eq!(h.pasta.valor(0, 1, 1), Value::Number(3.0), "a entrada volta ao valor de antes");
+        assert!(chamar(&mut h, "sheet_tabela_dados", &json!({ "intervalo": "D1:F3" })).is_err());
     }
 
     #[test]

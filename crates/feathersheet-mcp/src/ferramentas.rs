@@ -101,6 +101,7 @@ fn despachar(h: &mut dyn Hospede, nome: &str, args: &Json) -> Saida {
         "sheet_duplicados" => crate::edicao::duplicados(h, args),
         "sheet_dividir" => crate::edicao::dividir(h, args),
         "sheet_cenario" => crate::edicao::cenario(h, args),
+        "sheet_tabela_dados" => crate::edicao::tabela_dados(h, args),
         "sheet_atingir_meta" => crate::edicao::atingir_meta(h, args),
         "sheet_consolidar" => crate::edicao::consolidar(h, args),
         "sheet_filtrar" => crate::edicao::filtrar(h, args),
