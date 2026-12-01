@@ -896,6 +896,11 @@ pub fn migrar(a: &Aparencia, excel: Option<&Map<String, Value>>) -> EstiloGrafic
                 e.series.entry(i).or_default().analise.tendencia = Some(t);
             }
         }
+        for (k, b) in x.get("barrasErro").and_then(Value::as_object).into_iter().flatten() {
+            if let (Ok(i), Ok(b)) = (k.parse::<usize>(), serde_json::from_value(b.clone())) {
+                e.series.entry(i).or_default().analise.erro = Some(b);
+            }
+        }
     }
     e
 }

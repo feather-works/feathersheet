@@ -1,9 +1,9 @@
-//! A linha de tendência de uma série (`<c:trendline>`) entre o `.xlsx` e o modelo do painel
+//! A linha de tendência (`<c:trendline>`) e as barras de erro (`<c:errBars>`) de uma série entre o `.xlsx` e o modelo do painel
 //! (`feather_charts::analitico::Tendencia`). Antes ela existia só no app e sumia ao salvar.
-// shortcut: o nome (`c:name`) e a cor/espessura próprias da linha não vão nem voltam; gravar `c:spPr` se pedirem.
+// shortcut: o nome (`c:name`), a cor/espessura próprias e a barra de erro em X da dispersão não vão nem voltam; gravar se pedirem.
 
 use crate::xlsx_read::xml::XmlNode;
-use feather_charts::analitico::{Tendencia, TipoTendencia};
+use feather_charts::analitico::{BarrasErro, DirecaoErro, QuantiaErro, Tendencia, TipoTendencia};
 
 /// O XML da tendência, na ordem do esquema (tipo, ordem/período, avançar, recuar, R², equação).
 pub fn xml(t: &Tendencia) -> String {
@@ -57,6 +57,39 @@ pub fn ler(no: &XmlNode) -> Option<Tendencia> {
     })
 }
 
+/// As barras de erro (`<c:errBars>`); `dispersao` põe o `errDir` em Y, como o Excel.
+pub fn barras_xml(b: &BarrasErro, dispersao: bool) -> String {
+    let dir = match b.direcao { DirecaoErro::Ambas => "both", DirecaoErro::Mais => "plus", DirecaoErro::Menos => "minus" };
+    let (tipo, val) = match b.quantia {
+        QuantiaErro::Fixo(v) => ("fixedVal", Some(v)),
+        QuantiaErro::Percentual(v) => ("percentage", Some(v)),
+        QuantiaErro::DesvioPadrao(v) => ("stdDev", Some(v)),
+        QuantiaErro::ErroPadrao => ("stdErr", None),
+    };
+    let mut o = String::from("<c:errBars>");
+    if dispersao { o.push_str("<c:errDir val=\"y\"/>"); }
+    o.push_str(&format!("<c:errBarType val=\"{dir}\"/><c:errValType val=\"{tipo}\"/><c:noEndCap val=\"{}\"/>", u8::from(b.sem_ponta)));
+    if let Some(v) = val { o.push_str(&format!("<c:val val=\"{v}\"/>")); }
+    o.push_str("</c:errBars>");
+    o
+}
+
+/// As barras de um `<c:errBars>`; a de X da dispersão e o tipo "personalizado" (`cust`) ficam de fora.
+pub fn ler_barras(no: &XmlNode) -> Option<BarrasErro> {
+    let val = |nome: &str| no.child(nome).and_then(|c| c.attr("val"));
+    if val("errDir") == Some("x") { return None; }
+    let v = val("val").and_then(|v| v.parse::<f64>().ok());
+    let quantia = match val("errValType").unwrap_or("fixedVal") {
+        "fixedVal" => QuantiaErro::Fixo(v.unwrap_or(0.1)),
+        "percentage" => QuantiaErro::Percentual(v.unwrap_or(5.0)),
+        "stdDev" => QuantiaErro::DesvioPadrao(v.unwrap_or(1.0)),
+        "stdErr" => QuantiaErro::ErroPadrao,
+        _ => return None,
+    };
+    let direcao = match val("errBarType").unwrap_or("both") { "plus" => DirecaoErro::Mais, "minus" => DirecaoErro::Menos, _ => DirecaoErro::Ambas };
+    Some(BarrasErro { quantia, direcao, sem_ponta: matches!(val("noEndCap"), Some("1") | Some("true")), ..BarrasErro::default() })
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -71,6 +104,14 @@ mod testes {
             let x = xml(&t);
             let no = crate::xlsx_read::xml::parse_xml(&x).unwrap();
             assert_eq!(ler(&no).as_ref(), Some(&t), "{x}");
+        }
+        for b in [
+            BarrasErro { quantia: QuantiaErro::Percentual(10.0), direcao: DirecaoErro::Mais, sem_ponta: true, ..BarrasErro::default() },
+            BarrasErro { quantia: QuantiaErro::ErroPadrao, ..BarrasErro::default() },
+        ] {
+            let x = barras_xml(&b, true);
+            let no = crate::xlsx_read::xml::parse_xml(&x).unwrap();
+            assert_eq!(ler_barras(&no).as_ref(), Some(&b), "{x}");
         }
     }
 }

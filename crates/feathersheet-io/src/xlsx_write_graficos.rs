@@ -1258,10 +1258,17 @@ pub(crate) fn desenho_da_aba(pasta: &Workbook, aba: usize, tinta: Option<String>
         ex.series = ordem.into_iter().map(|i| ex.series[i].clone()).collect();
         // Tendência: a do painel (estilo editado) ou a que veio do Excel e ainda não passou pelo painel.
         let estilo = &v["_featherNative"]["estilo"];
+        let dispersao = matches!(cfg.tipo, ChartType::Scatter | ChartType::Line3d);
         ex.tendencias = (0..ex.series.len()).map(|i| {
-            let t = if estilo.is_object() { &estilo["series"][i.to_string()]["analise"]["tendencia"] } else { &v["_excel"]["tendencias"][i.to_string()] };
-            serde_json::from_value::<feather_charts::analitico::Tendencia>(t.clone()).ok().filter(|_| !t.is_null())
-                .map(|t| crate::xlsx_tendencia::xml(&t)).unwrap_or_default()
+            let (t, b) = if estilo.is_object() {
+                let a = &estilo["series"][i.to_string()]["analise"];
+                (&a["tendencia"], &a["erro"])
+            } else { (&v["_excel"]["tendencias"][i.to_string()], &v["_excel"]["barrasErro"][i.to_string()]) };
+            let t = serde_json::from_value::<feather_charts::analitico::Tendencia>(t.clone()).ok().filter(|_| !t.is_null())
+                .map(|t| crate::xlsx_tendencia::xml(&t)).unwrap_or_default();
+            let b = serde_json::from_value::<feather_charts::analitico::BarrasErro>(b.clone()).ok().filter(|_| !b.is_null())
+                .map(|b| crate::xlsx_tendencia::barras_xml(&b, dispersao)).unwrap_or_default();
+            t + &b
         }).collect();
         let mut ap = aparencia(v, &cfg);
         ap.dinamica = v["pivotSource"].as_str().and_then(|id| dinamicas.get(id)).cloned();

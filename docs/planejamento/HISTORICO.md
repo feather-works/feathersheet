@@ -10,6 +10,8 @@
   Gravar: barra, linha e dispersão, da tendência do painel ou, sem estilo editado, do `_excel.tendencias`. Ler:
   `estilo_excel` põe em `_excel.tendencias` e `painel::migrar` a aplica à série. Conferido com `chart_format08/10/11/12/15`
   do corpus do Excel (antes saíam sem a linha). Limite: nome e cor própria da linha (`shortcut:`). Teste `tendencia_vai_e_volta`.
+  Barras de erro pelo mesmo caminho (`barras_xml`/`ler_barras`, `_excel.barrasErro`): valor fixo, porcentagem,
+  desvio-padrão, erro-padrão, direção e sem ponta; os 8 `chart_errorbars*` do corpus voltam com elas (a de X da dispersão não).
 - **`sheet_abrir` ao vivo espera a carga (01/12/2026)**: respondia "abrindo" na hora e a IA lia a pasta velha. O
   pedido fica em `App::mcp_abrindo` e `responder_abertura` responde no fim do `Msg::Aberto` (com o status: tempo,
   memória, aviso) ou quando o arquivo pede senha (só a pessoa digita). Acima de 120 s vale a espera de sempre do canal.

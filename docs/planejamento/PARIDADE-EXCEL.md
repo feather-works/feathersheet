@@ -574,7 +574,7 @@ Faltando:
 
 - [~] Formatação condicional: maior, menor, entre, igual, texto contém/começa/termina, datas, duplicados, exclusivos, acima/abaixo da média, fórmula, escala de cor (número, porcentagem, percentil), barra de dados, gerenciador de regras. Falta: conjuntos de ícones, 10 primeiros/últimos, "Parar se verdadeiro", barra com eixo para negativos e "mostrar só a barra".
 - [~] Gráficos: colunas, barras, linhas, degraus, área (empilhados e 100%), pizza, rosca, dispersão, bolhas, radar, cascata, histograma, cotação (candlestick), mapa de calor, Gantt e combinação, com agregação sobre milhões de linhas. Falta: 3D, pizza de pizza, superfície, funil, treemap, sunburst, caixa e bigodes, Pareto e eixo secundário.
-- [~] Elementos analíticos de gráfico: linha de tendência com equação e R², barras de erro, máximo/mínimo/média no painel; a tendência vai e volta no `.xlsx` (01/12/2026). Falta: barras de erro no `.xlsx`, linhas de projeção, barras superiores/inferiores.
+- [~] Elementos analíticos de gráfico: linha de tendência com equação e R², barras de erro, máximo/mínimo/média no painel; a tendência vai e volta no `.xlsx` (01/12/2026). Barras de erro também (01/12). Falta: linhas de projeção, barras superiores/inferiores.
 - [ ] Modelos de gráfico e aba só de gráfico.
 - [~] Gráfico dinâmico. **Feito: Inserir ▸ Gráfico dinâmico segue a dinâmica, e o vínculo vai e volta no `.xlsx` (`pivotSource`, 24/11). Falta: botões de campo no gráfico.**
 - [x] Minigráficos (sparklines): Linha, Coluna e Ganhos/Perdas, com aba contextual, `.fshz` e `.xlsx` (04/11).
