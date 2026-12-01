@@ -159,6 +159,9 @@ const COMANDOS: &[(&str, &str)] = &[
     ("criar_da_selecao_borda", "marca/desmarca uma borda: args {lado: 0 topo, 1 esquerda, 2 base, 3 direita}"),
     ("criar_da_selecao_confirmar", "botão Criar"),
     ("fechar", "fecha o menu ou diálogo aberto (Esc)"),
+    ("recentes", "lista os arquivos recentes da tela inicial (abra um com sheet_abrir)"),
+    ("modelos", "lista os modelos da tela inicial"),
+    ("modelo", "cria uma pasta nova a partir de um modelo: args {id} (veja \"modelos\"); recusa se a pasta tem alterações não salvas"),
     ("congelar", "congela painéis na aba ativa: args {linhas: 1, colunas: 0} (até 30 × 16; 0 e 0 descongela)"),
     ("zoom", "zoom da grade: args {percentual: 100} (dentro dos limites das Configurações)"),
     ("grade", "linhas de grade da aba ativa: args {mostrar: true}"),
@@ -497,6 +500,22 @@ impl Hospede for HospedeApp<'_> {
                 self.enviar(Msg::LinhasGrade(v));
             }
             "congelar" => self.app.definir_congelamento(numero("linhas").min(999) as u32, numero("colunas").min(999) as u32),
+            "recentes" => {
+                let lista: Vec<String> = self.app.recentes.arquivos.iter().map(|r| r.caminho.clone()).collect();
+                return Ok(if lista.is_empty() { "Nenhum arquivo recente.".into() } else { lista.join("\n") });
+            }
+            "modelos" => return Ok(super::menu_principal::modelos::lista().iter()
+                .map(|m| format!("{}: {} — {}", m.id, m.nome, m.descricao)).collect::<Vec<_>>().join("\n")),
+            "modelo" => {
+                let id = texto("id");
+                let m = super::menu_principal::modelos::lista().iter().find(|m| m.id == id)
+                    .ok_or_else(|| format!("Modelo desconhecido: {id}. Veja sheet_comando com comando=\"modelos\"."))?;
+                if self.app.alterado {
+                    return Err("A pasta na tela tem alterações não salvas: salve antes (sheet_salvar) ou pergunte ao usuário.".into());
+                }
+                let t = self.app.executar_pendente(Pendente::Modelo(m.id));
+                self.tarefas.push(t);
+            }
             "selecionar_derramada" => self.enviar(Msg::Formulas(F::SelecionarDerramada)),
             "inspecao_abrir" => if !self.app.janelas.aberta(Auxiliar::Inspecao) { self.enviar(Msg::Inspecao(I::Abrir)) },
             "inspecao_adicionar" => self.enviar(Msg::Inspecao(I::Adicionar)),
@@ -922,6 +941,21 @@ mod testes {
         assert!(!erro, "{t}");
         let (_, t) = chamar(&mut app, "sheet_filtrar", json!({ "intervalo": "A1", "acao": "listar" }));
         assert!(t.starts_with("Sem AutoFiltro"), "{t}");
+    }
+
+    #[test]
+    fn modelo_pelo_mcp_cria_a_pasta_e_recusa_com_alteracoes() {
+        let mut app = App::default();
+        let (_, t) = chamar(&mut app, "sheet_comando", json!({ "comando": "modelos" }));
+        assert!(t.contains("orcamento-domestico"), "{t}");
+        let (erro, t) = chamar(&mut app, "sheet_comando", json!({ "comando": "modelo", "args": { "id": "nada" } }));
+        assert!(erro && t.contains("desconhecido"), "{t}");
+        app.alterado = true;
+        let (erro, _) = chamar(&mut app, "sheet_comando", json!({ "comando": "modelo", "args": { "id": "orcamento-domestico" } }));
+        assert!(erro);
+        app.alterado = false;
+        let (erro, t) = chamar(&mut app, "sheet_comando", json!({ "comando": "modelo", "args": { "id": "orcamento-domestico" } }));
+        assert!(!erro && t.contains("modelo") && !app.alterado, "{t}");
     }
 
     #[test]

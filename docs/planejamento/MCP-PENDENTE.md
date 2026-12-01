@@ -105,7 +105,8 @@ O que mais se pede depois de dados e fórmulas.
       (são estado da janela, não do arquivo).
 - [x] **Configurar página** (24/11/2026, `sheet_impressao`): área de impressão, títulos que repetem, orientação, papel, ajustar. PDF (`acao: pdf`, ao vivo, com a página da aba; até 300 mil células): feito. Falta: quebras de página.
 - [x] **Proteção** (24/11/2026, `sheet_proteger`): listar, proteger aba com senha (formato do Excel) e permissões, desproteger conferindo a senha. Proteger a pasta (`alvo: "pasta"`) e o portão que recusa escrita proibida: feitos. Bloquear/desbloquear células (`acao: bloquear|desbloquear`): feito.
-- [ ] **Recentes e modelos**: abrir um recente, criar a partir de um modelo da tela inicial.
+- [x] **Recentes e modelos** (01/12/2026, ao vivo): `sheet_comando` `recentes` (os caminhos, para o `sheet_abrir`),
+      `modelos` e `modelo` {id} (recusa com alterações não salvas). Teste `modelo_pelo_mcp_cria_a_pasta_e_recusa_com_alteracoes`.
 
 ## Falta — no próprio MCP
 
