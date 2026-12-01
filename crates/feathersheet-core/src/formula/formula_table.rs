@@ -112,6 +112,8 @@ pub struct PatternUse {
     pub refs: Vec<PatternRef>,
     /// Intervalos locais que o padrão lê (`AO:AO`, `A2:A10`).
     pub faixas: Vec<FaixaPadrao>,
+    /// Lê `[@Coluna]` (esta linha da tabela): mexer numa célula da linha suja a mesma linha.
+    pub esta_linha: bool,
 }
 
 /// As colunas que têm fórmula, com os padrões que cada uma usa.
@@ -633,6 +635,7 @@ impl FormulaTable {
                         id,
                         refs: self.pattern_refs[id as usize].clone(),
                         faixas: self.pattern_faixas.get(id as usize).cloned().unwrap_or_default(),
+                        esta_linha: self.patterns[id as usize].contains("[@"),
                     })
                     .collect(),
             })

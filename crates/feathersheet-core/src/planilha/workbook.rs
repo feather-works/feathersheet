@@ -201,6 +201,9 @@ pub struct Workbook {
     pub formularios: Option<String>,
     /// O tema da pasta (cores e fontes, Layout da Página ▸ Temas): JSON opaco, o app interpreta.
     pub tema: Option<String>,
+    /// `Tabela[Coluna]` já resolvidas, enquanto nenhuma aba mudar (o carimbo): 1 milhão de `[@Preco]*[@Qtd]`
+    /// liam o JSON das tabelas e os cabeçalhos duas vezes por célula.
+    estruturadas: std::cell::RefCell<(Vec<(u32, u32, u64, Option<String>)>, HashMap<String, Option<Rect>>)>,
     /// O projeto VBA de um `.xlsm` aberto, guardado como veio, para salvar o `.xlsm` igual.
     pub vba: Option<ProjetoVba>,
     /// Ver [`Workbook::areas_citadas`]: reler 780 mil fórmulas de vínculo custava 2 s (#136).
@@ -260,6 +263,7 @@ impl Workbook {
             macros: None,
             formularios: None,
             tema: None,
+            estruturadas: Default::default(),
             vba: None,
             areas_cache: std::cell::RefCell::new(None),
         }
@@ -979,7 +983,10 @@ impl Workbook {
         F: FnOnce(&mut Sheet) -> Option<Vec<Rect>>,
     {
         let aba = self.abas.get_mut(indice)?;
+        // Antes e depois: o `tb` que a ação trocou faz o `[@Coluna]` empacotado recalcular.
+        aba.sheet.linhas_esta_linha();
         let alcance = acao(&mut aba.sheet);
+        aba.sheet.linhas_esta_linha();
         aba.sheet.sujar_subtotais_se_mudou();
         aba.sheet.tocar();
         aba.versao = proxima_versao(aba.versao);
@@ -1478,9 +1485,9 @@ impl Hospedeiro for Workbook {
         // `[Preço]` sem tabela (vem do `[@Preço]`): a tabela da aba da fórmula.
         // shortcut: com várias tabelas na aba, o `[@…]` sem nome não acha qual; escrever Tabela1[@Preço].
         if let (true, Some(aba)) = (nome.starts_with('[') && nome.ends_with(']'), aba) {
-            return self.resolver_estruturada(&format!("'{aba}'!{nome}"));
+            return self.estruturada_lembrada(&format!("'{aba}'!{nome}"));
         }
-        if let Some(r) = self.resolver_estruturada(nome).or_else(|| self.resolver_dr(nome)) {
+        if let Some(r) = self.estruturada_lembrada(nome).or_else(|| self.resolver_dr(nome)) {
             return Some(r);
         }
         if let Some(n) = self.nome_formula_em(nome, aba).filter(|n| n.aba.is_some()) {
@@ -1509,19 +1516,19 @@ impl Hospedeiro for Workbook {
     }
 }
 
-struct TabelaMeta {
+pub(crate) struct TabelaMeta {
     nome: String,
     display_name: String,
-    r0: u32,
+    pub(crate) r0: u32,
     c0: u32,
-    r1: u32,
+    pub(crate) r1: u32,
     c1: u32,
     tem_cabecalho: bool,
     #[allow(dead_code)] // a linha de totais mora fora de `area`; mantido do .fshz
     mostrar_totais: bool,
 }
 
-fn extrair_tabelas_de_tb(tb_str: &str) -> Vec<TabelaMeta> {
+pub(crate) fn extrair_tabelas_de_tb(tb_str: &str) -> Vec<TabelaMeta> {
     let mut out = Vec::new();
     for chunk in objetos_de_topo(tb_str) {
         if !chunk.contains("area") && !chunk.contains("nome") {
@@ -1611,6 +1618,27 @@ impl Workbook {
     }
 
     /// Tenta resolver uma referência estruturada do Excel (ex: `PROJETO_OLUBAJÉ[VALOR TOTAL (R$)]` ou `Tabela1[Valor]`).
+    /// [`Self::resolver_estruturada`] com a memória de [`Self::estruturadas`].
+    fn estruturada_lembrada(&self, name: &str) -> Option<Rect> {
+        if !name.contains('[') { return self.resolver_estruturada(name); }
+        let carimbo_vale = |c: &[(u32, u32, u64, Option<String>)]| c.len() == self.abas.len()
+            && c.iter().zip(&self.abas).all(|((id, v, g, tb), a)| *id == a.id && *v == a.versao && *g == a.sheet.geracao() && *tb == a.sheet.tb);
+        {
+            let memo = self.estruturadas.borrow();
+            if carimbo_vale(&memo.0) {
+                if let Some(r) = memo.1.get(name) { return r.clone(); }
+            }
+        }
+        let r = self.resolver_estruturada(name);
+        let mut memo = self.estruturadas.borrow_mut();
+        if !carimbo_vale(&memo.0) {
+            memo.0 = self.abas.iter().map(|a| (a.id, a.versao, a.sheet.geracao(), a.sheet.tb.clone())).collect();
+            memo.1.clear();
+        }
+        memo.1.insert(name.to_string(), r.clone());
+        r
+    }
+
     pub fn resolver_estruturada(&self, name: &str) -> Option<Rect> {
         let abre = name.find('[')?;
         if !name.ends_with(']') {

@@ -4,6 +4,15 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **`[@Coluna]` na coluna empacotada (01/12/2026)**: `pattern_check` aceita `Node::Name` com `[@` (os outros nomes
+  continuam no grafo). `PatternUse::esta_linha`: em `step_pattern_dependents`, mexer numa célula suja a mesma linha
+  da coluna; mexer numa linha de `Sheet::linhas_esta_linha` (cabeçalho de cada tabela, as duas de cima, a última)
+  refaz a coluna inteira, e o `tb` trocado (conferido antes e depois de cada `mudar_com_alcance_por`) também.
+  No cálculo em paralelo a coluna fica na serial (o paralelo não resolve nome). `Workbook::estruturada_lembrada`
+  guarda `Tabela[Coluna]` resolvida enquanto o carimbo das abas (id, versão, geração, `tb`) não muda.
+  1 milhão de `=[@Preco]*[@Qtd]` (`medir_sql_join`): preencher 3,4 s → <1 ms, RSS 924 → 285 MB; cálculo 6,1 → 1,05 s (soma certa, 0 erros).
+  Teste `esta_linha_empacotada_recalcula_certo`. Limite: `Tabela[@X]` de tabela de OUTRA aba não recalcula ao mexer lá
+  (`shortcut:` no `pattern_check`).
 - **Função de macro na fórmula (01/12/2026)**: `sheet.defineFunction("DOBRO", f)` (e a `Function` do VBA convertida,
   que gera essa linha) vale em `=DOBRO(A1)` com as macros ativadas, sem rodar a macro. `feathersheet_macros::
   nomes_de_funcoes` acha os nomes no código; o pulso do `app/web_ui.rs` os passa a `definir_funcoes_externas` (macros

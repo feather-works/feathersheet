@@ -562,6 +562,8 @@ fn planejar(abas: &[AbaViva], externas: &[(String, &Sheet)], prontas: &[MapaChav
         // (c0, c1, r0, r1): colunas e linhas lidas.
         let mut faixas: HashMap<usize, (u32, u32, u32, u32)> = HashMap::new();
         for padrao in &uso.usos {
+            // `[@Coluna]` lê colunas da mesma linha pelo nome (o paralelo não resolve nome): fica na serial.
+            if padrao.esta_linha { fora[i] = true; }
             // Intervalo local: a coluna depende de todas as colunas dele.
             // Passar pela própria coluna nem vira empacotada (`FormulaTable`).
             for f in &padrao.faixas {

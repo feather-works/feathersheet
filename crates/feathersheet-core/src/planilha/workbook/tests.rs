@@ -1401,3 +1401,34 @@ fn lambda_com_nome_e_chamada_como_funcao() {
     let v = w.valor(0, 0, 3);
     assert!(matches!(&v, Value::Error(e) if e.code == crate::celulas::values::ErrorCode::Name), "{v:?}");
 }
+
+/// `[@Coluna]` a coluna toda mora na coluna empacotada (01/12/2026) e recalcula certo: a linha mexida, o
+/// cabeçalho renomeado e a tabela trocada (`tb`).
+#[test]
+fn esta_linha_empacotada_recalcula_certo() {
+    let mut w = Workbook::new();
+    w.escrever_celula(0, 0, 0, "Preco".into());
+    w.escrever_celula(0, 0, 1, "Qtd".into());
+    for r in 1..=50u32 {
+        w.escrever_celula(0, r, 0, r.to_string());
+        w.escrever_celula(0, r, 1, "2".into());
+    }
+    w.editar(0, |s| { s.alterar_tabelas(Some(r#"[{"id":"t1","nome":"Vendas","area":{"r0":0,"c0":0,"r1":50,"c1":2},"temCabecalho":true,"filtros":[]}]"#.into()), &Rect::new(0, 0, 50, 2)); });
+    for r in 1..=50u32 { w.escrever_celula(0, r, 2, "=[@Preco]*[@Qtd]".into()); }
+    assert!(w.aba(0).unwrap().sheet.formulas.has(10, 2), "mora na coluna empacotada");
+    assert_eq!(w.valor(0, 10, 2), Value::Number(20.0));
+    assert_eq!(w.valor(0, 11, 2), Value::Number(22.0));
+    // A linha mexida recalcula; a vizinha continua.
+    w.escrever_celula(0, 10, 1, "5".into());
+    assert_eq!(w.valor(0, 10, 2), Value::Number(50.0));
+    assert_eq!(w.valor(0, 11, 2), Value::Number(22.0));
+    // Cabeçalho renomeado: o nome antigo não existe mais.
+    w.escrever_celula(0, 0, 0, "Valor".into());
+    assert!(matches!(w.valor(0, 11, 2), Value::Error(_)), "{:?}", w.valor(0, 11, 2));
+    w.escrever_celula(0, 0, 0, "Preco".into());
+    assert_eq!(w.valor(0, 11, 2), Value::Number(22.0));
+    // A tabela encolheu: a linha 40 ficou fora dela.
+    w.editar(0, |s| { s.alterar_tabelas(Some(r#"[{"id":"t1","nome":"Vendas","area":{"r0":0,"c0":0,"r1":30,"c1":2},"temCabecalho":true,"filtros":[]}]"#.into()), &Rect::new(0, 0, 50, 2)); });
+    assert!(matches!(w.valor(0, 40, 2), Value::Error(_)));
+    assert_eq!(w.valor(0, 20, 2), Value::Number(40.0));
+}

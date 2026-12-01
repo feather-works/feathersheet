@@ -189,6 +189,11 @@ pub(crate) fn pattern_check(raw: &str) -> bool {
         // Intervalo local (`AO:AO`, `A2:A10`) mora na coluna empacotada desde
         // 17/10/2026 (`FaixaPadrao`): `MÍNIMOSES(AO:AO;A:A;A2;…)` em 13,7
         // milhões de linhas não cabia no caminho de uma fórmula por célula.
+        // `[@Preço]` só lê a linha da fórmula: cabe no padrão desde 01/12/2026 (a mesma linha suja a mesma linha,
+        // `step_pattern_dependents`; cabeçalho e `tb`, a coluna toda, `linhas_esta_linha`). 1 milhão de
+        // `=[@Preço]*[@Qtd]` eram avulsas lidas "de fora": qualquer edição sujava todas.
+        // shortcut: `Tabela[@X]` de uma tabela de OUTRA aba não recalcula ao mexer lá; Excel quase nunca grava assim.
+        Node::Name(n) if n.contains("[@") => {},
         Node::Name(_) => precisa_do_grafo = true,
         Node::Call { name, .. } if crate::funcoes::functions::pode_ser_lambda_com_nome(name) => precisa_do_grafo = true,
         // Outro arquivo (`[Vendas.fshz]Dados!A1`) também cabe no padrão desde 01/11/2026 (#136):
@@ -377,6 +382,8 @@ pub struct Sheet {
     /// As perguntas que respondem depois (`IMPORTARDADOS`, função de macro) e
     /// as respostas já chegadas. Ver [`crate::planilha::assincrono`].
     pub assincronos: RefCell<crate::planilha::assincrono::Assincronos>,
+    /// O `tb` da última vez e as linhas que mudam o que `[@Coluna]` acha ([`Self::linhas_esta_linha`]).
+    tabelas_vistas: RefCell<Option<(Option<String>, Vec<u32>)>>,
     /// Matrizes derramadas pelas âncoras de `deps.array_cells`. Ver
     /// [`derramamento`].
     pub(crate) derrame: RefCell<derramamento::Derrames>,
@@ -450,6 +457,7 @@ impl Sheet {
             agregados: RefCell::new(Default::default()),
             modelos: RefCell::new(HashMap::new()),
             assincronos: RefCell::new(Default::default()),
+            tabelas_vistas: RefCell::new(None),
             derrame: RefCell::new(Default::default()),
             manual: std::cell::Cell::new(false),
             adiadas: RefCell::new(Vec::new()),
@@ -1003,6 +1011,33 @@ impl Sheet {
         self.sujar_celulas(&chaves);
     }
 
+    /// As linhas que mudam o que `[@Coluna]` acha: de cada tabela, o cabeçalho e as duas de cima (o nome dela
+    /// pode estar escrito ali) e a última (pode ser de totais). Se o `tb` mudou desde a última vez, as
+    /// empacotadas com `[@` recalculam inteiras.
+    pub fn linhas_esta_linha(&self) -> Vec<u32> {
+        let mut vistas = self.tabelas_vistas.borrow_mut();
+        if let Some((tb, linhas)) = vistas.as_ref() {
+            if *tb == self.tb { return linhas.clone(); }
+        }
+        let mut linhas: Vec<u32> = self.tb.as_deref().map(crate::planilha::workbook::extrair_tabelas_de_tb).unwrap_or_default()
+            .iter().flat_map(|t| [t.r0.saturating_sub(2), t.r0.saturating_sub(1), t.r0, t.r1]).collect();
+        linhas.sort_unstable();
+        linhas.dedup();
+        let mudou = vistas.is_some();
+        *vistas = Some((self.tb.clone(), linhas.clone()));
+        drop(vistas);
+        if mudou {
+            let usos = self.formulas.columns_in_use();
+            let colunas: std::collections::HashSet<u32> = usos.iter()
+                .filter(|u| u.usos.iter().any(|p| p.esta_linha)).map(|u| u.col).collect();
+            if !colunas.is_empty() {
+                self.rastro.borrow_mut().desconhecer();
+                self.invalidar_colunas_e_dependentes(colunas, &usos);
+            }
+        }
+        linhas
+    }
+
     /// Recalcula SUBTOTAL/AGREGAR da aba se alguma linha apareceu ou sumiu desde a última vez.
     pub fn sujar_subtotais_se_mudou(&mut self) {
         if !std::mem::take(&mut self.visibilidade_mudou) { return; }
@@ -1113,6 +1148,7 @@ impl Sheet {
         // Sem matriz dinâmica na aba, o passo 0 abaixo não custa nada.
         let tem_derrame = !self.deps.array_cells.is_empty() || !self.derrame.borrow().vazio();
         let usos = self.formulas.columns_in_use();
+        let especiais = if usos.iter().any(|u| u.usos.iter().any(|p| p.esta_linha)) { self.linhas_esta_linha() } else { Vec::new() };
 
         while let Some(curr) = queue.pop() {
             if !visited.insert(curr) {
@@ -1166,7 +1202,7 @@ impl Sheet {
             // 2) Dependentes de padrões colunares em FormulaTable. O que
             // suja a coluna inteira (`A:A`, `$B$1`) vai por coluna, no fim:
             // enfileirar 13 milhões de células uma a uma era o travamento.
-            self.step_pattern_dependents(curr, &usos, &mut |dep| {
+            self.step_pattern_dependents(curr, &usos, &especiais, &mut |dep| {
                 if !visited.contains(&dep) {
                     queue.push(dep);
                 }
@@ -1183,7 +1219,8 @@ impl Sheet {
     /// a coluna vai para lá em vez de cada célula ir para `marcar`.
     /// `usos` é o `columns_in_use()` da aba, montado uma vez por quem chama: montar a cada
     /// célula da cascata copiava todos os padrões (milhões de vezes no `.xlsx` do #136).
-    fn step_pattern_dependents(&self, k: CellKey, usos: &[crate::formula::formula_table::ColumnUse],
+    /// `especiais`: as linhas que mudam o que `[@Coluna]` acha (`linhas_esta_linha`).
+    fn step_pattern_dependents(&self, k: CellKey, usos: &[crate::formula::formula_table::ColumnUse], especiais: &[u32],
         marcar: &mut impl FnMut(CellKey), mut inteiras: Option<&mut std::collections::HashSet<u32>>) {
         if self.formulas.size() == 0 {
             return;
@@ -1192,6 +1229,16 @@ impl Sheet {
         for col_use in usos {
             let col = col_use.col;
             for uso in &col_use.usos {
+                if uso.esta_linha {
+                    if especiais.contains(&alvo_linha) {
+                        match inteiras.as_deref_mut() {
+                            Some(set) => { set.insert(col); }
+                            None => self.formulas.for_each_with_pattern(col, uso.id, |r| marcar(Self::cell_key(r, col))),
+                        }
+                    } else if self.formulas.uses_pattern(alvo_linha, col, uso.id) {
+                        marcar(Self::cell_key(alvo_linha, col));
+                    }
+                }
                 for faixa in &uso.faixas {
                     let Some((c0, c1)) = faixa.colunas_em(col) else { continue };
                     if alvo_col < c0 || alvo_col > c1 {
