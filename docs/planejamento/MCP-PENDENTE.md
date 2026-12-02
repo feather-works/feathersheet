@@ -92,7 +92,8 @@ O que mais se pede depois de dados e fórmulas.
       Teste `cenarios_pelo_mcp_como_no_gerenciador`.
 - [x] **Tabela de dados** (01/12/2026): `sheet_tabela_dados` (uma ou duas variáveis, valores, um Ctrl+Z), pelo
       `operacoes::tabela_dados::calcular` do motor. Teste `tabela_de_dados_de_duas_variaveis`.
-- [ ] **OpenQuery com fonte externa**: CSV/XLSX de outro arquivo, Web/API (só por pedido explícito,
+- [~] **OpenQuery com fonte externa** (CSV/XLSX/FSHZ de outro arquivo feito em 02/12/2026: `fonte` e `fontes` aceitam
+      `{arquivo, intervalo}`, só leitura; teste `consulta_junta_com_um_csv_de_fora`). Falta: Web/API (só por pedido explícito,
       regra 5) e consultas guardadas no arquivo com atualização. Hoje `sheet_consulta` lê só
       intervalos da própria pasta e não guarda a consulta.
 - [x] **Juntar duas fontes** (10/11): `sheet_consulta` com `fontes` ({nome: endereço}); passo que cita

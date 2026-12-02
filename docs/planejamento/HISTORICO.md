@@ -4,6 +4,10 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **`sheet_consulta` com arquivo de fora (02/12/2026)**: `fonte` e cada item de `fontes` aceitam `{arquivo, intervalo}`
+  (.csv, .xlsx, .fshz pelo mesmo `arquivo::abrir` do `sheet_abrir`, só lido; sem intervalo, a área usada da 1ª aba).
+  Juntar a base aberta com um CSV de cadastro, por exemplo. Limite: abre o arquivo inteiro (`shortcut:`). Web/API e
+  consulta guardada no arquivo continuam pendentes.
 - **MCP `sheet_cenario` (01/12/2026)**: o JSON dos cenários (`Sheet::ce`) e a leitura de "B3;B4"/"B3:B5" saíram de
   `app/cenarios_ui.rs` para `feathersheet-io/src/cenarios.rs` (uma regra só, a tela usa dali). A IA lista, adiciona (o
   mesmo nome substitui), exclui, mostra (um Ctrl+Z, `operacoes::cenarios::aplicar`) e pede o resumo, que volta em texto

@@ -111,21 +111,43 @@ pub fn localizar(h: &dyn Hospede, args: &Json) -> Saida {
     }))
 }
 
+/// Uma tabela de entrada da consulta: um endereço desta pasta ("Clientes!A1:C50") ou outro arquivo,
+/// `{"arquivo": "/caminho/vendas.csv", "intervalo": "Plan1!A1:F900"}` (sem intervalo, a área usada da 1ª aba).
+/// O arquivo é só lido (o mesmo leitor do `sheet_abrir`); a pasta aberta não muda.
+// shortcut: o arquivo inteiro é aberto para ler o intervalo; em arquivo de GB, ler só a aba pedida.
+fn tabela_de(h: &dyn Hospede, nome: &str, v: &Json, cabecalho: bool) -> Result<Tabela, String> {
+    if let Some(endereco) = v.as_str() {
+        let (aba, area) = intervalo(h, &json!({ "x": endereco }), "x")?;
+        return ler_intervalo(h.pasta(), aba, area, cabecalho, MAX_CONSULTA);
+    }
+    let arquivo = v.get("arquivo").and_then(Json::as_str)
+        .ok_or_else(|| format!("A fonte \"{nome}\" é um endereço (\"Clientes!A1:C50\") ou {{\"arquivo\": \"/caminho/x.csv\"}}."))?;
+    let (pasta, _) = crate::arquivo::abrir(std::path::Path::new(arquivo))?;
+    let (aba, area) = match v.get("intervalo").and_then(Json::as_str) {
+        Some(t) => {
+            let (aba, r) = match t.rsplit_once('!') {
+                Some((n, r)) => (pasta.indice_por_nome(n.trim_matches('\'')).ok_or_else(|| format!("{arquivo} não tem a aba \"{n}\"."))?, r),
+                None => (0, t),
+            };
+            (aba, feathersheet_core::celulas::refs::parse_range_ref(r).ok_or_else(|| format!("Intervalo inválido: {t}"))?)
+        }
+        None => (0, pasta.aba(0).ok_or("Arquivo sem abas")?.sheet.used_rect()),
+    };
+    ler_intervalo(&pasta, aba, area, cabecalho, MAX_CONSULTA)
+}
+
 /// Passos do FeatherQuery sobre um intervalo: devolve a prévia e, com
 /// `destino`, grava o resultado numa aba (nova ou existente, a partir de A1).
 pub fn consulta(h: &mut dyn Hospede, args: &Json) -> Saida {
-    let (aba, area) = intervalo(h, args, "fonte")?;
     let cabecalho = arg_bool(args, "cabecalho", true);
     let passos: Vec<Passo> = serde_json::from_value(args.get("passos").cloned().unwrap_or_else(|| json!([])))
         .map_err(|e| format!("Passos inválidos: {e}. Exemplo: [{{\"tipo\":\"filtrar\",\"col\":0,\"criterio\":{{\"Text\":\"SP\"}}}}, {{\"tipo\":\"agrupar\",\"por\":[0],\"agregar\":[{{\"col\":2,\"como\":\"soma\"}}]}}]"))?;
-    let fonte = ler_intervalo(h.pasta(), aba, area, cabecalho, MAX_CONSULTA)?;
+    let fonte = tabela_de(h, "fonte", args.get("fonte").ok_or("Falta `fonte` (ex.: \"A1:D500\").")?, cabecalho)?;
     let entrada = fonte.linhas.len();
     // As outras tabelas de juntar/acrescentar: {"Clientes": "Clientes!A1:C50"}.
     let mut fontes = HashMap::new();
     for (nome, endereco) in args.get("fontes").and_then(Json::as_object).into_iter().flatten() {
-        let endereco = endereco.as_str().ok_or_else(|| format!("A fonte \"{nome}\" é um endereço, ex.: \"Clientes!A1:C50\"."))?;
-        let (aba, area) = intervalo(h, &json!({ "x": endereco }), "x")?;
-        fontes.insert(nome.clone(), ler_intervalo(h.pasta(), aba, area, cabecalho, MAX_CONSULTA)?);
+        fontes.insert(nome.clone(), tabela_de(h, nome, endereco, cabecalho)?);
     }
     for p in &passos {
         if let Passo::Juntar { fonte, .. } | Passo::Acrescentar { fonte } = p {
@@ -183,6 +205,21 @@ mod testes {
     }
 
     fn texto(r: Saida) -> String { r.unwrap()[0]["text"].as_str().unwrap().to_string() }
+
+    #[test]
+    fn consulta_junta_com_um_csv_de_fora() {
+        let csv = std::env::temp_dir().join(format!("fs-mcp-fonte-{}.csv", std::process::id()));
+        std::fs::write(&csv, "UF;Estado\nSP;São Paulo\nRJ;Rio de Janeiro\n").unwrap();
+        let mut h = crate::hospede::Avulso::default();
+        crate::ferramentas::chamar(&mut h, "sheet_escrever", &json!({ "celula": "A1", "valores": [["Nome", "UF"], ["Bia", "SP"], ["Ana", "RJ"]] })).unwrap();
+        let r = texto(consulta(&mut h, &json!({ "fonte": "A1:B3", "fontes": { "Estados": { "arquivo": csv.to_string_lossy() } },
+            "passos": [{ "tipo": "juntar", "fonte": "Estados", "esquerda": 1, "direita": 0, "modo": "esquerda" }] })));
+        assert!(r.contains("Rio de Janeiro") && r.contains("São Paulo"), "{r}");
+        let r = texto(consulta(&mut h, &json!({ "fonte": { "arquivo": csv.to_string_lossy(), "intervalo": "A1:B2" } })));
+        assert!(r.contains("1 linha(s)") && !r.contains("Rio"), "{r}");
+        assert!(consulta(&mut h, &json!({ "fonte": { "arquivo": "/nao/existe.csv" } })).is_err());
+        let _ = std::fs::remove_file(&csv);
+    }
 
     #[test]
     fn estatistica_amostra_e_localizar() {
