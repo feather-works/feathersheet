@@ -79,7 +79,7 @@ impl App {
                 else { proibe(Permissao::InserirColunas) },
             Msg::Celulas(celulas_dialogo::Evento::Abrir(_)) | Msg::Celulas(celulas_dialogo::Evento::Aplicar)
             | Msg::Topicos(topicos_ui::Evento::Agrupar | topicos_ui::Evento::Desagrupar | topicos_ui::Evento::Limpar
-                | topicos_ui::Evento::SubtotalAbrir) | Msg::RemoverDuplicados | Msg::ApararEspacos
+                | topicos_ui::Evento::SubtotalAbrir) | Msg::RemoverDuplicados | Msg::ApararEspacos | Msg::ConverterEmNumero
             | Msg::ValidacaoAbrir | Msg::CaixasInserir | Msg::TabelaAbrir | Msg::TabelaCriarPeloMenu => Some(Recusa::planilha_protegida()),
             // Formatar linha/coluna/aba inteira não entra no desfazer: recusar antes.
             Msg::Formatar(_) | Msg::EstiloMenu(..) | Msg::AlternarEstilo(_) | Msg::TamanhoFonteDelta(_)

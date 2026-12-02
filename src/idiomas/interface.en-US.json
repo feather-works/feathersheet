@@ -6677,5 +6677,8 @@
  "A linha de tendência do gráfico (com equação e R²) vai para o .xlsx e volta, também a dos gráficos feitos no Excel.": "The chart trendline (with equation and R²) goes to .xlsx and comes back, including those of charts made in Excel.",
  "O .fshz com senha sai cifrado (AES-256, como o .xlsx) e pede a senha ao abrir.": "A password-protected .fshz is encrypted (AES-256, like .xlsx) and asks for the password when opened.",
  "Matriz atual": "Current array",
- "Ir para especial seleciona também comentários, precedentes, dependentes e a matriz atual.": "Go To Special also selects comments, precedents, dependents and the current array."
+ "Ir para especial seleciona também comentários, precedentes, dependentes e a matriz atual.": "Go To Special also selects comments, precedents, dependents and the current array.",
+ "Converter em número": "Convert to Number",
+ "{quantidade} célula(s) convertida(s) em número": "{quantidade} cell(s) converted to numbers",
+ "Um número guardado como texto ganha o triângulo verde do Excel, e o botão direito converte em número.": "A number stored as text gets Excel's green triangle, and right-click converts it to a number."
 }

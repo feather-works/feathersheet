@@ -509,6 +509,17 @@ impl App {
         );
     }
 
+    /// "Converter em número" (botão direito numa célula com o triângulo verde): a seleção toda.
+    pub(super) fn converter_em_numero(&mut self) {
+        self.confirmar();
+        let area = self.area_selecionada();
+        let mut quantidade = 0;
+        self.workbook.editar(self.folha, |sheet| quantidade = ops::converter_em_numero(sheet, area));
+        if quantidade > 0 { self.alterado = true; }
+        self.recarregar_barra_fx();
+        self.status = trf!("{quantidade} célula(s) convertida(s) em número");
+    }
+
     pub(super) fn aparar_espacos(&mut self) {
         self.confirmar();
         let area = self.area_selecionada();
@@ -788,6 +799,29 @@ mod testes {
         assert_eq!(app.busca.deslocamento, crate::compat::Vector::new(120.0, 60.0));
         let _ = app.update(Msg::BuscaArrastoMover(pelicano::Point::new(0.0, 0.0)));
         assert_eq!(app.busca.deslocamento, crate::compat::Vector::new(120.0, 60.0));
+    }
+
+    #[test]
+    fn converter_em_numero_pelo_botao_direito() {
+        let mut app = App::default();
+        let marca = feathersheet_core::planilha::data_table::MARCA_TEXTO;
+        app.workbook.escrever_celula(0, 0, 0, format!("{marca}12"));
+        app.workbook.escrever_celula(0, 1, 0, format!("{marca} 3 "));
+        app.workbook.escrever_celula(0, 2, 0, "=SOMA(A1:A2)".into());
+        assert_eq!(app.workbook.valor(0, 2, 0), feathersheet_core::Value::Number(0.0));
+        app.trocar_selecao(0, 0);
+        app.fim_selecao = (1, 0);
+        let _ = app.update(Msg::ConverterEmNumero);
+        assert_eq!(app.workbook.valor(0, 2, 0), feathersheet_core::Value::Number(15.0));
+        let _ = app.update(Msg::Desfazer);
+        assert_eq!(app.workbook.valor(0, 2, 0), feathersheet_core::Value::Number(0.0));
+        // Digitar '7 guarda texto (o apóstrofo não aparece), e a barra mostra '7 de volta.
+        app.trocar_selecao(4, 0);
+        let _ = app.update(Msg::Digitar("'7".into()));
+        assert!(app.confirmar());
+        assert_eq!(app.workbook.valor(0, 4, 0), feathersheet_core::Value::Text("7".into()));
+        app.trocar_selecao(4, 0);
+        assert_eq!(app.edicao, "'7");
     }
 
     #[test]

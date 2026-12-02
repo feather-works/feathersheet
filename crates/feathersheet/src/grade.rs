@@ -1127,6 +1127,7 @@ impl canvas::Program<Msg> for Grade<'_> {
         // Os balões ficam na CamadaLista (canvas de cima): aqui, só os
         // triângulos e os círculos.
         self.desenhar_comentarios(&mut f, &colunas_visiveis, &linhas_visiveis, bounds.size(), false);
+        self.desenhar_numeros_como_texto(&mut f, &colunas_visiveis, &linhas_visiveis);
         self.desenhar_validacao(&mut f, &colunas_visiveis, &linhas_visiveis, bounds.size(), false);
         self.desenhar_impressao(&mut f, bounds, &colunas_visiveis, &linhas_visiveis);
         self.desenhar_alca(&mut f, bounds.size(), state.alca.as_ref(), &colunas_visiveis, &linhas_visiveis, ativo, bg);

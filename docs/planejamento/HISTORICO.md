@@ -4,6 +4,15 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Número guardado como texto: triângulo verde, "Converter em número" e o apóstrofo (02/12/2026)**: motor
+  `ops::numero_como_texto` (constante de texto que `parse_literal` leria como número; fórmula e derramada ficam de
+  fora sem calcular nada, porque a grade pergunta a cada quadro) e `ops::converter_em_numero` (um Ctrl+Z). Grade:
+  `grade/comentarios.rs::desenhar_numeros_como_texto`, canto de cima à esquerda. Botão direito na célula marcada:
+  "Converter em número" (`Msg::ConverterEmNumero`, a seleção toda; recusado em aba protegida). Digitar `'123` agora
+  guarda texto com `MARCA_TEXTO` (`formula_para_gravar`) e a barra mostra `'123` de volta (`recarregar_barra_fx`);
+  antes o apóstrofo ficava na célula. Testes `texto_que_parece_numero_vira_numero_e_desfaz`,
+  `converter_em_numero_pelo_botao_direito`. Foto conferida. De quebra: o teste de "Salvar como" esperava a regra
+  antiga do `.fshz` com senha (0550600) e a Ajuda em inglês citava "Explicar este erro" em português.
 - **Ir para especial: comentários, precedentes, dependentes e matriz atual (02/12/2026)**: `app/ir_para.rs`, com o que
   o motor já tinha (`comentarios_na_area` na aba toda, `precedentes`/`dependentes` diretos desta aba,
   `area_derramada_em`). "Objetos" e todos os níveis ficam para depois. Teste

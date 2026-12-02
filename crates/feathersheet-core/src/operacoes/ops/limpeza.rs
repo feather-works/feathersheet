@@ -104,3 +104,55 @@ pub fn step_decimals(sheet: &mut Sheet, area: Rect, step: i32) {
     sheet.set_style(&alvo, &patch);
 }
 
+
+/// O texto de uma constante que, digitada, seria número (`'123` na barra fx, `" 45 "`, o `.xlsx` com número como texto):
+/// o triângulo verde do Excel. `None` para fórmula, número e texto de verdade.
+pub fn numero_como_texto(sheet: &Sheet, row: u32, col: u32) -> Option<String> {
+    // Fórmula antes de tudo: a grade pergunta a cada quadro e não pode calcular.
+    // Sem texto digitado é vazia ou parte de matriz derramada (o Excel não marca).
+    if sheet.is_formula(row, col) || sheet.get_raw(row, col).is_empty() { return None; }
+    let crate::Value::Text(t) = sheet.get_value(row, col) else { return None };
+    let limpo = t.trim();
+    if limpo.is_empty() { return None; }
+    matches!(crate::celulas::input::parse_literal(limpo).value, crate::Value::Number(_)).then(|| limpo.to_owned())
+}
+
+/// "Converter em número" do Excel: as constantes da área que são número guardado como texto viram número.
+pub fn converter_em_numero(sheet: &mut Sheet, area: Rect) -> usize {
+    let r = area.normalized();
+    let (max_r, c1) = (r.r1.min(sheet.max_row_ts()), r.c1.min(sheet.max_col_ts()));
+    let mut mudaram = 0;
+    sheet.abrir_transacao();
+    for row in r.r0..=max_r {
+        for col in r.c0..=c1 {
+            if let Some(t) = numero_como_texto(sheet, row, col) {
+                sheet.set_cell(row, col, &t);
+                mudaram += 1;
+            }
+        }
+    }
+    sheet.fechar_transacao();
+    mudaram
+}
+
+#[cfg(test)]
+mod numero_como_texto_testes {
+    use super::*;
+    use crate::Value;
+
+    #[test]
+    fn texto_que_parece_numero_vira_numero_e_desfaz() {
+        let mut s = Sheet::new("A");
+        s.set_cell(0, 0, &format!("{}123", crate::planilha::data_table::MARCA_TEXTO));
+        s.set_cell(1, 0, "abc");
+        s.set_cell(2, 0, "=\"7\"");
+        s.set_cell(3, 0, "8");
+        s.set_cell(5, 0, "=SEQUÊNCIA(2)&\"\"");
+        assert_eq!(numero_como_texto(&s, 0, 0).as_deref(), Some("123"));
+        assert!([1, 2, 3, 5, 6].iter().all(|&r| numero_como_texto(&s, r, 0).is_none()));
+        assert_eq!(converter_em_numero(&mut s, Rect::new(0, 0, 3, 0)), 1);
+        assert_eq!(s.get_value(0, 0), Value::Number(123.0));
+        assert!(s.undo());
+        assert_eq!(s.get_value(0, 0), Value::Text("123".into()));
+    }
+}

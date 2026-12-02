@@ -676,6 +676,7 @@ impl App {
             Msg::Duplicados(ev) => self.evento_duplicados(ev),
             Msg::Impressao(ev) => self.evento_impressao(ev),
             Msg::ApararEspacos => { self.aparar_espacos(); Task::none() },
+            Msg::ConverterEmNumero => { self.converter_em_numero(); Task::none() },
             Msg::AbrirAssistenteDivisao => self.abrir_assistente_divisao(),
             Msg::AssistenteDivisao(evento) => self.evento_assistente_divisao(evento),
             Msg::DividirTextoOutro(valor) => { self.divisao_outro = valor; Task::none() },

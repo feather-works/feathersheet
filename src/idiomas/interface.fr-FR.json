@@ -6677,5 +6677,8 @@
  "A linha de tendência do gráfico (com equação e R²) vai para o .xlsx e volta, também a dos gráficos feitos no Excel.": "La courbe de tendance du graphique (avec équation et R²) part dans le .xlsx et revient, y compris celle des graphiques faits dans Excel.",
  "O .fshz com senha sai cifrado (AES-256, como o .xlsx) e pede a senha ao abrir.": "Le .fshz avec mot de passe est chiffré (AES-256, comme le .xlsx) et demande le mot de passe à l’ouverture.",
  "Matriz atual": "Matrice en cours",
- "Ir para especial seleciona também comentários, precedentes, dependentes e a matriz atual.": "Atteindre spécial sélectionne aussi les commentaires, antécédents, dépendants et la matrice en cours."
+ "Ir para especial seleciona também comentários, precedentes, dependentes e a matriz atual.": "Atteindre spécial sélectionne aussi les commentaires, antécédents, dépendants et la matrice en cours.",
+ "Converter em número": "Convertir en nombre",
+ "{quantidade} célula(s) convertida(s) em número": "{quantidade} cellule(s) convertie(s) en nombre",
+ "Um número guardado como texto ganha o triângulo verde do Excel, e o botão direito converte em número.": "Un nombre stocké en texte reçoit le triangle vert d'Excel, et le clic droit le convertit en nombre."
 }

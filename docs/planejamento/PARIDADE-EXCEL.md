@@ -610,7 +610,7 @@ Faltando:
 - [x] Avaliar fórmula passo a passo: janela com Avaliar/Entrar/Sair, SE/SEERRO só no ramo escolhido (`app/avaliar_ui.rs:28`; motor `formula/avaliar_passos.rs:73-171`). Feito em 14/10 (`a4a15506`).
 - [x] Janela de inspeção: janela própria com as células observadas (`app/inspecao_ui.rs`, botão Inspeção da aba Fórmulas, `app/formulas_ui.rs:455`); a lista vale só para a sessão. O editor de macros tem a sua, que avalia expressões.
 - [x] Mostrar fórmulas.
-- [~] Verificação de erros: "Explicar este erro" no rodapé e no botão direito, referência circular explicada. Falta: triângulos de aviso em segundo plano (número como texto, fórmula inconsistente).
+- [~] Verificação de erros: "Explicar este erro" no rodapé e no botão direito, referência circular explicada. Triângulo verde de número guardado como texto com "Converter em número" no botão direito e o apóstrofo que força texto (02/12/2026). Falta: fórmula inconsistente e "Ignorar erro".
 - [ ] Inquire (relatório da pasta, diagramas, comparar arquivos, limpar formatação em excesso).
 - [~] Estatísticas da pasta: o F12 → Métricas mostra abas e células ocupadas; falta por aba (fórmulas, tabelas, gráficos) e última célula.
 - [x] Verificar desempenho → formatação fantasma é colapsada ao abrir (`feathersheet-io/src/enxugar.rs`).

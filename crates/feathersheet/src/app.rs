@@ -585,7 +585,7 @@ pub enum Msg {
     TabelaDados(tabela_dados::Evento),
     Minigrafico(minigraficos_ui::Evento),
     Cenarios(cenarios_ui::Evento),
-    Ordenar(bool), CabecalhoDados(bool), RemoverDuplicados, Duplicados(EventoDuplicados), Impressao(EventoImpressao), ApararEspacos, AutoSoma, AutoConta(&'static str),
+    Ordenar(bool), CabecalhoDados(bool), RemoverDuplicados, Duplicados(EventoDuplicados), Impressao(EventoImpressao), ApararEspacos, ConverterEmNumero, AutoSoma, AutoConta(&'static str),
     DividirTextoOutro(String), DividirTextoAplicar,
     AbrirAssistenteDivisao, AssistenteDivisao(EventoAssistenteDivisao),
     OpenQuery(EventoOpenQuery),

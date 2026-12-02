@@ -861,6 +861,10 @@ impl App {
                         None,
                     ]);
                 }
+                // O triângulo verde: número guardado como texto na célula ativa.
+                if self.workbook.aba(self.folha).and_then(|a| feathersheet_core::operacoes::ops::numero_como_texto(&a.sheet, self.linha, self.coluna)).is_some() {
+                    opcoes.extend([Some((tr!("Converter em número").into(), Msg::ConverterEmNumero)), None]);
+                }
                 // Imagem: tirar da célula, pôr a solta selecionada na célula,
                 // ou escolher um arquivo para a célula ativa.
                 use imagem_na_celula::Evento as Img;

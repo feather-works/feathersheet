@@ -24,6 +24,7 @@ pub const VERSOES: &[Versao] = &[
         tambem: &[
             "Validação Personalizado: uma fórmula decide o que entra (=CONT.SE($A:$A;A2)=1 não deixa repetir) e vem do .xlsx.",
             "AutoFiltro de um intervalo comum vindo do Excel (sem tabela) abre com os critérios e salva sem pedir Salvar como.",
+            "Um número guardado como texto ganha o triângulo verde do Excel, e o botão direito converte em número.",
             "Ir para especial seleciona também comentários, precedentes, dependentes e a matriz atual.",
             "O .fshz com senha sai cifrado (AES-256, como o .xlsx) e pede a senha ao abrir.",
             "A linha de tendência do gráfico (com equação e R²) vai para o .xlsx e volta, também a dos gráficos feitos no Excel.",

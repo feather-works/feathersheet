@@ -63,7 +63,29 @@ pub(crate) fn quebrar(texto: &str, largura: usize, max: usize) -> Vec<String> {
     linhas
 }
 
+/// O triângulo verde do Excel (número guardado como texto), no canto de cima à esquerda.
+const COR_NUMERO_TEXTO: Color = Color::rgb(0.0, 0.5, 0.0);
+
 impl Grade<'_> {
+    /// Triângulo verde nas constantes que são número guardado como texto (só o que está no viewport).
+    // shortcut: não há "Ignorar erro" nem opção para desligar; ligar quando pedirem.
+    pub(super) fn desenhar_numeros_como_texto(&self, f: &mut Frame, colunas: &[Faixa], linhas: &[Faixa]) {
+        let Some(aba) = self.workbook.aba(self.aba) else { return };
+        for &(r, y, h) in linhas {
+            for &(c, x, w) in colunas {
+                if w < 4.0 || h < 4.0 || feathersheet_core::operacoes::ops::numero_como_texto(&aba.sheet, r, c).is_none() { continue; }
+                let lado = LADO_TRIANGULO.min(w / 2.0).min(h / 2.0);
+                let tri = canvas::Path::new(|p| {
+                    p.move_to(Point::new(x, y));
+                    p.line_to(Point::new(x + lado, y));
+                    p.line_to(Point::new(x, y + lado));
+                    p.close();
+                });
+                f.fill(&tri, COR_NUMERO_TEXTO);
+            }
+        }
+    }
+
     /// Triângulos (`baloes` falso, na grade) ou balões (`baloes` verdadeiro,
     /// na camada de cima) dos comentários visíveis. `colunas`/`linhas` são
     /// as faixas já calculadas para este quadro; `area` é o viewport (sem zoom).

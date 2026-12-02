@@ -14,6 +14,11 @@ impl App {
     /// O texto editado para gravar. Sem mudança em relação ao que a barra
     /// mostrou, fica o original (trocar SUM por SOMA na tela não é edição).
     pub(super) fn formula_para_gravar(&self, editado: &str, antes: &str) -> String {
+        // `'123`: o apóstrofo do Excel guarda como texto o que viraria número (e não aparece na célula).
+        if let Some(t) = editado.strip_prefix('\'') {
+            if !antes.is_empty() && t == antes { return antes.to_owned(); }
+            return format!("{}{t}", feathersheet_core::planilha::data_table::MARCA_TEXTO);
+        }
         if !antes.is_empty() && (self.formula_para_mostrar(antes) == editado
             || feathersheet_core::celulas::input::numero_na_lingua(antes, &self.regionalizacao()).as_deref() == Some(editado))
         { return antes.to_owned(); }
@@ -58,6 +63,9 @@ impl App {
                     feathersheet_core::Value::Number(_) if !raw.starts_with('=') =>
                         feathersheet_core::celulas::input::numero_na_lingua(&raw, &self.regionalizacao())
                             .unwrap_or_else(|| self.formula_para_mostrar(&raw)),
+                    // Texto que, digitado, viraria outra coisa (`123`, `VERDADEIRO`): o apóstrofo do Excel.
+                    feathersheet_core::Value::Text(t) if !raw.starts_with('=') && !raw.is_empty()
+                        && feathersheet_core::celulas::input::parse_literal(&t).value != feathersheet_core::Value::Text(t.clone()) => format!("'{t}"),
                     _ => self.formula_para_mostrar(&raw),
                 }
             }).unwrap_or_default();
@@ -1436,13 +1444,11 @@ mod testes_formato_sugerido {
         app.origem = Some(PathBuf::from("/tmp/b.csv"));
         assert_eq!(app.formato_sugerido(), "xlsx");
         app.config.salvar_xlsx = false;
-        // Com senha, o Ctrl+S num .fshz não grava em claro: pede onde salvar e sugere .xlsx.
+        // Com senha, o .fshz sai cifrado (0550600): continua sendo o formato sugerido.
         app.origem = None;
         app.caminho = Some(PathBuf::from("/tmp/a.fshz"));
         app.senha_documento = Some("segredo".into());
-        assert_eq!(app.formato_sugerido(), "xlsx");
-        let _ = app.update(Msg::Salvar);
-        assert!(!app.salvando, "não gravou o .fshz sem a senha");
+        assert_eq!(app.formato_sugerido(), "fshz");
     }
 }
 
