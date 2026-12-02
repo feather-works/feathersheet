@@ -114,6 +114,8 @@ impl Gerador<'_> {
             match n.to_lowercase().as_str() {
                 "range" | "cells" | "rows" | "columns" if self.var(n).is_none() => return self.membro_objeto(implicito, n, args),
                 "worksheets" | "sheets" => return self.membro_objeto(Obj::Abas, "item", args),
+                // Na macro só há a pasta aberta: `Workbooks(1)` é ela.
+                "workbooks" if matches!(args, [Arg { nome: None, valor: Some(Expr::Num(x)) }] if *x == 1.0) => return Ok(Obj::Pasta),
                 _ => {}
             }
         }
@@ -334,6 +336,8 @@ impl Gerador<'_> {
                 Obj::Faixa(Faixa::dinamica(&atual, js))
             }
             "workbooks" if args.is_empty() => Obj::Pastas,
+            // Na macro só há a pasta aberta: `Workbooks(1)` é ela (o nome de outra pasta continua de fora).
+            "workbooks" if matches!(args, [Arg { nome: None, valor: Some(Expr::Num(n)) }] if *n == 1.0) => Obj::Pasta,
             "workbooks" => return Err(Motivo::novo(feathersheet_core::tr!("outra pasta de trabalho aberta (Workbooks(…))"))),
             _ => return Err(Motivo::novo(format!("Application/Workbook.{n}"))),
         })

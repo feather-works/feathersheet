@@ -152,6 +152,7 @@ fn escrever_proc(p: &Programa, m: &mut Macro, r: RefProc) -> Vec<String> {
     }
     let n_params = g.escopo.ordem.len();
     g.coletar_declaracoes(&proc.corpo);
+    g.inferir_abas(&proc.corpo);
     g.corpo_do_proc(&proc.corpo);
     let nome = g.m.nomes.get(&r).cloned().unwrap_or_else(|| js_nome(&proc.nome));
     let mut saida = vec![format!("// {}.{} (linha {})", info.nome, proc.nome, proc.linha), format!("function {nome}({}) {{", params.join(", "))];

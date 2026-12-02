@@ -725,3 +725,17 @@ fn aba_passada_como_argumento_roda() {
     );
     assert!(matches!(wb.valor(0, 1, 1), Value::Text(t) if !t.is_empty()));
 }
+
+/// `Set sh = Workbooks(1).Sheets(1)` (bateria #143): na macro, a primeira pasta é a aberta.
+#[test]
+fn workbooks_1_e_a_propria_pasta() {
+    let wb = roda("Sub T()\n  Dim sh As Worksheet\n  Set sh = Workbooks(1).Sheets(1)\n  sh.Cells(2, 3) = 7\nEnd Sub\n", "T");
+    assert_eq!(wb.valor(0, 1, 2), Value::Number(7.0));
+}
+
+/// `Dim sh1, sh2 As Worksheet`: só o `sh2` tem tipo no VBA, mas o `sh1` só recebe aba (bateria #143).
+#[test]
+fn variant_que_so_recebe_aba_vira_aba() {
+    let wb = roda("Sub T()\n  Dim sh1, sh2 As Worksheet\n  Set sh1 = Workbooks(1).Sheets(1)\n  sh1.Cells(1, 2) = 5\n  sh1.Range(\"C1\").Value = sh1.Cells(1, 2) * 2\nEnd Sub\n", "T");
+    assert_eq!(wb.valor(0, 0, 2), Value::Number(10.0));
+}

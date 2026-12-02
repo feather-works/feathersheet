@@ -4,6 +4,11 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **VBA: `Workbooks(1)` e Variant que guarda aba (#143, 02/12/2026)**: na macro só há a pasta aberta, então
+  `Workbooks(1)` é ela (`excel.rs`; nome de outra pasta continua de fora). E `Dim sh1, sh2 As Worksheet` (só o `sh2`
+  tem tipo no VBA) ou `Dim ws` sem tipo: a variável local cujos `Set` todos recebem aba vira aba
+  (`instr.rs::inferir_abas`). Bateria 88,5% → 88,8% (+120). Testes `workbooks_1_e_a_propria_pasta`,
+  `variant_que_so_recebe_aba_vira_aba`.
 - **Filtro personalizado do AutoFiltro no `.xlsx` (02/12/2026)**: `customFilters` (uma ou duas condições, E/OU,
   operadores e curingas) era descartado ao abrir e não era gravado. Agora vira `Criterio::Classico`/`Duas` (o formato
   do `CONT.SE` que o motor já filtra) em `xlsx_read/autofiltro.rs`, e volta em `xlsx_write_autofiltro.rs`

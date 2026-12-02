@@ -936,6 +936,43 @@ impl Gerador<'_> {
 
     /// Junta as declarações do procedimento inteiro (o VBA declara para o procedimento todo,
     /// não para o bloco), para o `let` sair no topo.
+    /// `Dim sh1, sh2 As Worksheet` (a pegadinha do VBA: só `sh2` tem tipo) e `Dim ws` sem tipo: a variável local
+    /// sem tipo cujos `Set` todos recebem uma aba (`Sheets(…)`, `Worksheets(…)`, `ActiveSheet`, codinome) vira aba.
+    pub fn inferir_abas(&mut self, corpo: &[Instr]) {
+        fn sets<'a>(corpo: &'a [Instr], saida: &mut Vec<(&'a str, &'a Expr)>) {
+            for i in corpo {
+                match &i.k {
+                    TipoInstr::Atribuir { alvo: Expr::Nome(n), valor, set: true } => saida.push((n, valor)),
+                    TipoInstr::Se { ramos, senao } => {
+                        ramos.iter().for_each(|(_, c)| sets(c, saida));
+                        if let Some(s) = senao { sets(s, saida); }
+                    }
+                    TipoInstr::Escolha { casos, senao, .. } => {
+                        casos.iter().for_each(|(_, c)| sets(c, saida));
+                        if let Some(s) = senao { sets(s, saida); }
+                    }
+                    TipoInstr::Para { corpo, .. } | TipoInstr::ParaCada { corpo, .. } | TipoInstr::Faca { corpo, .. } | TipoInstr::Com { corpo, .. } => sets(corpo, saida),
+                    _ => {}
+                }
+            }
+        }
+        let e_aba = |g: &Self, e: &Expr| match e {
+            Expr::Chamada(f, _) => matches!(&**f, Expr::Nome(n) | Expr::Membro(_, n) if matches!(n.to_lowercase().as_str(), "sheets" | "worksheets")),
+            Expr::Nome(n) => n.eq_ignore_ascii_case("activesheet") || g.p.codenames.contains_key(&n.to_lowercase()),
+            Expr::Membro(_, n) => n.eq_ignore_ascii_case("activesheet"),
+            _ => false,
+        };
+        let mut todos = Vec::new();
+        sets(corpo, &mut todos);
+        let nomes: Vec<String> = todos.iter().map(|(n, _)| n.to_lowercase()).collect();
+        for nome in nomes {
+            let variant = self.escopo.vars.get(&nome).is_some_and(|v| !v.matriz && matches!(v.tipo, Tipo::Valor(T::Var)));
+            if variant && todos.iter().filter(|(n, _)| n.eq_ignore_ascii_case(&nome)).all(|(_, e)| e_aba(self, e)) {
+                if let Some(v) = self.escopo.vars.get_mut(&nome) { v.tipo = Tipo::Aba; }
+            }
+        }
+    }
+
     pub fn coletar_declaracoes(&mut self, corpo: &[Instr]) {
         for i in corpo {
             match &i.k {
