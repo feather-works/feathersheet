@@ -112,7 +112,7 @@ impl Sheet {
         // O que a fórmula de fora vai dar só se sabe calculando.
         self.rastro.borrow_mut().desconhecer();
         if !colunas.is_empty() {
-            let usos = self.formulas.columns_in_use();
+            let usos = self.formulas.usos();
             self.invalidar_colunas_e_dependentes(colunas, &usos);
         }
         // Uma cascata para todas as raízes (uma por fórmula levava minutos no #136).

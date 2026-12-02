@@ -1879,7 +1879,7 @@ impl Sheet {
         }
         if !self.hist.invalidar_ao_fechar.is_empty() {
             let colunas = std::mem::take(&mut self.hist.invalidar_ao_fechar);
-            let usos = self.formulas.columns_in_use();
+            let usos = self.formulas.usos();
             self.invalidar_colunas_e_dependentes(colunas, &usos);
         }
         let feitas = self.hist.pendente.take().unwrap_or_default();
@@ -2682,7 +2682,7 @@ impl Sheet {
             if s.hist.profundidade >= 2 {
                 s.hist.invalidar_ao_fechar.insert(col);
             } else {
-                let usos = s.formulas.columns_in_use();
+                let usos = s.formulas.usos();
                 s.invalidar_colunas_e_dependentes(std::iter::once(col).collect(), &usos);
             }
         }));
@@ -3176,10 +3176,10 @@ impl Sheet {
     /// dependem das consultas externas. Mudar Produtos não deve obrigar a
     /// calcular novamente uma corrente de 1 milhão que não lê PROCX.
     pub(super) fn invalidar_externas_compactas(&self) {
-        let usos = self.formulas.columns_in_use();
+        let usos = self.formulas.usos();
         let mut colunas: std::collections::HashSet<u32> = self.externas.iter()
             .map(|&k| key_col(k)).collect();
-        for uso in &usos {
+        for uso in usos.iter() {
             if uso.usos.iter().any(|p| p.refs.iter().any(|r| r.sheet.is_some())) {
                 colunas.insert(uso.col);
             }
@@ -3252,10 +3252,10 @@ impl Sheet {
             })
         }).collect();
         // Empacotadas: por coluna, pelas pontas das referências à aba.
-        let usos = self.formulas.columns_in_use();
+        let usos = self.formulas.usos();
         let mut colunas = std::collections::HashSet::new();
         if self.formulas.tem_externas() {
-            for uso in &usos {
+            for uso in usos.iter() {
                 let le = uso.usos.iter().any(|p| {
                     let pontas: Vec<u32> = p.refs.iter()
                         .filter(|r| r.sheet.as_deref().is_some_and(|s| super::mesmo_nome(s, aba) || s.contains(':')))

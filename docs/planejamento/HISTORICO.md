@@ -12,8 +12,11 @@
   3 mil (`gerar_com`), e a fronteira do bloco continua coberta. **Para a #142:** macro que grava célula por célula
   numa aba com muitos padrões de fórmula paga o mesmo. Primeiro passo, feito: `pattern_refs`/`pattern_faixas` em
   `Arc<[…]>` (copiar não aloca) e `esta_linha` calculado quando o padrão nasce (`pattern_esta_linha`; antes era um
-  `contains("[@")` no texto a cada escrita, ~25% do tempo no `perf`). Testes de CSV 75 s → 43 s em debug. Falta:
-  não montar o `columns_in_use` a cada escrita. Não medido em release.
+  `contains("[@")` no texto a cada escrita, ~25% do tempo no `perf`). Testes de CSV 75 s → 43 s em debug. Segundo
+  passo: `FormulaTable::usos()` guarda a lista montada (`Arc<Vec<ColumnUse>>`) até um padrão entrar ou sair de uma
+  coluna (`usos_mudaram` nos seis lugares que mexem em `used_by_col`); as chamadas da aba usam ela. Sonda em release
+  (3 mil padrões, 60 mil gravações uma a uma): 10,3 s → 2,8 s. O que sobra (~47 µs por escrita) é percorrer todos os
+  padrões em `step_pattern_dependents`; um índice por coluna lida resolveria.
 - **Campos do cabeçalho e rodapé da impressão (02/12/2026)**: `&[Página]`, `&[Páginas]`, `&[Data]`, `&[Hora]`,
   `&[Guia]` e `&[Arquivo]` (o nome em inglês, `&[Page]`…, também vale) viram número, total, data, hora e nome da aba
   no PDF e na prévia (`impressao_pdf::com_campos`, `pagina_aba::trocar_campos`). `.xlsx`: o `&P`, `&N`, `&D`, `&T`,

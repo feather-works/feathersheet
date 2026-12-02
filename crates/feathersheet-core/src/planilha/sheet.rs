@@ -1027,7 +1027,7 @@ impl Sheet {
         *vistas = Some((self.tb.clone(), linhas.clone()));
         drop(vistas);
         if mudou {
-            let usos = self.formulas.columns_in_use();
+            let usos = self.formulas.usos();
             let colunas: std::collections::HashSet<u32> = usos.iter()
                 .filter(|u| u.usos.iter().any(|p| p.esta_linha)).map(|u| u.col).collect();
             if !colunas.is_empty() {
@@ -1147,7 +1147,7 @@ impl Sheet {
         let mut colunas_inteiras = std::collections::HashSet::new();
         // Sem matriz dinâmica na aba, o passo 0 abaixo não custa nada.
         let tem_derrame = !self.deps.array_cells.is_empty() || !self.derrame.borrow().vazio();
-        let usos = self.formulas.columns_in_use();
+        let usos = self.formulas.usos();
         let especiais = if usos.iter().any(|u| u.usos.iter().any(|p| p.esta_linha)) { self.linhas_esta_linha() } else { Vec::new() };
 
         while let Some(curr) = queue.pop() {

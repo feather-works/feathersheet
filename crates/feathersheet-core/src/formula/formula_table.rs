@@ -171,6 +171,9 @@ pub struct FormulaTable {
     columns: MapaColuna<Column>,
     /// Padrões em uso por coluna — é o que o grafo deduzido percorre.
     used_by_col: MapaColuna<ConjuntoId>,
+    /// O [`Self::usos`] montado, até `used_by_col` mudar ([`Self::usos_mudaram`]): cada célula gravada numa aba com
+    /// fórmulas pede a lista, e montá-la a cada escrita custava proporcional ao número de padrões (#142).
+    usos_guardados: std::sync::Mutex<Option<Arc<Vec<ColumnUse>>>>,
     /// Algum padrão em uso lê outra aba. Guardado porque é perguntado a cada
     /// célula escrita: percorrer os padrões toda vez pesava na importação.
     externas_em_uso: bool,
@@ -385,7 +388,7 @@ impl FormulaTable {
         }
         let entry = self.column(col);
         entry.slot.set(row, (id << KIND_BITS) | KIND_DIRTY);
-        self.used_by_col.entry(col).or_default().insert(id);
+        if self.used_by_col.entry(col).or_default().insert(id) { self.usos_mudaram(); }
         if !self.externas_em_uso && self.padrao_le_de_fora(id) {
             self.externas_em_uso = true;
         }
@@ -624,10 +627,21 @@ impl FormulaTable {
         self.rejeitados.clear();
         self.columns.clear();
         self.used_by_col.clear();
+        self.usos_mudaram();
         self.externas_em_uso = false;
         self.errors.clear();
         self.error_ids.clear();
         self.count = 0;
+    }
+
+    fn usos_mudaram(&mut self) {
+        *self.usos_guardados.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
+    /// O mesmo que [`Self::columns_in_use`], montado uma vez e dividido até um padrão entrar ou sair de uma coluna.
+    pub fn usos(&self) -> Arc<Vec<ColumnUse>> {
+        let mut guardado = self.usos_guardados.lock().unwrap_or_else(|e| e.into_inner());
+        guardado.get_or_insert_with(|| Arc::new(self.columns_in_use())).clone()
     }
 
     /// As colunas que têm fórmula, com os padrões que cada uma usa.
@@ -776,6 +790,7 @@ impl FormulaTable {
             }
         }
         self.used_by_col = new_used;
+        self.usos_mudaram();
     }
 
     /// Permuta as linhas `first..first + ordem.len()` da coluna `col` (o
@@ -930,6 +945,7 @@ impl FormulaTable {
         for col in cols_to_remove {
             self.used_by_col.remove(&col);
         }
+        self.usos_mudaram();
         self.recontar_externas();
     }
 
@@ -1070,6 +1086,7 @@ impl FormulaTable {
         let mut novo_payload = vec![0.0f64; length];
         let mut bitmap = salva.bitmap.to_vec();
         let padroes = self.patterns.len();
+        *self.usos_guardados.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
         let usados = self.used_by_col.entry(col).or_default();
 
         for r in 0..length {
