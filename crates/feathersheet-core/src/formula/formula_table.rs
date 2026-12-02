@@ -117,6 +117,65 @@ pub struct PatternUse {
     pub esta_linha: bool,
 }
 
+/// Para cada coluna escrita, os padrões (posição no [`FormulaTable::usos`]: coluna, uso) que podem ler dela; e os
+/// que podem ler de qualquer coluna (`[@Coluna]`, intervalo largo). Mais do que o necessário é permitido: quem
+/// usa ainda confere cada um.
+#[derive(Default)]
+pub struct IndiceDeLeitura {
+    pub por_coluna: HashMap<u32, Vec<(u32, u32)>>,
+    pub sempre: Vec<(u32, u32)>,
+    /// Referências relativas na linha (`A2` numa fórmula da linha 2), por coluna escrita: (coluna da fórmula,
+    /// deslocamento da linha, padrões). Quem escreve na linha L olha só a fórmula da linha `L - deslocamento`, em vez
+    /// de perguntar a cada padrão se ele está lá. Estas não entram em `por_coluna`.
+    pub relativas: HashMap<u32, Vec<(u32, i32, HashSet<i32>)>>,
+}
+
+/// Intervalo com mais colunas que isto vai para `sempre` em vez de cada coluna.
+const COLUNAS_NO_INDICE: u32 = 64;
+
+impl IndiceDeLeitura {
+    fn montar(usos: &[ColumnUse]) -> Self {
+        let mut ind = IndiceDeLeitura::default();
+        let mut relativas: HashMap<(u32, u32, i32), HashSet<i32>> = HashMap::new();
+        for (i, cu) in usos.iter().enumerate() {
+            for (j, u) in cu.usos.iter().enumerate() {
+                let par = (i as u32, j as u32);
+                let mut colunas: Vec<u32> = Vec::new();
+                let mut sempre = u.esta_linha;
+                for r in u.refs.iter() {
+                    let alvo = if r.col_lock { r.col } else { cu.col as i32 + r.col };
+                    if alvo < 0 { continue; }
+                    if r.sheet.is_none() && !r.row_lock {
+                        relativas.entry((alvo as u32, cu.col, r.row)).or_default().insert(u.id);
+                    } else {
+                        colunas.push(alvo as u32);
+                    }
+                }
+                for f in u.faixas.iter() {
+                    match f.colunas_em(cu.col) {
+                        Some((c0, c1)) if c1 - c0 < COLUNAS_NO_INDICE => colunas.extend(c0..=c1),
+                        Some(_) => sempre = true,
+                        None => {}
+                    }
+                }
+                if sempre { ind.sempre.push(par); }
+                colunas.sort_unstable();
+                colunas.dedup();
+                for c in colunas { ind.por_coluna.entry(c).or_default().push(par); }
+            }
+        }
+        for ((alvo, col, dr), ids) in relativas {
+            ind.relativas.entry(alvo).or_default().push((col, dr, ids));
+        }
+        ind
+    }
+
+    /// Os padrões a conferir quando a coluna `col` muda.
+    pub fn candidatos(&self, col: u32) -> impl Iterator<Item = (u32, u32)> + '_ {
+        self.por_coluna.get(&col).into_iter().flatten().chain(self.sempre.iter()).copied()
+    }
+}
+
 /// As colunas que têm fórmula, com os padrões que cada uma usa.
 pub struct ColumnUse {
     pub col: u32,
@@ -173,7 +232,7 @@ pub struct FormulaTable {
     used_by_col: MapaColuna<ConjuntoId>,
     /// O [`Self::usos`] montado, até `used_by_col` mudar ([`Self::usos_mudaram`]): cada célula gravada numa aba com
     /// fórmulas pede a lista, e montá-la a cada escrita custava proporcional ao número de padrões (#142).
-    usos_guardados: std::sync::Mutex<Option<Arc<Vec<ColumnUse>>>>,
+    usos_guardados: std::sync::Mutex<Option<(Arc<Vec<ColumnUse>>, Arc<IndiceDeLeitura>)>>,
     /// Algum padrão em uso lê outra aba. Guardado porque é perguntado a cada
     /// célula escrita: percorrer os padrões toda vez pesava na importação.
     externas_em_uso: bool,
@@ -640,8 +699,17 @@ impl FormulaTable {
 
     /// O mesmo que [`Self::columns_in_use`], montado uma vez e dividido até um padrão entrar ou sair de uma coluna.
     pub fn usos(&self) -> Arc<Vec<ColumnUse>> {
+        self.usos_e_indice().0
+    }
+
+    /// O [`Self::usos`] e o índice de quem lê cada coluna, montados juntos (as posições do índice são dessa lista).
+    pub fn usos_e_indice(&self) -> (Arc<Vec<ColumnUse>>, Arc<IndiceDeLeitura>) {
         let mut guardado = self.usos_guardados.lock().unwrap_or_else(|e| e.into_inner());
-        guardado.get_or_insert_with(|| Arc::new(self.columns_in_use())).clone()
+        guardado.get_or_insert_with(|| {
+            let lista = self.columns_in_use();
+            let indice = IndiceDeLeitura::montar(&lista);
+            (Arc::new(lista), Arc::new(indice))
+        }).clone()
     }
 
     /// As colunas que têm fórmula, com os padrões que cada uma usa.

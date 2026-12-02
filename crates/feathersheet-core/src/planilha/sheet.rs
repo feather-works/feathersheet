@@ -1226,9 +1226,29 @@ impl Sheet {
             return;
         }
         let (alvo_linha, alvo_col) = Self::key_to_coord(k);
-        for col_use in usos {
+        // Só os padrões que podem ler a coluna escrita (#142); percorrer todos custava a cada escrita. Lista que
+        // não é a guardada (o índice fala das posições dela): todos, como antes.
+        let (guardada, indice) = self.formulas.usos_e_indice();
+        let todos: Vec<(u32, u32)>;
+        let pares: Box<dyn Iterator<Item = (u32, u32)>> = if std::ptr::eq(guardada.as_slice(), usos) {
+            // Referência relativa (`A2` na linha 2): a fórmula que pode ler esta célula está numa linha só.
+            for (col, dr, ids) in indice.relativas.get(&alvo_col).into_iter().flatten() {
+                let linha = alvo_linha as i64 - *dr as i64;
+                if linha < 0 || linha > u32::MAX as i64 { continue; }
+                if self.formulas.padrao_em(linha as u32, *col).is_some_and(|(id, _)| ids.contains(&(id as i32))) {
+                    marcar(Self::cell_key(linha as u32, *col));
+                }
+            }
+            Box::new(indice.candidatos(alvo_col))
+        } else {
+            todos = usos.iter().enumerate().flat_map(|(i, cu)| (0..cu.usos.len()).map(move |j| (i as u32, j as u32))).collect();
+            Box::new(todos.iter().copied())
+        };
+        for (i, j) in pares {
+            let col_use = &usos[i as usize];
             let col = col_use.col;
-            for uso in &col_use.usos {
+            {
+                let uso = &col_use.usos[j as usize];
                 if uso.esta_linha {
                     if especiais.contains(&alvo_linha) {
                         match inteiras.as_deref_mut() {
