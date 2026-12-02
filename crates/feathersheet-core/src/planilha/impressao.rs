@@ -89,6 +89,40 @@ impl Default for Margens {
     }
 }
 
+/// "Erros de célula como" do Configurar Página do Excel: o que sai impresso no lugar de `#DIV/0!` e afins.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ErrosComo {
+    #[default]
+    Exibidos,
+    Branco,
+    Tracos,
+    Nd,
+}
+
+impl ErrosComo {
+    pub const TODOS: [ErrosComo; 4] = [ErrosComo::Exibidos, ErrosComo::Branco, ErrosComo::Tracos, ErrosComo::Nd];
+
+    /// O `errors` do `pageSetup` do `.xlsx`.
+    pub fn do_xlsx(s: &str) -> Self {
+        match s { "blank" => ErrosComo::Branco, "dash" => ErrosComo::Tracos, "NA" => ErrosComo::Nd, _ => ErrosComo::Exibidos }
+    }
+
+    /// `None` para o padrão (`displayed`, que não se grava).
+    pub fn xlsx(self) -> Option<&'static str> {
+        match self { ErrosComo::Exibidos => None, ErrosComo::Branco => Some("blank"), ErrosComo::Tracos => Some("dash"), ErrosComo::Nd => Some("NA") }
+    }
+
+    /// O texto impresso no lugar do erro; `None` mantém o erro como a grade mostra.
+    pub fn troca(self) -> Option<String> {
+        match self {
+            ErrosComo::Exibidos => None,
+            ErrosComo::Branco => Some(String::new()),
+            ErrosComo::Tracos => Some("--".into()),
+            ErrosComo::Nd => Some(crate::celulas::values::ErrorCode::Na.na_lingua()),
+        }
+    }
+}
+
 /// Configuração de página da aba.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConfigPagina {
@@ -107,6 +141,7 @@ pub struct ConfigPagina {
     /// Imprimir títulos: linhas que repetem no topo e colunas à esquerda de cada página (`[início, fim]`).
     pub titulos_linhas: Option<[u32; 2]>,
     pub titulos_colunas: Option<[u32; 2]>,
+    pub erros: ErrosComo,
 }
 
 impl Default for ConfigPagina {
@@ -122,6 +157,7 @@ impl Default for ConfigPagina {
             rodape: String::new(),
             titulos_linhas: None,
             titulos_colunas: None,
+            erros: ErrosComo::Exibidos,
         }
     }
 }

@@ -6682,5 +6682,9 @@
  "{quantidade} célula(s) convertida(s) em número": "{quantidade} celda(s) convertida(s) en número",
  "Um número guardado como texto ganha o triângulo verde do Excel, e o botão direito converte em número.": "Un número guardado como texto recibe el triángulo verde de Excel, y el clic derecho lo convierte en número.",
  "Campos: &[Página], &[Páginas], &[Data], &[Hora], &[Guia]": "Campos: &[Página], &[Páginas], &[Data], &[Hora], &[Guia]",
- "Cabeçalho e rodapé da impressão aceitam &[Página], &[Páginas], &[Data], &[Hora] e &[Guia], como no Excel.": "El encabezado y el pie de impresión aceptan &[Página], &[Páginas], &[Data], &[Hora] y &[Guia], como en Excel."
+ "Cabeçalho e rodapé da impressão aceitam &[Página], &[Páginas], &[Data], &[Hora] e &[Guia], como no Excel.": "El encabezado y el pie de impresión aceptan &[Página], &[Páginas], &[Data], &[Hora] y &[Guia], como en Excel.",
+ "exibidos": "mostrados",
+ "<em branco>": "<en blanco>",
+ "Erros de célula como:": "Errores de celda como:",
+ "A impressão troca os erros por branco, -- ou #N/D, como \"Erros de célula como\" do Excel.": "La impresión puede cambiar los errores por blanco, -- o #N/D, como \"Errores de celda como\" de Excel."
 }

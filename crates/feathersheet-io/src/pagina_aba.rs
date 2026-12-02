@@ -38,6 +38,9 @@ pub struct PaginaAba {
     /// Imprimir títulos: linhas e colunas que repetem (`[início, fim]`).
     pub titulos_linhas: Option<[u32; 2]>,
     pub titulos_colunas: Option<[u32; 2]>,
+    /// "Erros de célula como": o `errors` do `pageSetup` (`blank`, `dash`, `NA`); `None` = como exibidos.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub erros: Option<String>,
 }
 
 impl Default for PaginaAba {
@@ -46,7 +49,7 @@ impl Default for PaginaAba {
             papel: 9, paisagem: false, escala: 100, ajustar: None, margens: None,
             grade: None, cabecalhos: None, cabecalho: String::new(), rodape: String::new(),
             xlsx_cabecalho: None, xlsx_rodape: None, areas: Vec::new(),
-            titulos_linhas: None, titulos_colunas: None,
+            titulos_linhas: None, titulos_colunas: None, erros: None,
         }
     }
 }
@@ -145,6 +148,9 @@ pub fn xml_da_aba(p: &PaginaAba, escape: impl Fn(&str) -> String) -> String {
     if let Some([l, a]) = p.ajustar {
         s.push_str(&format!(" fitToWidth=\"{l}\" fitToHeight=\"{a}\""));
     }
+    if let Some(e) = p.erros.as_deref().and_then(|e| feathersheet_core::planilha::impressao::ErrosComo::do_xlsx(e).xlsx()) {
+        s.push_str(&format!(" errors=\"{e}\""));
+    }
     s.push_str(if p.paisagem { " orientation=\"landscape\"/>" } else { " orientation=\"portrait\"/>" });
     let (c, r) = (codigos(&p.cabecalho, p.xlsx_cabecalho.as_deref()), codigos(&p.rodape, p.xlsx_rodape.as_deref()));
     if c.is_some() || r.is_some() {
@@ -227,6 +233,14 @@ mod testes {
         assert_eq!(ler(gravar(&p).as_deref()), p);
         assert_eq!(ler(Some("lixo")), PaginaAba::default());
         assert_eq!(ler(Some(r#"{"papel":1}"#)).escala, 100, "campo que falta usa o padrão");
+    }
+
+    #[test]
+    fn erros_de_celula_como_vao_no_page_setup() {
+        let p = PaginaAba { erros: Some("dash".into()), ..PaginaAba::default() };
+        let xml = xml_da_aba(&p, |t| t.to_string());
+        assert!(xml.contains(" errors=\"dash\""), "{xml}");
+        assert!(!xml_da_aba(&PaginaAba::default(), |t| t.to_string()).contains("errors="));
     }
 
     #[test]

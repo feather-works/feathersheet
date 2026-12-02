@@ -1452,6 +1452,10 @@ impl App {
                         if std::env::var("FEATHERSHEET_CAPTURAR_JANELA").as_deref() == Ok("inspecao") {
                             return self.evento_inspecao(inspecao_ui::Evento::Adicionar);
                         }
+                        // FEATHERSHEET_CAPTURAR_JANELA=imprimir: a janela Imprimir (prévia e opções).
+                        if std::env::var("FEATHERSHEET_CAPTURAR_JANELA").as_deref() == Ok("imprimir") {
+                            return self.update(Msg::Impressao(impressao_ui::Evento::Abrir));
+                        }
                         // FEATHERSHEET_CAPTURAR_JANELA=condicional: uma regra de exemplo e a janela aberta.
                         if std::env::var("FEATHERSHEET_CAPTURAR_JANELA").as_deref() == Ok("condicional") {
                             let _ = self.update(Msg::CondicionalPredefinida(TipoCondicional::Maior));
@@ -1701,6 +1705,7 @@ impl App {
                                 Ok("dividir") => self.janelas.id(Auxiliar::DividirTexto),
                                 Ok("historico_macros" | "busca_macros" | "relatorio_vba") => self.janelas.id(Auxiliar::Macros),
                                 Ok("nova_janela") => self.janelas.id(Auxiliar::NovaJanela),
+                                Ok("imprimir") => self.janelas.id(Auxiliar::Imprimir),
                                 Ok(j) if j.starts_with("primeiros") => self.janelas.id(Auxiliar::PrimeirosPassos),
                                 Ok(j) if j.starts_with("novidades") => self.janelas.id(Auxiliar::Novidades),
                                 Ok("monitor") => self.janelas.id(Auxiliar::Monitor),

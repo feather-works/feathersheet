@@ -8,7 +8,7 @@ use super::*;
 use crate::grade::{impressao::calcular_quebras, ImpressaoVisual};
 use feathersheet_core::{
     celulas::{refs::col_name, style::{effective_align, Align}, values::Value},
-    planilha::impressao::{AreaImpressao, ConfigPagina, Escala, Margens, Orientacao, Papel},
+    planilha::impressao::{AreaImpressao, ConfigPagina, ErrosComo, Escala, Margens, Orientacao, Papel},
 };
 use crate::compat::canvas as cv; use pelicano::checkbox; use pelicano::pick_list; use pelicano::radio;
 use feathersheet_io::pagina_aba::{self, PaginaAba};
@@ -67,6 +67,23 @@ impl PapelUi {
         }
     }
 }
+/// "Erros de célula como", com o rótulo do Excel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ErrosUi(pub ErrosComo);
+impl ErrosUi {
+    const TODOS: [ErrosUi; 4] = [ErrosUi(ErrosComo::TODOS[0]), ErrosUi(ErrosComo::TODOS[1]), ErrosUi(ErrosComo::TODOS[2]), ErrosUi(ErrosComo::TODOS[3])];
+}
+impl std::fmt::Display for ErrosUi {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.0 {
+            ErrosComo::Exibidos => f.write_str(tr!("exibidos")),
+            ErrosComo::Branco => f.write_str(tr!("<em branco>")),
+            ErrosComo::Tracos => f.write_str("--"),
+            ErrosComo::Nd => f.write_str(&feathersheet_core::ErrorCode::Na.na_lingua()),
+        }
+    }
+}
+
 impl std::fmt::Display for PapelUi {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.rotulo())
@@ -210,6 +227,7 @@ pub enum Evento {
     Cabecalhos(bool),
     /// Textos do cabeçalho e do rodapé da página (vazios = os padrões).
     TextoCabecalho(String),
+    Erros(ErrosUi),
     TextoRodape(String),
     /// Imprimir títulos: linhas a repetir no topo (`$1:$2`) e colunas à esquerda (`$A:$A`).
     TitulosLinhas(String),
@@ -241,6 +259,7 @@ pub(super) struct Estado {
     /// O texto digitado de Imprimir títulos (`$1:$1`, `$A:$A`).
     titulos_linhas: String,
     titulos_colunas: String,
+    erros: ErrosComo,
     pagina: u32,
 }
 
@@ -330,6 +349,7 @@ impl Estado {
             cabecalho: self.cabecalho.clone(), rodape: self.rodape.clone(),
             titulos_linhas: titulos_do_texto(&self.titulos_linhas, &self.titulos_colunas).0,
             titulos_colunas: titulos_do_texto(&self.titulos_linhas, &self.titulos_colunas).1,
+            erros: self.erros,
         }
     }
     fn total_paginas(&self, faixa: &Rect) -> u32 {
@@ -434,9 +454,10 @@ impl App {
     fn mudar_textos(&mut self, f: impl FnOnce(&mut Estado)) {
         let Some(e) = self.impressao.dialogo.as_mut() else { return };
         f(e);
-        let (folha, cabecalho, rodape) = (e.folha, e.cabecalho.clone(), e.rodape.clone());
+        let (folha, cabecalho, rodape, erros) = (e.folha, e.cabecalho.clone(), e.rodape.clone(), e.erros);
         let (tl, tc) = titulos_do_texto(&e.titulos_linhas, &e.titulos_colunas);
-        self.mudar_pagina_aba(folha, |p| { p.cabecalho = cabecalho; p.rodape = rodape; p.titulos_linhas = tl; p.titulos_colunas = tc; });
+        self.mudar_pagina_aba(folha, |p| { p.cabecalho = cabecalho; p.rodape = rodape; p.titulos_linhas = tl; p.titulos_colunas = tc;
+            p.erros = erros.xlsx().map(str::to_owned); });
     }
 
     /// A aba Layout da Página da faixa, como no Excel: Configurar Página,
@@ -552,14 +573,15 @@ impl App {
         if self.workbook.aba(self.folha).is_none() { return Task::none(); }
         let tem_area = self.area_impressao().is_some();
         let p = self.pagina_atual();
-        let PaginaAba { cabecalho, rodape, titulos_linhas, titulos_colunas, .. } = self.pagina_aba(self.folha);
+        let PaginaAba { cabecalho, rodape, titulos_linhas, titulos_colunas, erros, .. } = self.pagina_aba(self.folha);
+        let erros = ErrosComo::do_xlsx(erros.as_deref().unwrap_or_default());
         let (titulos_linhas, titulos_colunas) = texto_titulos(titulos_linhas, titulos_colunas);
         self.impressao.dialogo = Some(Estado {
             folha: self.folha, selecao: self.area_selecionada().normalized(),
             escopo: if tem_area { Escopo::Area } else { Escopo::Planilha },
             orientacao: p.orientacao, papel: p.papel, escala: p.escala,
             grade: p.grade, cabecalhos: p.cabecalhos, margem: p.margem, margens: p.margens, cabecalho, rodape,
-            titulos_linhas, titulos_colunas, pagina: 1,
+            titulos_linhas, titulos_colunas, erros, pagina: 1,
         });
         self.alternar(Auxiliar::Imprimir)
     }
@@ -638,6 +660,7 @@ impl App {
             Evento::Grade(b) => self.mudar_pagina(|p| p.grade = b),
             Evento::Cabecalhos(b) => self.mudar_pagina(|p| p.cabecalhos = b),
             Evento::TextoCabecalho(t) => self.mudar_textos(|e| e.cabecalho = t),
+            Evento::Erros(v) => self.mudar_textos(|e| e.erros = v.0),
             Evento::TextoRodape(t) => self.mudar_textos(|e| e.rodape = t),
             Evento::TitulosLinhas(t) => self.mudar_textos(|e| e.titulos_linhas = t),
             Evento::TitulosColunas(t) => self.mudar_textos(|e| e.titulos_colunas = t),
@@ -712,7 +735,8 @@ impl App {
         let config = ConfigPagina { papel: p.papel.papel(), orientacao: p.orientacao, escala: p.escala.escala(),
             margens: p.margens(), linhas_de_grade: p.grade, cabecalhos: p.cabecalhos,
             cabecalho: pg.cabecalho.clone(), rodape: pg.rodape.clone(),
-            titulos_linhas: pg.titulos_linhas, titulos_colunas: pg.titulos_colunas };
+            titulos_linhas: pg.titulos_linhas, titulos_colunas: pg.titulos_colunas,
+            erros: ErrosComo::do_xlsx(pg.erros.as_deref().unwrap_or_default()) };
         let mut faixas = self.areas_da_folha(folha);
         if faixas.is_empty() {
             let u = self.workbook.aba(folha).ok_or("Aba inexistente.")?.sheet.used_rect();
@@ -808,6 +832,9 @@ impl App {
                 .on_toggle(|b| Msg::Impressao(Evento::Grade(b))).size(13),
             checkbox(tr!("Imprimir títulos (A,B,C e 1,2,3)"), e.cabecalhos)
                 .on_toggle(|b| Msg::Impressao(Evento::Cabecalhos(b))).size(13),
+            row![text(tr!("Erros de célula como:")).size(12),
+                pick_list(&ErrosUi::TODOS[..], Some(ErrosUi(e.erros)), |v| Msg::Impressao(Evento::Erros(v)))
+                    .size(13).width(Length::FILL)].spacing(8).align(pelicano::Align::Center),
         ].spacing(5);
         let textos = pelicano::column![
             secao(tr!("Cabeçalho e rodapé")),

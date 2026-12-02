@@ -6682,5 +6682,9 @@
  "{quantidade} célula(s) convertida(s) em número": "{quantidade} cell(s) converted to numbers",
  "Um número guardado como texto ganha o triângulo verde do Excel, e o botão direito converte em número.": "A number stored as text gets Excel's green triangle, and right-click converts it to a number.",
  "Campos: &[Página], &[Páginas], &[Data], &[Hora], &[Guia]": "Fields: &[Page], &[Pages], &[Date], &[Time], &[Tab]",
- "Cabeçalho e rodapé da impressão aceitam &[Página], &[Páginas], &[Data], &[Hora] e &[Guia], como no Excel.": "Print header and footer accept &[Page], &[Pages], &[Date], &[Time] and &[Tab], as in Excel."
+ "Cabeçalho e rodapé da impressão aceitam &[Página], &[Páginas], &[Data], &[Hora] e &[Guia], como no Excel.": "Print header and footer accept &[Page], &[Pages], &[Date], &[Time] and &[Tab], as in Excel.",
+ "exibidos": "displayed",
+ "<em branco>": "<blank>",
+ "Erros de célula como:": "Cell errors as:",
+ "A impressão troca os erros por branco, -- ou #N/D, como \"Erros de célula como\" do Excel.": "Printing can replace errors with blanks, -- or #N/A, like Excel's \"Cell errors as\"."
 }

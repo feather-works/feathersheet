@@ -4,6 +4,13 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Erros de célula como, na impressão (02/12/2026)**: o "Erros de célula como" do Configurar Página do Excel.
+  Motor `impressao::ErrosComo` (exibidos, em branco, `--`, `#N/D`) em `ConfigPagina::erros`; `PaginaAba::erros`
+  guarda o código do `.xlsx` (`blank`, `dash`, `NA`) e vai no `errors` do `pageSetup`, ida e volta. No PDF e na
+  prévia, o erro sai trocado (`impressao_pdf::celula`). De quebra, o erro impresso sai na língua da interface
+  (`na_lingua`, como a grade); antes era o código em inglês. Janela Imprimir: lista em Opções de Exibição, guardada
+  na aba como os outros textos. Captura nova `FEATHERSHEET_CAPTURAR_JANELA=imprimir`; foto conferida. Testes
+  `erros_de_celula_como_vao_no_page_setup`, `le_a_pagina_do_excel`. Ajuda F1 (impressão) e novidade nas quatro línguas.
 - **Teste de CSV de 12 min para 75 s, e um custo achado no motor (02/12/2026)**: `por_colunas_igual_a_celula_a_celula`
   (io) tinha passado de 760 s na suíte (433 s já antes do c8df9d9; a suíte inteira levava 107 s em algum momento).
   `perf`: a referência grava célula por célula, e cada gravação numa aba com fórmulas faz `sujar_cascata_de` →

@@ -481,7 +481,10 @@ fn celula(p: &mut impl Pincel, ctx: &Ctx, r: u32, c: u32, x: f32, y: f32, w: f32
     let sheet = &ctx.wb.aba(ctx.folha).unwrap().sheet;
     let estilo: Option<Style> = sheet.estilo_resolvido(r, c);
     let valor = ctx.wb.valor(ctx.folha, r, c);
-    let texto = texto_exibido(&valor, estilo.as_ref());
+    let texto = match (&valor, ctx.config.erros.troca()) {
+        (Value::Error(_), Some(t)) => t,
+        _ => texto_exibido(&valor, estilo.as_ref()),
+    };
 
     if let Some(b) = estilo.as_ref().and_then(|e| e.borders.as_ref()) {
         let cor = b.color.as_deref().and_then(cor_css).unwrap_or(Cor::rgb(0x44, 0x44, 0x44));
@@ -541,7 +544,8 @@ fn texto_exibido(valor: &Value, estilo: Option<&Style>) -> String {
         Value::Empty => String::new(),
         Value::Text(s) => s.clone(),
         Value::Bool(b) => if *b { "VERDADEIRO".into() } else { "FALSO".into() },
-        Value::Error(e) => e.code.as_str().into(),
+        // Na língua da interface, como a grade (`#N/D` em português).
+        Value::Error(e) => e.code.na_lingua(),
     };
     t.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
 }

@@ -626,7 +626,7 @@ Faltando:
 - [x] Foco na célula → "Pintar linha/coluna" da célula ativa (Exibir).
 - [~] Zoom e controles da interface: zoom, linhas de grade, barra de fórmulas. Zoom na seleção em Exibir (11/11, `Grade::zoom_para_area`). Falta: cor da grade, ocultar títulos e guias.
 - [~] Ocultar linhas, colunas e abas. Falta: ocultar janela e aba "muito oculta" (o leitor do XLSX conhece `veryHidden`).
-- [~] Impressão: área de impressão, orientação, papel, ajustar a 1 página, linhas de grade, títulos A/B/C e 1/2/3, PDF e quebras de página. O motor já guarda margens, cabeçalho, rodapé e quebras manuais (`planilha/impressao.rs`); falta a interface. Imprimir títulos (01/12) e campos `&[Página]`, `&[Páginas]`, `&[Data]`, `&[Hora]`, `&[Guia]` no cabeçalho/rodapé (02/12, vão e voltam no `.xlsx` como `&P`, `&N`…). Falta também: ordem das páginas, preto e branco, rascunho, notas e troca de erros por branco na impressão.
+- [~] Impressão: área de impressão, orientação, papel, ajustar a 1 página, linhas de grade, títulos A/B/C e 1/2/3, PDF e quebras de página. O motor já guarda margens, cabeçalho, rodapé e quebras manuais (`planilha/impressao.rs`); falta a interface. Imprimir títulos (01/12) e campos `&[Página]`, `&[Páginas]`, `&[Data]`, `&[Hora]`, `&[Guia]` no cabeçalho/rodapé (02/12, vão e voltam no `.xlsx` como `&P`, `&N`…). "Erros de célula como" (exibidos, em branco, `--`, `#N/D`; 02/12). Falta também: ordem das páginas, preto e branco, rascunho e notas na impressão.
 
 ## 11. Colaboração, governança e segurança
 
