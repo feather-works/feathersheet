@@ -739,3 +739,10 @@ fn variant_que_so_recebe_aba_vira_aba() {
     let wb = roda("Sub T()\n  Dim sh1, sh2 As Worksheet\n  Set sh1 = Workbooks(1).Sheets(1)\n  sh1.Cells(1, 2) = 5\n  sh1.Range(\"C1\").Value = sh1.Cells(1, 2) * 2\nEnd Sub\n", "T");
     assert_eq!(wb.valor(0, 0, 2), Value::Number(10.0));
 }
+
+/// `Dim ws As Excel.Worksheet` (bateria #143): o prefixo da biblioteca não muda o tipo.
+#[test]
+fn tipo_com_prefixo_excel() {
+    let wb = roda("Sub T()\n  Dim ws As Excel.Worksheet\n  Dim r As Excel.Range\n  Set ws = ActiveSheet\n  Set r = ws.Range(\"A1:A2\")\n  r.Value = 4\n  ws.Cells(1, 2) = r.Cells(2, 1).Value + 1\nEnd Sub\n", "T");
+    assert_eq!(wb.valor(0, 0, 1), Value::Number(5.0));
+}

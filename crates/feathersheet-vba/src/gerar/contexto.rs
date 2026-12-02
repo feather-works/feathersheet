@@ -249,6 +249,8 @@ pub fn tipo_declarado(t: Option<&str>) -> Tipo {
         "listobject" => Tipo::Tabela,
         // Enumerações do Excel/Office/VBA (`XlLookAt`, `MsoTriState`, `VbMsgBoxStyle`): são números.
         x if ["xl", "mso", "vb"].iter().any(|p| x.starts_with(p)) => Tipo::Valor(T::Num),
+        // `As Excel.Worksheet`, `As VBA.String`: o prefixo da biblioteca não muda o tipo.
+        x if x.starts_with("excel.") || (x.starts_with("vba.") && x != "vba.collection") => tipo_declarado(x.split_once('.').map(|(_, t)| t)),
         x if x.starts_with("word.") => Tipo::Impossivel("automação do Word".into()),
         x if x.starts_with("outlook.") => Tipo::Impossivel("automação do Outlook".into()),
         x => Tipo::Impossivel(format!("objeto do tipo {x}")),
