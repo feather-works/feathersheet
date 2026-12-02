@@ -88,7 +88,9 @@ fn despachar(h: &mut dyn Hospede, nome: &str, args: &Json) -> Saida {
         }
         "sheet_comando" => comando(h, args),
         "sheet_tela" => h.tela().map(conteudo).ok_or_else(|| SO_AO_VIVO.into()),
-        "sheet_ver" | "sheet_mouse" => Err(SO_AO_VIVO.into()),
+        // Ao vivo o app responde com a foto da janela antes de chegar aqui.
+        "sheet_ver" => crate::ver::ver(h, args),
+        "sheet_mouse" => Err(SO_AO_VIVO.into()),
         "sheet_estatistica" => crate::dados::estatistica(h, args),
         "sheet_amostra" => crate::dados::amostra(h, args),
         "sheet_localizar" => crate::dados::localizar(h, args),
@@ -841,7 +843,11 @@ mod testes {
         escrever(&mut h, &json!({ "celula": "Planilha1!B1", "valores": [["=Dados!A1+1"]] })).unwrap();
         texto(nomes(&mut h, &json!({ "acao": "definir", "nome": "Base", "intervalo": "Planilha1!A1:A3" })));
         assert!(texto(resumo(&h)).contains("Base = Planilha1!A1:A3"));
-        assert!(chamar(&mut h, "sheet_ver", &json!({})).unwrap_err().contains("abra o FeatherSheet"));
+        assert!(chamar(&mut h, "sheet_mouse", &json!({})).unwrap_err().contains("abra o FeatherSheet"));
+        // Sem o app, o sheet_ver desenha o intervalo.
+        let img = chamar(&mut h, "sheet_ver", &json!({ "intervalo": "Planilha1!A1:B3" })).unwrap();
+        let png = feathersheet_io::base64::decodificar(img[0]["data"].as_str().unwrap()).unwrap();
+        assert!(png.starts_with(b"\x89PNG") && img[1]["text"].as_str().unwrap().contains("A1:B3"), "{}", img[1]);
     }
 
     #[test]

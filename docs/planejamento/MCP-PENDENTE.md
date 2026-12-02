@@ -115,8 +115,8 @@ O que mais se pede depois de dados e fórmulas.
 
 - [ ] **Transporte comum da suíte**: `ao_vivo.rs` é cópia adaptada do `feathercad-mcp`.
       Pela regra 3 da raiz, deve virar um crate próprio usado pelos dois (e pelo Docs e Slide).
-- [ ] **`sheet_ver` sem o app**: renderizar um intervalo em PNG fora da janela, para conferir o
-      visual também no modo arquivo.
+- [x] **`sheet_ver` sem o app** (02/12/2026, `ver.rs`): o intervalo (ou o canto da área usada, até 40 × 15) pelo
+      `impressao_pdf::svg_da_area` e `resvg`, em PNG. Conferido por foto.
 - [ ] **Desfazer entre abas**: uma chamada que escreve em duas abas gera dois Ctrl+Z (o histórico
       é por aba). Agrupar quando o motor tiver histórico da pasta.
 - [x] **`sheet_abrir` ao vivo esperando a carga** (01/12/2026): o pedido fica em `App::mcp_abrindo` e é

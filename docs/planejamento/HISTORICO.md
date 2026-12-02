@@ -4,6 +4,10 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **`sheet_ver` sem o app (02/12/2026)**: no modo arquivo a IA também confere o visual. `feathersheet-mcp/src/ver.rs`
+  desenha o intervalo como na impressão (`impressao_pdf::svg_da_area`, o mesmo do `CopyPicture`) e rasteriza com o
+  `resvg` 0.42 (a versão do app; dependência nova do MCP, com `system-fonts`). Sem intervalo, o canto da área usada até
+  40 × 15. Ao vivo continua a foto da janela. Conferido por foto pelo binário em stdio.
 - **`sheet_consulta` com arquivo de fora (02/12/2026)**: `fonte` e cada item de `fontes` aceitam `{arquivo, intervalo}`
   (.csv, .xlsx, .fshz pelo mesmo `arquivo::abrir` do `sheet_abrir`, só lido; sem intervalo, a área usada da 1ª aba).
   Juntar a base aberta com um CSV de cadastro, por exemplo. Limite: abre o arquivo inteiro (`shortcut:`). Web/API e

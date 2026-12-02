@@ -176,8 +176,9 @@ pub fn todas() -> Vec<Value> {
         f("sheet_comando", "AO VIVO: executa um comando da interface como se fosse pelo botão ou atalho. comando=\"listar\" mostra todos (aba da faixa, rastrear precedentes, F9, criar da seleção, janela de inspeção, menus por nome, tecla de atalho…). Devolve o que a barra de status disse.",
             json!({ "comando": { "type": "string" }, "args": { "type": "object" } }), &["comando"]),
         f("sheet_tela", "AO VIVO: o estado visível em texto: aba da faixa, menus, diálogos e janelas abertos, célula ativa, seleção e status.", json!({}), &[]),
-        f("sheet_ver", "AO VIVO: foto (PNG) da janela principal ou de uma janela auxiliar, para conferir o visual.",
-            json!({ "janela": { "type": "string", "enum": JANELAS } }), &[]),
+        f("sheet_ver", "Imagem (PNG) para conferir o visual. AO VIVO: a foto da janela principal ou de uma auxiliar. Sem o aplicativo: o intervalo desenhado como na impressão (valores formatados, cores, bordas, mesclas); sem intervalo, o canto da área usada (até 40 × 15).",
+            json!({ "janela": { "type": "string", "enum": JANELAS }, "intervalo": { "type": "string", "description": "sem o app: A1:H30, Resumo!A1:D12" },
+                "aba": { "type": ["string", "integer"], "description": ABA }, "grade": { "type": "boolean", "description": "sem o app: linhas de grade (padrão true)" } }), &[]),
         f("sheet_mouse", "AO VIVO: move o mouse na tela e clica, mostrando o cursor \"Claude\". Um passo por linha: `mover x y [ms]` ou `mover \"rótulo\" [ms]` (acha o controle pelo nome acessível), `clicar`, `duplo`, `apertar`/`soltar` (arrastar), `digitar texto` (o resto da linha, sem aspas), `tecla Ctrl+S`, `rolar px`, `esperar ms`. Volta na hora; o roteiro roda em seguida, então confira com sheet_tela/sheet_ver depois.",
             json!({ "roteiro": { "type": "string" }, "janela": { "type": "string", "enum": JANELAS } }), &["roteiro"]),
     ]

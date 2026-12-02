@@ -14,6 +14,8 @@ feathersheet-macros = { path = "../feathersheet-macros" }
 feathersheet-vba = { path = "../feathersheet-vba" }
 feather-macros = { git = "https://github.com/feather-works/feather-io", tag = "v0.2.1" }
 serde_json = "1"
+# sheet_ver sem o app: o intervalo em PNG (a mesma versão do app).
+resvg = { version = "0.42", default-features = false, features = ["text", "system-fonts"] }
 
 [dev-dependencies]
 # Só o teste que monta um .xlsx com parte não convertida.

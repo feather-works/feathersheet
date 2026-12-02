@@ -24,6 +24,7 @@ pub mod macros;
 pub mod permissoes;
 pub mod rpc;
 pub mod texto;
+pub mod ver;
 
 /// Maior mensagem aceita (uma linha de JSON): acima disto a linha é descartada sem ir toda para a memória.
 pub(crate) const MAX_MENSAGEM: usize = 16 << 20;
