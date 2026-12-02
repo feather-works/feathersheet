@@ -4,6 +4,11 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Filtro personalizado do AutoFiltro no `.xlsx` (02/12/2026)**: `customFilters` (uma ou duas condições, E/OU,
+  operadores e curingas) era descartado ao abrir e não era gravado. Agora vira `Criterio::Classico`/`Duas` (o formato
+  do `CONT.SE` que o motor já filtra) em `xlsx_read/autofiltro.rs`, e volta em `xlsx_write_autofiltro.rs`
+  (`filtro_personalizado`). Testes `le_cor_top10_dinamico_lista_e_ordenacao` (ampliado) e
+  `grava_o_filtro_personalizado_como_o_excel`; bateria 954/956 como antes.
 - **Formatação condicional do `.xlsx`: datas e percentual (02/12/2026)**: `timePeriod` (ontem, hoje, últimos 7 dias,
   esta/última/próxima semana e mês) era descartado; agora vira regra de fórmula com a fórmula que o Excel grava junto, ou
   a montada por `periodo_de_datas` quando ela falta. O `top10` por percentual (`RANK(…)<=MAX(1,INT(CONT.NÚM(…)*n/100))`)

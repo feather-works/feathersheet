@@ -3,9 +3,8 @@
 //! (ver `crate::filtro_json`).
 //!
 //! Lidos: `filters` (lista), `colorFilter` (cor de preenchimento ou da fonte,
-//! pelo `dxf`), `top10` e `dynamicFilter`. Os `customFilters` (regras) ainda
-//! não viram critério; o que o Excel escondeu continua escondido (a linha vem
-//! com altura zero).
+//! pelo `dxf`), `top10`, `dynamicFilter` e `customFilters` (o "Filtro personalizado": uma ou duas condições,
+//! com E/OU, no formato do `CONT.SE`). O que o Excel escondeu continua escondido (a linha vem com altura zero).
 
 use super::styles::{dxf_do_indice, XfStyle};
 use super::xml::XmlNode;
@@ -37,6 +36,25 @@ fn criterio_da_coluna(coluna: &XmlNode, xfs: &[XfStyle]) -> Option<Criterio> {
             n: n as u32,
             percentual: matches!(t.attr("percent"), Some("1") | Some("true")),
         });
+    }
+    if let Some(cf) = coluna.child("customFilters") {
+        let conds: Vec<Value> = cf.children_named("customFilter").map(|c| {
+            let op = match c.attr("operator").unwrap_or("equal") {
+                "notEqual" => "<>",
+                "greaterThan" => ">",
+                "greaterThanOrEqual" => ">=",
+                "lessThan" => "<",
+                "lessThanOrEqual" => "<=",
+                _ => "=",
+            };
+            Value::Text(format!("{op}{}", c.attr("val").unwrap_or("")))
+        }).collect();
+        let e = matches!(cf.attr("and"), Some("1") | Some("true"));
+        return match conds.as_slice() {
+            [a] => Some(Criterio::Classico(a.clone())),
+            [a, b] => Some(Criterio::Duas { e, a: a.clone(), b: b.clone() }),
+            _ => None,
+        };
     }
     if let Some(d) = coluna.child("dynamicFilter") {
         return Dinamico::de_nome_xlsx(d.attr("type")?).map(Criterio::Dinamico);
@@ -122,6 +140,8 @@ mod testes {
           <filterColumn colId="3"><dynamicFilter type="thisYear" val="46000"/></filterColumn>
           <filterColumn colId="4"><filters blank="1"><filter val="x"/></filters></filterColumn>
           <filterColumn colId="5"><customFilters><customFilter operator="equal" val="1"/></customFilters></filterColumn>
+          <filterColumn colId="6"><customFilters and="1"><customFilter operator="greaterThanOrEqual" val="10"/><customFilter operator="lessThan" val="20"/></customFilters></filterColumn>
+          <filterColumn colId="7"><customFilters><customFilter val="*Sul*"/><customFilter operator="notEqual" val=""/></customFilters></filterColumn>
           <sortState ref="B3:F20">
             <sortCondition descending="1" sortBy="cellColor" ref="C3:C20" dxfId="0"/>
             <sortCondition sortBy="fontColor" ref="D3:D20" dxfId="1"/>
@@ -130,7 +150,11 @@ mod testes {
         let no = parse_xml(xml).unwrap();
         let (f, o) = ler(&no, &xfs(), 1, 1);
         let crit: Vec<(u64, Criterio)> = f.iter().map(|x| (x["col"].as_u64().unwrap(), crate::filtro_json::criterio_de_json(&x["criterio"]))).collect();
-        assert_eq!(crit.len(), 5, "customFilters ficam de fora");
+        assert_eq!(crit.len(), 8);
+        let t = |s: &str| Value::Text(s.into());
+        assert_eq!(crit[5].1, Criterio::Classico(t("=1")));
+        assert_eq!(crit[6].1, Criterio::Duas { e: true, a: t(">=10"), b: t("<20") });
+        assert_eq!(crit[7].1, Criterio::Duas { e: false, a: t("=*Sul*"), b: t("<>") });
         assert_eq!(crit[0].1, Criterio::Cor { alvo: AlvoCor::Fundo, cor: Some("#ff0000".into()) });
         assert_eq!(crit[1].1, Criterio::Cor { alvo: AlvoCor::Fonte, cor: Some("#0000ff".into()) });
         assert_eq!(crit[2].1, Criterio::Top10 { topo: false, n: 25, percentual: true });

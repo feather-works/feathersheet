@@ -2,9 +2,9 @@
 //! ordenação (`sortState`) da tabela.
 //!
 //! Critérios gravados: lista (`filters`), cor (`colorFilter` + `dxf`),
-//! 10 primeiros (`top10`) e período/média (`dynamicFilter`). Os demais
-//! (regras de texto/número, `CONT.SE`) não têm gravação ainda e saem sem
-//! `filterColumn` — as linhas escondidas continuam escondidas.
+//! 10 primeiros (`top10`), período/média (`dynamicFilter`) e o filtro personalizado de uma ou duas
+//! condições no formato do `CONT.SE` (`customFilters`). As regras da janela do app (`Regra`) não têm
+//! gravação ainda e saem sem `filterColumn` — as linhas escondidas continuam escondidas.
 
 use crate::filtro_json::{criterio_de_json, ordenacao_de_json};
 use crate::xlsx_write::escape_xml;
@@ -23,6 +23,15 @@ fn dxf_da_cor(alvo: AlvoCor, cor: &Option<String>, dxf: &mut dyn FnMut(&CondStyl
         AlvoCor::Fonte => CondStyle { color: Some(c.clone()), ..Default::default() },
     };
     dxf(&estilo).map(|i| format!(" dxfId=\"{i}\"")).unwrap_or_default()
+}
+
+/// `">=10"` → `<customFilter operator="greaterThanOrEqual" val="10"/>`, como o Excel grava o filtro personalizado.
+fn filtro_personalizado(v: &Value) -> String {
+    let t = texto(v);
+    let (op, val) = [(">=", "greaterThanOrEqual"), ("<=", "lessThanOrEqual"), ("<>", "notEqual"), (">", "greaterThan"), ("<", "lessThan"), ("=", "")]
+        .iter().find_map(|(p, nome)| t.strip_prefix(p).map(|resto| (*nome, resto))).unwrap_or(("", &t));
+    let op = if op.is_empty() { String::new() } else { format!(" operator=\"{op}\"") };
+    format!("<customFilter{op} val=\"{}\"/>", escape_xml(val))
 }
 
 fn texto(v: &Value) -> String {
@@ -57,6 +66,9 @@ fn criterio_xml(c: &Criterio, dxf: &mut dyn FnMut(&CondStyle) -> Option<usize>) 
             format!("<top10{topo}{pct} val=\"{n}\"/>")
         }
         Criterio::Dinamico(d) => format!("<dynamicFilter type=\"{}\"/>", d.nome_xlsx()),
+        Criterio::Classico(v) => format!("<customFilters>{}</customFilters>", filtro_personalizado(v)),
+        Criterio::Duas { e, a, b } => format!("<customFilters{}>{}{}</customFilters>", if *e { " and=\"1\"" } else { "" },
+            filtro_personalizado(a), filtro_personalizado(b)),
         _ => return None,
     })
 }
@@ -174,6 +186,19 @@ mod testes {
         assert!(xml.contains("<sortCondition descending=\"1\" sortBy=\"cellColor\" dxfId=\"0\" ref=\"B2:B10\"/>"), "{xml}");
         assert!(xml.contains("<sortCondition customList=\"seg,ter\" ref=\"C2:C10\"/>"), "{xml}");
         assert_eq!(d.len(), 2);
+    }
+
+    #[test]
+    fn grava_o_filtro_personalizado_como_o_excel() {
+        use crate::filtro_json::criterio_para_json;
+        let t = |s: &str| Value::Text(s.into());
+        let tabela = json!({ "filtros": [
+            { "col": 0, "criterio": criterio_para_json(&Criterio::Duas { e: true, a: t(">=10"), b: t("<20") }) },
+            { "col": 1, "criterio": criterio_para_json(&Criterio::Classico(t("*Sul*"))) },
+        ] });
+        let x = autofiltro_xml((0, 0, 9, 1), &tabela, &mut |_| None);
+        assert!(x.contains(r#"<customFilters and="1"><customFilter operator="greaterThanOrEqual" val="10"/><customFilter operator="lessThan" val="20"/></customFilters>"#), "{x}");
+        assert!(x.contains(r#"<filterColumn colId="1"><customFilters><customFilter val="*Sul*"/></customFilters>"#), "{x}");
     }
 
     #[test]
