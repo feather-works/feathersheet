@@ -1147,7 +1147,7 @@ impl Sheet {
         let mut colunas_inteiras = std::collections::HashSet::new();
         // Sem matriz dinâmica na aba, o passo 0 abaixo não custa nada.
         let tem_derrame = !self.deps.array_cells.is_empty() || !self.derrame.borrow().vazio();
-        let usos = self.formulas.usos();
+        let (usos, indice) = self.formulas.usos_e_indice();
         let especiais = if usos.iter().any(|u| u.usos.iter().any(|p| p.esta_linha)) { self.linhas_esta_linha() } else { Vec::new() };
 
         while let Some(curr) = queue.pop() {
@@ -1202,7 +1202,7 @@ impl Sheet {
             // 2) Dependentes de padrões colunares em FormulaTable. O que
             // suja a coluna inteira (`A:A`, `$B$1`) vai por coluna, no fim:
             // enfileirar 13 milhões de células uma a uma era o travamento.
-            self.step_pattern_dependents(curr, &usos, &especiais, &mut |dep| {
+            self.step_pattern_dependents(curr, &usos, &indice, &especiais, &mut |dep| {
                 if !visited.contains(&dep) {
                     queue.push(dep);
                 }
@@ -1220,18 +1220,22 @@ impl Sheet {
     /// `usos` é o `columns_in_use()` da aba, montado uma vez por quem chama: montar a cada
     /// célula da cascata copiava todos os padrões (milhões de vezes no `.xlsx` do #136).
     /// `especiais`: as linhas que mudam o que `[@Coluna]` acha (`linhas_esta_linha`).
-    fn step_pattern_dependents(&self, k: CellKey, usos: &[crate::formula::formula_table::ColumnUse], especiais: &[u32],
+    /// `indice` é o de `usos`: os dois vêm juntos do `usos_e_indice`, pegos uma vez por quem chama (a cascata passa
+    /// por aqui uma vez por célula).
+    fn step_pattern_dependents(&self, k: CellKey, usos: &[crate::formula::formula_table::ColumnUse],
+        indice: &crate::formula::formula_table::IndiceDeLeitura, especiais: &[u32],
         marcar: &mut impl FnMut(CellKey), mut inteiras: Option<&mut std::collections::HashSet<u32>>) {
         if self.formulas.size() == 0 {
             return;
         }
         let (alvo_linha, alvo_col) = Self::key_to_coord(k);
-        // Só os padrões que podem ler a coluna escrita (#142); percorrer todos custava a cada escrita. Lista que
-        // não é a guardada (o índice fala das posições dela): todos, como antes.
-        let (guardada, indice) = self.formulas.usos_e_indice();
-        let todos: Vec<(u32, u32)>;
-        let pares: Box<dyn Iterator<Item = (u32, u32)>> = if std::ptr::eq(guardada.as_slice(), usos) {
-            // Referência relativa (`A2` na linha 2): a fórmula que pode ler esta célula está numa linha só.
+        // Com muitos padrões, só os que podem ler a coluna escrita (#142); percorrer todos custava a cada escrita.
+        // Com poucos, todos (as buscas do índice custam mais que o laço).
+        let mut todos = None;
+        let mut candidatos = None;
+        let pares: &mut dyn Iterator<Item = (u32, u32)> = if indice.vale_a_pena() {
+            // Referência relativa (`A2` na linha 2): a fórmula que pode ler esta célula está numa linha só. Estas
+            // não estão nos candidatos.
             for (col, dr, ids) in indice.relativas.get(&alvo_col).into_iter().flatten() {
                 let linha = alvo_linha as i64 - *dr as i64;
                 if linha < 0 || linha > u32::MAX as i64 { continue; }
@@ -1239,10 +1243,9 @@ impl Sheet {
                     marcar(Self::cell_key(linha as u32, *col));
                 }
             }
-            Box::new(indice.candidatos(alvo_col))
+            candidatos.insert(indice.candidatos(alvo_col))
         } else {
-            todos = usos.iter().enumerate().flat_map(|(i, cu)| (0..cu.usos.len()).map(move |j| (i as u32, j as u32))).collect();
-            Box::new(todos.iter().copied())
+            todos.insert(usos.iter().enumerate().flat_map(|(i, cu)| (0..cu.usos.len() as u32).map(move |j| (i as u32, j))))
         };
         for (i, j) in pares {
             let col_use = &usos[i as usize];

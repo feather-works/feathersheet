@@ -128,6 +128,9 @@ pub struct IndiceDeLeitura {
     /// deslocamento da linha, padrões). Quem escreve na linha L olha só a fórmula da linha `L - deslocamento`, em vez
     /// de perguntar a cada padrão se ele está lá. Estas não entram em `por_coluna`.
     pub relativas: HashMap<u32, Vec<(u32, i32, HashSet<i32>)>>,
+    /// Quantos padrões há em uso (somando as colunas). Com poucos, percorrer todos é mais barato que as buscas
+    /// no índice: [`Self::vale_a_pena`].
+    pub total: usize,
 }
 
 /// Intervalo com mais colunas que isto vai para `sempre` em vez de cada coluna.
@@ -164,10 +167,17 @@ impl IndiceDeLeitura {
                 for c in colunas { ind.por_coluna.entry(c).or_default().push(par); }
             }
         }
+        ind.total = usos.iter().map(|cu| cu.usos.len()).sum();
         for ((alvo, col, dr), ids) in relativas {
             ind.relativas.entry(alvo).or_default().push((col, dr, ids));
         }
         ind
+    }
+
+    /// Acima disto de padrões em uso, o índice; abaixo, percorrer todos (1 milhão de linhas com 4 padrões ficava
+    /// 25% mais lento pelo índice, 02/12/2026).
+    pub fn vale_a_pena(&self) -> bool {
+        self.total > 32
     }
 
     /// Os padrões a conferir quando a coluna `col` muda.

@@ -22,6 +22,10 @@
   de antes; lista que não é a guardada percorre tudo. Sonda: 2,8 s → 0,77 s (13 vezes mais rápido que no começo).
   Teste `tests/sujar_pelo_indice.rs` (relativa, travada, intervalo que anda e fixo; falha se o índice das relativas
   for desligado, conferido).
+  Conferido com `medir_recalculo` (1 M linhas, 4 padrões): o índice deixava 25% mais lento (as buscas em `HashMap`
+  por passo da cascata custam mais que o laço sobre 4 padrões). Agora o índice é pego uma vez por cascata e só vale
+  acima de 32 padrões (`IndiceDeLeitura::vale_a_pena`): recalcular tudo 1,89–1,99 s antes → 2,04 s, editar A500001
+  348 → 365 ms, A1 656–680 → 705 ms (ruído da máquina), sonda de 3 mil padrões em 0,75 s.
 - **Campos do cabeçalho e rodapé da impressão (02/12/2026)**: `&[Página]`, `&[Páginas]`, `&[Data]`, `&[Hora]`,
   `&[Guia]` e `&[Arquivo]` (o nome em inglês, `&[Page]`…, também vale) viram número, total, data, hora e nome da aba
   no PDF e na prévia (`impressao_pdf::com_campos`, `pagina_aba::trocar_campos`). `.xlsx`: o `&P`, `&N`, `&D`, `&T`,

@@ -43,7 +43,8 @@ impl Sheet {
         let k = Self::cell_key(row, col);
         let mut chaves = Vec::new();
         self.deps.step_dependents(k, |d| chaves.push(d));
-        self.step_pattern_dependents(k, &self.formulas.usos(), &self.linhas_esta_linha(), &mut |d| chaves.push(d), None);
+        let (usos, indice) = self.formulas.usos_e_indice();
+        self.step_pattern_dependents(k, &usos, &indice, &self.linhas_esta_linha(), &mut |d| chaves.push(d), None);
         chaves.sort_unstable();
         chaves.dedup();
         chaves.into_iter().filter(|&d| d != k).map(Self::key_to_coord).collect()
