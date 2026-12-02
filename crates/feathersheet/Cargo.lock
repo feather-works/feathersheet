@@ -2324,6 +2324,7 @@ dependencies = [
  "feathersheet-io",
  "feathersheet-macros",
  "feathersheet-vba",
+ "resvg",
  "serde_json",
 ]
 
