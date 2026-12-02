@@ -6689,5 +6689,6 @@
  "A impressão troca os erros por branco, -- ou #N/D, como \"Erros de célula como\" do Excel.": "L'impression peut remplacer les erreurs par du vide, -- ou #N/A, comme « Erreurs de cellule comme » d'Excel.",
  "Preto e branco": "Noir et blanc",
  "A impressão em preto e branco tira as cores de fundo, do texto e das bordas, como no Excel.": "L'impression en noir et blanc retire les couleurs de fond, de texte et de bordure, comme dans Excel.",
- "A1# usa a matriz derramada inteira em outra fórmula (=SOMA(A1#)) e vai e volta no .xlsx.": "A1# utilise toute la matrice propagée dans une autre formule (=SOMME(A1#)) et fait l'aller-retour avec le .xlsx."
+ "A1# usa a matriz derramada inteira em outra fórmula (=SOMA(A1#)) e vai e volta no .xlsx.": "A1# utilise toute la matrice propagée dans une autre formule (=SOMME(A1#)) et fait l'aller-retour avec le .xlsx.",
+ "@ na frente de um intervalo pega o valor da mesma linha (=@A2:A10), como no Excel 365.": "@ devant une plage prend la valeur de la même ligne (=@A2:A10), comme dans Excel 365."
 }

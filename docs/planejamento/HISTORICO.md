@@ -4,6 +4,14 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **`@` digitado, a interseção implícita (02/12/2026)**: `=@A1:A10` pega o valor da mesma linha (ou coluna); de
+  matriz, o primeiro. O tokenizador dá `@` como operador (o `[@Coluna]` das tabelas é tratado antes, no `[`), o parser
+  faz `SINGLE(operando)` só do operando (`=@A1:A3*2` é `SINGLE(A1:A3)*2`). `.xlsx`: grava `_xlfn.SINGLE(x)` em volta
+  só do operando (`xlsx_write::fim_do_operando`: referência/intervalo com `#`, nome ou chamada); ao abrir **não** vira
+  `@` de volta (o SINGLE das fórmulas antigas pode cobrir uma conta inteira). Teste `tests/arroba_implicita.rs`.
+  De quebra: o nó de `A1#`/`@` montado dentro de `parse_postfix` aumentou o quadro da pilha e o teste do teto
+  (`aninhamento_e_tamanho_tem_teto`, 100 mil parênteses) estourava a pilha no debug desde o commit do `A1#`; a
+  montagem foi para `chamada_de` (`#[inline(never)]`, fora da recursão). Ajuda F1 e novidade nas quatro línguas.
 - **`A1#`, a referência à matriz derramada (02/12/2026)**: faltava para o tema da 0.5.0 (`=SOMA(A1#)` dava #NOME?).
   O tokenizador dá `#` sozinho logo depois de uma referência (sem letra em seguida, então `#N/D` continua literal), o
   parser vira `ANCHORARRAY(A1)`, função que devolve referência (`fn_referencia::ancora_area`, como DESLOC) pela

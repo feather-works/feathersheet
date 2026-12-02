@@ -6689,5 +6689,6 @@
  "A impressão troca os erros por branco, -- ou #N/D, como \"Erros de célula como\" do Excel.": "Printing can replace errors with blanks, -- or #N/A, like Excel's \"Cell errors as\".",
  "Preto e branco": "Black and white",
  "A impressão em preto e branco tira as cores de fundo, do texto e das bordas, como no Excel.": "Black and white printing drops fill, text and border colors, as in Excel.",
- "A1# usa a matriz derramada inteira em outra fórmula (=SOMA(A1#)) e vai e volta no .xlsx.": "A1# uses the whole spilled array in another formula (=SUM(A1#)) and round-trips with .xlsx."
+ "A1# usa a matriz derramada inteira em outra fórmula (=SOMA(A1#)) e vai e volta no .xlsx.": "A1# uses the whole spilled array in another formula (=SUM(A1#)) and round-trips with .xlsx.",
+ "@ na frente de um intervalo pega o valor da mesma linha (=@A2:A10), como no Excel 365.": "@ in front of a range takes the value on the same row (=@A2:A10), as in Excel 365."
 }

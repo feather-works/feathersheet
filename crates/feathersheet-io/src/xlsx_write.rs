@@ -138,9 +138,21 @@ pub fn formula_to_excel(raw: &str) -> String {
 
     let mut params = crate::xlsx_write_futuras::Parametros::default();
     let mut ultimo_ident: Option<String> = None;
+    // `@x` só existe na tela: o arquivo guarda `_xlfn.SINGLE(x)`. Os índices dos tokens onde fecha cada um.
+    let mut fechar_single: Vec<usize> = Vec::new();
     for (ti, t) in tokens.iter().enumerate() {
+        if t.kind == TokenType::Op && t.text == "@" {
+            if let Some(fim) = fim_do_operando(&tokens, ti + 1) {
+                out.push_str("_xlfn.SINGLE(");
+                fechar_single.push(fim);
+                continue;
+            }
+        }
         // O `#` de `A1#` já saiu dentro do `ANCHORARRAY(…)` da referência.
-        if t.kind == TokenType::Op && t.text == "#" && ti > 0 && tokens[ti - 1].kind == TokenType::Ref { continue; }
+        if t.kind == TokenType::Op && t.text == "#" && ti > 0 && tokens[ti - 1].kind == TokenType::Ref {
+            while fechar_single.last() == Some(&ti) { fechar_single.pop(); out.push(')'); }
+            continue;
+        }
         let seguinte = tokens.get(ti + 1).map(|x| x.kind);
         let anterior_ident = ultimo_ident.take();
         // O tokenizador engole o espaço em branco; sem devolvê-lo,
@@ -217,8 +229,37 @@ pub fn formula_to_excel(raw: &str) -> String {
             TokenType::Eof => {}
             _ => out.push_str(&t.text),
         }
+        while fechar_single.last() == Some(&ti) {
+            fechar_single.pop();
+            out.push(')');
+        }
     }
     out
+}
+
+/// O último token do operando que começa em `i` (o que o `@` pega): referência ou intervalo (com o `#`), nome, ou
+/// chamada com os parênteses. `None` se não é nenhum desses.
+fn fim_do_operando(tokens: &[feathersheet_core::formula::tokenizer::Token], i: usize) -> Option<usize> {
+    let t = tokens.get(i)?;
+    let mut fim = match t.kind {
+        TokenType::Ref => {
+            let mut f = i;
+            while tokens.get(f + 1).is_some_and(|x| x.kind == TokenType::Colon)
+                && tokens.get(f + 2).is_some_and(|x| x.kind == TokenType::Ref) { f += 2; }
+            f
+        }
+        TokenType::Ident if tokens.get(i + 1).is_some_and(|x| x.kind == TokenType::LParen) => {
+            let mut nivel = 0i32;
+            (i + 1..tokens.len()).find(|&k| {
+                match tokens[k].kind { TokenType::LParen => nivel += 1, TokenType::RParen => nivel -= 1, _ => {} }
+                nivel == 0
+            })?
+        }
+        TokenType::Ident => i,
+        _ => return None,
+    };
+    if tokens.get(fim + 1).is_some_and(|x| x.kind == TokenType::Op && x.text == "#") { fim += 1; }
+    Some(fim)
 }
 
 /// Funções que o motor não tem, mas que aparecem em fórmula guardada fora da
@@ -2649,6 +2690,8 @@ mod testes {
         assert_eq!(formula_to_excel("=SOMA(A1:A3;2,5)"), "SUM(A1:A3,2.5)");
         assert_eq!(formula_to_excel("=SOMA(A1; B1)"), "SUM(A1, B1)");
         assert_eq!(formula_to_excel("=SOMA(A1#)*Dados!B2#"), "SUM(_xlfn.ANCHORARRAY(A1))*_xlfn.ANCHORARRAY(Dados!B2)");
+        assert_eq!(formula_to_excel("=@A1:A3*2+@SOMA(B1:B2;1)"), "_xlfn.SINGLE(A1:A3)*2+_xlfn.SINGLE(SUM(B1:B2,1))");
+        assert_eq!(formula_to_excel("=@C1#"), "_xlfn.SINGLE(_xlfn.ANCHORARRAY(C1))");
         assert_eq!(formula_to_excel("=SE(É.ERRO(A1);#N/D;1)"), "IF(ISERROR(A1),#N/A,1)");
         assert_eq!(formula_to_excel("=SE(A1>1;\"a\"\"b\";FALSO)"), "IF(A1>1,\"a\"\"b\",FALSE)");
         assert_eq!(formula_to_excel("='Meu Plano'!A1+Dados!B2"), "'Meu Plano'!A1+Dados!B2");

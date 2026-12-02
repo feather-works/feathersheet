@@ -527,6 +527,12 @@ fn achar_fechamento_colchete(s: &[char], inicio: usize) -> Option<usize> {
             tokens.push(Token::novo(TokenType::Op, c.to_string(), inicio));
             continue;
         }
+        // `=@A1:A10`: a interseção implícita do Excel 365 (o `[@Coluna]` das tabelas é tratado antes, no `[`).
+        if c == '@' {
+            i += 1;
+            tokens.push(Token::novo(TokenType::Op, "@", inicio));
+            continue;
+        }
 
         return Err(ParseError::new(format!("Caractere inesperado \"{c}\""), i));
     }

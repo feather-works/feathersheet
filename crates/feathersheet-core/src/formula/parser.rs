@@ -128,6 +128,11 @@ impl Parser {
 
     fn parse_unary_dentro(&mut self) -> Result<Node, ParseError> {
         let t = self.peek();
+        // `@A1:A10`, `@FILTRO(…)`: o valor da mesma linha/coluna (ou o primeiro), pela função SINGLE.
+        if t.kind == TokenType::Op && t.text == "@" {
+            self.next();
+            return self.parse_postfix().map(|operando| chamada_de("SINGLE", operando));
+        }
         if t.kind == TokenType::Op && (t.text == "-" || t.text == "+") {
             let op = if t.text == "-" { UnaryOp::Neg } else { UnaryOp::Plus };
             self.next();
@@ -142,7 +147,7 @@ impl Parser {
         // `A1#`: a área derramada de A1 (o tokenizador só dá `#` sozinho logo depois de uma referência).
         if self.peek().kind == TokenType::Op && self.peek().text == "#" && matches!(node, Node::Ref { .. }) {
             self.next();
-            node = Node::Call { name: "ANCHORARRAY".into(), args: vec![node] };
+            node = chamada_de("ANCHORARRAY", node);
         }
         while self.peek().kind == TokenType::Op && self.peek().text == "%" {
             self.next();
@@ -359,6 +364,13 @@ pub fn parse_formula(src: &str) -> Result<Node, ParseError> {
         return Err(ParseError::solto(crate::trf!("Fórmula longa demais: o limite é de {MAX_OPERACOES} operações, funções e intervalos")));
     }
     Parser { tokens, i: 0, profundidade: 0 }.parse()
+}
+
+/// `A1#` e `@x` viram chamada. Fora da recursão e sem `inline`: montar o nó dentro de `parse_postfix` aumentava cada
+/// quadro da pilha, e 100 mil parênteses (o teste do teto) estouravam a pilha antes do limite de aninhamento.
+#[inline(never)]
+fn chamada_de(nome: &str, arg: Node) -> Node {
+    Node::Call { name: nome.into(), args: vec![arg] }
 }
 
 #[cfg(test)]
