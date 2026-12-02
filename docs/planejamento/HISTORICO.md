@@ -4,6 +4,14 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Teste de CSV de 12 min para 75 s, e um custo achado no motor (02/12/2026)**: `por_colunas_igual_a_celula_a_celula`
+  (io) tinha passado de 760 s na suíte (433 s já antes do c8df9d9; a suíte inteira levava 107 s em algum momento).
+  `perf`: a referência grava célula por célula, e cada gravação numa aba com fórmulas faz `sujar_cascata_de` →
+  `columns_in_use()` (monta e copia a lista de padrões, `to_vec` de `PatternRef`/`FaixaPadrao`) e percorre todos os
+  padrões: custo por escrita proporcional ao número de padrões. As 66 mil linhas agora têm fórmula só nas primeiras
+  3 mil (`gerar_com`), e a fronteira do bloco continua coberta. **Para a #142:** macro que grava célula por célula
+  numa aba com muitos padrões de fórmula paga o mesmo; guardar o `columns_in_use` entre escritas (invalidado quando
+  um padrão muda) resolveria. Não medido em release.
 - **Campos do cabeçalho e rodapé da impressão (02/12/2026)**: `&[Página]`, `&[Páginas]`, `&[Data]`, `&[Hora]`,
   `&[Guia]` e `&[Arquivo]` (o nome em inglês, `&[Page]`…, também vale) viram número, total, data, hora e nome da aba
   no PDF e na prévia (`impressao_pdf::com_campos`, `pagina_aba::trocar_campos`). `.xlsx`: o `&P`, `&N`, `&D`, `&T`,

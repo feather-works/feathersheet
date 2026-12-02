@@ -787,8 +787,11 @@ mod testes {
     ];
 
     /// Arquivo com todos os casos, linhas de tamanhos diferentes e as três
-    /// quebras de linha, longo o bastante para cruzar blocos de 65.536.
-    fn gerar(linhas: usize, sep: char, quebra_variada: bool) -> Vec<u8> {
+    /// quebras de linha, longo o bastante para cruzar blocos de 65.536. Fórmulas só nas primeiras
+    /// `formulas_ate` linhas: a referência grava uma célula por vez e cada gravação percorre os padrões de
+    /// fórmula da aba, então 66 mil linhas com fórmula levavam mais de 10 minutos em debug.
+    fn gerar_com(linhas: usize, sep: char, quebra_variada: bool, formulas_ate: usize) -> Vec<u8> {
+        let sem_formula: Vec<&str> = VALORES.iter().copied().filter(|v| !v.starts_with('=')).collect();
         let mut s = String::from("\u{feff}id");
         for c in 1..9 {
             s.push(sep);
@@ -806,7 +809,8 @@ mod testes {
                     0 => s.push_str(&r.to_string()),
                     1 => s.push_str(&format!("{}.{}", proximo() % 1000, proximo() % 100)),
                     2 => s.push_str(["pop", "rock", "jazz", "samba"][proximo() % 4]),
-                    _ => s.push_str(VALORES[proximo() % VALORES.len()]),
+                    _ if r < formulas_ate => s.push_str(VALORES[proximo() % VALORES.len()]),
+                    _ => s.push_str(sem_formula[proximo() % sem_formula.len()]),
                 }
             }
             s.push_str(if quebra_variada { ["\n", "\r\n", "\r"][proximo() % 3] } else { "\n" });
@@ -814,10 +818,14 @@ mod testes {
         s.into_bytes()
     }
 
+    fn gerar(linhas: usize, sep: char, quebra_variada: bool) -> Vec<u8> {
+        gerar_com(linhas, sep, quebra_variada, usize::MAX)
+    }
+
     #[test]
     fn por_colunas_igual_a_celula_a_celula() {
         // Passa da fronteira do primeiro bloco (65.536 linhas).
-        let csv = gerar(66_000, ',', true);
+        let csv = gerar_com(66_000, ',', true, 3_000);
         iguais(&celula_a_celula(&csv, false, None).aba(0).unwrap().sheet,
             &por_colunas(&csv, false, None).aba(0).unwrap().sheet, "CSV detectado");
         let csv = gerar(3_000, ',', true);
