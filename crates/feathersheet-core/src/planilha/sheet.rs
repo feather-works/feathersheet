@@ -2354,6 +2354,14 @@ impl<'a> SheetCtx<'a> {
 }
 
 impl<'a> EvalContext for SheetCtx<'a> {
+    fn area_derramada(&self, row: u32, col: u32, sheet: Option<&str>) -> Option<Rect> {
+        let aba = self.alvo_derramado(sheet)?;
+        // Calcula a âncora (e o derramamento) antes de perguntar a área.
+        let _ = aba.get_value_em(row, col, self.host);
+        let area = aba.area_derramada_em(row, col).filter(|a| (a.r0, a.c0) == (row, col))?;
+        Some(Rect { sheet: sheet.map(str::to_owned), ..area })
+    }
+
     fn categoria_da_lista(&self, row: u32, col: u32, sheet: Option<&str>) -> Option<String> {
         let aba = self.alvo_derramado(sheet)?;
         let (_, grupos) = aba.listas_nomeadas.iter().find(|(areas, _)| areas.iter().any(|r| r.contains(row, col)))?;

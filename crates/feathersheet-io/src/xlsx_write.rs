@@ -139,6 +139,8 @@ pub fn formula_to_excel(raw: &str) -> String {
     let mut params = crate::xlsx_write_futuras::Parametros::default();
     let mut ultimo_ident: Option<String> = None;
     for (ti, t) in tokens.iter().enumerate() {
+        // O `#` de `A1#` já saiu dentro do `ANCHORARRAY(…)` da referência.
+        if t.kind == TokenType::Op && t.text == "#" && ti > 0 && tokens[ti - 1].kind == TokenType::Ref { continue; }
         let seguinte = tokens.get(ti + 1).map(|x| x.kind);
         let anterior_ident = ultimo_ident.take();
         // O tokenizador engole o espaço em branco; sem devolvê-lo,
@@ -159,6 +161,10 @@ pub fn formula_to_excel(raw: &str) -> String {
                 out.push('"');
                 out.push_str(&t.text.replace('"', "\"\""));
                 out.push('"');
+            }
+            // Literal de erro digitado na língua (`#N/D`, `#VALOR!`): o arquivo só aceita o código em inglês.
+            TokenType::Ident if t.text.starts_with('#') && feathersheet_core::ErrorCode::from_code(&t.text).is_some() => {
+                out.push_str(feathersheet_core::ErrorCode::from_code(&t.text).map(|e| e.as_str()).unwrap_or_default());
             }
             TokenType::Ident => {
                 let nome = canonical(&t.text).or_else(|| fora_do_motor(&t.text)).unwrap_or(&t.text);
@@ -188,6 +194,12 @@ pub fn formula_to_excel(raw: &str) -> String {
             TokenType::RParen => {
                 params.fecha();
                 out.push_str(&t.text);
+            }
+            // `A1#` só existe na tela: o arquivo guarda `_xlfn.ANCHORARRAY(A1)`.
+            TokenType::Ref if tokens.get(ti + 1).is_some_and(|x| x.kind == TokenType::Op && x.text == "#") => {
+                out.push_str("_xlfn.ANCHORARRAY(");
+                out.push_str(&ref_to_excel(&t.text));
+                out.push(')');
             }
             TokenType::Ref => out.push_str(&ref_to_excel(&t.text)),
             TokenType::Comma => {
@@ -2636,6 +2648,8 @@ mod testes {
     fn formula_vai_para_o_ingles_com_a_pontuacao_do_excel() {
         assert_eq!(formula_to_excel("=SOMA(A1:A3;2,5)"), "SUM(A1:A3,2.5)");
         assert_eq!(formula_to_excel("=SOMA(A1; B1)"), "SUM(A1, B1)");
+        assert_eq!(formula_to_excel("=SOMA(A1#)*Dados!B2#"), "SUM(_xlfn.ANCHORARRAY(A1))*_xlfn.ANCHORARRAY(Dados!B2)");
+        assert_eq!(formula_to_excel("=SE(É.ERRO(A1);#N/D;1)"), "IF(ISERROR(A1),#N/A,1)");
         assert_eq!(formula_to_excel("=SE(A1>1;\"a\"\"b\";FALSO)"), "IF(A1>1,\"a\"\"b\",FALSE)");
         assert_eq!(formula_to_excel("='Meu Plano'!A1+Dados!B2"), "'Meu Plano'!A1+Dados!B2");
         assert_eq!(formula_to_excel("={1\\2;3\\4}"), "{1,2;3,4}");

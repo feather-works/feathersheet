@@ -30,7 +30,7 @@ const XLFN: &[&str] = &[
     "WEIBULL.DIST", "WORKDAY.INTL", "WRAPCOLS", "WRAPROWS", "XLOOKUP", "XMATCH", "XOR", "Z.TEST",
     // Faltavam (19/10/2026, amostra aberta no Excel deu #NOME?): 2010/2013 e Excel 365.
     "AGGREGATE", "ENCODEURL", "IMAGE", "MUNIT", "PERCENTOF", "REGEXEXTRACT", "REGEXREPLACE", "REGEXTEST",
-    "GROUPBY", "PIVOTBY", "TRIMRANGE", "DETECTLANGUAGE", "TRANSLATE", "STOCKHISTORY",
+    "GROUPBY", "PIVOTBY", "TRIMRANGE", "ANCHORARRAY", "DETECTLANGUAGE", "TRANSLATE", "STOCKHISTORY",
 ];
 
 /// O prefixo que a função leva no arquivo, se levar. `nome` em qualquer caixa.

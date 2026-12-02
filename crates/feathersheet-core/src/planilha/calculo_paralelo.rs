@@ -224,6 +224,12 @@ impl EvalContext for Contexto<'_, '_> {
         None
     }
 
+    /// O derramamento não se lê daqui: o cálculo em série responde.
+    fn area_derramada(&self, _row: u32, _col: u32, _sheet: Option<&str>) -> Option<Rect> {
+        self.falhar();
+        None
+    }
+
     fn get_value(&self, row: u32, col: u32, sheet: Option<&str>) -> Value {
         match self.indice(sheet) {
             Some(aba) => self.ler(aba, row, col),

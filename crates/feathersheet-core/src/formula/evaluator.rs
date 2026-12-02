@@ -68,6 +68,11 @@ pub trait EvalContext {
     /// Intervalo nomeado, ou `None` se o nome não existir.
     fn resolve_name(&self, name: &str) -> Option<Rect>;
 
+    /// `A1#`: a área derramada cuja âncora é (row, col); `None` se a célula não é âncora de matriz.
+    fn area_derramada(&self, _row: u32, _col: u32, _sheet: Option<&str>) -> Option<Rect> {
+        None
+    }
+
     /// CATEGORIA (#176): o nome da lista ("Várias listas" da validação) de onde veio o valor da célula.
     fn categoria_da_lista(&self, _row: u32, _col: u32, _sheet: Option<&str>) -> Option<String> {
         None

@@ -62,6 +62,8 @@ const VOLATILE_KEYWORDS: &[&str] = &[
     "DESLOC",
     "INDIRECT",
     "INDIRETO",
+    // shortcut: `A1#` recalcula sempre, como DESLOC; ligar a área derramada no grafo se pesar.
+    "ANCHORARRAY",
     // O FROM em texto (#183) não entra no grafo.
     "SQL",
     // A lista sai da validação, não de uma referência da fórmula.

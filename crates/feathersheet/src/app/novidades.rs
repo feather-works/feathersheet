@@ -22,6 +22,7 @@ pub const VERSOES: &[Versao] = &[
             ("bolt", "[@Coluna] em 1 milhão de linhas", "=[@Preço]*[@Qtd] na coluna inteira: preenche na hora, calcula em 1 s, 1/3 da memória."),
         ],
         tambem: &[
+            "A1# usa a matriz derramada inteira em outra fórmula (=SOMA(A1#)) e vai e volta no .xlsx.",
             "Validação Personalizado: uma fórmula decide o que entra (=CONT.SE($A:$A;A2)=1 não deixa repetir) e vem do .xlsx.",
             "AutoFiltro de um intervalo comum vindo do Excel (sem tabela) abre com os critérios e salva sem pedir Salvar como.",
             "A impressão em preto e branco tira as cores de fundo, do texto e das bordas, como no Excel.",

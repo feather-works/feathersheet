@@ -139,6 +139,11 @@ impl Parser {
 
     fn parse_postfix(&mut self) -> Result<Node, ParseError> {
         let mut node = self.parse_primary()?;
+        // `A1#`: a área derramada de A1 (o tokenizador só dá `#` sozinho logo depois de uma referência).
+        if self.peek().kind == TokenType::Op && self.peek().text == "#" && matches!(node, Node::Ref { .. }) {
+            self.next();
+            node = Node::Call { name: "ANCHORARRAY".into(), args: vec![node] };
+        }
         while self.peek().kind == TokenType::Op && self.peek().text == "%" {
             self.next();
             node = Node::Unary {

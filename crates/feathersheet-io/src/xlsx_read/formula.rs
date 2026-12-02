@@ -40,10 +40,31 @@ fn esta_linha_do_excel(grupo: &str) -> String {
     grupo.to_owned()
 }
 
+/// `ANCHORARRAY(A1)` → `A1#`, como o Excel mostra na barra (no arquivo só existe a forma de função).
+fn cerquilha_da_ancora(texto: String) -> String {
+    const NOME: &str = "ANCHORARRAY(";
+    let mut saida = String::with_capacity(texto.len());
+    let mut resto = texto.as_str();
+    while let Some(i) = resto.to_ascii_uppercase().find(NOME) {
+        let depois = &resto[i + NOME.len()..];
+        match depois.find(')') {
+            Some(f) if !depois[..f].contains(['(', ',', '"']) => {
+                saida.push_str(&resto[..i]);
+                saida.push_str(depois[..f].trim());
+                saida.push('#');
+                resto = &depois[f + 1..];
+            }
+            _ => { saida.push_str(&resto[..i + NOME.len()]); resto = depois; }
+        }
+    }
+    saida.push_str(resto);
+    saida
+}
+
 /// `SUM(A1:A3,2.5)` -> `=SOMA(A1:A3;2,5)`.
 pub fn formula_from_excel(text: &str) -> String {
     let sem_prefixo = text.strip_prefix('=').unwrap_or(text);
-    let sem_xlfn = sem_prefixo.replace("_xlfn.", "").replace("_xlws.", "").replace("_xlpm.", "");
+    let sem_xlfn = cerquilha_da_ancora(sem_prefixo.replace("_xlfn.", "").replace("_xlws.", "").replace("_xlpm.", ""));
     let src: Vec<char> = sem_xlfn.chars().collect();
 
     let mut out = String::new();
@@ -225,6 +246,7 @@ mod tests {
     #[test]
     fn xlfn_prefix_removido() {
         assert_eq!(formula_from_excel("_xlfn.XLOOKUP(A1,B:B,C:C)"), "=PROCX(A1;B:B;C:C)");
+        assert_eq!(formula_from_excel("SUM(_xlfn.ANCHORARRAY(A1))*_xlfn.ANCHORARRAY('Minha aba'!$B$2)"), "=SOMA(A1#)*'Minha aba'!$B$2#");
     }
 
     #[test]

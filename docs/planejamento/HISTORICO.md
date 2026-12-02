@@ -4,6 +4,15 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **`A1#`, a referência à matriz derramada (02/12/2026)**: faltava para o tema da 0.5.0 (`=SOMA(A1#)` dava #NOME?).
+  O tokenizador dá `#` sozinho logo depois de uma referência (sem letra em seguida, então `#N/D` continua literal), o
+  parser vira `ANCHORARRAY(A1)`, função que devolve referência (`fn_referencia::ancora_area`, como DESLOC) pela
+  `EvalContext::area_derramada` (calcula a âncora antes; célula que não é âncora dá #REF!; no cálculo paralelo,
+  `falhar` e o série responde). Está em `DINAMICAS` (derrama sozinha) e nas voláteis (`shortcut:` em
+  `sheet_deps.rs`). `.xlsx`: grava `_xlfn.ANCHORARRAY(A1)` e lê de volta como `A1#`. Teste
+  `tests/area_derramada_ref.rs` (soma, LINS, derrama de novo, cresce, outra aba, #REF!). Ajuda F1 (matrizes) e
+  novidade nas quatro línguas. De quebra (#190): literal de erro digitado na língua (`#N/D`, `#VALOR!`) ia para o
+  `.xlsx` sem tradução; agora sai o código do Excel. Falta do 365: `@` digitado (o SINGLE existe) e `A:.A`.
 - **Preto e branco, na impressão (02/12/2026)**: `ConfigPagina::preto_e_branco` / `PaginaAba::preto_e_branco` (o
   `blackAndWhite` do `pageSetup`, ida e volta). No PDF e na prévia, sem cor de fundo; texto e bordas na cor padrão.
   Caixa em Opções de Exibição da janela Imprimir; foto conferida. Testes `erros_de_celula_como_vao_no_page_setup` e

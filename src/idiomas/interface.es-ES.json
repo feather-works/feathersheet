@@ -6688,5 +6688,6 @@
  "Erros de célula como:": "Errores de celda como:",
  "A impressão troca os erros por branco, -- ou #N/D, como \"Erros de célula como\" do Excel.": "La impresión puede cambiar los errores por blanco, -- o #N/D, como \"Errores de celda como\" de Excel.",
  "Preto e branco": "Blanco y negro",
- "A impressão em preto e branco tira as cores de fundo, do texto e das bordas, como no Excel.": "La impresión en blanco y negro quita los colores de fondo, texto y bordes, como en Excel."
+ "A impressão em preto e branco tira as cores de fundo, do texto e das bordas, como no Excel.": "La impresión en blanco y negro quita los colores de fondo, texto y bordes, como en Excel.",
+ "A1# usa a matriz derramada inteira em outra fórmula (=SOMA(A1#)) e vai e volta no .xlsx.": "A1# usa toda la matriz desbordada en otra fórmula (=SUMA(A1#)) y va y vuelve en el .xlsx."
 }

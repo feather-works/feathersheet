@@ -17,7 +17,7 @@ use crate::funcoes::functions;
 
 /// Nomes (inglês e português) das funções que devolvem referência.
 const DEVOLVEM_REFERENCIA: &[&str] =
-    &["OFFSET", "DESLOC", "INDIRECT", "INDIRETO", "TRIMRANGE", "AJUSTARINTERVALO"];
+    &["OFFSET", "DESLOC", "INDIRECT", "INDIRETO", "TRIMRANGE", "AJUSTARINTERVALO", "ANCHORARRAY"];
 
 /// Se a chamada com este nome devolve referência.
 pub fn devolve_referencia(nome: &str) -> bool {
@@ -30,6 +30,7 @@ pub fn referencia(nome: &str, args: &[Node], ev: &Evaluator<'_>) -> Res<Node> {
     match functions::canonical(nome).unwrap_or(nome).to_uppercase().as_str() {
         "OFFSET" => deslocar(&args, ev),
         "INDIRECT" => indireto(&args, ev),
+        "ANCHORARRAY" => ancora_area(&args, ev),
         _ => ajustar(&args, ev),
     }
 }
@@ -51,6 +52,21 @@ fn valores_da_referencia(nome: &str, args: &[Node], ev: &Evaluator<'_>) -> Compu
         Ok(no) => ev.eval_array(&no),
         Err(e) => Computed::Scalar(Value::Error(e)),
     }
+}
+
+/// `A1#` (no arquivo, `_xlfn.ANCHORARRAY(A1)`): a área inteira que derrama de A1. A1 que não é âncora dá `#REF!`.
+fn ancora_area(args: &[Node], ev: &Evaluator<'_>) -> Res<Node> {
+    if let Some(e) = arity(args, 1, 1) {
+        return Err(e);
+    }
+    let Node::Ref { row, col, sheet } = &args[0] else { return Err(erro_motivo(ErrorCode::Ref, "A1# pede uma célula")) };
+    ev.ctx.area_derramada(*row, *col, sheet.as_deref()).map(no_de)
+        .ok_or_else(|| erro_motivo(ErrorCode::Ref, "a célula não derrama uma matriz"))
+}
+
+/// `=A1#`: os valores da área derramada (sozinha na célula, derrama de novo).
+pub fn fn_anchorarray(args: &[Node], ev: &Evaluator<'_>) -> Computed {
+    valores_da_referencia("ANCHORARRAY", args, ev)
 }
 
 /// `=DESLOC(ref; lins; cols; [altura]; [largura])` / `=OFFSET(reference, rows, cols, [height], [width])`

@@ -178,6 +178,14 @@ pub fn tokenize_com_decimal(src: &str, decimal: char) -> Result<Vec<Token>, Pars
             continue;
         }
 
+        // `A1#` (área derramada): `#` logo depois de uma referência e sem letra em seguida.
+        if c == '#' && tokens.last().is_some_and(|t| t.kind == TokenType::Ref)
+            && !olhar(i + 1).is_some_and(|p| p.is_alphanumeric() || p == '/')
+        {
+            tokens.push(Token::novo(TokenType::Op, "#", inicio));
+            i += 1;
+            continue;
+        }
         // Literal de erro: #DIV/0!, #N/A, #VALUE! …
         if c == '#' {
             i += 1;
