@@ -18,6 +18,7 @@ and runs entirely on your machine: no account, no login, no telemetry (the only 
 [![Download for Linux (.deb)](https://img.shields.io/badge/Linux%20.deb-download-E95420?style=for-the-badge&logo=ubuntu&logoColor=white)](https://github.com/feather-works/feathersheet/releases/latest/download/feathersheet-linux-amd64.deb)
 [![Download for Linux (.tar.gz)](https://img.shields.io/badge/Linux%20.tar.gz-download-333333?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/feather-works/feathersheet/releases/latest/download/feathersheet-linux-x86_64.tar.gz)
 [![Download for macOS](https://img.shields.io/badge/macOS-download-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/feather-works/feathersheet/releases/latest)
+[![Download from SourceForge](https://img.shields.io/badge/SourceForge-download-FF6600?style=for-the-badge&logo=sourceforge&logoColor=white)](https://sourceforge.net/projects/feathersheet/)
 
 | System | File | How to install |
 |---|---|---|
@@ -26,6 +27,7 @@ and runs entirely on your machine: no account, no login, no telemetry (the only 
 | **Linux** (Snap Store) | [snapcraft.io/feathersheet](https://snapcraft.io/feathersheet) | `sudo snap install feathersheet` (updates by itself) |
 | **Linux** (any distribution) | [feathersheet-linux-x86_64.tar.gz](https://github.com/feather-works/feathersheet/releases/latest/download/feathersheet-linux-x86_64.tar.gz) | extract it and run `./instalar.sh` |
 | **macOS** (Apple Silicon) | `FeatherSheet-<version>-macos-apple-silicon.dmg`, on the [releases page](https://github.com/feather-works/feathersheet/releases/latest) | open the `.dmg` and drag it to Applications |
+| **Any system** (mirror) | [sourceforge.net/projects/feathersheet](https://sourceforge.net/projects/feathersheet/) | the same files, from SourceForge |
 
 All versions and their checksums (`SHA256SUMS`) are on the
 [releases page](https://github.com/feather-works/feathersheet/releases).
