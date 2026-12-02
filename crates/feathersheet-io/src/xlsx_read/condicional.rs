@@ -222,6 +222,24 @@ fn ponto(cfvo: &XmlNode, cor: String) -> Result<ScalePoint, String> {
     Ok(ScalePoint { point_type: tipo, value: v, color: cor })
 }
 
+/// A fórmula de cada `timePeriod` do Excel, para a célula `c` (a mesma que o Excel grava).
+fn periodo_de_datas(periodo: &str, c: &str) -> Option<String> {
+    let d = format!("FLOOR({c},1)");
+    Some(match periodo {
+        "today" => format!("{d}=TODAY()"),
+        "yesterday" => format!("{d}=TODAY()-1"),
+        "tomorrow" => format!("{d}=TODAY()+1"),
+        "last7Days" => format!("AND(TODAY()-{d}<=6,{d}<=TODAY())"),
+        "thisWeek" => format!("AND(TODAY()-WEEKDAY(TODAY())<{d},{d}<=TODAY()-WEEKDAY(TODAY())+7)"),
+        "lastWeek" => format!("AND(TODAY()-WEEKDAY(TODAY())-7<{d},{d}<=TODAY()-WEEKDAY(TODAY()))"),
+        "nextWeek" => format!("AND(TODAY()-WEEKDAY(TODAY())+7<{d},{d}<=TODAY()-WEEKDAY(TODAY())+14)"),
+        "thisMonth" => format!("AND(MONTH({c})=MONTH(TODAY()),YEAR({c})=YEAR(TODAY()))"),
+        "lastMonth" => format!("AND(MONTH({c})=MONTH(EDATE(TODAY(),-1)),YEAR({c})=YEAR(EDATE(TODAY(),-1)))"),
+        "nextMonth" => format!("AND(MONTH({c})=MONTH(EDATE(TODAY(),1)),YEAR({c})=YEAR(EDATE(TODAY(),1)))"),
+        _ => return None,
+    })
+}
+
 fn converter(b: &Bruta, estilo: CondStyle) -> Result<Itens, String> {
     let r = b.regra;
     let ranges = &b.ranges;
@@ -300,13 +318,12 @@ fn converter(b: &Bruta, estilo: CondStyle) -> Result<Itens, String> {
             Ok(celula(ranges.clone(), if acima { CellOp::AboveAverage } else { CellOp::BelowAverage }, vec![], estilo))
         }
         "top10" => {
-            if matches!(r.attr("percent"), Some("1") | Some("true")) {
-                return Err(feathersheet_core::tr!("10 primeiros por percentual").into());
-            }
             let n: u32 = r.attr("rank").and_then(|v| v.parse().ok()).unwrap_or(10);
             let abs = absoluto(ranges).ok_or_else(|| feathersheet_core::tr!("10 primeiros em vários intervalos"))?;
             let abaixo = matches!(r.attr("bottom"), Some("1") | Some("true"));
-            let expr = if abaixo { format!("RANK({tl},{abs},1)<={n}") } else { format!("RANK({tl},{abs})<={n}") };
+            // Por percentual: os n% de cima (ao menos um), como o Excel conta.
+            let limite = if matches!(r.attr("percent"), Some("1") | Some("true")) { format!("MAX(1,INT(COUNT({abs})*{n}/100))") } else { n.to_string() };
+            let expr = if abaixo { format!("RANK({tl},{abs},1)<={limite}") } else { format!("RANK({tl},{abs})<={limite}") };
             Ok(por_faixa(ranges, &expr, &estilo))
         }
         "colorScale" => {
@@ -345,7 +362,14 @@ fn converter(b: &Bruta, estilo: CondStyle) -> Result<Itens, String> {
             )])
         }
         "iconSet" => Err(feathersheet_core::tr!("conjunto de ícones").into()),
-        "timePeriod" => Err(feathersheet_core::tr!("período de datas").into()),
+        // "Datas que ocorrem" (ontem, este mês…): o Excel grava a fórmula da regra junto; sem ela, pelo período.
+        "timePeriod" => {
+            let expr = match fs.first() {
+                Some(f) => f.clone(),
+                None => periodo_de_datas(r.attr("timePeriod").unwrap_or(""), &tl).ok_or_else(|| feathersheet_core::tr!("período de datas"))?,
+            };
+            Ok(por_faixa(ranges, &expr, &estilo))
+        }
         outro => Err(format!("tipo '{outro}'")),
     }
 }
@@ -403,6 +427,20 @@ mod testes {
         assert_eq!((c(0).op, c(0).values), (CellOp::Between, vec!["1,5".to_string(), "x".to_string()]));
         assert_eq!((c(1).op, c(1).values), (CellOp::NotEqual, vec!["100%".to_string()]));
         assert_eq!((c(2).op, c(2).values), (CellOp::Formula, vec!["=B2>($D$1)".to_string()]));
+    }
+
+    #[test]
+    fn datas_que_ocorrem_e_10_primeiros_por_percentual() {
+        let l = lidas(r#"<conditionalFormatting sqref="A1:A9">
+            <cfRule type="timePeriod" dxfId="0" priority="1" timePeriod="yesterday"><formula>FLOOR(A1,1)=TODAY()-1</formula></cfRule>
+            <cfRule type="timePeriod" dxfId="0" priority="2" timePeriod="lastMonth"/>
+            <cfRule type="top10" dxfId="0" priority="3" percent="1" rank="20"/>
+            <cfRule type="timePeriod" dxfId="0" priority="4" timePeriod="nextYear"/></conditionalFormatting>"#);
+        assert_eq!((l.regras.len(), l.fora.len()), (3, 1), "{:?}", l.fora);
+        let f = |i: usize| match regra(&l.regras[i]).condition { Condition::Cell(c) => c.values[0].clone(), _ => panic!() };
+        assert!(f(0).contains("HOJE()-1"), "{}", f(0));
+        assert!(f(1).contains("DATAM(HOJE();-1)"), "{}", f(1));
+        assert!(f(2).contains("CONT.NÚM($A$1:$A$9)*20/100"), "{}", f(2));
     }
 
     #[test]

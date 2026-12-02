@@ -4,6 +4,10 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Formatação condicional do `.xlsx`: datas e percentual (02/12/2026)**: `timePeriod` (ontem, hoje, últimos 7 dias,
+  esta/última/próxima semana e mês) era descartado; agora vira regra de fórmula com a fórmula que o Excel grava junto, ou
+  a montada por `periodo_de_datas` quando ela falta. O `top10` por percentual (`RANK(…)<=MAX(1,INT(CONT.NÚM(…)*n/100))`)
+  também entra. Teste `datas_que_ocorrem_e_10_primeiros_por_percentual`. Conjuntos de ícones continuam de fora.
 - **`sheet_ver` sem o app (02/12/2026)**: no modo arquivo a IA também confere o visual. `feathersheet-mcp/src/ver.rs`
   desenha o intervalo como na impressão (`impressao_pdf::svg_da_area`, o mesmo do `CopyPicture`) e rasteriza com o
   `resvg` 0.42 (a versão do app; dependência nova do MCP, com `system-fonts`). Sem intervalo, o canto da área usada até
