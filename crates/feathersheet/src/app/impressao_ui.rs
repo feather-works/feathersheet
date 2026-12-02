@@ -228,6 +228,7 @@ pub enum Evento {
     /// Textos do cabeçalho e do rodapé da página (vazios = os padrões).
     TextoCabecalho(String),
     Erros(ErrosUi),
+    PretoBranco(bool),
     TextoRodape(String),
     /// Imprimir títulos: linhas a repetir no topo (`$1:$2`) e colunas à esquerda (`$A:$A`).
     TitulosLinhas(String),
@@ -260,6 +261,7 @@ pub(super) struct Estado {
     titulos_linhas: String,
     titulos_colunas: String,
     erros: ErrosComo,
+    preto_e_branco: bool,
     pagina: u32,
 }
 
@@ -350,6 +352,7 @@ impl Estado {
             titulos_linhas: titulos_do_texto(&self.titulos_linhas, &self.titulos_colunas).0,
             titulos_colunas: titulos_do_texto(&self.titulos_linhas, &self.titulos_colunas).1,
             erros: self.erros,
+            preto_e_branco: self.preto_e_branco,
         }
     }
     fn total_paginas(&self, faixa: &Rect) -> u32 {
@@ -454,10 +457,10 @@ impl App {
     fn mudar_textos(&mut self, f: impl FnOnce(&mut Estado)) {
         let Some(e) = self.impressao.dialogo.as_mut() else { return };
         f(e);
-        let (folha, cabecalho, rodape, erros) = (e.folha, e.cabecalho.clone(), e.rodape.clone(), e.erros);
+        let (folha, cabecalho, rodape, erros, pb) = (e.folha, e.cabecalho.clone(), e.rodape.clone(), e.erros, e.preto_e_branco);
         let (tl, tc) = titulos_do_texto(&e.titulos_linhas, &e.titulos_colunas);
         self.mudar_pagina_aba(folha, |p| { p.cabecalho = cabecalho; p.rodape = rodape; p.titulos_linhas = tl; p.titulos_colunas = tc;
-            p.erros = erros.xlsx().map(str::to_owned); });
+            p.erros = erros.xlsx().map(str::to_owned); p.preto_e_branco = pb; });
     }
 
     /// A aba Layout da Página da faixa, como no Excel: Configurar Página,
@@ -573,7 +576,7 @@ impl App {
         if self.workbook.aba(self.folha).is_none() { return Task::none(); }
         let tem_area = self.area_impressao().is_some();
         let p = self.pagina_atual();
-        let PaginaAba { cabecalho, rodape, titulos_linhas, titulos_colunas, erros, .. } = self.pagina_aba(self.folha);
+        let PaginaAba { cabecalho, rodape, titulos_linhas, titulos_colunas, erros, preto_e_branco, .. } = self.pagina_aba(self.folha);
         let erros = ErrosComo::do_xlsx(erros.as_deref().unwrap_or_default());
         let (titulos_linhas, titulos_colunas) = texto_titulos(titulos_linhas, titulos_colunas);
         self.impressao.dialogo = Some(Estado {
@@ -581,7 +584,7 @@ impl App {
             escopo: if tem_area { Escopo::Area } else { Escopo::Planilha },
             orientacao: p.orientacao, papel: p.papel, escala: p.escala,
             grade: p.grade, cabecalhos: p.cabecalhos, margem: p.margem, margens: p.margens, cabecalho, rodape,
-            titulos_linhas, titulos_colunas, erros, pagina: 1,
+            titulos_linhas, titulos_colunas, erros, preto_e_branco, pagina: 1,
         });
         self.alternar(Auxiliar::Imprimir)
     }
@@ -661,6 +664,7 @@ impl App {
             Evento::Cabecalhos(b) => self.mudar_pagina(|p| p.cabecalhos = b),
             Evento::TextoCabecalho(t) => self.mudar_textos(|e| e.cabecalho = t),
             Evento::Erros(v) => self.mudar_textos(|e| e.erros = v.0),
+            Evento::PretoBranco(b) => self.mudar_textos(|e| e.preto_e_branco = b),
             Evento::TextoRodape(t) => self.mudar_textos(|e| e.rodape = t),
             Evento::TitulosLinhas(t) => self.mudar_textos(|e| e.titulos_linhas = t),
             Evento::TitulosColunas(t) => self.mudar_textos(|e| e.titulos_colunas = t),
@@ -736,7 +740,7 @@ impl App {
             margens: p.margens(), linhas_de_grade: p.grade, cabecalhos: p.cabecalhos,
             cabecalho: pg.cabecalho.clone(), rodape: pg.rodape.clone(),
             titulos_linhas: pg.titulos_linhas, titulos_colunas: pg.titulos_colunas,
-            erros: ErrosComo::do_xlsx(pg.erros.as_deref().unwrap_or_default()) };
+            erros: ErrosComo::do_xlsx(pg.erros.as_deref().unwrap_or_default()), preto_e_branco: pg.preto_e_branco };
         let mut faixas = self.areas_da_folha(folha);
         if faixas.is_empty() {
             let u = self.workbook.aba(folha).ok_or("Aba inexistente.")?.sheet.used_rect();
@@ -832,6 +836,8 @@ impl App {
                 .on_toggle(|b| Msg::Impressao(Evento::Grade(b))).size(13),
             checkbox(tr!("Imprimir títulos (A,B,C e 1,2,3)"), e.cabecalhos)
                 .on_toggle(|b| Msg::Impressao(Evento::Cabecalhos(b))).size(13),
+            checkbox(tr!("Preto e branco"), e.preto_e_branco)
+                .on_toggle(|b| Msg::Impressao(Evento::PretoBranco(b))).size(13),
             row![text(tr!("Erros de célula como:")).size(12),
                 pick_list(&ErrosUi::TODOS[..], Some(ErrosUi(e.erros)), |v| Msg::Impressao(Evento::Erros(v)))
                     .size(13).width(Length::FILL)].spacing(8).align(pelicano::Align::Center),

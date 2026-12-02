@@ -142,6 +142,8 @@ pub struct ConfigPagina {
     pub titulos_linhas: Option<[u32; 2]>,
     pub titulos_colunas: Option<[u32; 2]>,
     pub erros: ErrosComo,
+    /// "Preto e branco" do Excel: sem cor de fundo, texto e bordas em preto.
+    pub preto_e_branco: bool,
 }
 
 impl Default for ConfigPagina {
@@ -158,6 +160,7 @@ impl Default for ConfigPagina {
             titulos_linhas: None,
             titulos_colunas: None,
             erros: ErrosComo::Exibidos,
+            preto_e_branco: false,
         }
     }
 }

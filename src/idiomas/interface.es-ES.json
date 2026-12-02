@@ -6686,5 +6686,7 @@
  "exibidos": "mostrados",
  "<em branco>": "<en blanco>",
  "Erros de célula como:": "Errores de celda como:",
- "A impressão troca os erros por branco, -- ou #N/D, como \"Erros de célula como\" do Excel.": "La impresión puede cambiar los errores por blanco, -- o #N/D, como \"Errores de celda como\" de Excel."
+ "A impressão troca os erros por branco, -- ou #N/D, como \"Erros de célula como\" do Excel.": "La impresión puede cambiar los errores por blanco, -- o #N/D, como \"Errores de celda como\" de Excel.",
+ "Preto e branco": "Blanco y negro",
+ "A impressão em preto e branco tira as cores de fundo, do texto e das bordas, como no Excel.": "La impresión en blanco y negro quita los colores de fondo, texto y bordes, como en Excel."
 }

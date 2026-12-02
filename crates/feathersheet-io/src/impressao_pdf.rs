@@ -389,7 +389,7 @@ fn desenhar_tabela(p: &mut impl Pincel, ctx: &Ctx, cols: &[(u32, f32)], lins: &[
             if em_mescla(*r, *c) {
                 continue;
             }
-            if let Some(cor) = sheet.estilo_resolvido(*r, *c).and_then(|e| e.bg.as_deref().and_then(cor_css)) {
+            if let Some(cor) = sheet.estilo_resolvido(*r, *c).and_then(|e| e.bg.as_deref().and_then(cor_css)).filter(|_| !ctx.config.preto_e_branco) {
                 p.retangulo_preenchido(xs[j], ys[i], xs[j + 1] - xs[j], ys[i + 1] - ys[i], cor);
             }
         }
@@ -446,7 +446,7 @@ fn desenhar_tabela(p: &mut impl Pincel, ctx: &Ctx, cols: &[(u32, f32)], lins: &[
         }
         let (xa, xb) = (xs[*js.first().unwrap()], xs[js.last().unwrap() + 1]);
         let (ya, yb) = (ys[*is.first().unwrap()], ys[is.last().unwrap() + 1]);
-        let fundo = sheet.estilo_resolvido(m.r0, m.c0).and_then(|e| e.bg.as_deref().and_then(cor_css));
+        let fundo = sheet.estilo_resolvido(m.r0, m.c0).and_then(|e| e.bg.as_deref().and_then(cor_css)).filter(|_| !ctx.config.preto_e_branco);
         p.retangulo_preenchido(xa, ya, xb - xa, yb - ya, fundo.unwrap_or(Cor::rgb(255, 255, 255)));
         if grade {
             p.retangulo_contorno(xa, ya, xb - xa, yb - ya, GRADE, 0.5);
@@ -487,7 +487,7 @@ fn celula(p: &mut impl Pincel, ctx: &Ctx, r: u32, c: u32, x: f32, y: f32, w: f32
     };
 
     if let Some(b) = estilo.as_ref().and_then(|e| e.borders.as_ref()) {
-        let cor = b.color.as_deref().and_then(cor_css).unwrap_or(Cor::rgb(0x44, 0x44, 0x44));
+        let cor = b.color.as_deref().and_then(cor_css).filter(|_| !ctx.config.preto_e_branco).unwrap_or(Cor::rgb(0x44, 0x44, 0x44));
         let e = 1.1 * s;
         if b.top { p.linha(x, y, x + w, y, cor, e, false); }
         if b.bottom { p.linha(x, y + h, x + w, y + h, cor, e, false); }
@@ -505,7 +505,7 @@ fn celula(p: &mut impl Pincel, ctx: &Ctx, r: u32, c: u32, x: f32, y: f32, w: f32
         (false, true) => FontePdf::Italico,
         (true, true) => FontePdf::NegritoItalico,
     };
-    let cor = estilo.as_ref().and_then(|e| e.color.as_deref().and_then(cor_css)).unwrap_or(TEXTO);
+    let cor = estilo.as_ref().and_then(|e| e.color.as_deref().and_then(cor_css)).filter(|_| !ctx.config.preto_e_branco).unwrap_or(TEXTO);
     let fs = FONTE * s;
     let tw = largura_texto(&texto, fonte, fs);
     let pad = PAD_X * s;

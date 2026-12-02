@@ -41,6 +41,9 @@ pub struct PaginaAba {
     /// "Erros de célula como": o `errors` do `pageSetup` (`blank`, `dash`, `NA`); `None` = como exibidos.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub erros: Option<String>,
+    /// "Preto e branco": o `blackAndWhite` do `pageSetup`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub preto_e_branco: bool,
 }
 
 impl Default for PaginaAba {
@@ -49,7 +52,7 @@ impl Default for PaginaAba {
             papel: 9, paisagem: false, escala: 100, ajustar: None, margens: None,
             grade: None, cabecalhos: None, cabecalho: String::new(), rodape: String::new(),
             xlsx_cabecalho: None, xlsx_rodape: None, areas: Vec::new(),
-            titulos_linhas: None, titulos_colunas: None, erros: None,
+            titulos_linhas: None, titulos_colunas: None, erros: None, preto_e_branco: false,
         }
     }
 }
@@ -151,6 +154,7 @@ pub fn xml_da_aba(p: &PaginaAba, escape: impl Fn(&str) -> String) -> String {
     if let Some(e) = p.erros.as_deref().and_then(|e| feathersheet_core::planilha::impressao::ErrosComo::do_xlsx(e).xlsx()) {
         s.push_str(&format!(" errors=\"{e}\""));
     }
+    if p.preto_e_branco { s.push_str(" blackAndWhite=\"1\""); }
     s.push_str(if p.paisagem { " orientation=\"landscape\"/>" } else { " orientation=\"portrait\"/>" });
     let (c, r) = (codigos(&p.cabecalho, p.xlsx_cabecalho.as_deref()), codigos(&p.rodape, p.xlsx_rodape.as_deref()));
     if c.is_some() || r.is_some() {
@@ -241,6 +245,9 @@ mod testes {
         let xml = xml_da_aba(&p, |t| t.to_string());
         assert!(xml.contains(" errors=\"dash\""), "{xml}");
         assert!(!xml_da_aba(&PaginaAba::default(), |t| t.to_string()).contains("errors="));
+        let pb = PaginaAba { preto_e_branco: true, ..PaginaAba::default() };
+        assert!(xml_da_aba(&pb, |t| t.to_string()).contains(" blackAndWhite=\"1\""));
+        assert_eq!(ler(gravar(&pb).as_deref()).preto_e_branco, true);
     }
 
     #[test]

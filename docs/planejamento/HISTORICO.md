@@ -4,6 +4,10 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Preto e branco, na impressão (02/12/2026)**: `ConfigPagina::preto_e_branco` / `PaginaAba::preto_e_branco` (o
+  `blackAndWhite` do `pageSetup`, ida e volta). No PDF e na prévia, sem cor de fundo; texto e bordas na cor padrão.
+  Caixa em Opções de Exibição da janela Imprimir; foto conferida. Testes `erros_de_celula_como_vao_no_page_setup` e
+  `le_a_pagina_do_excel` ampliados. Ajuda F1 e novidade nas quatro línguas.
 - **Erros de célula como, na impressão (02/12/2026)**: o "Erros de célula como" do Configurar Página do Excel.
   Motor `impressao::ErrosComo` (exibidos, em branco, `--`, `#N/D`) em `ConfigPagina::erros`; `PaginaAba::erros`
   guarda o código do `.xlsx` (`blank`, `dash`, `NA`) e vai no `errors` do `pageSetup`, ida e volta. No PDF e na

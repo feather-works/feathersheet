@@ -25,6 +25,7 @@ pub(super) fn ler(root: &XmlNode) -> Option<PaginaAba> {
     }
     if let Some(papel) = num(setup, "paperSize").map(|v| v as u16).filter(|v| PAPEIS.contains(v)) { p.papel = papel; }
     p.paisagem = setup.and_then(|n| n.attr("orientation")) == Some("landscape");
+    p.preto_e_branco = sim(setup, "blackAndWhite");
     p.erros = setup.and_then(|n| n.attr("errors")).and_then(|e| feathersheet_core::planilha::impressao::ErrosComo::do_xlsx(e).xlsx()).map(str::to_owned);
     if let Some(e) = num(setup, "scale") { p.escala = (e as u16).clamp(10, 400); }
     let ajustar = root.child("sheetPr").and_then(|n| n.child("pageSetUpPr"));
@@ -50,12 +51,13 @@ mod testes {
     fn le_a_pagina_do_excel() {
         let raiz = super::super::xml::parse_xml(r#"<worksheet><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetData/>
             <printOptions gridLines="1"/><pageMargins left="0.25" right="0.25" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>
-            <pageSetup paperSize="8" orientation="landscape" fitToHeight="0" errors="NA"/>
+            <pageSetup paperSize="8" orientation="landscape" fitToHeight="0" errors="NA" blackAndWhite="1"/>
             <headerFooter><oddHeader>&amp;CVendas</oddHeader></headerFooter></worksheet>"#).unwrap();
         let p = ler(&raiz).unwrap();
         assert_eq!((p.papel, p.paisagem, p.ajustar, p.grade, p.cabecalhos), (8, true, Some([1, 0]), Some(true), Some(false)));
         assert_eq!(p.margens.unwrap()[0], 6.35);
         assert_eq!(p.erros.as_deref(), Some("NA"));
+        assert!(p.preto_e_branco);
         assert_eq!((p.cabecalho.as_str(), p.xlsx_cabecalho.as_deref()), ("Vendas", Some("&CVendas")));
         assert!(ler(&super::super::xml::parse_xml("<worksheet><sheetData/></worksheet>").unwrap()).is_none());
     }

@@ -24,6 +24,7 @@ pub const VERSOES: &[Versao] = &[
         tambem: &[
             "Validação Personalizado: uma fórmula decide o que entra (=CONT.SE($A:$A;A2)=1 não deixa repetir) e vem do .xlsx.",
             "AutoFiltro de um intervalo comum vindo do Excel (sem tabela) abre com os critérios e salva sem pedir Salvar como.",
+            "A impressão em preto e branco tira as cores de fundo, do texto e das bordas, como no Excel.",
             "A impressão troca os erros por branco, -- ou #N/D, como \"Erros de célula como\" do Excel.",
             "Cabeçalho e rodapé da impressão aceitam &[Página], &[Páginas], &[Data], &[Hora] e &[Guia], como no Excel.",
             "Um número guardado como texto ganha o triângulo verde do Excel, e o botão direito converte em número.",
