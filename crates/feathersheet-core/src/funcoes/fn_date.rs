@@ -84,7 +84,7 @@ pub fn definir_fuso_minutos(minutos: i32) {
 }
 
 /// A hora de agora no fuso de quem usa, em milissegundos.
-fn agora_local_ms() -> f64 {
+pub fn agora_local_ms() -> f64 {
     crate::celulas::relogio::agora_ms() + FUSO_MINUTOS.load(Ordering::Relaxed) as f64 * 60_000.0
 }
 

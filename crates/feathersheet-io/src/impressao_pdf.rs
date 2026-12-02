@@ -192,11 +192,11 @@ pub fn gerar_varias(
                     alt_cab: plano.alt_cab_coluna,
                     mesclas: &plano.mesclas,
                 };
-                cabecalho_pagina(p, config, nome, &data, margem_x, margem_y, util_l);
+                cabecalho_pagina(p, config, nome, &data, n, total_paginas, margem_x, margem_y, util_l);
                 let (cols, lins) = (&plano.colunas[fc.clone()], &plano.linhas[fl.clone()]);
                 desenhar_tabela(p, &ctx, &com_titulos(&plano.tit_col, cols), &com_titulos(&plano.tit_lin, lins), util_l, util_a);
                 let ry = margem_y + ALTURA_CABECALHO + util_a + 10.0;
-                rodape_pagina(p, config, n, total_paginas, margem_x, ry, util_l);
+                rodape_pagina(p, config, nome, n, total_paginas, margem_x, ry, util_l);
             }
         }
     }
@@ -227,11 +227,23 @@ fn quebrar(eixo: &Eixo, disponivel: f32) -> Vec<std::ops::Range<usize>> {
     faixas
 }
 
-fn cabecalho_pagina(p: &mut PaginaPdf, cfg: &ConfigPagina, nome: &str, data: &str, x: f32, y: f32, l: f32) {
+/// Os campos `&[Página]`, `&[Data]`… do cabeçalho/rodapé, nesta página.
+fn com_campos(texto: &str, nome: &str, n: usize, total: usize) -> String {
+    crate::pagina_aba::trocar_campos(texto, |k| match k {
+        'P' => n.to_string(),
+        'N' => total.to_string(),
+        'D' => data_hoje(),
+        'T' => hora_agora(),
+        // O caminho do arquivo não chega aqui: o nome da aba fica no lugar.
+        _ => nome.to_string(),
+    })
+}
+
+fn cabecalho_pagina(p: &mut PaginaPdf, cfg: &ConfigPagina, nome: &str, data: &str, n: usize, total: usize, x: f32, y: f32, l: f32) {
     let esq = if cfg.cabecalho.trim().is_empty() {
         format!("Planilha: {nome}")
     } else {
-        cfg.cabecalho.clone()
+        com_campos(&cfg.cabecalho, nome, n, total)
     };
     p.texto(x, y + 10.0, &esq, FontePdf::Negrito, FONTE, VERDE);
     let w = largura_texto(data, FontePdf::Negrito, FONTE);
@@ -239,10 +251,10 @@ fn cabecalho_pagina(p: &mut PaginaPdf, cfg: &ConfigPagina, nome: &str, data: &st
     p.linha(x, y + 16.0, x + l, y + 16.0, VERDE, 1.5, false);
 }
 
-fn rodape_pagina(p: &mut PaginaPdf, cfg: &ConfigPagina, n: usize, total: usize, x: f32, y: f32, l: f32) {
+fn rodape_pagina(p: &mut PaginaPdf, cfg: &ConfigPagina, nome: &str, n: usize, total: usize, x: f32, y: f32, l: f32) {
     p.linha(x, y, x + l, y, Cor::rgb(0xcc, 0xcc, 0xcc), 0.75, true);
-    let esq = if cfg.rodape.trim().is_empty() { "FeatherSheet Document" } else { cfg.rodape.as_str() };
-    p.texto(x, y + 14.0, esq, FontePdf::Helvetica, 9.0, CINZA_RODAPE);
+    let esq = if cfg.rodape.trim().is_empty() { "FeatherSheet Document".to_string() } else { com_campos(&cfg.rodape, nome, n, total) };
+    p.texto(x, y + 14.0, &esq, FontePdf::Helvetica, 9.0, CINZA_RODAPE);
     let dir = feathersheet_core::trf!("Página {n} de {total}");
     let w = largura_texto(&dir, FontePdf::Helvetica, 9.0);
     p.texto(x + l - w, y + 14.0, &dir, FontePdf::Helvetica, 9.0, CINZA_RODAPE);
@@ -553,11 +565,15 @@ fn cor_css(s: &str) -> Option<Cor> {
 }
 
 /// Data de hoje (UTC) em dd/mm/aaaa.
+/// A hora local (`HH:MM`), a mesma do `=AGORA()`.
+fn hora_agora() -> String {
+    let min = (feathersheet_core::funcoes::fn_date::agora_local_ms() / 60_000.0).floor() as i64;
+    format!("{:02}:{:02}", min.div_euclid(60).rem_euclid(24), min.rem_euclid(60))
+}
+
+/// A data local (`DD/MM/AAAA`), a mesma do `=HOJE()`; antes era a do UTC.
 fn data_hoje() -> String {
-    let segs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
+    let segs = (feathersheet_core::funcoes::fn_date::agora_local_ms() / 1000.0).floor() as i64;
     let z = segs.div_euclid(86_400) + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
@@ -573,6 +589,13 @@ fn data_hoje() -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn campos_do_cabecalho_viram_pagina_total_e_aba() {
+        assert_eq!(com_campos("Pág. &[Página] de &[Pages] · &[Guia]", "Vendas", 2, 5), "Pág. 2 de 5 · Vendas");
+        let d = com_campos("&[Data] &[Hora]", "x", 1, 1);
+        assert!(d.len() == 16 && d.as_bytes()[2] == b'/' && d.as_bytes()[13] == b':', "{d}");
+    }
 
     #[test]
     fn area_vira_svg_do_tamanho_da_planilha() {

@@ -4,6 +4,14 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Campos do cabeçalho e rodapé da impressão (02/12/2026)**: `&[Página]`, `&[Páginas]`, `&[Data]`, `&[Hora]`,
+  `&[Guia]` e `&[Arquivo]` (o nome em inglês, `&[Page]`…, também vale) viram número, total, data, hora e nome da aba
+  no PDF e na prévia (`impressao_pdf::com_campos`, `pagina_aba::trocar_campos`). `.xlsx`: o `&P`, `&N`, `&D`, `&T`,
+  `&A`, `&F` do `oddHeader` vira o campo ao abrir (antes sumia) e o campo volta como código ao gravar texto novo
+  (`codigos`). A data do PDF era a do UTC; agora é a local, como `=HOJE()` (`agora_local_ms` ficou público).
+  Limite: `&[Arquivo]` imprime o nome da aba (o caminho não chega ao gerador). Dica dos campos na janela Imprimir;
+  Ajuda F1 (impressão) nas quatro línguas. Testes `codigos_do_cabecalho_viram_texto_e_voltam_iguais`,
+  `campos_do_cabecalho_viram_pagina_total_e_aba`.
 - **Número guardado como texto: triângulo verde, "Converter em número" e o apóstrofo (02/12/2026)**: motor
   `ops::numero_como_texto` (constante de texto que `parse_literal` leria como número; fórmula e derramada ficam de
   fora sem calcular nada, porque a grade pergunta a cada quadro) e `ops::converter_em_numero` (um Ctrl+Z). Grade:

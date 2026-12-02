@@ -815,6 +815,7 @@ impl App {
                 .on_input(|t| Msg::Impressao(Evento::TextoCabecalho(t))).size(13),
             pelicano::text_input(tr!("Rodapé (vazio: padrão)"), &e.rodape)
                 .on_input(|t| Msg::Impressao(Evento::TextoRodape(t))).size(13),
+            text(tr!("Campos: &[Página], &[Páginas], &[Data], &[Hora], &[Guia]")).size(11).color(feather_ui::tema::COR_TEXTO_MUTED()),
         ].spacing(5);
         // O "Imprimir títulos" do Configurar Página do Excel (guia Planilha).
         let titulos = pelicano::column![

@@ -6680,5 +6680,7 @@
  "Ir para especial seleciona também comentários, precedentes, dependentes e a matriz atual.": "Go To Special also selects comments, precedents, dependents and the current array.",
  "Converter em número": "Convert to Number",
  "{quantidade} célula(s) convertida(s) em número": "{quantidade} cell(s) converted to numbers",
- "Um número guardado como texto ganha o triângulo verde do Excel, e o botão direito converte em número.": "A number stored as text gets Excel's green triangle, and right-click converts it to a number."
+ "Um número guardado como texto ganha o triângulo verde do Excel, e o botão direito converte em número.": "A number stored as text gets Excel's green triangle, and right-click converts it to a number.",
+ "Campos: &[Página], &[Páginas], &[Data], &[Hora], &[Guia]": "Fields: &[Page], &[Pages], &[Date], &[Time], &[Tab]",
+ "Cabeçalho e rodapé da impressão aceitam &[Página], &[Páginas], &[Data], &[Hora] e &[Guia], como no Excel.": "Print header and footer accept &[Page], &[Pages], &[Date], &[Time] and &[Tab], as in Excel."
 }

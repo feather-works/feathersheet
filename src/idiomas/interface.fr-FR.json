@@ -6680,5 +6680,7 @@
  "Ir para especial seleciona também comentários, precedentes, dependentes e a matriz atual.": "Atteindre spécial sélectionne aussi les commentaires, antécédents, dépendants et la matrice en cours.",
  "Converter em número": "Convertir en nombre",
  "{quantidade} célula(s) convertida(s) em número": "{quantidade} cellule(s) convertie(s) en nombre",
- "Um número guardado como texto ganha o triângulo verde do Excel, e o botão direito converte em número.": "Un nombre stocké en texte reçoit le triangle vert d'Excel, et le clic droit le convertit en nombre."
+ "Um número guardado como texto ganha o triângulo verde do Excel, e o botão direito converte em número.": "Un nombre stocké en texte reçoit le triangle vert d'Excel, et le clic droit le convertit en nombre.",
+ "Campos: &[Página], &[Páginas], &[Data], &[Hora], &[Guia]": "Champs : &[Page], &[Pages], &[Date], &[Time], &[Tab]",
+ "Cabeçalho e rodapé da impressão aceitam &[Página], &[Páginas], &[Data], &[Hora] e &[Guia], como no Excel.": "L'en-tête et le pied de page d'impression acceptent &[Page], &[Pages], &[Date], &[Time] et &[Tab], comme dans Excel."
 }

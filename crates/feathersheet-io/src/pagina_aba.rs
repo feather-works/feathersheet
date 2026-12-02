@@ -69,6 +69,7 @@ pub fn texto_simples(codigos: &str) -> String {
         if c != '&' { saida.push(c); continue; }
         match it.next() {
             Some('&') => saida.push('&'),
+            Some(d) if campo_do_codigo(d).is_some() => { saida.push_str("&["); saida.push_str(campo_do_codigo(d).unwrap_or_default()); saida.push(']'); }
             Some('"') => { for d in it.by_ref() { if d == '"' { break; } } }
             Some(d) if d.is_ascii_digit() => { while it.peek().is_some_and(|x| x.is_ascii_digit()) { it.next(); } }
             Some('K') => { for _ in 0..6 { it.next(); } }
@@ -78,10 +79,46 @@ pub fn texto_simples(codigos: &str) -> String {
     saida.trim().to_string()
 }
 
-/// O `oddHeader` a gravar: o original quando o texto não mudou; senão o texto à esquerda.
+/// Os campos do cabeçalho/rodapé do Excel: código do `.xlsx`, nome na tela (português, como o Excel em pt-BR) e
+/// o nome em inglês, que também vale ao digitar.
+pub const CAMPOS: [(char, &str, &str); 6] = [
+    ('P', "Página", "Page"), ('N', "Páginas", "Pages"), ('D', "Data", "Date"),
+    ('T', "Hora", "Time"), ('A', "Guia", "Tab"), ('F', "Arquivo", "File"),
+];
+
+fn campo_do_codigo(c: char) -> Option<&'static str> {
+    CAMPOS.iter().find(|(k, _, _)| *k == c).map(|(_, nome, _)| *nome)
+}
+
+/// Troca `&[Página]`, `&[Data]`… (ou `&[Page]`…) pelo que `valor` devolve para cada código (`'P'`, `'D'`…).
+pub fn trocar_campos(texto: &str, mut valor: impl FnMut(char) -> String) -> String {
+    let mut saida = String::with_capacity(texto.len());
+    let mut resto = texto;
+    while let Some(i) = resto.find("&[") {
+        saida.push_str(&resto[..i]);
+        let depois = &resto[i + 2..];
+        let achado = depois.find(']').and_then(|f| {
+            let nome = &depois[..f];
+            CAMPOS.iter().find(|(_, pt, en)| nome.eq_ignore_ascii_case(en) || nome.to_lowercase() == pt.to_lowercase())
+                .map(|(k, _, _)| (*k, f))
+        });
+        match achado {
+            Some((k, f)) => { saida.push_str(&valor(k)); resto = &depois[f + 1..]; }
+            None => { saida.push_str("&["); resto = depois; }
+        }
+    }
+    saida.push_str(resto);
+    saida
+}
+
+/// O `oddHeader` a gravar: o original quando o texto não mudou; senão o texto à esquerda, com os campos em código.
 fn codigos(texto: &str, original: Option<&str>) -> Option<String> {
     if let Some(o) = original.filter(|o| texto_simples(o) == texto.trim()) { return Some(o.to_string()); }
-    (!texto.trim().is_empty()).then(|| format!("&L{}", texto.replace('&', "&&")))
+    // Cada pedaço fora de campo tem o `&` dobrado; o campo vira o código (`&P`).
+    const SEP: char = '\u{1}';
+    let marcado = trocar_campos(texto, |k| format!("{SEP}{k}"));
+    let codigo = marcado.replace('&', "&&").replace(SEP, "&");
+    (!texto.trim().is_empty()).then(|| format!("&L{codigo}"))
 }
 
 fn polegadas(mm: f32) -> String {
@@ -195,8 +232,10 @@ mod testes {
     #[test]
     fn codigos_do_cabecalho_viram_texto_e_voltam_iguais() {
         let original = "&L&\"Arial,Negrito\"&12Relatório &&Cia&C&P de &N&R&KFF0000x";
-        assert_eq!(texto_simples(original), "Relatório &Cia de x");
-        assert_eq!(codigos("Relatório &Cia de x", Some(original)).as_deref(), Some(original));
+        assert_eq!(texto_simples(original), "Relatório &Cia&[Página] de &[Páginas]x");
+        assert_eq!(codigos("Relatório &Cia&[Página] de &[Páginas]x", Some(original)).as_deref(), Some(original));
+        assert_eq!(codigos("Pág. &[Página] de &[Pages] & cia", None).as_deref(), Some("&LPág. &P de &N && cia"));
+        assert_eq!(trocar_campos("&[Página]/&[páginas] &[Guia] &[x]", |k| k.to_string()), "P/N A &[x]");
         assert_eq!(codigos("Novo & texto", Some(original)).as_deref(), Some("&LNovo && texto"));
         assert_eq!(codigos("  ", None), None);
     }
