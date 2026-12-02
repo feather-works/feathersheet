@@ -4,6 +4,11 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Ir para especial: comentários, precedentes, dependentes e matriz atual (02/12/2026)**: `app/ir_para.rs`, com o que
+  o motor já tinha (`comentarios_na_area` na aba toda, `precedentes`/`dependentes` diretos desta aba,
+  `area_derramada_em`). "Objetos" e todos os níveis ficam para depois. Teste
+  `comentarios_precedentes_dependentes_e_matriz_atual`; Ajuda F1 (Ir para) nas quatro línguas; foto conferida
+  (`FEATHERSHEET_CAPTURAR_DIALOGO=ir_para`).
 - **VBA: `Workbooks(1)` e Variant que guarda aba (#143, 02/12/2026)**: na macro só há a pasta aberta, então
   `Workbooks(1)` é ela (`excel.rs`; nome de outra pasta continua de fora). E `Dim sh1, sh2 As Worksheet` (só o `sh2`
   tem tipo no VBA) ou `Dim ws` sem tipo: a variável local cujos `Set` todos recebem aba vira aba

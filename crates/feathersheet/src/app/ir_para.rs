@@ -27,6 +27,12 @@ pub enum Opcao {
     SomenteVisiveis,
     FormatacaoCondicional,
     ValidacaoDeDados,
+    Comentarios,
+    /// As células que a fórmula da célula ativa lê (só os diretos, nesta aba).
+    Precedentes,
+    /// As fórmulas desta aba que leem a célula ativa diretamente.
+    Dependentes,
+    MatrizAtual,
 }
 
 #[derive(Debug, Clone)]
@@ -157,6 +163,21 @@ impl App {
                     let json = self.workbook.aba(self.folha).and_then(|a| a.sheet.va.as_deref());
                     validacao_ui::carregar_regras(json)?.into_iter().flat_map(|v| v.ranges).collect()
                 }
+                Opcao::Comentarios | Opcao::Precedentes | Opcao::Dependentes | Opcao::MatrizAtual => {
+                    let Some(aba) = self.workbook.aba(self.folha) else { return Ok(()) };
+                    let (l, c) = (self.linha, self.coluna);
+                    match opcao {
+                        Opcao::Comentarios => {
+                            // A aba toda: célula só com comentário não entra na área usada.
+                            let mut v = aba.sheet.comentarios_na_area(&Rect::new(0, 0, u32::MAX, u32::MAX));
+                            v.sort_unstable();
+                            agrupar(&v)
+                        }
+                        Opcao::Precedentes => aba.sheet.precedentes(l, c).into_iter().filter(|p| p.aba.is_none()).map(|p| p.area).collect(),
+                        Opcao::Dependentes => { let mut v = aba.sheet.dependentes(l, c); v.sort_unstable(); agrupar(&v) }
+                        _ => aba.sheet.area_derramada_em(l, c).into_iter().collect(),
+                    }
+                }
                 _ => Vec::new(),
             }
         };
@@ -252,6 +273,10 @@ impl App {
                     opcao(tr!("Somente células visíveis"), Opcao::SomenteVisiveis)),
                 duas(opcao(tr!("Formatação condicional"), Opcao::FormatacaoCondicional),
                     opcao(tr!("Validação de dados"), Opcao::ValidacaoDeDados)),
+                duas(opcao(tr!("Comentários"), Opcao::Comentarios),
+                    opcao(tr!("Matriz atual"), Opcao::MatrizAtual)),
+                duas(opcao(tr!("Precedentes"), Opcao::Precedentes),
+                    opcao(tr!("Dependentes"), Opcao::Dependentes)),
             ].spacing(8),
         ].spacing(16);
         if let Some(erro) = &e.erro {
@@ -281,6 +306,29 @@ mod testes {
         let _ = app.update(Msg::IrParaJanela(Evento::Abrir));
         let _ = app.update(Msg::IrParaJanela(Evento::Opcao(o)));
         let _ = app.update(Msg::IrParaJanela(Evento::Confirmar));
+    }
+
+    #[test]
+    fn comentarios_precedentes_dependentes_e_matriz_atual() {
+        let mut app = App::default();
+        for (r, c, t) in [(0, 0, "1"), (1, 0, "2"), (0, 1, "=A1+A2"), (0, 2, "=B1*2"), (4, 0, "=SEQUÊNCIA(3)")] {
+            app.workbook.escrever_celula(0, r, c, t.into());
+        }
+        app.workbook.editar(0, |s| {
+            s.definir_comentario(9, 3, Some(feathersheet_core::planilha::sheet::comentarios::Comentario { autor: String::new(), texto: "nota".into(), visivel: false }));
+        });
+        let ver = |app: &App| app.areas_selecionadas().iter().map(|a| (a.r0, a.c0, a.r1, a.c1)).collect::<Vec<_>>();
+        app.trocar_selecao(0, 1);
+        escolher(&mut app, Opcao::Precedentes);
+        assert_eq!(ver(&app).len(), 2, "A1 e A2");
+        app.trocar_selecao(0, 1);
+        escolher(&mut app, Opcao::Dependentes);
+        assert_eq!(ver(&app), vec![(0, 2, 0, 2)]);
+        app.trocar_selecao(5, 0);
+        escolher(&mut app, Opcao::MatrizAtual);
+        assert_eq!(ver(&app), vec![(4, 0, 6, 0)]);
+        escolher(&mut app, Opcao::Comentarios);
+        assert_eq!(ver(&app), vec![(9, 3, 9, 3)]);
     }
 
     #[test]
