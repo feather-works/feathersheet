@@ -566,7 +566,7 @@ fn planejar(abas: &[AbaViva], externas: &[(String, &Sheet)], prontas: &[MapaChav
             if padrao.esta_linha { fora[i] = true; }
             // Intervalo local: a coluna depende de todas as colunas dele.
             // Passar pela própria coluna nem vira empacotada (`FormulaTable`).
-            for f in &padrao.faixas {
+            for f in padrao.faixas.iter() {
                 let Some((c0, c1)) = f.colunas_em(no.col) else { fora[i] = true; continue };
                 if c0 <= no.col && no.col <= c1 {
                     fora[i] = true;
@@ -582,7 +582,7 @@ fn planejar(abas: &[AbaViva], externas: &[(String, &Sheet)], prontas: &[MapaChav
                 e.2 = e.2.min(r0);
                 e.3 = e.3.max(r1);
             }
-            for r in &padrao.refs {
+            for r in padrao.refs.iter() {
                 if r.sheet.as_deref().is_some_and(|n| achar_aba(n).is_none() && externa(n)) {
                     continue;
                 }

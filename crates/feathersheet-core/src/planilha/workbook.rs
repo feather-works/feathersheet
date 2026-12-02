@@ -857,7 +857,7 @@ impl Workbook {
         // As abas de outro arquivo que as colunas empacotadas leem, com os valores carregados (#136).
         let mut nomes: Vec<String> = self.abas.iter()
             .flat_map(|a| a.sheet.formulas.columns_in_use())
-            .flat_map(|u| u.usos.into_iter().flat_map(|p| p.refs))
+            .flat_map(|u| u.usos.into_iter().flat_map(|p| p.refs.to_vec()))
             .filter_map(|r| r.sheet.filter(|s| crate::planilha::vinculo::e_externa(s)))
             .collect();
         nomes.sort();
@@ -1103,7 +1103,7 @@ impl Workbook {
                     let refs: std::borrow::Cow<[crate::formula::formula_pattern::PatternRef]> = if mesma && !uso.faixas.is_empty() {
                         uso.refs.iter().cloned().chain(uso.faixas.iter().flat_map(|f| f.pontas_como_refs())).collect::<Vec<_>>().into()
                     } else {
-                        uso.refs.as_slice().into()
+                        uso.refs[..].into()
                     };
                     // A pergunta é por padrão. Sem saber a linha (o padrão
                     // vale para a coluna toda), a linha entra no teste

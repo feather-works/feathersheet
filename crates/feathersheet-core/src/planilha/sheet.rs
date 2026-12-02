@@ -1239,7 +1239,7 @@ impl Sheet {
                         marcar(Self::cell_key(alvo_linha, col));
                     }
                 }
-                for faixa in &uso.faixas {
+                for faixa in uso.faixas.iter() {
                     let Some((c0, c1)) = faixa.colunas_em(col) else { continue };
                     if alvo_col < c0 || alvo_col > c1 {
                         continue;
@@ -1278,7 +1278,7 @@ impl Sheet {
                         }),
                     }
                 }
-                for ref_ in &uso.refs {
+                for ref_ in uso.refs.iter() {
                     // `Dados!A1` escrito dentro da própria Dados é local.
                     if ref_.sheet.as_deref().is_some_and(|s| !mesmo_nome(s, &self.name)) {
                         continue;

@@ -10,8 +10,10 @@
   `columns_in_use()` (monta e copia a lista de padrões, `to_vec` de `PatternRef`/`FaixaPadrao`) e percorre todos os
   padrões: custo por escrita proporcional ao número de padrões. As 66 mil linhas agora têm fórmula só nas primeiras
   3 mil (`gerar_com`), e a fronteira do bloco continua coberta. **Para a #142:** macro que grava célula por célula
-  numa aba com muitos padrões de fórmula paga o mesmo; guardar o `columns_in_use` entre escritas (invalidado quando
-  um padrão muda) resolveria. Não medido em release.
+  numa aba com muitos padrões de fórmula paga o mesmo. Primeiro passo, feito: `pattern_refs`/`pattern_faixas` em
+  `Arc<[…]>` (copiar não aloca) e `esta_linha` calculado quando o padrão nasce (`pattern_esta_linha`; antes era um
+  `contains("[@")` no texto a cada escrita, ~25% do tempo no `perf`). Testes de CSV 75 s → 43 s em debug. Falta:
+  não montar o `columns_in_use` a cada escrita. Não medido em release.
 - **Campos do cabeçalho e rodapé da impressão (02/12/2026)**: `&[Página]`, `&[Páginas]`, `&[Data]`, `&[Hora]`,
   `&[Guia]` e `&[Arquivo]` (o nome em inglês, `&[Page]`…, também vale) viram número, total, data, hora e nome da aba
   no PDF e na prévia (`impressao_pdf::com_campos`, `pagina_aba::trocar_campos`). `.xlsx`: o `&P`, `&N`, `&D`, `&T`,

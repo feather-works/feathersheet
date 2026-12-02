@@ -46,6 +46,7 @@ use crate::celulas::mapa_chave::HasherChave;
 use crate::celulas::mapa_chave::MapaColuna;
 type ConjuntoId = HashSet<i32, BuildHasherDefault<HasherChave>>;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
 
 use crate::planilha::column_store::{ChunkedFloatColumn, ChunkedInt32Column};
 use crate::formula::formula_pattern::{expand_pattern, pattern_for, refs_of_pattern, PatternRef};
@@ -109,9 +110,9 @@ pub struct PatternUse {
     pub id: i32,
     /// Referências de célula e pontas de faixas qualificadas, como
     /// deslocamento. Padrões constantes podem ter a lista vazia.
-    pub refs: Vec<PatternRef>,
+    pub refs: Arc<[PatternRef]>,
     /// Intervalos locais que o padrão lê (`AO:AO`, `A2:A10`).
-    pub faixas: Vec<FaixaPadrao>,
+    pub faixas: Arc<[FaixaPadrao]>,
     /// Lê `[@Coluna]` (esta linha da tabela): mexer numa célula da linha suja a mesma linha.
     pub esta_linha: bool,
 }
@@ -157,9 +158,13 @@ pub struct FormulaTable {
     patterns: Vec<String>,
     pattern_ids: HashMap<String, i32>,
     /// As referências de cada padrão, calculadas uma vez.
-    pattern_refs: Vec<Vec<PatternRef>>,
+    /// Em `Arc`: o `columns_in_use` é montado a cada célula gravada numa aba com fórmulas, e copiar as
+    /// listas de todos os padrões a cada escrita pesava (teste de CSV de 66 mil linhas, 02/12/2026).
+    pattern_refs: Vec<Arc<[PatternRef]>>,
     /// Paralelo a `pattern_refs`: os intervalos locais de cada padrão.
-    pattern_faixas: Vec<Vec<FaixaPadrao>>,
+    pattern_faixas: Vec<Arc<[FaixaPadrao]>>,
+    /// Paralelo a `pattern_refs`: o padrão lê `[@Coluna]`. Antes era procurado no texto a cada escrita.
+    pattern_esta_linha: Vec<bool>,
     /// Padrões já reprovados: recusa na hora, sem compilar de novo.
     rejeitados: HashSet<String>,
     // Hash barato (`HasherChave`): consultados a cada célula gravada.
@@ -359,8 +364,9 @@ impl FormulaTable {
                 };
                 let id = self.patterns.len() as i32;
                 self.patterns.push(pattern.to_string());
-                self.pattern_refs.push(refs);
-                self.pattern_faixas.push(faixas);
+                self.pattern_refs.push(refs.into());
+                self.pattern_faixas.push(faixas.into());
+                self.pattern_esta_linha.push(pattern.contains("[@"));
                 self.pattern_ids.insert(pattern.to_string(), id);
                 id
             }
@@ -614,6 +620,7 @@ impl FormulaTable {
         self.pattern_ids.clear();
         self.pattern_refs.clear();
         self.pattern_faixas.clear();
+        self.pattern_esta_linha.clear();
         self.rejeitados.clear();
         self.columns.clear();
         self.used_by_col.clear();
@@ -634,8 +641,8 @@ impl FormulaTable {
                     .map(|&id| PatternUse {
                         id,
                         refs: self.pattern_refs[id as usize].clone(),
-                        faixas: self.pattern_faixas.get(id as usize).cloned().unwrap_or_default(),
-                        esta_linha: self.patterns[id as usize].contains("[@"),
+                        faixas: self.pattern_faixas.get(id as usize).cloned().unwrap_or_else(|| Arc::from([])),
+                        esta_linha: self.pattern_esta_linha.get(id as usize).copied().unwrap_or(false),
                     })
                     .collect(),
             })
@@ -802,8 +809,8 @@ impl FormulaTable {
             let Some(slot) = entry.slot.get(origem) else { continue };
             let id = slot >> KIND_BITS;
             let (menor, maior, _) = *limites.entry(id).or_insert_with(|| {
-                let refs = self.pattern_refs.get(id as usize).map(Vec::as_slice).unwrap_or(&[]);
-                let faixas = self.pattern_faixas.get(id as usize).map(Vec::as_slice).unwrap_or(&[]);
+                let refs = self.pattern_refs.get(id as usize).map(|v| &v[..]).unwrap_or(&[]);
+                let faixas = self.pattern_faixas.get(id as usize).map(|v| &v[..]).unwrap_or(&[]);
                 let desloc: Vec<i64> = refs.iter().filter(|r| !r.row_lock).map(|r| r.row as i64)
                     .chain(faixas.iter().flat_map(FaixaPadrao::deslocamentos_de_linha)).collect();
                 let menor = desloc.iter().copied().min().unwrap_or(0);
@@ -1026,8 +1033,9 @@ impl FormulaTable {
             // (intervalo) não deveria existir; sem referências, ninguém o
             // suja — melhor um vetor vazio do que faltar a entrada e
             // desalinhar os ids.
-            self.pattern_refs.push(refs.unwrap_or_default());
-            self.pattern_faixas.push(faixas_do_padrao(pattern).unwrap_or_default());
+            self.pattern_refs.push(refs.unwrap_or_default().into());
+            self.pattern_faixas.push(faixas_do_padrao(pattern).unwrap_or_default().into());
+            self.pattern_esta_linha.push(pattern.contains("[@"));
         }
     }
 
