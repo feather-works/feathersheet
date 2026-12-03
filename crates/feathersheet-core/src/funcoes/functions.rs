@@ -1287,10 +1287,24 @@ pub fn lookup(nome: &str) -> Option<FnImpl> {
 /// montado uma vez. É chamado a cada célula avaliada: a busca linear em
 /// `FUNCOES` e `ALIASES` (com uma maiúscula alocada) era 14% de abrir uma
 /// planilha de 1 milhão de linhas (28/10/2026). O nome exato ganha do apelido.
-fn mapa_de_funcoes() -> &'static std::collections::HashMap<&'static str, FnImpl> {
-    static MAPA: std::sync::OnceLock<std::collections::HashMap<&'static str, FnImpl>> = std::sync::OnceLock::new();
+/// FNV-1a para os mapas de nomes montados uma vez: o SipHash do `HashMap` padrão (feito contra ataque,
+/// que aqui não há: as chaves são as nossas) pesava no cálculo de milhões de fórmulas.
+pub struct Fnv(u64);
+impl Default for Fnv {
+    fn default() -> Self { Fnv(0xcbf2_9ce4_8422_2325) }
+}
+impl std::hash::Hasher for Fnv {
+    fn finish(&self) -> u64 { self.0 }
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes { self.0 = (self.0 ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3); }
+    }
+}
+type MapaDeNomes<V> = std::collections::HashMap<&'static str, V, std::hash::BuildHasherDefault<Fnv>>;
+
+fn mapa_de_funcoes() -> &'static MapaDeNomes<FnImpl> {
+    static MAPA: std::sync::OnceLock<MapaDeNomes<FnImpl>> = std::sync::OnceLock::new();
     MAPA.get_or_init(|| {
-        let mut mapa = std::collections::HashMap::new();
+        let mut mapa = MapaDeNomes::default();
         for (nome, f) in FUNCOES {
             mapa.entry(*nome).or_insert(*f);
         }
@@ -1324,9 +1338,9 @@ fn implementada(nome: &str) -> Option<FnImpl> {
 pub fn canonical(nome: &str) -> Option<&'static str> {
     // Montado uma vez: a busca linear nos 578 apelidos, a cada função calculada, deixou o cálculo da 2026_03
     // (82 milhões de fórmulas) 45% mais lento desde que `levanta_por_item` passou a ser perguntado em toda chamada.
-    static MAPA: std::sync::OnceLock<std::collections::HashMap<&'static str, &'static str>> = std::sync::OnceLock::new();
+    static MAPA: std::sync::OnceLock<MapaDeNomes<&'static str>> = std::sync::OnceLock::new();
     let mapa = MAPA.get_or_init(|| {
-        let mut mapa = std::collections::HashMap::new();
+        let mut mapa = MapaDeNomes::default();
         for (apelido, real) in ALIASES { mapa.entry(*apelido).or_insert(*real); }
         mapa
     });
@@ -1334,7 +1348,7 @@ pub fn canonical(nome: &str) -> Option<&'static str> {
 }
 
 /// O nome em maiúsculas sem alocar quando já está (o avaliador já passa assim).
-fn maiusculas(nome: &str) -> std::borrow::Cow<'_, str> {
+pub fn maiusculas(nome: &str) -> std::borrow::Cow<'_, str> {
     if nome.bytes().any(|b| b.is_ascii_lowercase() || !b.is_ascii()) { nome.to_uppercase().into() } else { nome.into() }
 }
 
@@ -1343,14 +1357,50 @@ pub fn aliases() -> &'static [(&'static str, &'static str)] {
     ALIASES
 }
 
+const DINAMICA: u8 = 1;
+const LEVANTA_MATRIZ: u8 = 2;
+const POR_ITEM: u8 = 4;
+const ELEMENTO: u8 = 8;
+const INTERSECAO_SE: u8 = 16;
+const PROCX: u8 = 32;
+
+/// O que se sabe de cada nome (inglês ou apelido) em uma busca só. O avaliador pergunta isso a cada função
+/// calculada, às vezes várias vezes por argumento (`levantar` → `maybe_matrix`): com uma busca por lista o cálculo
+/// da 2026_03 (82 mi de fórmulas) ficava bem mais lento que na v0.4.2.
+fn bandeiras(nome: &str) -> u8 {
+    static MAPA: std::sync::OnceLock<MapaDeNomes<u8>> = std::sync::OnceLock::new();
+    let mapa = MAPA.get_or_init(|| {
+        let mut reais: MapaDeNomes<u8> = MapaDeNomes::default();
+        for (lista, b) in [(DINAMICAS, DINAMICA), (LEVANTAM_MATRIZ, LEVANTA_MATRIZ), (LEVANTA_POR_ITEM, POR_ITEM),
+            (POR_ELEMENTO, ELEMENTO), (&["IF", "YEAR", "MONTH", "DAY", "WEEKDAY"][..], INTERSECAO_SE),
+            (&["XLOOKUP"][..], PROCX)] {
+            for n in lista { *reais.entry(*n).or_default() |= b; }
+        }
+        // Como o `na_lista`: o apelido vale pelo nome real (o primeiro da tabela); o resto, pelo próprio nome.
+        let mut mapa = reais.clone();
+        let mut vistos = std::collections::HashSet::new();
+        for (apelido, real) in ALIASES {
+            if vistos.insert(*apelido) { mapa.insert(*apelido, reais.get(real).copied().unwrap_or(0)); }
+        }
+        mapa.retain(|_, b| *b != 0);
+        mapa
+    });
+    mapa.get(maiusculas(nome).as_ref()).copied().unwrap_or(0)
+}
+
+/// PROCX, digitado em português ou em inglês (`canonical` só traduz apelido: `XLOOKUP` dava `None`).
+pub fn eh_procx(nome: &str) -> bool {
+    bandeiras(nome) & PROCX != 0
+}
+
 /// Se a função devolve matriz (aceita apelido).
 pub fn is_dynamic(nome: &str) -> bool {
-    na_lista(DINAMICAS, nome)
+    bandeiras(nome) & DINAMICA != 0
 }
 
 /// Se a função vira matriz quando o argumento é matriz (aceita apelido).
 pub fn array_lifting(nome: &str) -> bool {
-    na_lista(LEVANTAM_MATRIZ, nome) || na_lista(LEVANTA_POR_ITEM, nome) || na_lista(POR_ELEMENTO, nome)
+    bandeiras(nome) & (LEVANTA_MATRIZ | POR_ITEM | ELEMENTO) != 0
 }
 
 /// Chamada a um nome que não é função da planilha (nem do avaliador: LET, LAMBDA, MAP…): pode ser uma LAMBDA
@@ -1362,13 +1412,13 @@ pub fn pode_ser_lambda_com_nome(nome: &str) -> bool {
 
 /// O avaliador chama a função uma vez por item quando um argumento é intervalo ou matriz ([`LEVANTA_POR_ITEM`]).
 pub fn levanta_por_item(nome: &str) -> bool {
-    na_lista(LEVANTA_POR_ITEM, nome)
+    bandeiras(nome) & POR_ITEM != 0
 }
 
 /// Funções escalares em que o Excel antigo fazia interseção implícita do intervalo nos argumentos
 /// (`=SE(A1:A10>5;…)` numa célula valia a linha dela). MAIOR/MENOR querem o intervalo inteiro.
 pub fn intersecao_nos_argumentos(nome: &str) -> bool {
-    na_lista(&["IF", "YEAR", "MONTH", "DAY", "WEEKDAY"], nome) || na_lista(LEVANTA_POR_ITEM, nome) || na_lista(POR_ELEMENTO, nome)
+    bandeiras(nome) & (INTERSECAO_SE | POR_ITEM | ELEMENTO) != 0
 }
 
 /// Se o resultado da função é uma data, e de que tipo (aceita apelido).
@@ -1381,6 +1431,8 @@ pub fn date_result(nome: &str) -> Option<DateResult> {
     }
 }
 
+/// A regra antiga (uma busca por lista), que o teste usa para conferir as [`bandeiras`].
+#[cfg(test)]
 fn na_lista(lista: &[&str], nome: &str) -> bool {
     lista.contains(&nome_canonico(nome).as_ref())
 }
@@ -1477,6 +1529,19 @@ mod testes {
             }
         }
         assert!(lookup("NAO.EXISTE").is_none());
+    }
+
+    #[test]
+    fn bandeiras_respondem_como_as_listas() {
+        let nomes = FUNCOES.iter().map(|(n, _)| *n).chain(ALIASES.iter().flat_map(|(a, r)| [*a, *r]))
+            .chain(["xlookup", "se", "seerro", "Núm.Caract", "NAO_EXISTE"]);
+        for n in nomes {
+            assert_eq!(is_dynamic(n), na_lista(DINAMICAS, n), "{n}");
+            assert_eq!(levanta_por_item(n), na_lista(LEVANTA_POR_ITEM, n), "{n}");
+            assert_eq!(array_lifting(n), na_lista(LEVANTAM_MATRIZ, n) || na_lista(LEVANTA_POR_ITEM, n) || na_lista(POR_ELEMENTO, n), "{n}");
+            assert_eq!(intersecao_nos_argumentos(n), na_lista(&["IF", "YEAR", "MONTH", "DAY", "WEEKDAY"], n)
+                || na_lista(LEVANTA_POR_ITEM, n) || na_lista(POR_ELEMENTO, n), "{n}");
+        }
     }
 
     #[test]

@@ -1777,6 +1777,8 @@ impl App {
                     && !self.assistente_divisao.as_ref()
                         .is_some_and(|e| e.conversao_em_andamento())
                     && !self.editor_formula.ativo && self.pendente.is_none()
+                    // Mudou no disco por fora: o automático não grava por cima (o Ctrl+S pergunta).
+                    && !self.arquivo_mudou_no_disco()
                     && self.caminho.as_ref().is_some_and(|p|
                         p.extension().and_then(|ext| ext.to_str()) == Some("fshz"))
                     && self.auto_salvar_desde.is_some_and(|t| {

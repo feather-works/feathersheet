@@ -6690,5 +6690,9 @@
  "Preto e branco": "Black and white",
  "A impressão em preto e branco tira as cores de fundo, do texto e das bordas, como no Excel.": "Black and white printing drops fill, text and border colors, as in Excel.",
  "A1# usa a matriz derramada inteira em outra fórmula (=SOMA(A1#)) e vai e volta no .xlsx.": "A1# uses the whole spilled array in another formula (=SUM(A1#)) and round-trips with .xlsx.",
- "@ na frente de um intervalo pega o valor da mesma linha (=@A2:A10), como no Excel 365.": "@ in front of a range takes the value on the same row (=@A2:A10), as in Excel 365."
+ "@ na frente de um intervalo pega o valor da mesma linha (=@A2:A10), como no Excel 365.": "@ in front of a range takes the value on the same row (=@A2:A10), as in Excel 365.",
+ "{nome} foi alterado por outro programa depois de aberto aqui. Escolha onde salvar (o mesmo arquivo grava por cima).": "{nome} was changed by another program after it was opened here. Choose where to save (the same file overwrites it).",
+ "Ctrl+S não grava por cima de quem salvou o arquivo depois que você o abriu; pasta com senha tem cópia de recuperação.": "Ctrl+S does not overwrite someone who saved the file after you opened it; password-protected workbooks get a recovery copy.",
+ "A soma e a média do rodapé usam os separadores da sua língua (1,234.5 em inglês).": "The status bar sum and average use your language’s separators (1,234.5 in English).",
+ "PROCX de várias colunas derrama também digitado em inglês (XLOOKUP).": "XLOOKUP with several return columns spills when typed in English too."
 }

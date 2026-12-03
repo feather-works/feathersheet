@@ -6690,5 +6690,9 @@
  "Preto e branco": "Noir et blanc",
  "A impressão em preto e branco tira as cores de fundo, do texto e das bordas, como no Excel.": "L'impression en noir et blanc retire les couleurs de fond, de texte et de bordure, comme dans Excel.",
  "A1# usa a matriz derramada inteira em outra fórmula (=SOMA(A1#)) e vai e volta no .xlsx.": "A1# utilise toute la matrice propagée dans une autre formule (=SOMME(A1#)) et fait l'aller-retour avec le .xlsx.",
- "@ na frente de um intervalo pega o valor da mesma linha (=@A2:A10), como no Excel 365.": "@ devant une plage prend la valeur de la même ligne (=@A2:A10), comme dans Excel 365."
+ "@ na frente de um intervalo pega o valor da mesma linha (=@A2:A10), como no Excel 365.": "@ devant une plage prend la valeur de la même ligne (=@A2:A10), comme dans Excel 365.",
+ "{nome} foi alterado por outro programa depois de aberto aqui. Escolha onde salvar (o mesmo arquivo grava por cima).": "{nome} a été modifié par un autre programme après son ouverture ici. Choisissez où enregistrer (le même fichier l’écrase).",
+ "Ctrl+S não grava por cima de quem salvou o arquivo depois que você o abriu; pasta com senha tem cópia de recuperação.": "Ctrl+S n’écrase plus celui qui a enregistré le fichier après votre ouverture ; les classeurs protégés ont une copie de récupération.",
+ "A soma e a média do rodapé usam os separadores da sua língua (1,234.5 em inglês).": "La somme et la moyenne de la barre d’état utilisent les séparateurs de votre langue (1 234,5 en français).",
+ "PROCX de várias colunas derrama também digitado em inglês (XLOOKUP).": "RECHERCHEX à plusieurs colonnes déborde aussi tapé en anglais (XLOOKUP)."
 }

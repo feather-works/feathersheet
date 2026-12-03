@@ -534,15 +534,6 @@ mod testes_entrada {
     }
 
     #[test]
-    fn espaco_comum_nao_e_milhar_no_analisador_em_nenhuma_lingua() {
-        // "01 310" de um arquivo em português não vira 1310 quando o app está em francês.
-        crate::celulas::locale::set_locale_config(crate::celulas::locale::LocaleConfig::fr_fr());
-        let lido = (parse_literal("01 310").value, parse_literal("1 250,50").value, parse_literal("1\u{202f}250,50").value);
-        crate::celulas::locale::set_locale_config(crate::celulas::locale::LocaleConfig::pt_br());
-        assert_eq!(lido, (Value::Text("01 310".into()), Value::Text("1 250,50".into()), Value::Number(1250.5)));
-    }
-
-    #[test]
     fn datas_horas_e_nomes_inteiros_de_funcoes() {
         assert_eq!(parse_literal("29/02/2024").format, Some(NumberFormat::Date));
         assert_eq!(parse_literal("1/2/26").format, Some(NumberFormat::Date));

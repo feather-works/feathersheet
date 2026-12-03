@@ -51,7 +51,7 @@ pub fn maybe_matrix(ast: &Node) -> bool {
     ast.walk(&mut |n| match n {
         Node::Call { name, .. } if functions::is_dynamic(name) => dynamic = true,
         // PROCX com retorno de várias colunas (ou linhas) devolve a linha inteira.
-        Node::Call { name, args } if functions::canonical(name) == Some("XLOOKUP")
+        Node::Call { name, args } if functions::eh_procx(name)
             && matches!(args.get(2), Some(Node::Range { r0, c0, r1, c1, .. }) if r1 > r0 && c1 > c0) => dynamic = true,
         Node::Array { .. } => dynamic = true,
         _ => {}
@@ -302,6 +302,9 @@ mod tests {
         assert!(m("A1:A3*2"));
         assert!(m("SEERRO(FILTRO(A1:A3;A1:A3>1);0)"), "função dinâmica dentro continua matriz");
         assert!(!m("A1:A3"), "intervalo sozinho não muda");
+        assert!(m("PROCX(A1;B1:B9;C1:E9)") && m("XLOOKUP(A1;B1:B9;C1:E9)") && m("xlookup(A1;B1:B9;C1:E9)"),
+            "PROCX de várias colunas derrama em qualquer língua");
+        assert!(!m("XLOOKUP(A1;B1:B9;C1:C9)"));
     }
 
     use super::*;

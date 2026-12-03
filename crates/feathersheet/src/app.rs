@@ -856,9 +856,11 @@ pub struct App {
     profundidade_update: u32,
     protecao_modal: Option<protecao_ui::Estado>,
     senha_arquivo: Option<senha_abrir::Estado>,
-    /// A senha da pasta: o `.xlsx` sai cifrado com ela. Com senha não há cópia de recuperação
-    /// (iria decifrada para o disco).
+    /// A senha da pasta: o `.xlsx`/`.fshz` sai cifrado com ela, e a cópia de recuperação também.
     senha_documento: Option<String>,
+    /// Data e tamanho do arquivo quando foi aberto ou salvo aqui: se mudarem (outra pessoa salvou na
+    /// pasta compartilhada), o Ctrl+S não grava por cima sem perguntar.
+    assinatura_disco: Option<(PathBuf, Option<std::time::SystemTime>, u64)>,
     /// A senha digitada para abrir, até a leitura confirmar que o arquivo abriu.
     senha_tentada: Option<String>,
     /// Editor de comentário aberto (Novo/Editar comentário).
@@ -1262,6 +1264,7 @@ impl Default for App {
             protecao_modal: None,
             senha_arquivo: None,
             senha_documento: None,
+            assinatura_disco: None,
             senha_tentada: None,
             comentario_editor: None, comentario_sobre: None, comentarios_todos: false,
             novo_estilo: None,

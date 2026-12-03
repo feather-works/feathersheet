@@ -19,7 +19,7 @@ Plano da 0.4.2 e do ciclo de robustez (com o filtro para pedidos de fora): `docs
 
 | Crate | O quê |
 |---|---|
-| `feathersheet-core` | motor: células, fórmulas, cálculo, dinâmica, consultas. **Sem dependência nenhuma.** |
+| `feathersheet-core` | motor: células, fórmulas, cálculo, dinâmica, consultas. **Só depende do `serde`.** |
 | `feathersheet-io` | `.fshz` (Arrow), `.xlsx`/`.xlsm`, CSV, Parquet, SQLite, senha |
 | `feathersheet-macros` | API das macros (JS no Falcão), riscos, formulários |
 | `feathersheet-vba` | conversor VBA → JavaScript |
@@ -40,7 +40,7 @@ Medir velocidade: perfil `medir` (release sem LTO). Exemplos de medição no `fe
 1. **Português** em interface, comentários e erros. Commit com prefixo `claude:`.
 2. **Nada de item de menu morto.** Teste `nenhum_item_dos_menus_fica_sem_acao`.
 3. **Conferir que a função existe** antes de usá-la em fórmula gerada por código (regra que não analisa não pinta e não dá erro).
-4. **`feathersheet-core` não ganha dependência.** O que precisa de crate vai para o `io` ou para o app.
+4. **`feathersheet-core` não ganha dependência** (só tem o `serde`). O que precisa de crate vai para o `io` ou para o app.
 5. **Nunca travar a thread da janela**: abrir, colar em massa, recalcular e gráfico pesado vão para fora dela.
 6. **Bug reportado vira issue** em `feather-works/feathersheet`; `Fixes #N` no commit. Versões só em lote; avulsa só se crasha.
 7. **Toda funcionalidade nova ou mudada atualiza a Ajuda F1** (`ajuda.comoUsar` nas quatro línguas, `TOPICOS` em

@@ -1,6 +1,8 @@
 //! Recálculo em planilha grande (#142): `cargo run --release --example medir_recalculo [linhas]`.
 //! A números; B `=A*2` e C `=B+A` (fórmula por padrão); D soma acumulada (`=D anterior + C`, a corrente
 //! mais longa); E1 `=SOMA(C:C)`, E2 `=SOMASE(A:A;">50";C:C)`, E3 `=PROCV(…;A:B;2;0)`.
+//! Depois, numa pasta à parte, funções que levantam item a item em volta de busca (`SEERRO(PROCV…)`, `SE`,
+//! `NÚM.CARACT`): o caso da 2026_03 que ficou 45% mais lento em 30/11 sem esta régua perceber.
 use feathersheet_core::planilha::workbook::Workbook;
 use std::time::Instant;
 
@@ -38,4 +40,23 @@ fn main() {
     w.escrever_celula(0, 5, 6, "1".into());
     w.calcular_agora();
     println!("editar G6 (sem dependentes): {}", ms(t));
+
+    let t = Instant::now();
+    let mut w = Workbook::new();
+    w.definir_calculo_manual(true);
+    for r in 0..100u32 {
+        w.escrever_celula(0, r, 5, r.to_string());
+        w.escrever_celula(0, r, 6, format!("item {r}"));
+    }
+    for r in 0..n {
+        let l = r + 1;
+        w.escrever_celula(0, r, 0, ((r * 37) % 150).to_string());
+        w.escrever_celula(0, r, 1, format!("=SEERRO(PROCV(A{l};$F$1:$G$100;2;0);\"-\")"));
+        w.escrever_celula(0, r, 2, format!("=SE(A{l}>50;NÚM.CARACT(B{l});0)"));
+    }
+    println!("SEERRO(PROCV) e SE(NÚM.CARACT) em {n} linhas · escrever: {}", ms(t));
+    w.definir_calculo_manual(false);
+    let t = Instant::now();
+    w.calcular_tudo();
+    println!("recalcular tudo: {} · B2 = {:?} · C2 = {:?}", ms(t), w.valor(0, 1, 1), w.valor(0, 1, 2));
 }

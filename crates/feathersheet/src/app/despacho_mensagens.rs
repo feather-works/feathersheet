@@ -857,6 +857,13 @@ impl App {
                 self.menu_aberto = false;
                 self.confirmar();
                 if !self.antes_de_salvar(false) { return Task::none(); }
+                // Outra pessoa (ou programa) salvou o arquivo depois que ele foi aberto aqui: gravar por cima
+                // apagaria o que ela salvou. Pede "Salvar como"; escolher o mesmo arquivo confirma.
+                if self.arquivo_mudou_no_disco() {
+                    let nome = self.caminho.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    self.status = trf!("{nome} foi alterado por outro programa depois de aberto aqui. Escolha onde salvar (o mesmo arquivo grava por cima).");
+                    return self.dialogo_salvar();
+                }
                 // Salvar por cima de um .xlsx apagaria o que não foi convertido (segmentação, Power
                 // Pivot…): pede "Salvar como", dizendo o que se perderia. Escolher o mesmo arquivo confirma.
                 match self.nao_convertidos_do_arquivo() {

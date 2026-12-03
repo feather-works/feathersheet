@@ -632,6 +632,7 @@ impl App {
         // `.xlsx`/`.xlsm` também: Ctrl+S grava de volta no mesmo formato, como no Excel
         // (o salvamento automático continua só no `.fshz`).
         self.caminho = if matches!(ext.as_str(), "fshz" | "xlsx" | "xlsm") && !recuperacao { Some(path.clone()) } else { None };
+        self.marcar_disco();
         // Lê agora, com a senha que abriu o arquivo: se a senha mudar antes de salvar, o
         // aviso do que se perderia ainda sabe ler o original.
         if self.senha_documento.is_some() { let _ = self.nao_convertidos_do_arquivo(); }
@@ -793,6 +794,7 @@ impl App {
                 self.auto_salvar_ultimo_custo_ms = ms;
                 self.recuperacao.gravacao_falhou = false;
                 self.caminho = Some(path.clone());
+                self.marcar_disco();
                 self.registrar_arquivo_recente(&path);
                 let tamanho = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                 // O .xlsx cifrado acabou de sair daqui (nada do Excel ficou sem converter) e
@@ -1184,6 +1186,7 @@ impl App {
                     self.recentes.esquecer(i);
                 }
                 self.caminho = Some(novo.clone());
+                self.marcar_disco();
                 self.registrar_arquivo_recente(&novo);
                 let nome = novo.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 self.status = trf!("Arquivo renomeado para {nome}");
@@ -1335,6 +1338,24 @@ pub(super) fn formato_excel(path: &std::path::Path) -> Option<bool> {
     }
 }
 
+impl App {
+    /// Guarda a data e o tamanho do arquivo do documento como estão agora no disco.
+    pub(super) fn marcar_disco(&mut self) {
+        self.assinatura_disco = self.caminho.as_ref().and_then(|p| {
+            let m = std::fs::metadata(p).ok()?;
+            Some((p.clone(), m.modified().ok(), m.len()))
+        });
+    }
+
+    /// O arquivo do documento mudou no disco desde que foi aberto ou salvo aqui (outro programa ou outra
+    /// pessoa salvou). Arquivo que sumiu não conta: salvar só o recria.
+    pub(super) fn arquivo_mudou_no_disco(&self) -> bool {
+        let (Some(caminho), Some((marcado, data, tamanho))) = (&self.caminho, &self.assinatura_disco) else { return false };
+        if caminho != marcado { return false; }
+        std::fs::metadata(caminho).is_ok_and(|m| m.len() != *tamanho || m.modified().ok() != *data)
+    }
+}
+
 /// Grava o retrato da pasta no formato do caminho: `.fshz`, ou `.xlsx`/`.xlsm` (o `.xlsm` com o
 /// projeto VBA que veio do arquivo). O Excel sai pelo mesmo caminho da exportação.
 /// `senha`: o arquivo sai cifrado (Agile, como o Excel), o `.xlsx` e também o `.fshz`.
@@ -1376,6 +1397,31 @@ pub(super) fn com_extensao_fshz(path: PathBuf) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod testes_exportar {
     use super::*;
+
+    /// Outra pessoa salvou o arquivo depois que ele foi aberto aqui: o Ctrl+S não grava por cima, pede
+    /// "Salvar como" (o mesmo arquivo confirma); sem mudança de fora, grava direto.
+    #[test]
+    fn ctrl_s_nao_grava_por_cima_de_quem_salvou_depois() {
+        let pasta = std::env::temp_dir().join(format!("fs-conflito-{}", std::process::id()));
+        std::fs::create_dir_all(&pasta).unwrap();
+        let arquivo = pasta.join("compartilhada.fshz");
+        let wb = feathersheet_core::planilha::workbook::Workbook::new();
+        gravar_retrato(&feathersheet_io::da_workbook::da_workbook(&wb, 0), &arquivo, None).unwrap();
+        let mut app = App::default();
+        app.caminho = Some(arquivo.clone());
+        app.marcar_disco();
+        app.alterado = true;
+        assert!(!app.arquivo_mudou_no_disco());
+        std::fs::write(&arquivo, b"o colega salvou outra coisa, maior").unwrap();
+        assert!(app.arquivo_mudou_no_disco());
+        let _ = app.update(Msg::Salvar);
+        assert!(!app.salvando, "não gravou por cima");
+        assert!(app.status.contains("compartilhada.fshz"), "{}", app.status);
+        app.marcar_disco();
+        let _ = app.update(Msg::Salvar);
+        assert!(app.salvando, "sem mudança de fora, grava");
+        let _ = std::fs::remove_dir_all(&pasta);
+    }
 
     #[test]
     fn ctrl_s_num_xlsm_aberto_grava_xlsm_com_o_vba_e_o_xlsx_sem() {

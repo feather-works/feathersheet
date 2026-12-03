@@ -22,6 +22,9 @@ pub const VERSOES: &[Versao] = &[
             ("bolt", "[@Coluna] em 1 milhão de linhas", "=[@Preço]*[@Qtd] na coluna inteira: preenche na hora, calcula em 1 s, 1/3 da memória."),
         ],
         tambem: &[
+            "Ctrl+S não grava por cima de quem salvou o arquivo depois que você o abriu; pasta com senha tem cópia de recuperação.",
+            "A soma e a média do rodapé usam os separadores da sua língua (1,234.5 em inglês).",
+            "PROCX de várias colunas derrama também digitado em inglês (XLOOKUP).",
             "@ na frente de um intervalo pega o valor da mesma linha (=@A2:A10), como no Excel 365.",
             "A1# usa a matriz derramada inteira em outra fórmula (=SOMA(A1#)) e vai e volta no .xlsx.",
             "Validação Personalizado: uma fórmula decide o que entra (=CONT.SE($A:$A;A2)=1 não deixa repetir) e vem do .xlsx.",

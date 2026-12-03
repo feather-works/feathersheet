@@ -4,6 +4,17 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Correções da auditoria de 02/12/2026**: (1) Ctrl+S não grava por cima de quem salvou o arquivo depois que ele
+  foi aberto aqui: `App::assinatura_disco` (data e tamanho ao abrir/salvar/renomear), `arquivo_mudou_no_disco`; o
+  Ctrl+S pede "Salvar como" (o mesmo arquivo confirma) e o salvamento automático espera. Teste
+  `ctrl_s_nao_grava_por_cima_de_quem_salvou_depois`. (2) Pasta com senha tem cópia de recuperação, cifrada com a mesma
+  senha (`gravar_retrato`); teste `pasta_com_senha_tem_copia_cifrada`. (3) PROCX digitado em inglês (XLOOKUP) de várias
+  colunas derrama: `functions::eh_procx` (o `canonical` só traduz apelido). (4) Rodapé e Estatísticas com os
+  separadores da língua (`barra_status::numero_com`; uma `agrupar` só). (5) Cálculo: `functions::bandeiras` (uma busca
+  por nome em vez de uma por lista), mapas de nomes com FNV em vez de SipHash, o avaliador não copia o nome nem consulta
+  `env` vazio a cada função. (6) `medir_recalculo` mede `SEERRO(PROCV)` e `SE(NÚM.CARACT)`. De quebra: o teste que troca
+  a língua para francês (`espaco_comum_nao_e_milhar…`) foi para `tests/espaco_nao_e_milhar.rs` (fazia testes de moeda
+  e milhar falharem de vez em quando).
 - **Pioras desde a v0.4.2 achadas pela bancada (02/12/2026)**: bancada v0.4.2 × agora (exemplos `medir_*`,
   planilhas de loteria, 2026_03, 4M-EA, alternadas na mesma máquina). Duas pioras, ambas do 4babab7 (funções de uma
   célula derramando): (1) `levanta_por_item` perguntado em toda chamada de função passava por `canonical`, busca

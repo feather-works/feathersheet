@@ -402,13 +402,15 @@ impl<'a> Evaluator<'a> {
             Node::Unary { op, operand } => self.eval_unary(*op, operand),
             Node::Binary { op, left, right } => self.eval_binary(*op, left, right),
             Node::Call { name, args } => {
-                let maiusculo = name.to_uppercase();
-                if let Some(Computed::Lambda(l)) = self.env.get(&maiusculo) {
+                // Sem copiar o nome a cada chamada (já vem em maiúsculas quase sempre) e sem consultar o
+                // `env` vazio: as duas coisas pesavam no cálculo de milhões de fórmulas.
+                let maiusculo = functions::maiusculas(name);
+                if let Some(Computed::Lambda(l)) = (!self.env.is_empty()).then(|| self.env.get(maiusculo.as_ref())).flatten() {
                     let l = Rc::clone(l);
                     let nos: Vec<ArgOrValue<'_>> = args.iter().map(ArgOrValue::Node).collect();
                     return self.invoke_lambda(&l, &nos);
                 }
-                match maiusculo.as_str() {
+                match maiusculo.as_ref() {
                     "LET" | "DEIXAR" => self.eval_let(args),
                     "LAMBDA" => self.eval_lambda_def(args),
                     "APLICAR.LAMBDA" => match args.first().map(|n| self.eval_array(n)) {

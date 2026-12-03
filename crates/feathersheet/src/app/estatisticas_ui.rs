@@ -23,29 +23,9 @@ fn vazio() -> ColumnStats {
         sum: 0.0, average: 0.0, min: 0.0, max: 0.0,
     }
 }
-/// Formatação de números do diálogo TS em português brasileiro.
-fn agrupar(inteiro: &str) -> String {
-    let (sinal, digitos) = if let Some(resto) = inteiro.strip_prefix('-') {
-        ("-", resto)
-    } else { ("", inteiro) };
-    let mut inverso = String::new();
-    for (i, c) in digitos.chars().rev().enumerate() {
-        if i > 0 && i % 3 == 0 { inverso.push('.'); }
-        inverso.push(c);
-    }
-    format!("{sinal}{}", inverso.chars().rev().collect::<String>())
-}
-fn inteiro_pt(numero: usize) -> String { agrupar(&numero.to_string()) }
-fn numero_pt(numero: f64) -> String {
-    if !numero.is_finite() { return numero.to_string(); }
-    let texto = format!("{numero:.3}");
-    let texto = texto.trim_end_matches('0').trim_end_matches('.');
-    match texto.split_once('.') {
-        Some((parte_inteira, decimal)) if !decimal.is_empty() =>
-            format!("{},{}", agrupar(parte_inteira), decimal),
-        _ => agrupar(texto),
-    }
-}
+// Os mesmos números do rodapé, na língua em uso (três casas aqui).
+fn inteiro_local(numero: usize) -> String { super::barra_status::formatar_inteiro(numero as u64) }
+fn numero_local(numero: f64) -> String { super::barra_status::formatar_numero_casas(numero, 3) }
 /// Os pares do diálogo, em dois grupos. "Vazias" conta toda a seleção (o
 /// motor para na última linha usada, de propósito, para não varrer um milhão
 /// de linhas vazias); média, mínimo e máximo sem números viram "—".
@@ -57,15 +37,15 @@ fn itens(area: &Rect, dados: &ColumnStats) -> (Pares, Pares) {
     let total = u64::from(n.r1 - n.r0 + 1) * u64::from(n.c1 - n.c0 + 1);
     let vazias = total.saturating_sub(dados.count as u64);
     let sem_numero = dados.numbers == 0;
-    let ou_traco = |v: f64| if sem_numero { "—".to_string() } else { numero_pt(v) };
+    let ou_traco = |v: f64| if sem_numero { "—".to_string() } else { numero_local(v) };
     let contagens = vec![
-        (tr!("Células preenchidas").to_string(), inteiro_pt(dados.count)),
-        (tr!("Vazias").to_string(), agrupar(&vazias.to_string())),
-        (tr!("Números").to_string(), inteiro_pt(dados.numbers)),
-        (tr!("Valores distintos").to_string(), inteiro_pt(dados.distinct)),
+        (tr!("Células preenchidas").to_string(), inteiro_local(dados.count)),
+        (tr!("Vazias").to_string(), super::barra_status::formatar_inteiro(vazias)),
+        (tr!("Números").to_string(), inteiro_local(dados.numbers)),
+        (tr!("Valores distintos").to_string(), inteiro_local(dados.distinct)),
     ];
     let numeros = vec![
-        (tr!("Soma").to_string(), numero_pt(dados.sum)),
+        (tr!("Soma").to_string(), numero_local(dados.sum)),
         (tr!("Média").to_string(), ou_traco(dados.average)),
         (tr!("Mínimo").to_string(), ou_traco(dados.min)),
         (tr!("Máximo").to_string(), ou_traco(dados.max)),
@@ -90,7 +70,7 @@ impl App {
         if celulas > LIMITE_CELULAS {
             self.status = trf!(
                 "Seleção com {celulas} células: limite de {} para Estatísticas. Reduza a seleção.",
-                inteiro_pt(LIMITE_CELULAS as usize)
+                inteiro_local(LIMITE_CELULAS as usize)
             );
             return Task::none();
         }
@@ -128,7 +108,7 @@ impl App {
         let linha_inicial = medida.r0;
         let coluna_inicial = medida.c0;
         self.estatisticas = Some(Estado::Calculando { area: area.clone() });
-        self.status = trf!("Calculando estatísticas de {} células…", inteiro_pt(celulas as usize));
+        self.status = trf!("Calculando estatísticas de {} células…", inteiro_local(celulas as usize));
         Task::perform(async move {
             tokio::task::spawn_blocking(move || {
                 let dados = ops::column_stats_com(medida, ultima, |r, c| {
@@ -245,9 +225,9 @@ mod testes {
 
     #[test]
     fn numeros_portugueses_preservam_grupos_e_casas() {
-        assert_eq!(inteiro_pt(1234567), "1.234.567");
-        assert_eq!(numero_pt(1234.5), "1.234,5");
-        assert_eq!(numero_pt(0.0), "0");
+        assert_eq!(inteiro_local(1234567), "1.234.567");
+        assert_eq!(numero_local(1234.5), "1.234,5");
+        assert_eq!(numero_local(0.0), "0");
     }
 
     #[test]

@@ -47,37 +47,47 @@ pub enum Evento {
     Copiar(&'static str),
 }
 
-/// Formatação pt-BR (milhar com ponto, até duas casas), a mesma do rodapé.
+/// Até duas casas, com os separadores da língua em uso (o rodapé; a Estatísticas usa três casas).
 pub(super) fn formatar_numero(v: f64) -> String {
-    if !v.is_finite() {
-        return v.to_string();
-    }
-    // O `{:.2}` do Rust arredonda meio para o par; arredondar antes evita
-    // 0,125 virar "0,12".
-    let arredondado = (v.abs() * 100.0).round() / 100.0;
-    if arredondado == 0.0 {
-        return "0".into();
-    }
-    let positivo = format!("{:.2}", arredondado);
-    let (inteiro, dec) = positivo.split_once('.').unwrap_or((&positivo, "00"));
-    let decimais = dec.trim_end_matches('0');
-    let prefixo = if v < 0. { "-" } else { "" };
-    if decimais.is_empty() {
-        format!("{prefixo}{}", agrupar(inteiro))
-    } else {
-        format!("{prefixo}{},{decimais}", agrupar(inteiro))
-    }
+    formatar_numero_casas(v, 2)
+}
+
+pub(super) fn formatar_numero_casas(v: f64, casas: i32) -> String {
+    use feathersheet_core::celulas::locale::{decimal_separator, thousands_separator};
+    numero_com(v, casas, decimal_separator(), thousands_separator())
 }
 
 pub(super) fn formatar_inteiro(v: u64) -> String {
-    agrupar(&v.to_string())
+    agrupar(&v.to_string(), feathersheet_core::celulas::locale::thousands_separator())
 }
 
-fn agrupar(digitos: &str) -> String {
+/// Os separadores vêm de fora para o teste não depender da língua do processo.
+fn numero_com(v: f64, casas: i32, decimal: char, milhar: char) -> String {
+    if !v.is_finite() {
+        return v.to_string();
+    }
+    // O `{:.N}` do Rust arredonda meio para o par; arredondar antes evita 0,125 virar "0,12".
+    let escala = 10f64.powi(casas);
+    let arredondado = (v.abs() * escala).round() / escala;
+    if arredondado == 0.0 {
+        return "0".into();
+    }
+    let positivo = format!("{:.*}", casas as usize, arredondado);
+    let (inteiro, dec) = positivo.split_once('.').unwrap_or((&positivo, ""));
+    let decimais = dec.trim_end_matches('0');
+    let prefixo = if v < 0. { "-" } else { "" };
+    if decimais.is_empty() {
+        format!("{prefixo}{}", agrupar(inteiro, milhar))
+    } else {
+        format!("{prefixo}{}{decimal}{decimais}", agrupar(inteiro, milhar))
+    }
+}
+
+fn agrupar(digitos: &str, milhar: char) -> String {
     let mut out = String::with_capacity(digitos.len() + digitos.len() / 3);
     for (i, c) in digitos.chars().enumerate() {
         if i > 0 && (digitos.len() - i) % 3 == 0 {
-            out.push('.');
+            out.push(milhar);
         }
         out.push(c);
     }
@@ -273,6 +283,14 @@ mod testes {
         assert_eq!(formatar_numero(0.125), "0,13");
         assert_eq!(formatar_numero(0.001), "0");
         assert_eq!(formatar_inteiro(1002003), "1.002.003");
+    }
+
+    #[test]
+    fn numeros_na_lingua_da_interface() {
+        assert_eq!(numero_com(1234.5, 2, '.', ','), "1,234.5", "inglês");
+        assert_eq!(numero_com(-10000.25, 2, '.', ','), "-10,000.25");
+        assert_eq!(numero_com(1234.5678, 3, ',', '.'), "1.234,568");
+        assert_eq!(agrupar("1234567", ' '), "1 234 567", "francês");
     }
 
     #[test]

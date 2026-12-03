@@ -162,9 +162,9 @@ impl App {
         let capturando = !cfg!(test) && std::env::var_os("FEATHERSHEET_CAPTURAR").is_some();
         // Com o salvamento automático cobrindo o documento (.fshz salvo), o
         // próprio arquivo é a cópia: gravar outra só dobraria o trabalho.
-        let coberto_pelo_auto_salvar = self.config.auto_salvar && !self.recuperacao.gravacao_falhou && self.caminho.as_ref()
+        let coberto_pelo_auto_salvar = self.config.auto_salvar && !self.recuperacao.gravacao_falhou && !self.arquivo_mudou_no_disco() && self.caminho.as_ref()
             .is_some_and(|p| p.extension().and_then(|e| e.to_str()) == Some("fshz"));
-        if capturando || !self.config.recuperacao_automatica || coberto_pelo_auto_salvar || self.senha_documento.is_some()
+        if capturando || !self.config.recuperacao_automatica || coberto_pelo_auto_salvar
             || self.recuperacao.gravando || self.salvando || self.carregando
             || self.editor_formula.ativo
             || self.assistente_divisao.as_ref().is_some_and(|e| e.conversao_em_andamento())
@@ -199,12 +199,12 @@ impl App {
         self.escrever_meta();
         self.recuperacao.pulso = Some(Instant::now());
         let pasta_wb = feathersheet_io::da_workbook::da_workbook(&self.workbook, self.folha as u32);
+        // Pasta com senha: a cópia sai cifrada com a mesma senha (antes ficava sem cópia nenhuma).
+        let senha = self.senha_documento.clone();
         Task::perform(async move {
             let inicio = Instant::now();
             tokio::task::spawn_blocking(move || {
-                let r = feathersheet_io::arquivo::gravar_atomico_com(&fshz, |arquivo| {
-                    feathersheet_io::fshz_write::gravar_fshz_para(arquivo, &pasta_wb).map_err(std::io::Error::other)
-                }).map_err(|e| e.to_string());
+                let r = super::documento_operacoes::gravar_retrato(&pasta_wb, &fshz, senha.as_deref());
                 // A fotografia e a compressão passam de 2 GB numa pasta de milhões de fórmulas; sem
                 // devolver, o processo ficava em 4,6 GB depois da primeira cópia (#136).
                 drop(pasta_wb);
@@ -322,6 +322,25 @@ mod testes {
         a.alterado = false;
         let _ = a.pulso_recuperacao();
         assert!(!fshz.exists() && !json.exists());
+    }
+
+    /// Pasta com senha também tem cópia, cifrada com a mesma senha (sem ela, um travamento perdia tudo).
+    #[test]
+    fn pasta_com_senha_tem_copia_cifrada() {
+        let mut a = App::default();
+        a.config.recuperacao_automatica = true;
+        a.senha_documento = Some("segredo".into());
+        let _ = a.update(Msg::Colar("Com senha\t7".into()));
+        a.auto_salvar_desde = Some(Instant::now() - Duration::from_secs(10));
+        let _ = a.pulso_recuperacao();
+        assert!(a.recuperacao.gravando, "pasta com senha também grava a cópia");
+        let (fshz, json) = minhas();
+        let pasta_wb = feathersheet_io::da_workbook::da_workbook(&a.workbook, 0);
+        super::super::documento_operacoes::gravar_retrato(&pasta_wb, &fshz, Some("segredo")).unwrap();
+        let bytes = std::fs::read(&fshz).unwrap();
+        assert!(feathersheet_io::xlsx_senha::eh_protegido(&bytes), "a cópia não fica em claro");
+        assert!(feathersheet_io::xlsx_senha::decifrar(&bytes, "segredo").is_ok());
+        apagar(&fshz, &json);
     }
 
     /// Salvamento automático num .fshz que não grava (pendrive protegido, disco cheio): sem a cópia de
