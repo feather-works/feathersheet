@@ -1322,11 +1322,20 @@ fn implementada(nome: &str) -> Option<FnImpl> {
 /// causa disso. Enquanto a migração corre, responder sempre é o que mantém a
 /// ajuda e o catálogo funcionando.
 pub fn canonical(nome: &str) -> Option<&'static str> {
-    let maiusculo = nome.to_uppercase();
-    ALIASES
-        .iter()
-        .find(|(alias, _)| *alias == maiusculo)
-        .map(|(_, real)| *real)
+    // Montado uma vez: a busca linear nos 578 apelidos, a cada função calculada, deixou o cálculo da 2026_03
+    // (82 milhões de fórmulas) 45% mais lento desde que `levanta_por_item` passou a ser perguntado em toda chamada.
+    static MAPA: std::sync::OnceLock<std::collections::HashMap<&'static str, &'static str>> = std::sync::OnceLock::new();
+    let mapa = MAPA.get_or_init(|| {
+        let mut mapa = std::collections::HashMap::new();
+        for (apelido, real) in ALIASES { mapa.entry(*apelido).or_insert(*real); }
+        mapa
+    });
+    mapa.get(maiusculas(nome).as_ref()).copied()
+}
+
+/// O nome em maiúsculas sem alocar quando já está (o avaliador já passa assim).
+fn maiusculas(nome: &str) -> std::borrow::Cow<'_, str> {
+    if nome.bytes().any(|b| b.is_ascii_lowercase() || !b.is_ascii()) { nome.to_uppercase().into() } else { nome.into() }
 }
 
 /// A tabela inteira de apelidos (português -> inglês), para o catálogo.
@@ -1365,7 +1374,7 @@ pub fn intersecao_nos_argumentos(nome: &str) -> bool {
 /// Se o resultado da função é uma data, e de que tipo (aceita apelido).
 pub fn date_result(nome: &str) -> Option<DateResult> {
     let canonico = nome_canonico(nome);
-    match canonico.as_str() {
+    match canonico.as_ref() {
         "TODAY" | "DATE" => Some(DateResult::Date),
         "NOW" => Some(DateResult::DateTime),
         _ => None,
@@ -1373,13 +1382,13 @@ pub fn date_result(nome: &str) -> Option<DateResult> {
 }
 
 fn na_lista(lista: &[&str], nome: &str) -> bool {
-    lista.contains(&nome_canonico(nome).as_str())
+    lista.contains(&nome_canonico(nome).as_ref())
 }
 
-fn nome_canonico(nome: &str) -> String {
-    let maiusculo = nome.to_uppercase();
+fn nome_canonico(nome: &str) -> std::borrow::Cow<'_, str> {
+    let maiusculo = maiusculas(nome);
     match canonical(&maiusculo) {
-        Some(c) => c.to_string(),
+        Some(c) => c.into(),
         None => maiusculo,
     }
 }

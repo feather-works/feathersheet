@@ -4,6 +4,15 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Pioras desde a v0.4.2 achadas pela bancada (02/12/2026)**: bancada v0.4.2 × agora (exemplos `medir_*`,
+  planilhas de loteria, 2026_03, 4M-EA, alternadas na mesma máquina). Duas pioras, ambas do 4babab7 (funções de uma
+  célula derramando): (1) `levanta_por_item` perguntado em toda chamada de função passava por `canonical`, busca
+  linear nos 578 apelidos com maiúscula alocada: cálculo da 2026_03 (82,6 mi de fórmulas) 35 → 52 s. Agora
+  `canonical` é um mapa montado uma vez e `maiusculas` não aloca quando o nome já vem assim. (2) `maybe_matrix`
+  contava intervalo largo em qualquer lugar da fórmula; com o SEERRO na lista dos que levantam,
+  `=SEERRO(PROCH(C2;$C1:$Q1;1;0);"-")` virava "matriz": fora da coluna empacotada (LOFA_SORTEIOS 196 → 260 MB) e no
+  caminho lento. Agora `espalha` só desce por contas e funções que levantam. LOFA_SORTEIOS: 130 MB. Teste
+  `intervalo_consumido_por_outra_funcao_nao_derrama`. O resto da bancada ficou igual à v0.4.2.
 - **`@` digitado, a interseção implícita (02/12/2026)**: `=@A1:A10` pega o valor da mesma linha (ou coluna); de
   matriz, o primeiro. O tokenizador dá `@` como operador (o `[@Coluna]` das tabelas é tratado antes, no `[`), o parser
   faz `SINGLE(operando)` só do operando (`=@A1:A3*2` é `SINGLE(A1:A3)*2`). `.xlsx`: grava `_xlfn.SINGLE(x)` em volta

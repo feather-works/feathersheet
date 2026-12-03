@@ -59,24 +59,24 @@ pub fn maybe_matrix(ast: &Node) -> bool {
     if dynamic {
         return true;
     }
-    let spreads = match ast {
-        Node::Binary { .. } | Node::Unary { .. } => true,
+    !matches!(ast, Node::Range { .. }) && espalha(ast)
+}
+
+/// Um intervalo largo chega, por contas e funções que levantam item a item, até o topo. O que fica dentro de
+/// outra função não conta: em `=SEERRO(PROCH(C2;$C1:$Q1;1;0);"-")` a tabela do PROCH é consumida por ele, e
+/// contar esse intervalo deixava a fórmula fora da coluna empacotada (+37% de RAM na LOFA_SORTEIOS) e no
+/// caminho lento do cálculo.
+fn espalha(no: &Node) -> bool {
+    match no {
+        Node::Range { r0, c0, r1, c1, .. } => r1 > r0 || c1 > c0,
+        Node::Binary { left, right, .. } => espalha(left) || espalha(right),
+        Node::Unary { operand, .. } => espalha(operand),
         // LAMBDA com nome (`=IMPOSTO(A2:A9)`): com intervalo, o corpo devolve uma por item, como no Excel 365.
-        Node::Call { name, .. } => functions::array_lifting(name) || functions::pode_ser_lambda_com_nome(name),
+        Node::Call { name, args } if functions::array_lifting(name) || functions::pode_ser_lambda_com_nome(name) =>
+            args.iter().any(espalha),
+        // Função que devolve matriz (FILTRO, PROCX de várias colunas…) já foi vista na busca do `maybe_matrix`.
         _ => false,
-    };
-    if !spreads {
-        return false;
     }
-    let mut wide_range = false;
-    ast.walk(&mut |n| {
-        if let Node::Range { r0, c0, r1, c1, .. } = n {
-            if r1 > r0 || c1 > c0 {
-                wide_range = true;
-            }
-        }
-    });
-    wide_range
 }
 
 /// Uma célula que mudou — o bastante para [`SpillManager::spill_needs_review`]
@@ -292,6 +292,18 @@ pub fn mark_spill_area(matrix: Option<&Matrix>, anchor: u64, into: &mut HashSet<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn intervalo_consumido_por_outra_funcao_nao_derrama() {
+        let m = |f: &str| super::maybe_matrix(&crate::formula::parser::parse_formula(f).unwrap());
+        assert!(!m("SEERRO(PROCH(C2;$C1:$Q1;1;0);\"-\")"), "a tabela do PROCH é dele");
+        assert!(!m("SOMA(A1:A3)*2"));
+        assert!(m("SEERRO(A1:A3/2;0)"), "a conta com intervalo derrama");
+        assert!(m("NÚM.CARACT(A1:A3)"));
+        assert!(m("A1:A3*2"));
+        assert!(m("SEERRO(FILTRO(A1:A3;A1:A3>1);0)"), "função dinâmica dentro continua matriz");
+        assert!(!m("A1:A3"), "intervalo sozinho não muda");
+    }
+
     use super::*;
     use crate::formula::parser::parse_formula;
 
