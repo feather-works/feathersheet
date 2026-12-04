@@ -44,7 +44,7 @@ releases list on GitHub; nothing about you or your files is sent) and offers
 
 ## What's new
 
-![The "What's new" window for version 0.4.2: tables in .xlsx, =SQL with JOIN, [@Column], Group alike, a grid your size and more robust](docs/imagens/novidades-0.4.2.png)
+![The "What's new" window for version 0.5.0: functions that spill, named LAMBDA, web data, macro functions in formulas, [@Column] over 1 million rows and Excel shortcuts](docs/imagens/novidades-0.5.0.png)
 
 The same window opens by itself the first time after an update (and in the
 Help menu, under *What's new*).
@@ -64,6 +64,7 @@ Formulas as in Excel 365.
 - **Printing as in Excel:** print titles, black and white, cell errors as blank/`--`/`#N/A`, and `&[Page]`, `&[Pages]`, `&[Date]`, `&[Time]`, `&[Tab]` in header and footer.
 - **More from `.xlsx`:** custom and text-length validation, AutoFilter on a plain range, chart trendlines and error bars, Excel chart sheets; text like `"12:00"` stays text; error literals typed in Portuguese are saved in English (#190).
 - **Safer files:** Ctrl+S no longer overwrites someone who saved the file after you opened it; a password-protected `.fshz` is encrypted (AES-256) and password-protected workbooks get an encrypted recovery copy.
+- **Works like Excel:** about 80 Excel shortcuts you can change in *Settings ▸ Shortcuts*, KeyTips on Alt, a cleaner sidebar and `$A$1`/`$A1`/`A$1` buttons next to fx; save a sheet as `.parquet` with its column types.
 - **Smaller things:** numbers stored as text get the green triangle and *Convert to Number*; *Go To Special* selects comments, precedents, dependents and the current array; F12 ▸ Metrics shows each sheet's cells, formulas and last cell.
 
 ### New in v0.4.2
@@ -271,13 +272,14 @@ What the file contains:
 The file carries no stored results (`fullCalcOnLoad`): everything is
 calculated on open.
 
-| `Planilha_Pesada.xlsx`, AMD Ryzen 7 5700G, 16 threads, 32 GB | v0.0.4 | v0.0.5 | v0.1.0 | v0.2.0 | v0.2.1 | v0.4.0 |
-|---|---|---|---|---|---|---|
-| Read the `.xlsx` | 27.8 s | 7.4 s | 5.8 s | 5.2 s | 3.7 s | **3.4 s** |
-| Calculate the 7 million formulas | 6.3 s | 2.4 s | 2.4 s | 2.3 s | 1.9 s | **1.5 s** |
-| Until the sheet is ready | ~34 s | 9.7 s | 8.2 s | 7.4 s | 5.7 s | **4.9 s** |
-| RAM once ready | | | | 362 MB | 336 MB | **312 MB** |
+| `Planilha_Pesada.xlsx`, AMD Ryzen 7 5700G, 16 threads, 32 GB | v0.0.4 | v0.0.5 | v0.1.0 | v0.2.0 | v0.2.1 | v0.4.0 | v0.5.0 |
+|---|---|---|---|---|---|---|---|
+| Read the `.xlsx` | 27.8 s | 7.4 s | 5.8 s | 5.2 s | 3.7 s | **3.4 s** | 3.8 s |
+| Calculate the 7 million formulas | 6.3 s | 2.4 s | 2.4 s | 2.3 s | 1.9 s | **1.5 s** | **1.5 s** |
+| Until the sheet is ready | ~34 s | 9.7 s | 8.2 s | 7.4 s | 5.7 s | **4.9 s** | 5.3 s |
+| RAM once ready | | | | 362 MB | 336 MB | **312 MB** | |
 
+The v0.5.0 column is the same bench on 04/12/2026, run alternately with v0.4.2 on that day: v0.4.2 took 5.2 s (peak 843 MB), v0.5.0 5.3 s (peak 774 MB), same results; the gap to the v0.4.0 column is the machine on that day, not the code.
 The v0.4.0 column is the `medir_abrir_calcular` bench (median of 3 runs, peak 0.82 GB);
 in the app the same file is ready in about 5 s and holds 312 MB once ready.
 The v0.0.4 and v0.2.1 columns come from the app console (F12; v0.2.1 in a build

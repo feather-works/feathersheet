@@ -6682,6 +6682,8 @@
  "Função derrama": "La fonction déborde",
  "=NÚM.CARACT(A2:A10) ou =ARRED(B2:B10;1) devolvem uma resposta por linha.": "=NBCAR(A2:A10) ou =ARRONDI(B2:B10;1) renvoient une réponse par ligne.",
  "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.": "En enregistrant en .xlsx : un texte comme « 12:00 » ou « 00123 » reste du texte, l’image dans la cellule reste une image et la ligne de total du tableau fonctionne dans Excel.",
+ "Atalhos do Excel": "Raccourcis d'Excel",
+ "Uns 80 atalhos do Excel, que dá para trocar, e dicas de tecla: solte o Alt e cada botão ganha uma letra.": "Environ 80 raccourcis d'Excel modifiables, et info-bulles de touches : relâchez Alt et chaque bouton reçoit une lettre.",
  "=CONSULTA(\"Vendas\") traz para a grade o resultado de uma consulta salva do FeatherQuery e se refaz em Atualizar todos.": "=REQUETE(\"Ventes\") amène dans la grille le résultat d'une requête FeatherQuery enregistrée et se refait avec Tout mettre à jour.",
  "Filtros de data Antes de, Depois de e Entre…, e Está entre… nos filtros de número, como no Excel.": "Filtres chronologiques Avant, Après et Entre…, et Est compris entre… dans les filtres de nombre, comme dans Excel.",
  "Classificar por lista oferece também as suas listas personalizadas.": "Trier par liste propose aussi vos listes personnalisées.",

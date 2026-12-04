@@ -11,7 +11,7 @@ pub use feather_ui::novidades::Versao;
 pub const VERSOES: &[Versao] = &[
     Versao {
         numero: "0.5.0",
-        data: "em preparo",
+        data: "04/12/2026",
         resumo: "Fórmulas como no Excel 365",
         ilustracao: Ilustracao::Atualizacao,
         destaques: &[
@@ -20,6 +20,7 @@ pub const VERSOES: &[Versao] = &[
             ("world", "Dados da Web", "IMPORTARDADOS e BUSCARTEXTO trazem a resposta; arquivo recebido espera Ativar conteúdo."),
             ("terminal", "Função de macro na fórmula", "sheet.defineFunction ou a Function do VBA valem em =DOBRO(A2) com as macros ativadas."),
             ("bolt", "[@Coluna] em 1 milhão de linhas", "=[@Preço]*[@Qtd] na coluna inteira: preenche na hora, calcula em 1 s, 1/3 da memória."),
+            ("keyboard", "Atalhos do Excel", "Uns 80 atalhos do Excel, que dá para trocar, e dicas de tecla: solte o Alt e cada botão ganha uma letra."),
         ],
         tambem: &[
             "Exportar a aba em .parquet, com o tipo de cada coluna (inteiro, decimal, data, lógico, texto), para Python e DuckDB.",

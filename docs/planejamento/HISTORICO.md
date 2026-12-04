@@ -2,7 +2,11 @@
 
 > **Decisão atual (12/10/2026):** não desenvolver nem manter o frontend TypeScript/Tauri. A interface oficial é Rust/Iced; uma interface web futura utilizará os motores Rust via WebAssembly. A UI TS histórica está em `descarte/feathersheet/legacy-frontend/src/`. Entradas antigas neste documento servem como referência de migração, não como estado vigente.
 
-## Depois da v0.4.2 (para a 0.5.0)
+## Depois da v0.5.0 (para a 0.5.1)
+
+## v0.5.0 (04/12/2026): fórmulas como no Excel 365
+
+Notas da release: `docs/planejamento/NOTAS-v0.5.0.md`. Medição do dia (Planilha Pesada, mediana de 3, intercalado): 0.4.2 5,20 s e pico 843 MB; 0.5.0 5,30 s e pico 774 MB, resultados iguais. O que entrou:
 
 - **F12 ▸ Métricas por aba (04/12/2026)**: uma linha por aba, como Revisão ▸ Estatísticas da pasta do Excel: células,
   fórmulas (empacotadas + avulsas) e a última célula (Ctrl+End). `monitor::linhas_por_aba`; teste

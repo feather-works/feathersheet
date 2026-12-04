@@ -16,7 +16,7 @@
 
 ## Works like Excel
 
-- **About 80 Excel keyboard shortcuts**, all changeable in *Settings ▸ Shortcuts*: Ctrl+; (date), Ctrl+9/0 (hide), Ctrl+K (link), Ctrl+Shift+! # $ % (formats), Ctrl+[ (precedents)…
+- **About 80 Excel keyboard shortcuts**, all changeable in *Settings ▸ Shortcuts*: Ctrl+; (date), Ctrl+9/0 (hide), Ctrl+K (link), Ctrl+Shift+! # $ % (formats), Ctrl+[ (precedents)… (49f9760)
 - **KeyTips:** press and release Alt and every tab and button gets a letter.
 - **Cleaner sidebar:** alignment as icons, font size and zoom as sliders, freeze as buttons; the formula bar sits above the grid and the sheet tabs are back at the bottom.
 - **Lock a reference without the keyboard:** `$A$1`, `$A1` and `A$1` are three buttons next to fx.
@@ -38,7 +38,7 @@
 
 ## Export
 
-- **Save a sheet as `.parquet`**, with each column's type (integer, decimal, date, boolean, text), ready for Python, pandas and DuckDB.
+- **Save a sheet as `.parquet`**, with each column's type (integer, decimal, date, boolean, text), ready for Python, pandas and DuckDB (49f9760).
 
 ## VBA macros
 

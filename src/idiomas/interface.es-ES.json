@@ -6682,6 +6682,8 @@
  "Função derrama": "La función se derrama",
  "=NÚM.CARACT(A2:A10) ou =ARRED(B2:B10;1) devolvem uma resposta por linha.": "=LARGO(A2:A10) o =REDONDEAR(B2:B10;1) devuelven una respuesta por fila.",
  "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.": "Al guardar en .xlsx: un texto como \"12:00\" o \"00123\" sigue siendo texto, la imagen en la celda sigue siendo imagen y la fila de total de la tabla funciona en Excel.",
+ "Atalhos do Excel": "Atajos de Excel",
+ "Uns 80 atalhos do Excel, que dá para trocar, e dicas de tecla: solte o Alt e cada botão ganha uma letra.": "Unos 80 atajos de Excel que puede cambiar, y sugerencias de teclas: suelte Alt y cada botón recibe una letra.",
  "=CONSULTA(\"Vendas\") traz para a grade o resultado de uma consulta salva do FeatherQuery e se refaz em Atualizar todos.": "=CONSULTA(\"Ventas\") trae a la cuadrícula el resultado de una consulta guardada de FeatherQuery y se rehace con Actualizar todos.",
  "Filtros de data Antes de, Depois de e Entre…, e Está entre… nos filtros de número, como no Excel.": "Filtros de fecha Antes de, Después de y Entre…, y Está entre… en los filtros de número, como en Excel.",
  "Classificar por lista oferece também as suas listas personalizadas.": "Ordenar por lista ofrece también sus listas personalizadas.",
