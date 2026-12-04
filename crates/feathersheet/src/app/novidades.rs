@@ -39,6 +39,10 @@ pub const VERSOES: &[Versao] = &[
             "Imprimir títulos: as linhas de cabeçalho ($1:$1) repetem no alto de cada página do PDF e da impressão.",
             "=IMPOSTO(A2:A9) derrama uma resposta por linha, e a LAMBDA com nome aparece no autocompletar da barra fx.",
             "Ao salvar em .xlsx: texto como \"12:00\" ou \"00123\" continua texto, imagem na célula continua imagem e a linha de total da tabela funciona no Excel.",
+            "=CONSULTA(\"Vendas\") traz para a grade o resultado de uma consulta salva do FeatherQuery e se refaz em Atualizar todos.",
+            "Filtros de data Antes de, Depois de e Entre…, e Está entre… nos filtros de número, como no Excel.",
+            "Classificar por lista oferece também as suas listas personalizadas.",
+            "F12 ▸ Métricas mostra células, fórmulas e última célula de cada aba.",
         ],
     },
     Versao {

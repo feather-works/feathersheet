@@ -20,7 +20,7 @@ Lançar (tag, release, snap) continua só com ordem do usuário; o plano deixa t
 | 01/12 (feito) | Sobras dos itens 1–2: LAMBDA com nome derramar (`=IMPOSTO(A2:A9)`) e aparecer no autocompletar. | |
 | 01/12 e 04/12 (bateria 954/956 como antes; clippy sem erros em 04/12) | Robustez: bateria de `.xlsx` de novo, clippy, testes do core/io, medir 1 M linhas do que mudou. | nada pior que a 0.4.2 |
 | 01/12 (feito, sem fotos novas) | Ajuda F1 nas quatro línguas, `VERSOES`, fotos da Ajuda (`scripts/ajuda_fotos.sh`). | |
-| 13/12 | Revisão do conjunto (regra 11), README "New in v0.5.0", notas da versão. | |
+| 13/12 (adiantado em 04/12: README "New in v0.5.0" e Novidades de 04/12 feitos) | Revisão do conjunto (regra 11), README "New in v0.5.0", notas da versão. Falta: o trabalho de 03/12 do usuário (barra lateral, atalhos, `.parquet`) validado e commitado, o print das Novidades 0.5.0 no README e a data em `VERSOES`. | |
 | 14/12 | Lançamento, se o usuário mandar. | |
 
 Atrasou: cortar de baixo para cima (4, depois 9/12). 3a e 3c são o centro e não saem.

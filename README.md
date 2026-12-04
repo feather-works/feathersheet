@@ -49,6 +49,23 @@ releases list on GitHub; nothing about you or your files is sent) and offers
 The same window opens by itself the first time after an update (and in the
 Help menu, under *What's new*).
 
+### New in v0.5.0
+
+Formulas as in Excel 365.
+
+- **Single-cell functions spill over ranges:** `=LEN(A2:A10)` or `=ROUND(B2:B10,1)` return one answer per row.
+- **Named LAMBDA:** save `=LAMBDA(x,x*15%)` as the name `TAX` and use `=TAX(A2)` in any cell; `=TAX(A2:A9)` spills, and it shows up in the formula bar autocomplete.
+- **Web data:** `IMPORTDATA`, `IMPORTJSON` and `FETCHTEXT` fetch off the window thread and bring the answer instead of staying at `#CALCULATING!`; a file received from elsewhere waits for *Enable content* (#187).
+- **Macro functions in formulas:** `sheet.defineFunction` or a converted VBA `Function` works in `=DOUBLE(A2)` while macros are enabled.
+- **`[@Column]` over 1 million rows:** fills instantly, calculates in 1 s, uses a third of the memory.
+- **`=FEATHERQUERY("Sales")`** spills the result of a saved FeatherQuery query, with its header, and refreshes with *Update all*.
+- **Excel 365 references:** `A1#` uses the whole spilled array (`=SUM(A1#)`), `@` takes the value on the same row (`=@A2:A10`); both round-trip with `.xlsx`.
+- **Filters and sorting:** date filters *Before*, *After* and *Between…*, *Is between…* in number filters, and *Sort by list* with your own custom lists.
+- **Printing as in Excel:** print titles, black and white, cell errors as blank/`--`/`#N/A`, and `&[Page]`, `&[Pages]`, `&[Date]`, `&[Time]`, `&[Tab]` in header and footer.
+- **More from `.xlsx`:** custom and text-length validation, AutoFilter on a plain range, chart trendlines and error bars, Excel chart sheets; text like `"12:00"` stays text; error literals typed in Portuguese are saved in English (#190).
+- **Safer files:** Ctrl+S no longer overwrites someone who saved the file after you opened it; a password-protected `.fshz` is encrypted (AES-256) and password-protected workbooks get an encrypted recovery copy.
+- **Smaller things:** numbers stored as text get the green triangle and *Convert to Number*; *Go To Special* selects comments, precedents, dependents and the current array; F12 ▸ Metrics shows each sheet's cells, formulas and last cell.
+
 ### New in v0.4.2
 
 - **Tables saved to `.xlsx` as Excel tables:** name, style, banding and filter, so formulas like `Sales[Price]` keep working in Excel. Before, a table left only a filter behind.
