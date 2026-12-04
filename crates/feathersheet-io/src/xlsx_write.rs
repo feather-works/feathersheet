@@ -966,7 +966,6 @@ impl Escritor<'_> {
         let raw = snap.raw.as_str();
         let formula = raw.starts_with('=');
         // O `snapshot` marca o texto que o analisador leria como outra coisa ("= Hello", "00123"); a marca não vai ao arquivo.
-        // shortcut: célula cujo texto é só U+0003 (a própria marca) sai vazia; trocar a marca se aparecer um caso real.
         let valor = match raw.strip_prefix(feathersheet_core::planilha::data_table::MARCA_TEXTO) {
             Some(t) => Value::Text(t.into()),
             None if formula => self.pasta.valor(self.indice, row, col),

@@ -23,9 +23,10 @@ pub fn sem_marca(s: &str) -> &str {
     s.strip_prefix(MARCA_TEXTO).unwrap_or(s)
 }
 
-/// O id no pool de um texto de célula (com a marca, se o texto é "VERDADEIRO"/"FALSO").
+/// O id no pool de um texto de célula (com a marca, se o texto é "VERDADEIRO"/"FALSO" ou já começa
+/// pela própria marca: sem ela, a leitura tiraria o primeiro caractere do texto).
 fn id_do_texto(pool: &mut StringPool, s: &str) -> i32 {
-    if s == "VERDADEIRO" || s == "FALSO" { pool.get_or_create(&format!("{MARCA_TEXTO}{s}")) } else { pool.get_or_create(s) }
+    if s == "VERDADEIRO" || s == "FALSO" || s.starts_with(MARCA_TEXTO) { pool.get_or_create(&format!("{MARCA_TEXTO}{s}")) } else { pool.get_or_create(s) }
 }
 
 /// O conteúdo de uma célula da tabela, sem montar o `Value`.
@@ -696,6 +697,9 @@ mod testes {
         assert_eq!(tabela.get_cell_value(3, 0, &pool), Value::Text("VERDADEIRO".into()));
         assert_eq!(tabela.get_cell_value(4, 0, &pool), Value::Text("FALSO".into()));
         assert_eq!(tabela.get_raw(3, 0, &pool), "VERDADEIRO");
+        // Texto que começa pela própria marca (U+0003, vem de .xlsx de teste) não perde o caractere.
+        tabela.set_cell_value(5, 0, &Value::Text("\u{3}".into()), &mut pool);
+        assert_eq!(tabela.get_cell_value(5, 0, &pool), Value::Text("\u{3}".into()));
         assert_eq!(tabela.get_cell_value(2, 0, &pool), Value::Bool(true));
         assert_eq!(tabela.get_cell_value(9, 9, &pool), Value::Empty);
     }

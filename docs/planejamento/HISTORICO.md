@@ -4,6 +4,9 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Texto que começa por U+0003 (04/12/2026)**: `data_table::id_do_texto` põe a `MARCA_TEXTO` também na frente de texto que já
+  começa por ela (a leitura tira uma). Bateria de `.xlsx`: 956/956 (as duas falhas eram `optimize06` e `shared_strings01`).
+
 - **Retorno do fadi123go na #177 (04/12/2026)**: a pena da barra de título abre o Menu (`cromo::barra_editor_menu`, feather-ui
   v0.3.18); Alt+Q põe o cursor em Pesquisar comandos, como no Excel (`ID_BUSCA_COMANDOS`, atalho `pesquisarComandos`; o
   Ctrl+K continua Inserir link); o trilho da barra lateral mostra o nome embaixo de cada ícone (`TRILHO` 52 → 68).
