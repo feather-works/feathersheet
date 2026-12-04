@@ -556,10 +556,14 @@ impl App {
             }
             _ => {
                 corpo = corpo.push(secao(tr!("Listas prontas")));
-                for (nome, itens) in ordenacao_ext::listas_prontas() {
+                // As listas da pessoa (Configurações ▸ Listas personalizadas da alça) vêm depois das prontas, como no Excel.
+                let da_pessoa = ordenacao_ext::listas_do_usuario();
+                let listas = ordenacao_ext::listas_prontas().into_iter().map(|(nome, itens)| (nome.split(", ").map(str::to_owned).collect(), itens))
+                    .chain(da_pessoa.iter().map(|itens| (itens.clone(), itens.clone())));
+                for (partes, itens) in listas {
                     // Os primeiros itens que cabem na linha, e reticências.
                     let mut rotulo = String::new();
-                    for parte in nome.split(", ") {
+                    for parte in &partes {
                         if !rotulo.is_empty() && rotulo.chars().count() + parte.chars().count() > 26 { break; }
                         if !rotulo.is_empty() { rotulo.push_str(", "); }
                         rotulo.push_str(parte);
@@ -583,7 +587,7 @@ impl App {
                         .style(estilo_botao_primario)
                         .on_press_maybe(pronto),
                 ].spacing(6).align(pelicano::Align::Center));
-                altura += 26.0 * 2.0 + 4.0 * 30.0 + 50.0;
+                altura += 26.0 * 2.0 + (4 + da_pessoa.len()) as f32 * 30.0 + 50.0;
             }
         }
         let recuo = self.recuo_flyout(altura);

@@ -4,6 +4,9 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Classificar pelas listas da pessoa (04/12/2026)**: a seta da coluna ▸ Classificar por lista mostra, depois das
+  prontas, as listas de Configurações ▸ Listas personalizadas da alça (`ordenacao_ext::listas_do_usuario`), como no
+  Excel, que usa a mesma lista para a alça e para classificar. Ajuda F1 (alça) nas quatro línguas.
 - **`=CONSULTA("nome")` (04/12/2026)**: `FEATHERQUERY` em inglês (es `CONSULTA`, fr `REQUETE`; fora do Excel)
   derrama o resultado de uma consulta salva do FeatherQuery, com o cabeçalho. `fn_info::fn_featherquery` pergunta
   `consulta:NOME` no `Assincronos`; o pulso da `web_ui` roda `resultado_da_salva` (na thread da janela, como o

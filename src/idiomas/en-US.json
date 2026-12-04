@@ -77,7 +77,7 @@
           "• Drag the small square at the corner of the selection (the fill handle) to continue a series: 1, 2, 3…, dates, \"Item 1, Item 2…\" and formulas. Over the handle the pointer becomes a thin cross. Dragging the handle of an empty cell clears the contents of the cells it covers (formatting stays; Ctrl+Z undoes).",
           "• Double-clicking the handle fills down to the end of the data in the neighbouring column.",
           "• Right-click the handle ▸ Pull to: type the destination cell (A500, for example) and the series or formula goes there, without dragging.",
-          "• Months and weekdays continue their list (Jan, Feb, Mar…). For your own lists (S, M, L, XL), type them in Settings › Sheet › Custom fill lists.",
+          "• Months and weekdays continue their list (Jan, Feb, Mar…). For your own lists (S, M, L, XL), type them in Settings › Sheet › Custom fill lists. They also appear in the column arrow › Sort by list.",
           "• A single number is copied; hold Ctrl while dragging to count up (7, 8, 9). With a series, Ctrl does the opposite and copies.",
           "• Ctrl+D copies the cell above downwards; Ctrl+R copies the cell on the left to the right.",
           "• Dragging the border of the selection moves the cells; formulas that read the block follow along.",
