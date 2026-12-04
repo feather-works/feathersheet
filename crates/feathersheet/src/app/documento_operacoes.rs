@@ -1275,6 +1275,23 @@ impl App {
     }
 
     /// Pergunta o destino antes de percorrer as células; cancelar não faz IO.
+    /// Só a aba atual, como o CSV; o nome sugerido leva a aba quando há mais de uma.
+    pub(super) fn dialogo_exportar_parquet(&self) -> Task<Msg> {
+        let documento = self.nome_base_documento();
+        let nome = match self.workbook.aba(self.folha) {
+            Some(aba) if self.workbook.len() > 1 => format!("{documento} - {}", aba.sheet.name),
+            _ => documento,
+        };
+        let nome: String = nome.chars().map(|c| if "/\\:*?\"<>|".contains(c) { '_' } else { c }).collect();
+        Task::perform(async move {
+            rfd::AsyncFileDialog::new()
+                .set_directory(dialogos::pasta_padrao())
+                .add_filter("Parquet", &["parquet"])
+                .set_file_name(&format!("{nome}.parquet"))
+                .save_file().await.map(|f| f.path().to_path_buf())
+        }, Msg::DestinoParquet)
+    }
+
     pub(super) fn dialogo_exportar_json(&self) -> Task<Msg> {
         let nome = self.caminho.as_deref()
             .and_then(|p| p.file_stem()).and_then(|s| s.to_str())
@@ -1302,7 +1319,7 @@ impl App {
 }
 
 #[derive(Clone, Copy)]
-pub(super) enum Exportacao { Xlsx, Json, Delimitado(bool) }
+pub(super) enum Exportacao { Xlsx, Json, Delimitado(bool), Parquet }
 
 /// A exportação em si, na thread de trabalho: remonta a pasta do retrato e grava.
 fn exportar_retrato(pasta: &feathersheet_io::fshz_write::PastaBruta, folha: usize, path: &std::path::Path, tipo: Exportacao)
@@ -1326,6 +1343,9 @@ fn exportar_retrato(pasta: &feathersheet_io::fshz_write::PastaBruta, folha: usiz
         Exportacao::Delimitado(tsv) => feathersheet_io::csv_workbook::gravar_csv_tsv(&wb, folha, path, tsv)
             .map(|()| (trf!("{} exportado: {}", if tsv { "TSV" } else { "CSV" }, path.display()), Default::default()))
             .map_err(|e| trf!("Erro ao exportar {}: {e}", if tsv { "TSV" } else { "CSV" })),
+        Exportacao::Parquet => feathersheet_io::parquet_write::gravar_parquet(&wb, folha, path)
+            .map(|()| (trf!("Parquet exportado: {}", path.display()), Default::default()))
+            .map_err(|e| trf!("Erro ao exportar Parquet: {e}")),
     }
 }
 

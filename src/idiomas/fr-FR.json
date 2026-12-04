@@ -46,7 +46,7 @@
           "• Ctrl + flèche saute à la fin des données ; avec Maj, sélectionne jusque-là.",
           "• Ctrl+Z annule et Ctrl+Y rétablit — macros entières comprises. L'insertion ou la suppression de lignes et de colonnes peut aussi être annulée.",
           "Les commandes se trouvent dans le ruban en haut. Ctrl+F1 réduit le ruban (et inversement) : les onglets restent au même endroit, et cliquer sur l'un d'eux ouvre le ruban par-dessus la feuille ; cliquer à côté, Échap ou le même onglet le referme. Dans une fenêtre étroite, les groupes qui ne tiennent pas deviennent un bouton portant le nom du groupe qui ouvre tout le groupe ; ce qui ne tient toujours pas passe dans Plus. Mode micro (Affichage ▸ Fenêtre, ou Paramètres) : avec le ruban réduit, les menus, la recherche de commandes et le bouton pour développer le ruban montent dans la barre de titre, et la rangée d'onglets disparaît.",
-          "Barre latérale : dans Paramètres ▸ Apparence ▸ Interface, choisissez Barre latérale. Le ruban quitte le haut et une colonne d’icônes reste à gauche : Formule (le fx sur toute la largeur et la Structure, qui montre un SI imbriqué un argument par ligne), Feuilles et les menus (Fichier, Édition, Format, Données…) en liste, avec des sous-menus qui s’ouvrent sur place. Cliquer à nouveau sur l’icône replie le panneau ; faire glisser son bord change la largeur, et le côté (gauche ou droite) se règle sur la même page des Paramètres."
+          "Barre latérale : dans Paramètres ▸ Apparence ▸ Interface, choisissez Barre latérale. Le ruban quitte le haut et la barre fx reste au-dessus de la grille, avec Copier, Coller et la recherche de commandes sur la même ligne. Une colonne d’icônes reste à gauche : Menu, les menus (Fichier, Édition, Format, Données…) en cartes : les commandes les plus utilisées en grands boutons (Actions rapides) et chaque sous-menu dans une carte avec titre, repliable par sa flèche. Les onglets des feuilles restent en bas. Cliquer à nouveau sur l’icône replie le panneau ; faire glisser son bord change la largeur, et le côté (gauche ou droite) se règle sur la même page des Paramètres."
         ],
         "legenda": "Une feuille ouverte : le ruban en haut, la barre de formule et les onglets en bas."
       },
@@ -55,7 +55,7 @@
         "corpo": [
           "Toute formule commence par \"=\". Les arguments sont séparés par le séparateur d'arguments de la langue (en français, le point-virgule) et la virgule est le séparateur décimal. Exemple : =SOMME(A1:A10; 0,5).",
           "• A1 est une cellule ; A1:B10 est une plage ; $A$1 reste fixe quand la formule est copiée.",
-          "• Sans clavier : le bouton A1 à côté de fx fait ce que fait F4 : un clic fixe la référence sous le curseur, un autre revient au relatif ; la liste à côté choisit le type ($A$1, $A1 colonne seule, A$1 ligne seule). Les cellules cliquées ensuite entrent fixées jusqu'à la désactivation.",
+          "• Sans clavier : les boutons $A$1, $A1 et A$1 à côté de fx font ce que fait F4 : un clic fixe la référence sous le curseur avec ce type ($A$1 ligne et colonne, $A1 colonne seule, A$1 ligne seule) ; cliquer sur celui qui est allumé revient au relatif. Les cellules cliquées ensuite entrent fixées jusqu'à la désactivation.",
           "• Autre feuille : 'Ma feuille'!A1 (les guillemets ne sont nécessaires que si le nom contient un espace).",
           "• Les fonctions acceptent leur nom en français, en portugais ou en anglais (SOMME, SOMA ou SUM). La liste complète se trouve dans \"Fonctions de la feuille de calcul\".",
           "Pendant la saisie, des suggestions et des aides sur les arguments apparaissent. Cliquer ou faire glisser sur la grille insère la référence ; chaque cadre de référence coloré peut être déplacé (glisser) ou étiré par son coin (redimensionner).",
@@ -93,8 +93,7 @@
           "Les feuilles se trouvent dans la barre du bas. \"+\" en crée une nouvelle (ou Maj+F11) ; Ctrl+PageUp et Ctrl+PageDown changent de feuille.",
           "Clic droit sur un onglet : renommer, dupliquer, changer la couleur, masquer et afficher.",
           "Copier la feuille dans un autre fichier… ajoute une copie de la feuille à la fin d'un .fshz ou .xlsx existant (si le nom est déjà pris, il devient \"Nom (2)\") ; Copier la feuille dans un nouveau fichier… crée un fichier contenant uniquement cette feuille. Le fichier ouvert ne change pas. Les formules qui lisent d'autres feuilles lisent alors les feuilles du même nom dans la destination. Un .xlsx protégé par mot de passe, ou contenant des parties que FeatherSheet ne convertit pas, n'est pas réécrit.",
-          "• Outils ▸ Feuille ▸ Dupliquer la feuille crée une copie de la feuille active, avec formules, formats et objets.",
-          "• Groupes de feuilles (#179), dans la barre latérale ▸ Feuilles : clic droit sur une feuille (ou Nouveau groupe) et tapez le groupe, comme Ventes/2026 (la barre crée un sous-groupe) ; la flèche replie le groupe et « Grouper par lettre » regroupe par initiale. La boîte montre aussi la plage utilisée de la feuille. En bas, Classeurs ouverts liste les classeurs ouverts dans FeatherSheet sur cette machine avec la mémoire de chaque fenêtre. Le groupe est gardé dans le .fshz (Excel n’a pas cela)."
+          "• Outils ▸ Feuille ▸ Dupliquer la feuille crée une copie de la feuille active, avec formules, formats et objets."
         ],
         "legenda": "Clic droit sur un onglet : renommer, couleur, dupliquer, déplacer et plus."
       },
@@ -315,7 +314,7 @@
         "titulo": "Fichiers",
         "corpo": [
           "Le format natif est .fshz. Ctrl+S enregistre et Ctrl+Maj+S (Enregistrer sous…) enregistre sous un autre nom en .fshz, .xlsx ou .xlsm. Un .xlsx ou .xlsm ouvert est réenregistré dans le même format par Ctrl+S. Ouvrir lit aussi les .csv, .tsv, .parquet et .xlsb (le binaire d’Excel : valeurs, formules et noms, sans la mise en forme ; Ctrl+S propose d’enregistrer en .xlsx ou .fshz). Dans un .csv, un code avec un zéro en tête (code postal, téléphone, 007) reste du texte et garde le zéro. Une colonne de dates écrite mois/jour (02/13/2026, comme dans les CSV américains) est reconnue et lue correctement.",
-          "Fichier → Exporter écrit le classeur en .xlsx ou la feuille active en .csv.",
+          "Fichier → Exporter écrit le classeur en .xlsx ou .json, ou la feuille active en .csv, .tsv ou .parquet. En .parquet, la ligne 1 nomme les colonnes et chaque colonne garde son type (entier, décimal, date, booléen ou texte), prête pour Python, DuckDB ou Power BI.",
           "Un .xlsx protégé par mot de passe (Excel ou LibreOffice) s'ouvre : l'application demande le mot de passe, utilisé uniquement pour déchiffrer le fichier sur votre machine. Révision › Chiffrer avec mot de passe définit, change ou supprime le mot de passe : le .xlsx est chiffré comme dans Excel (AES-256), et un fichier ouvert garde son mot de passe quand il est réenregistré. Le .fshz est lui aussi chiffré avec le mot de passe, de la même façon, et le demande à l’ouverture.",
           "Cette aide peut aussi devenir un fichier : dans la fenêtre d'Aide (F1), Exporter en Markdown enregistre tout dans un .md, dans la langue de l'application.",
           "L'enregistrement automatique fonctionne UNIQUEMENT pour les fichiers .fshz déjà enregistrés : il les écrase à l'intervalle choisi dans les Paramètres. Un fichier .xlsx, .csv ou .parquet ouvert, ou un nouveau classeur, n'est jamais écrit automatiquement — pour utiliser l'enregistrement automatique, choisissez Enregistrer sous… et prenez .fshz.",
@@ -339,6 +338,7 @@
       }
     },
     "atalhosFixos": {
+      "dicasTecla": "Infobulles de touches : appuyez puis relâchez Alt ; une lettre sur chaque onglet (ou icône de la barre latérale), puis sur chaque bouton. Échap revient.",
       "ajuda": "Aide",
       "faixa": "Afficher ou masquer le ruban",
       "editar": "Modifier la cellule",
@@ -346,42 +346,9 @@
       "fimDosDados": "Aller à la fin des données",
       "zoomRoda": "Zoom au pointeur de la souris",
       "selecionarAteOFim": "Sélectionner jusqu'à la fin",
-      "desfazer": "Annuler / rétablir",
-      "copiar": "Copier / couper / coller",
-      "negrito": "Gras / italique / souligné",
-      "formatarCelulas": "Format de cellule",
-      "imprimir": "Imprimer",
       "monitor": "Moniteur (mémoire, console, mesures)",
-      "executarMacro": "Exécuter la macro (dans le volet Macros)",
-      "calcular": "Calculer le classeur (F9) ou seulement la feuille (Maj+F9)",
-      "calcularTudo": "Recalculer toutes les formules, même celles que rien n’a changées"
+      "executarMacro": "Exécuter la macro (dans le volet Macros)"
     }
-  },
-  "atalhos": {
-    "createTable": "Créer un tableau",
-    "toggleFilter": "Créer / basculer le filtre",
-    "findReplace": "Rechercher et remplacer",
-    "memoryProfiler": "Moniteur de mémoire et de processus",
-    "save": "Enregistrer",
-    "saveAs": "Enregistrer sous…",
-    "toggleFormulas": "Afficher les formules",
-    "selecionarColuna": "Sélectionner toute la colonne",
-    "selecionarLinha": "Sélectionner toute la ligne",
-    "preencherBaixo": "Recopier vers le bas",
-    "preencherDireita": "Recopier vers la droite",
-    "dataDeHoje": "Insérer la date du jour",
-    "horaAgora": "Insérer l'heure actuelle",
-    "autoSoma": "Somme automatique",
-    "ocultarLinha": "Masquer les lignes",
-    "ocultarColuna": "Masquer les colonnes",
-    "reexibirLinhas": "Afficher les lignes",
-    "reexibirColunas": "Afficher les colonnes",
-    "formatoMoeda": "Format monétaire",
-    "formatoPorcentagem": "Format pourcentage",
-    "proximaAba": "Feuille suivante",
-    "abaAnterior": "Feuille précédente",
-    "novaAba": "Nouvelle feuille",
-    "colarValores": "Coller uniquement les valeurs"
   },
   "funcoes": {
     "categorias": {

@@ -46,7 +46,7 @@
      "• Ctrl + flecha salta hasta el final de los datos; con Mayús, selecciona hasta allí.",
      "• Ctrl+Z deshace y Ctrl+Y rehace — incluidas las macros completas. Insertar o eliminar filas y columnas también se deshace.",
      "Los comandos están en la cinta superior. Ctrl+F1 contrae la cinta (y viceversa): las pestañas quedan en el mismo lugar, y hacer clic en una abre la cinta sobre la hoja; hacer clic fuera, Esc o la misma pestaña la cierra. En una ventana estrecha, los grupos que no caben se vuelven un botón con el nombre del grupo que abre el grupo entero; lo que aun así no cabe queda en Más. Modo micro (Vista ▸ Ventana, o Configuración): con la cinta contraída, los menús, la búsqueda de comandos y el botón de expandir la cinta suben a la barra de título, y la fila de pestañas desaparece.",
-     "Barra lateral: en Configuración ▸ Apariencia ▸ Interfaz, elija Barra lateral. La cinta sale de arriba y a la izquierda queda una columna de iconos: Fórmula (el fx a todo el ancho y la Estructura, que muestra un SI anidado un argumento por línea), Hojas y los menús (Archivo, Editar, Formato, Datos…) en lista, con submenús que se abren en el sitio. Al hacer clic de nuevo en el icono el panel se contrae; arrastrar su borde cambia el ancho, y el lado (izquierda o derecha) está en la misma pantalla de Configuración."
+     "Barra lateral: en Configuración ▸ Apariencia ▸ Interfaz, elija Barra lateral. La cinta sale de arriba y la barra fx queda encima de la cuadrícula, con Copiar, Pegar y la búsqueda de comandos en la misma línea. A la izquierda queda una columna de iconos: Menú, los menús (Archivo, Editar, Formato, Datos…) en tarjetas: los comandos más usados como botones grandes (Acciones rápidas) y cada submenú en una tarjeta con título que se contrae con su flecha. Las pestañas de hojas siguen abajo. Al hacer clic de nuevo en el icono el panel se contrae; arrastrar su borde cambia el ancho, y el lado (izquierda o derecha) está en la misma pantalla de Configuración."
     ],
     "legenda": "Una hoja abierta: la cinta de opciones arriba, la barra de fórmulas y las pestañas abajo."
    },
@@ -55,7 +55,7 @@
     "corpo": [
      "Toda fórmula empieza con \"=\". Los argumentos se separan con el separador de argumentos del idioma (en español, el punto y coma) y la coma es el separador decimal. Ejemplo: =SUMA(A1:A10; 0,5).",
      "• A1 es una celda; A1:B10 es un rango; $A$1 se queda fijo al copiar la fórmula.",
-     "• Sin teclado: el botón A1 junto a fx hace lo mismo que F4: un clic fija la referencia donde está el cursor, otro vuelve a relativa; la lista al lado elige el tipo ($A$1, $A1 solo la columna, A$1 solo la fila). Las celdas que haga clic después entran fijas hasta desactivarlo.",
+     "• Sin teclado: los botones $A$1, $A1 y A$1 junto a fx hacen lo mismo que F4: un clic fija la referencia donde está el cursor con ese tipo ($A$1 fila y columna, $A1 solo la columna, A$1 solo la fila); hacer clic en el encendido vuelve a relativa. Las celdas que haga clic después entran fijas hasta desactivarlo.",
      "• Otra hoja: 'Mi hoja'!A1 (las comillas solo son necesarias cuando el nombre tiene espacios).",
      "• Las funciones aceptan su nombre en español, portugués o inglés (SUMA, SOMA o SUM). La lista completa está en \"Funciones de la hoja de cálculo\".",
      "Mientras escribe aparecen sugerencias y ayudas de argumentos. Al hacer clic o arrastrar sobre la cuadrícula se inserta la referencia; cada recuadro de referencia de color se puede arrastrar (mover) o estirar por su esquina (cambiar tamaño).",
@@ -93,8 +93,7 @@
      "Las hojas están en la barra inferior. \"+\" crea una nueva (o Mayús+F11); Ctrl+RePág y Ctrl+AvPág cambian de hoja.",
      "Haga clic derecho en la pestaña de una hoja: cambiar nombre, duplicar, cambiar color, ocultar y mostrar.",
      "Copiar hoja a otro archivo… agrega una copia de la hoja al final de un .fshz o .xlsx existente (si el nombre está ocupado, pasa a \"Nombre (2)\"); Copiar hoja a un archivo nuevo… crea un archivo solo con ella. El archivo abierto no cambia. Las fórmulas que leen otras hojas pasan a leer las hojas del mismo nombre en el destino. Un .xlsx con contraseña o con partes que FeatherSheet no convierte no se vuelve a grabar.",
-     "• Herramientas ▸ Hoja ▸ Duplicar hoja crea una copia de la hoja actual, con fórmulas, formatos y objetos.",
-     "• Grupos de hojas (#179), en la barra lateral ▸ Hojas: clic derecho en una hoja (o Nuevo grupo) y escriba el grupo, como Ventas/2026 (la barra crea un subgrupo); la flecha contrae el grupo y \"Agrupar por letra\" agrupa por inicial. La caja muestra también el rango usado de la hoja. Abajo, Libros abiertos lista los libros abiertos en FeatherSheet en esta máquina con la memoria de cada ventana. El grupo queda en el .fshz (Excel no lo tiene)."
+     "• Herramientas ▸ Hoja ▸ Duplicar hoja crea una copia de la hoja actual, con fórmulas, formatos y objetos."
     ],
     "legenda": "Clic derecho en una pestaña: cambiar nombre, color, duplicar, mover y más."
    },
@@ -315,7 +314,7 @@
     "titulo": "Archivos",
     "corpo": [
      "El formato nativo es .fshz. Ctrl+S guarda y Ctrl+Mayús+S (Guardar como…) guarda con otro nombre en .fshz, .xlsx o .xlsm. Un .xlsx o .xlsm abierto se guarda de vuelta en el mismo formato con Ctrl+S. Abrir también lee .csv, .tsv, .parquet y .xlsb (el binario de Excel: vienen valores, fórmulas y nombres, sin el formato; Ctrl+S pide guardar como .xlsx o .fshz). En un .csv, un código con cero a la izquierda (código postal, teléfono, 007) queda como texto y conserva el cero. Una columna de fechas escrita mes/día (02/13/2026, como en los CSV estadounidenses) se reconoce y se lee bien.",
-     "Archivo → Exportar guarda el libro como .xlsx o la hoja actual como .csv.",
+     "Archivo → Exportar guarda el libro como .xlsx o .json, o la hoja actual como .csv, .tsv o .parquet. En .parquet la fila 1 da el nombre de las columnas y cada columna sale con su tipo (entero, decimal, fecha, lógico o texto), lista para Python, DuckDB o Power BI.",
      "Un .xlsx protegido con contraseña (Excel o LibreOffice) se abre: la aplicación pide la contraseña, que solo se usa para descifrar el archivo en su equipo. Revisar › Cifrar con contraseña define, cambia o quita la contraseña: el .xlsx se cifra como en Excel (AES-256) y un archivo abierto mantiene su contraseña al guardarlo de nuevo. El .fshz también sale cifrado con la contraseña, de la misma forma, y la pide al abrirse.",
      "Esta ayuda también se puede guardar: en la ventana de Ayuda (F1), Exportar como Markdown guarda todo en un .md, en el idioma de la app.",
      "El guardado automático funciona SOLO para archivos .fshz que ya se guardaron: sobrescribe en el intervalo elegido en Configuración. Un archivo .xlsx, .csv o .parquet abierto, o una hoja nueva, nunca se escribe automáticamente — para usar el guardado automático, elija Guardar como… y seleccione .fshz.",
@@ -339,6 +338,7 @@
    }
   },
   "atalhosFixos": {
+      "dicasTecla": "Sugerencias de teclas: pulse y suelte Alt; una letra en cada pestaña (o icono de la barra lateral) y luego en cada botón. Esc vuelve.",
    "ajuda": "Ayuda",
    "faixa": "Mostrar u ocultar la cinta",
    "editar": "Editar la celda",
@@ -346,42 +346,9 @@
    "fimDosDados": "Ir al final de los datos",
    "zoomRoda": "Zoom en el puntero del ratón",
    "selecionarAteOFim": "Seleccionar hasta el final",
-   "desfazer": "Deshacer / rehacer",
-   "copiar": "Copiar / cortar / pegar",
-   "negrito": "Negrita / cursiva / subrayado",
-   "formatarCelulas": "Formato de celdas",
-   "imprimir": "Imprimir",
    "monitor": "Monitor (memoria, consola, métricas)",
-   "executarMacro": "Ejecutar la macro (en el panel de Macros)",
-   "calcular": "Calcular el libro (F9) o solo la hoja (Mayús+F9)",
-   "calcularTudo": "Recalcular todas las fórmulas, también las que nada cambió"
+   "executarMacro": "Ejecutar la macro (en el panel de Macros)"
   }
- },
- "atalhos": {
-  "createTable": "Crear tabla",
-  "toggleFilter": "Crear / activar filtro",
-  "findReplace": "Buscar y reemplazar",
-  "memoryProfiler": "Monitor de memoria y procesos",
-  "save": "Guardar",
-  "saveAs": "Guardar como…",
-  "toggleFormulas": "Mostrar fórmulas",
-  "selecionarColuna": "Seleccionar la columna completa",
-  "selecionarLinha": "Seleccionar la fila completa",
-  "preencherBaixo": "Rellenar hacia abajo",
-  "preencherDireita": "Rellenar hacia la derecha",
-  "dataDeHoje": "Insertar la fecha de hoy",
-  "horaAgora": "Insertar la hora actual",
-  "autoSoma": "Autosuma",
-  "ocultarLinha": "Ocultar filas",
-  "ocultarColuna": "Ocultar columnas",
-  "reexibirLinhas": "Mostrar filas",
-  "reexibirColunas": "Mostrar columnas",
-  "formatoMoeda": "Formato de moneda",
-  "formatoPorcentagem": "Formato de porcentaje",
-  "proximaAba": "Hoja siguiente",
-  "abaAnterior": "Hoja anterior",
-  "novaAba": "Nueva hoja",
-  "colarValores": "Pegar solo valores"
  },
  "funcoes": {
   "categorias": {

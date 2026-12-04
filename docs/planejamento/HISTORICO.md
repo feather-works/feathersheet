@@ -21,6 +21,53 @@
   Atualizar tudo; `shortcut` anotado) e não espera o "Ativar conteúdo" (a fonte é a pasta ou a cópia guardada).
   Renova quando os metadados das consultas mudam (`registro::aplicar_gravacao`) e no Atualizar tudo
   (`registro::esquecer_respostas`). Teste `consulta_na_formula_derrama_e_renova_no_atualizar_tudo`.
+- **Correções da barra lateral (03/12/2026)**: (1) `Msg::AjudaAbrirSecao` com a Ajuda já aberta fecha e reabre a janela
+  (o `WindowCmd::Focus` no Wayland só pisca na barra; a seção mudava na Ajuda escondida atrás). (2) O
+  menu da aba (botão direito) descontava a barra lateral: o mouse vem em coordenadas da janela e o menu é desenhado no
+  corpo (`largura_da_lateral`, teste em `cores_aba.rs`). (3) Travas da barra fx (#178): o botão A1 e a lista viraram três
+  botões colados `$A$1 | $A1 | A$1` (`botao_travas`); clicar no aceso volta ao relativo.
+- **Exportar .parquet (03/12/2026)**: `feathersheet-io/src/parquet_write.rs` (`gravar_parquet`, a aba atual): linha 1 =
+  nomes (vazio → "Coluna N", repetido → `_2`), tipo por coluna (Int64, Float64, Date32, Timestamp ms, Boolean, Utf8;
+  vazio/erro = nulo), Snappy, lotes de 65.536 linhas, gravação atômica. App: `Msg::ExportarParquet`,
+  `Exportacao::Parquet` (fora da thread da janela), Arquivo ▸ Exportar ▸ Aba atual (.parquet) e cartão no Menu. A
+  leitura passou a marcar Date32/Date64 como data e Timestamp como data e hora. Teste `ida_e_volta_mantem_tipos_e_valores`.
+- **Barra lateral: Alinhamento e fonte (03/12/2026)**: `cartao_especial` desenha o Alinhamento em ícones (o atual
+  marcado) e o Tamanho da fonte em slider 6–72 (`Msg::FonteArrastar`: com a aba sem outra mudança, cada passo desfaz o
+  anterior, então o arrasto é um Ctrl+Z só). Na barra lateral o cartão Função (o submenu com
+  "Todas as funções", `abre_catalogo`) é o catálogo da faixa: categoria, busca e a lista inteira, clique insere
+  (`catalogo_de_funcoes`); Shift+F3 abre o Inserir com esse cartão desenrolado (`cartao_do_catalogo`).
+- **Dicas de tecla, como no Excel (03/12/2026)**: `app/dicas_tecla.rs`. Alt apertado e solto sem outra tecla
+  (`dicas.alt_sozinho`, ligado em `processar_teclado` e lido no `TeclaLiberada`) mostra selos nas abas da faixa (letras
+  do Excel: C, T, J, P, U, S, R, K; L Macros, E Ferramentas, JT/JD/JM/JF contextuais, A = Menu; em inglês H, N, M, A, W, F) ou
+  no trilho da barra lateral. A letra abre a aba e `entrar_comandos` monta a faixa (ou o painel) uma vez com
+  `dicas.coleta` ligada para anotar os botões (`com_dica` nos ajudantes `faixa_pequeno/grande/icone…` e nos itens do
+  painel); `atribuir` dá as letras (inicial única sozinha, repetida ganha segunda letra; nenhuma é começo de outra).
+  Esc volta um nível; outra tecla fecha. Botões montados à mão (Colar, cores, bordas) ainda sem selo.
+- **Grade limitada rola para baixo (03/12/2026)**: `crescer_grade_ate_o_pe` no `RolarNaGrade`/`Rolar` para baixo:
+  a grade cresce até o pé da tela (antes a rolagem mostrava só vazio). Subir não encolhe.
+- **Atalhos numa tabela só (03/12/2026)**: `app/atalhos_teclado.rs` (`ATALHOS`: id, nome, grupo, padrão do Excel e
+  variantes como Ctrl+2 para negrito, que valem enquanto o padrão não foi trocado). O teclado
+  (`despacho_teclado`, sem o `match` fixo de antes), Configurações ▸ Atalhos (por grupo, todos trocáveis; antes eram
+  7) e a Ajuda F1 (`ajuda_atalhos`: fixos + um tópico por grupo) leem dali. Novos: Ctrl+; e Ctrl+Shift+: (data/hora
+  no fuso, `InserirSimbolo`), Ctrl+9/0 e Ctrl+Shift+(/) (ocultar/reexibir), Ctrl+K, Shift+F2, Ctrl+5, Ctrl+2/3/4,
+  Ctrl+Shift+~ ! # @ (formatos), Ctrl+Shift+& e _ (bordas), Alt+; Ctrl+Shift+O Ctrl+[ Ctrl+] (`ir_para::Evento::Direto`,
+  sem abrir a janela), Ctrl+W/Ctrl+F4, Ctrl+F2, Ctrl+Alt+L, Alt+F1, Shift+F3, Ctrl+F3, Ctrl+Shift+F3, Ctrl+L,
+  Alt+Shift+F1, Shift+F5, Ctrl+F12, Shift+F12. `atalho_valido`: Ctrl/Alt ou tecla F; F1, Ctrl+F1 e F12 da suíte.
+  Teste `todo_atalho_tem_comando_e_nenhuma_combinacao_se_repete`.
+- **Barra lateral mais limpa (03/12/2026, crítica do fadi123go na #192 "parece protótipo")**: a barra fx volta para
+  cima da grade (no corpo, ao lado do painel), com Copiar/Colar na frente e a pesquisa no fim; some a segunda linha do
+  alto (Menu vira o 1º ícone do trilho, Imprimir fica no Arquivo e no Ctrl+P). Trilho com ícones numa cor só, o ativo
+  numa caixa na cor de destaque; o painel Fórmula/Estrutura saiu (`formula_indentada`, `Msg::ExpandirFx`), a pedido do
+  usuário. Menus em cartões, no desenho do usuário (painel de tarefas do Office): `cartoes_do_menu` — os primeiros
+  comandos com atalho e ícone viram botões grandes (Ações rápidas, até 4), cada submenu um cartão com título e seta
+  (recolhe; nos cartões `lateral_expandidos` guarda os recolhidos), itens soltos seguidos num cartão sem título;
+  opções curtas (Tema, Mesclar) lado a lado (`opcoes_lado_a_lado`). O exemplo do rótulo ("Número  1.234,56", dois
+  espaços) vai à direita, em cinza. O Menu principal abre colado ao trilho. Abas de volta ao rodapé e o painel Abas
+  saiu, a pedido do usuário (com ele a caixa de grupos de abas #179 e Pastas abertas; o `grupo` continua no `.fshz`,
+  só sem tela para mudar); `texto_celula_abas` volta ao normal. O autocompletar do fx desloca 74 px na lateral.
+- **Contorno da seleção na grade limitada (03/12/2026)**: coluna inteira desenhava o contorno azul até o pé da tela,
+  abaixo do "+". `Grade::no_limite` corta a área no fim da grade (contorno e tracejado do Ctrl+C); assert em
+  `grade_limitada_nao_tem_borda_depois_do_fim`.
 - **Correções da auditoria de 02/12/2026**: (1) Ctrl+S não grava por cima de quem salvou o arquivo depois que ele
   foi aberto aqui: `App::assinatura_disco` (data e tamanho ao abrir/salvar/renomear), `arquivo_mudou_no_disco`; o
   Ctrl+S pede "Salvar como" (o mesmo arquivo confirma) e o salvamento automático espera. Teste

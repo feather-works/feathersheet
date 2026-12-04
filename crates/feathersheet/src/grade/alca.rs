@@ -53,7 +53,7 @@ impl Grade<'_> {
     /// (a célula ativa já tem a sua). Só os lados à vista: uma seleção que
     /// passa da tela não ganha uma borda falsa na beirada.
     fn contornar_selecao(&self, f: &mut Frame, colunas: &[Faixa], linhas: &[Faixa], cor: Color) {
-        let a = self.area.normalized();
+        let a = self.no_limite(self.area.normalized());
         if !self.areas_extras.is_empty() || (a.r0 == a.r1 && a.c0 == a.c1) {
             return;
         }
@@ -69,11 +69,21 @@ impl Grade<'_> {
         if c1.0 == a.c1 { f.fill_rectangle(Point::new(x1 - esp, y0), Size::new(esp, y1 - y0), cor); }
     }
 
+    /// Grade limitada (#164): coluna ou linha inteira para no fim da grade, senão o contorno
+    /// descia pelo vazio abaixo do "+".
+    pub(super) fn no_limite(&self, mut a: Rect) -> Rect {
+        if let Some((lr, lc)) = self.limite {
+            a.r1 = a.r1.min(lr.max(a.r0));
+            a.c1 = a.c1.min(lc.max(a.c0));
+        }
+        a
+    }
+
     /// A área do Ctrl+C: contorno tracejado andando, como o do Excel (o
     /// `CopiaPulso` redesenha a cada 100 ms). Só os lados à vista (a cópia que
     /// passa da tela não ganha borda na beirada).
     pub(super) fn desenhar_copiada(&self, f: &mut Frame, colunas: &[Faixa], linhas: &[Faixa], cor: Color) {
-        let Some(a) = self.copiada.as_ref() else { return };
+        let Some(a) = self.copiada.as_ref().map(|a| self.no_limite(a.clone())) else { return };
         let cols: Vec<_> = colunas.iter().filter(|c| c.0 >= a.c0 && c.0 <= a.c1).collect();
         let rows: Vec<_> = linhas.iter().filter(|r| r.0 >= a.r0 && r.0 <= a.r1).collect();
         let (Some(c0), Some(c1), Some(r0), Some(r1)) = (cols.first(), cols.last(), rows.first(), rows.last())

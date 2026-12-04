@@ -84,7 +84,8 @@ pub(super) fn montar_catalogos_funcoes() -> Vec<Vec<String>> {
 impl App {
     pub(super) fn faixa_pequeno(&self, rotulo: &str, icone: &str, msg: Option<Msg>, ativo: bool) -> Element<'_, Msg> {
         notar_icone(icone, false);
-        ui::botao_pequeno(feather_ui::icones::icone(icone, 17.), rotulo, msg, ativo)
+        let m = msg.clone();
+        self.com_dica(ui::botao_pequeno(feather_ui::icones::icone(icone, 17.), rotulo, msg, ativo), rotulo, m.as_ref())
     }
 
     /// Ações de edição da Página Inicial: traço vetorial colorido, sem mudar
@@ -92,14 +93,16 @@ impl App {
     pub(super) fn faixa_pequeno_colorido(
         &self, rotulo: &str, icone: &str, cor: &str, msg: Option<Msg>, ativo: bool,
     ) -> Element<'_, Msg> {
-        ui::botao_pequeno(
+        let m = msg.clone();
+        self.com_dica(ui::botao_pequeno(
             feather_ui::icones::icone_colorido(icone, 17., cor), rotulo, msg, ativo,
-        )
+        ), rotulo, m.as_ref())
     }
 
     pub(super) fn faixa_icone(&self, dica: &str, icone: &str, msg: Option<Msg>, ativo: bool) -> Element<'_, Msg> {
         notar_icone(icone, false);
-        ui::botao_icone(feather_ui::icones::icone(icone, 17.), dica, msg, ativo)
+        let m = msg.clone();
+        self.com_dica(ui::botao_icone(feather_ui::icones::icone(icone, 17.), dica, msg, ativo), dica, m.as_ref())
     }
 
     pub(super) fn faixa_cor(&self, alvo: AlvoCor) -> Element<'_, Msg> {
@@ -231,7 +234,8 @@ impl App {
 
     pub(super) fn faixa_grande(&self, rotulo: &str, icone: &str, msg: Option<Msg>, ativo: bool) -> Element<'_, Msg> {
         notar_icone(icone, true);
-        ui::botao_grande(feather_ui::icones::icone(icone, 23.), rotulo, msg, ativo)
+        let m = msg.clone();
+        self.com_dica(ui::botao_grande(feather_ui::icones::icone(icone, 23.), rotulo, msg, ativo), rotulo, m.as_ref())
     }
 
     /// Ícone em placa suave de cor sem recurso gráfico externo.
@@ -261,7 +265,8 @@ impl App {
                 border: pelicano::Border {radius: [8.0; 4], ..Default::default()},
                 ..Default::default()
             });
-        button(pelicano::column![
+        let m = msg.clone();
+        self.com_dica(button(pelicano::column![
             simbolo,
             text(rotulo.to_owned()).size(11)
                 .align_x(pelicano::Align::Center),
@@ -269,13 +274,14 @@ impl App {
             .padding([2, 7])
             .style(estilo_botao_grande(ativo))
             .on_press_maybe(msg)
-            .into()
+            .into(), rotulo, m.as_ref())
     }
 
     /// Ícone de Inserir com seta SVG integrada: sem PickList/dropdown.
     pub(super) fn faixa_grande_seta(&self, rotulo: &str, icone: &str, msg: Option<Msg>, ativo: bool) -> Element<'_, Msg> {
         notar_icone(icone, true);
-        button(pelicano::column![
+        let m = msg.clone();
+        self.com_dica(button(pelicano::column![
             feather_ui::icones::icone(icone, 23.0),
             pelicano::row![
                 text(rotulo.to_owned()).size(11).no_wrap(),
@@ -285,7 +291,7 @@ impl App {
             .padding([4, 8])
             .style(estilo_botao_grande(ativo))
             .on_press_maybe(msg)
-            .into()
+            .into(), rotulo, m.as_ref())
     }
 
     /// Colar é um botão dividido: ícone = colar padrão, seta = menu flutuante.

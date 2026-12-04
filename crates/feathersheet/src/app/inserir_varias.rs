@@ -113,6 +113,22 @@ impl App {
 
 impl App {
     /// Grade limitada: `n` linhas (`linha`) ou colunas visíveis a mais, a partir da borda de agora.
+    /// Grade limitada (#164): rolar para baixo cresce a grade até o pé da tela, como clicar no "+" (antes a
+    /// roda parava na última linha e o resto da tela ficava vazio). Subir não encolhe.
+    /// Só cresce com o fim da grade (sem contar a seleção) na tela: rolar lá embaixo depois de Ctrl+G A5000
+    /// deixava a grade com 5 mil linhas para sempre.
+    pub(super) fn crescer_grade_ate_o_pe(&mut self) {
+        let (r, c) = self.ponta_da_selecao_para_a_grade();
+        let Some((lr, _)) = self.limite_da_grade(self.folha, r, c) else { return };
+        let zoom = (f32::from(self.config.zoom) / 100.0).max(0.1);
+        let altura = self.eixos_grade.borrow().tamanho_canvas.map_or(800.0, |t| t.height) / zoom;
+        let na_tela = (altura / crate::grade::ALTURA_PADRAO).ceil() as u32;
+        let fim_sem_selecao = self.limite_da_grade(self.folha, 0, 0).map_or(lr, |l| l.0);
+        if self.linha_inicio > fim_sem_selecao.saturating_add(na_tela) { return; }
+        let alvo = self.linha_inicio.saturating_add(na_tela);
+        if alvo > lr { self.crescer_grade(true, alvo - lr); }
+    }
+
     pub(super) fn crescer_grade(&mut self, linha: bool, n: u32) {
         let (r, c) = self.ponta_da_selecao_para_a_grade();
         let (Some((mut lr, mut lc)), Some(aba)) = (self.limite_da_grade(self.folha, r, c), self.workbook.aba(self.folha))

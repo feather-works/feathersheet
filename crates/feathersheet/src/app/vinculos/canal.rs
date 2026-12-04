@@ -208,27 +208,6 @@ fn processo_vivo(pid: u32) -> bool {
     if cfg!(target_os = "linux") { Path::new(&format!("/proc/{pid}")).exists() } else { true }
 }
 
-/// As pastas abertas nas janelas do FeatherSheet desta máquina (#179): caminho e pid, sem os de
-/// processo que já morreu. Lê a pasta `abertos/`: chamar ao abrir o painel, não a cada quadro.
-pub fn abertos() -> Vec<(String, u32)> {
-    let Ok(lista) = std::fs::read_dir(pasta_abertos()) else { return Vec::new() };
-    let mut v: Vec<(String, u32)> = lista.flatten()
-        .filter_map(|e| std::fs::read_to_string(e.path()).ok())
-        .filter_map(|t| serde_json::from_str::<Json>(&t).ok())
-        .filter_map(|j| Some((j["caminho"].as_str()?.to_string(), u32::try_from(j["pid"].as_u64()?).ok()?)))
-        .filter(|(_, pid)| processo_vivo(*pid))
-        .collect();
-    v.sort();
-    v
-}
-
-/// Memória própria do processo (`RssAnon`, Linux), em bytes.
-pub fn memoria_do_processo(pid: u32) -> Option<u64> {
-    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
-    let linha = status.lines().find(|l| l.starts_with("RssAnon:"))?;
-    linha.split_whitespace().nth(1)?.parse::<u64>().ok().map(|kb| kb * 1024)
-}
-
 /// Os registros escritos por esta janela (para apagar ao fechar).
 fn meus_registros() -> &'static Mutex<HashSet<String>> {
     static M: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();

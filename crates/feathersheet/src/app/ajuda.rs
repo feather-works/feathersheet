@@ -326,7 +326,7 @@ mod tests {
             // Todo tópico de "Como usar" existe no JSON do idioma (não cai no id).
             for t in &c.secoes[0].topicos { assert!(!t.linhas.is_empty(),"{idioma}: {}",t.titulo); }
             assert_eq!(c.secoes[2].topicos.len(),15);
-            assert_eq!(c.secoes[4].topicos.len(),2);
+            assert_eq!(c.secoes[4].topicos.len(),1 + crate::app::atalhos_teclado::grupos().len());
         }
     }
     #[test] fn migracao_cobre_quatro_secoes_todas_as_funcoes_e_macros() {
@@ -337,7 +337,7 @@ mod tests {
         // Um tópico por categoria do catálogo de funções do motor.
         assert_eq!(cat.secoes[1].topicos.len(),CATEGORIES.len());
         assert_eq!(cat.secoes[2].topicos.len(),15);
-        assert_eq!(cat.secoes[4].topicos.len(),2);
+        assert_eq!(cat.secoes[4].topicos.len(),1 + crate::app::atalhos_teclado::grupos().len());
         // Cada função consta do catálogo compilado no core, não da lista TS.
         for (_,nomes) in CATEGORIES {
             for nome in *nomes {assert!(help_for(nome).is_some(),"{nome}");}

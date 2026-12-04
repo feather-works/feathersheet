@@ -46,7 +46,7 @@
           "• Ctrl + arrow jumps to the end of the data; with Shift, it selects up to there.",
           "• Ctrl+Z undoes and Ctrl+Y redoes — whole macros included. Inserting or deleting rows and columns can be undone too.",
           "Commands live in the ribbon at the top. Ctrl+F1 collapses the ribbon (and back): the tabs stay in the same place, and clicking one opens the ribbon over the sheet; clicking outside, Esc or the same tab closes it. In a narrow window, groups that do not fit become a button with the group name that opens the whole group; whatever still does not fit goes to More. Micro mode (View ▸ Window, or Settings): with the ribbon collapsed, the menus, the command search and the expand-ribbon button move up into the title bar, and the tab row disappears.",
-          "Sidebar: in Settings ▸ Appearance ▸ Interface, choose Sidebar. The ribbon leaves the top and an icon rail stays on the left: Formula (the fx at full width and the Structure, showing a nested IF one argument per line), Sheets and the menus (File, Edit, Format, Data…) as a list, with submenus that open in place. Clicking the icon again collapses the panel; dragging its edge changes the width, and the side (left or right) is on the same Settings page."
+          "Sidebar: in Settings ▸ Appearance ▸ Interface, choose Sidebar. The ribbon leaves the top and the fx bar stays above the grid, with Copy, Paste and the command search on the same line. An icon rail stays on the left: Menu, the menus (File, Edit, Format, Data…) as cards: the most used commands as big buttons (Quick actions) and each submenu in a titled card that collapses with its arrow. Sheet tabs stay at the bottom. Clicking the icon again collapses the panel; dragging its edge changes the width, and the side (left or right) is on the same Settings page."
         ],
         "legenda": "An open spreadsheet: the ribbon at the top, the formula bar and the sheet tabs at the bottom."
       },
@@ -55,7 +55,7 @@
         "corpo": [
           "Every formula starts with \"=\". In this locale arguments are separated by \",\" and \".\" is the decimal point: =SUM(A1:A10, 0.5).",
           "• A1 is a cell; A1:B10 is a range; $A$1 stays fixed when the formula is copied.",
-          "• Without the keyboard: the A1 button next to fx does what F4 does: one click locks the reference at the cursor, another goes back to relative; the list beside it picks the type ($A$1, $A1 column only, A$1 row only). Cells you click afterwards come in locked until you turn it off.",
+          "• Without the keyboard: the $A$1, $A1 and A$1 buttons next to fx do what F4 does: one click locks the reference at the cursor with that type ($A$1 row and column, $A1 column only, A$1 row only); clicking the lit one goes back to relative. Cells you click afterwards come in locked until you turn it off.",
           "• Another sheet: 'My Sheet'!A1 (quotes are only needed when the name has a space).",
           "• Functions accept their Portuguese or English name (SOMA or SUM). The full list is under \"Spreadsheet functions\".",
           "While you type, suggestions and argument hints show up. Clicking or dragging on the grid inserts the reference; each colored reference box can be dragged (move) or pulled by its corner (resize).",
@@ -93,8 +93,7 @@
           "Sheets live in the bottom bar. \"+\" creates a new one (or Shift+F11); Ctrl+PageUp and Ctrl+PageDown switch sheets.",
           "Right-click a sheet tab: rename, duplicate, change color, hide and unhide.",
           "Copy sheet to another file… adds a copy of the sheet at the end of an existing .fshz or .xlsx (if the name is taken, it becomes \"Name (2)\"); Copy sheet to a new file… creates a file with only that sheet. The open file does not change. Formulas that read other sheets now read the sheets with the same name in the destination. A .xlsx with a password, or with parts FeatherSheet does not convert, is not rewritten.",
-          "• Tools ▸ Sheet ▸ Duplicate sheet makes a copy of the current sheet, with formulas, formats and objects.",
-          "• Sheet groups (#179), in the sidebar ▸ Sheets: right-click a sheet (or New group) and type the group, like Sales/2026 (the slash makes a subgroup); the arrow collapses a group and \"Group by letter\" groups by initial. The box also shows the sheet's used range. Below, Open workbooks lists the workbooks open in FeatherSheet on this machine with each window's memory. The group is kept in .fshz (Excel has no such thing)."
+          "• Tools ▸ Sheet ▸ Duplicate sheet makes a copy of the current sheet, with formulas, formats and objects."
         ],
         "legenda": "Right-click on a sheet tab: rename, color, duplicate, move and more."
       },
@@ -315,7 +314,7 @@
         "titulo": "Files",
         "corpo": [
           "The native format is .fshz. Ctrl+S saves and Ctrl+Shift+S (Save as…) saves under another name as .fshz, .xlsx or .xlsm. An open .xlsx or .xlsm is saved back in the same format by Ctrl+S. Open also reads .csv, .tsv, .parquet and .xlsb (Excel's binary format: values, formulas and names come in, without formatting; Ctrl+S asks you to save as .xlsx or .fshz). In a .csv, a code with a leading zero (ZIP code, phone, 007) stays text and keeps the zero. A date column written month/day (02/13/2026, as in US CSV files) is recognized and read correctly.",
-          "Arquivo → Exportar writes the workbook as .xlsx or the current sheet as .csv.",
+          "File → Export writes the workbook as .xlsx or .json, or the current sheet as .csv, .tsv or .parquet. In .parquet, row 1 names the columns and each column keeps its type (integer, decimal, date, boolean or text), ready for Python, DuckDB or Power BI.",
           "A password-protected .xlsx (Excel or LibreOffice) opens: the app asks for the password, used only to decrypt the file on your machine. Review › Encrypt with password sets, changes or removes the password: the .xlsx is encrypted as in Excel (AES-256), and an opened file keeps its password when saved again. The .fshz is encrypted with the password the same way, and asks for it when opened.",
           "This help can become a file too: in the Help window (F1), Export as Markdown saves everything to a .md, in the app's language.",
           "Autosave works ONLY for .fshz files that were already saved: it writes over them at the interval chosen in Settings. An opened .xlsx, .csv or .parquet file, or a new spreadsheet, is never written automatically — to use autosave, choose Save as… and pick .fshz.",
@@ -339,6 +338,7 @@
       }
     },
     "atalhosFixos": {
+      "dicasTecla": "Key tips: press and release Alt; a letter on each tab (or sidebar icon) and then on each button. Esc goes back.",
       "ajuda": "Help",
       "faixa": "Show or hide the ribbon",
       "editar": "Edit the cell",
@@ -346,42 +346,9 @@
       "fimDosDados": "Jump to the end of the data",
       "zoomRoda": "Zoom at the mouse pointer",
       "selecionarAteOFim": "Select to the end",
-      "desfazer": "Undo / redo",
-      "copiar": "Copy / cut / paste",
-      "negrito": "Bold / italic / underline",
-      "formatarCelulas": "Format cells",
-      "imprimir": "Print",
       "monitor": "Monitor (memory, console, metrics)",
-      "executarMacro": "Run the macro (in the Macros panel)",
-      "calcular": "Calculate the workbook (F9) or just the sheet (Shift+F9)",
-      "calcularTudo": "Recalculate every formula, including the ones nothing changed"
+      "executarMacro": "Run the macro (in the Macros panel)"
     }
-  },
-  "atalhos": {
-    "createTable": "Create table",
-    "toggleFilter": "Create / toggle filter",
-    "findReplace": "Find and replace",
-    "memoryProfiler": "Memory & process monitor",
-    "save": "Save",
-    "saveAs": "Save as…",
-    "toggleFormulas": "Show formulas",
-    "selecionarColuna": "Select the whole column",
-    "selecionarLinha": "Select the whole row",
-    "preencherBaixo": "Fill down",
-    "preencherDireita": "Fill right",
-    "dataDeHoje": "Insert today's date",
-    "horaAgora": "Insert the current time",
-    "autoSoma": "AutoSum",
-    "ocultarLinha": "Hide rows",
-    "ocultarColuna": "Hide columns",
-    "reexibirLinhas": "Unhide rows",
-    "reexibirColunas": "Unhide columns",
-    "formatoMoeda": "Currency format",
-    "formatoPorcentagem": "Percent format",
-    "proximaAba": "Next sheet",
-    "abaAnterior": "Previous sheet",
-    "novaAba": "New sheet",
-    "colarValores": "Paste values only"
   },
   "funcoes": {
     "categorias": {

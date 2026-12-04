@@ -129,6 +129,9 @@ fn eixos_teste() -> &'static RefCell<EstadoEixos> {
         assert!(matches!(msg, Some(Msg::InserirVarias(crate::app::inserir_varias::Evento::Crescer(false)))), "{msg:?}");
         let (_, msg) = grade.atualizar(&mut estado, &direito, area, Some(Point::new(700.0, 20.0)));
         assert!(msg.is_none(), "depois do fim, fora do +: {msg:?}");
+        // Coluna A inteira: o contorno para na linha 20, não desce pelo vazio abaixo do +.
+        assert_eq!(grade.no_limite(Rect::new(0, 0, feathersheet_core::MAX_ROWS - 1, 0)), Rect::new(0, 0, 19, 0));
+        assert_eq!(grade.no_limite(Rect::new(30, 5, 40, 9)), Rect::new(30, 5, 30, 5), "fora da grade fica uma célula");
     }
 
     #[test]

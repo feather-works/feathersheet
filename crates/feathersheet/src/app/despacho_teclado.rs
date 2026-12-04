@@ -3,6 +3,11 @@ use super::*;
 
 impl App {
     pub(super) fn processar_teclado(&mut self, id: window::Id, key: keyboard::Key, mods: keyboard::Modifiers) -> Task<Msg> {
+                // Dicas de tecla (Alt e solta, como no Excel): com elas ligadas, as letras vão para elas.
+                if self.janelas.principal == Some(id) {
+                    self.dicas.alt_sozinho = matches!(key, keyboard::Key::Named(keyboard::key::Named::Alt));
+                    if let Some(t) = self.tecla_dicas(&key, mods) { return t; }
+                }
                 // Enter/Esc depois de apontar uma célula para a fórmula de outra
                 // janela: confirmam ou cancelam lá (como no Excel).
                 if self.janelas.principal == Some(id) {
@@ -173,7 +178,7 @@ impl App {
                                 return Task::none();
                             }
                             if let Some(combo) = feather_ui::atalhos::combo_de(&key, mods) {
-                                match configuracoes_ui::atalho_valido(self, acao, &combo) {
+                                match atalhos_teclado::atalho_valido(self, acao, &combo) {
                                     Ok(()) => {
                                         self.config.atalhos.insert(acao.to_owned(), combo);
                                         self.config.gravar();
@@ -446,79 +451,14 @@ impl App {
                     });
                 }
                 if let Some(atalho) = feather_ui::atalhos::combo_de(&key, mods) {
-                    if let Some(acao) = configuracoes_ui::comando_do_atalho(self, &atalho) {
+                    // Todos os atalhos da planilha moram em `atalhos_teclado::ATALHOS` (Configurações e Ajuda leem dali).
+                    if let Some(acao) = atalhos_teclado::comando_do_atalho(self, &atalho) {
                         return self.update(acao);
                     }
-                    // Navegação de guias usa somente as visíveis (as ocultas
-                    // continuam no arquivo e não devem capturar a seleção).
-                    if matches!(atalho.as_str(), "Ctrl+PageDown" | "Ctrl+PageUp"
-                        | "Alt+Shift+PageDown" | "Alt+Shift+PageUp")
-                    {
-                        let visiveis: Vec<usize> = self.workbook.abas_visiveis().collect();
-                        let atual = visiveis.iter().position(|&i| i == self.folha);
-                        if let Some(pos) = atual {
-                            let para_direita = atalho.ends_with("PageDown");
-                            let vizinha = if para_direita {
-                                visiveis.get(pos + 1).copied()
-                            } else { pos.checked_sub(1).map(|p| visiveis[p]) };
-                            if let Some(destino) = vizinha {
-                                return if atalho.starts_with("Alt+Shift+") {
-                                    self.update(Msg::MoverAba(self.folha, destino))
-                                } else { self.update(Msg::Aba(destino)) };
-                            }
-                        }
+                    // Ctrl+PageDown/PageUp na primeira/última aba: não faz nada (nem digita).
+                    if matches!(atalho.as_str(), "Ctrl+PageDown" | "Ctrl+PageUp" | "Alt+Shift+PageDown" | "Alt+Shift+PageUp") {
                         return Task::none();
                     }
-                    let outro = match atalho.as_str() {
-                        "Ctrl+N" => Some(Msg::Novo), "Ctrl+O" => Some(Msg::Abrir),
-                        "Ctrl+P" => Some(Msg::Impressao(EventoImpressao::Abrir)),
-                        "Ctrl+C" => Some(Msg::Copiar), "Ctrl+X" => Some(Msg::Recortar),
-                        "Ctrl+V" => Some(Msg::ColarSolicitar),
-                        "Ctrl+Alt+V" => Some(Msg::ColarEspecialJanela(colar_especial::Evento::Abrir)),
-                        "F5" | "Ctrl+G" => Some(Msg::IrParaJanela(ir_para::Evento::Abrir)),
-                        "Ctrl+Z" => Some(Msg::Desfazer), "Ctrl+Y" | "Ctrl+Shift+Z" => Some(Msg::Refazer),
-                        "Ctrl+F" => Some(Msg::BuscaAba(false)),
-                        "Ctrl+H" => Some(Msg::BuscaAba(true)),
-                        // Mesmos atalhos dos comandos Preencher do Excel/TypeScript;
-                        // somente quando a edição de fórmula está encerrada.
-                        "Ctrl+D" => Some(Msg::Preencher(DirecaoPreenchimento::Baixo)),
-                        "Ctrl+E" => Some(Msg::PreenchimentoRelampago),
-                        // Inserir/Excluir células do Excel (Ctrl++ no teclado numérico ou Ctrl+Shift+=).
-                        // Agrupar/Desagrupar do Excel (Dados → Estrutura de tópicos).
-                        "Alt+Shift+ArrowRight" => Some(Msg::Topicos(topicos_ui::Evento::Agrupar)),
-                        "Alt+Shift+ArrowLeft" => Some(Msg::Topicos(topicos_ui::Evento::Desagrupar)),
-                        "Ctrl++" | "Ctrl+Shift++" | "Ctrl+Shift+=" => Some(Msg::Celulas(celulas_dialogo::Evento::Abrir(true))),
-                        "Ctrl+-" => Some(Msg::Celulas(celulas_dialogo::Evento::Abrir(false))),
-                        "Ctrl+R" => Some(Msg::Preencher(DirecaoPreenchimento::Direita)),
-                        "Ctrl+A" => Some(Msg::SelecionarTudo),
-                        "Ctrl+Shift+8" | "Ctrl+Shift+*" | "Ctrl+*" => Some(Msg::SelecionarRegiaoAtual),
-                        "Ctrl+1" => Some(Msg::FormatarCelulasAbrir),
-                        "Ctrl+B" => Some(Msg::AlternarEstilo("bold".into())),
-                        "Ctrl+I" => Some(Msg::AlternarEstilo("italic".into())),
-                        "Ctrl+U" => Some(Msg::AlternarEstilo("underline".into())),
-                        // Recuo do Excel: Ctrl+Alt+Tab aumenta, Ctrl+Alt+Shift+Tab diminui.
-                        "Ctrl+Alt+Tab" => Some(Msg::AlterarRecuo(1)),
-                        "Ctrl+Alt+Shift+Tab" => Some(Msg::AlterarRecuo(-1)),
-                        "Ctrl+Shift+M" => Some(Msg::Monitor),
-                        "Alt+=" => Some(Msg::AutoSoma),
-                        "Ctrl+Shift+$" | "Ctrl+Shift+4" =>
-                            Some(Msg::EstiloMenu("format".into(), Campo::Texto("currency".into()))),
-                        "Ctrl+Shift+%" | "Ctrl+Shift+5" =>
-                            Some(Msg::EstiloMenu("format".into(), Campo::Texto("percent".into()))),
-                        "Shift+F11" => Some(Msg::AdicionarAba),
-                        "Shift+Space" => Some(Msg::SelecionarLinha(self.linha)),
-                        "Ctrl+Space" => Some(Msg::SelecionarColuna(self.coluna)),
-                        "Alt+F11" => Some(Msg::Macros),
-                        "F11" => Some(Msg::TelaInteira),
-                        "F9" => Some(Msg::Formulas(formulas_ui::Evento::CalcularAgora)),
-                        "F7" => Some(Msg::Ortografia(ortografia_ui::Evento::Abrir)),
-                        "Shift+F9" => Some(Msg::Formulas(formulas_ui::Evento::CalcularPlanilha)),
-                        "Ctrl+Alt+F9" => Some(Msg::Formulas(formulas_ui::Evento::CalcularTudo)),
-                        // Seleciona a matriz derramada da célula ativa (Excel: Ctrl+/).
-                        "Ctrl+/" | "Ctrl+Shift+/" => Some(Msg::Formulas(formulas_ui::Evento::SelecionarDerramada)),
-                        _ => None,
-                    };
-                    if let Some(outro) = outro { return self.update(outro); }
                 }
                 if self.pendente.is_none() && mods.alt() && !mods.control()
                     && key == keyboard::Key::Named(keyboard::key::Named::ArrowDown) {

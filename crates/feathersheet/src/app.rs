@@ -61,6 +61,8 @@ pub use feather_ui::monitor::Evento as EventoMonitor;
 use feather_ui::monitor::Nivel;
 mod ajuda_macros;
 mod ajuda_atalhos;
+mod atalhos_teclado;
+mod dicas_tecla;
 mod macros;
 mod botoes_macro;
 /// Aba Desenhar: tinta presa às células (caneta, marca-texto, borracha, laço).
@@ -417,6 +419,8 @@ pub enum Msg {
     Exportado(Result<(String, std::collections::BTreeSet<String>), String>),
     ExportarXlsx, DestinoXlsx(Option<PathBuf>),
     ExportarJson, DestinoJson(Option<PathBuf>),
+    /// Aba atual em .parquet (tipos por coluna, para Python/DuckDB).
+    ExportarParquet, DestinoParquet(Option<PathBuf>),
     NomesAbrir(bool), NomesFechar, NomeAtualizar(String), NomeCriar,
     NomeRemover(String), NomeIrPara(String), NomesEvento(nomes_ui::Evento),
     LinkEditar, LinkFechar, LinkEndereco(String), LinkTexto(String),
@@ -452,7 +456,14 @@ pub enum Msg {
     /// Procurar e instalar atualização (Configurações → Sobre).
     Atualizacao(atualizacao::Evento),
     Rolar(i32,i32), RolarNaGrade(u32,u32,i32,bool), Roda(i32), ZoomNaGrade(i32, pelicano::Point, Size), ControleZoom(bool),
-    TeclaLiberada(keyboard::Key), Copiar, CopiarComoImagem, CopiarImagemPronta(Result<(), String>), Recortar, ColarSolicitar, ColarTextoLido(String), ColarImagemLida(Option<Vec<u8>>), Colar(String),
+    TeclaLiberada(keyboard::Key),
+    /// Clique do mouse: desarma o Alt e fecha as dicas de tecla.
+    FecharDicas,
+    /// Slider de zoom da barra lateral: muda já e grava no próximo pulso de 1 s (não a cada passo).
+    ZoomArrastar(u16),
+    /// Slider do tamanho da fonte (barra lateral): o arrasto inteiro vira um Ctrl+Z só.
+    FonteArrastar(u16),
+    Copiar, CopiarComoImagem, CopiarImagemPronta(Result<(), String>), Recortar, ColarSolicitar, ColarTextoLido(String), ColarImagemLida(Option<Vec<u8>>), Colar(String),
     ColarValoresSolicitar, ColarValores(String), ColarFormatoSolicitar, ColarFormato(String),
     ColarEspecialSolicitar(ModoColagem), ColarEspecial(String, ModoColagem),
     AlternarMenuColagem, FecharMenuColagem,
@@ -512,9 +523,7 @@ pub enum Msg {
     MostrarAbasOcultas, FecharAbasOcultas, AbaFaixa(AbaFaixa),
     /// Barra lateral (#177): ligar/desligar e a aba dela.
     BarraLateral(bool), Lateral(lateral::AbaLateral), LateralExpandir(Vec<usize>),
-    LateralDireita(bool), LateralBorda(lateral::Borda), AbasPainel(lateral::EventoAbas),
-    /// Barra lateral: o fx em várias linhas, ocupando o painel (#177).
-    ExpandirFx,
+    LateralDireita(bool), LateralBorda(lateral::Borda),
     NomearAba(String), EditarNomeAba, RenomearAba, RemoverAba, RemoverAbaConfirmada, RemoverAbaCancelar, IrPara(String), AlterarEndereco(String),
     Menu, MenuGrupo(usize), MenuEscolher(usize), MenuVoltar, MenuMover(i32),
     MenuPagina(menu_principal::Pagina), MenuAbrirRecente(usize),
@@ -1052,13 +1061,8 @@ pub struct App {
     lateral_arrastando: bool,
     /// A caixinha do tipo de coluna (#182).
     tipo_coluna: Option<tipos_coluna::Estado>,
-    /// Painel Abas (#179): grupos recolhidos, agrupar por letra, a aba cujo grupo se edita (com o texto)
-    /// e as pastas abertas nesta máquina (lidas ao abrir o painel).
-    abas_recolhidas: std::collections::HashSet<String>,
-    abas_por_letra: bool,
-    grupo_editando: Option<(usize, String)>,
-    pastas_abertas: Vec<(String, u32, Option<u64>)>,
-    /// Submenus abertos no painel lateral (caminho no catálogo de menus).
+    /// Painel lateral (caminho no catálogo de menus): cartões recolhidos (começam abertos) e, dentro deles,
+    /// submenus abertos.
     lateral_expandidos: std::collections::HashSet<Vec<usize>>,
     formulas_menu: Option<formulas_ui::MenuFormulas>,
     /// Onde o menu de Fórmulas abriu: fica parado, não segue o mouse.
@@ -1076,6 +1080,12 @@ pub struct App {
     faixa_grupo_aberto: Option<usize>,
     config_secao: usize,
     atalho_captura: Option<&'static str>,
+    /// Dicas de tecla (Alt), como no Excel.
+    dicas: dicas_tecla::Dicas,
+    /// O zoom mudou pelo slider e ainda não foi gravado nas preferências.
+    zoom_por_gravar: bool,
+    /// Último passo do slider da fonte: aba, versão dela depois do passo e quando.
+    fonte_slider: Option<(usize, u32, std::time::Instant)>,
     auto_salvar_desde: Option<Instant>,
     /// Duração da última gravação para ajustar frequência do autosave.
     auto_salvar_ultimo_custo_ms: u64,
@@ -1350,11 +1360,11 @@ impl Default for App {
             lateral_aberta: true,
             lateral_arrastando: false,
             tipo_coluna: None,
-            abas_recolhidas: Default::default(), abas_por_letra: false, grupo_editando: None, pastas_abertas: Vec::new(),
+
             lateral_expandidos: Default::default(),
             formulas_menu: None, formulas_menu_x: 8.0, formulas_menu_y: 140.0, rastreio: formulas_ui::Rastreio::default(), criar_nomes: None, avaliar: None, inspecoes: Vec::new(), inspecao_selecionada: None,
             faixa_extras_aberto: false, faixa_grupo_aberto: None,
-            config_secao: 0, atalho_captura: None, auto_salvar_desde: None, auto_salvar_ultimo_custo_ms: 0, pendente: None, salvando: false, maximizadas: Default::default(), apos_gravar: None, busca: dados::Busca::default(), validacao_formulario: None, erro_explicando: None, validacao_erro: None, validacao_editando: None, validacao_aba: Default::default(), validacao_alerta: None, validacao_aceita: false, validacao_circulos: None, serie: None, lista_aberta: false, lista_coluna: None, sugestao_valor: None, desfazer_estrutura: Vec::new(), refazer_estrutura: Vec::new(), lista_pagina: 0, lista_destaque: 0, lista_busca: String::new(), lista_filtrada: Vec::new(), lista_grupo: None, lista_propria: false, listas_vistas: Vec::new(), cabecalho_dados: false,
+            config_secao: 0, atalho_captura: None, dicas: Default::default(), zoom_por_gravar: false, fonte_slider: None, auto_salvar_desde: None, auto_salvar_ultimo_custo_ms: 0, pendente: None, salvando: false, maximizadas: Default::default(), apos_gravar: None, busca: dados::Busca::default(), validacao_formulario: None, erro_explicando: None, validacao_erro: None, validacao_editando: None, validacao_aba: Default::default(), validacao_alerta: None, validacao_aceita: false, validacao_circulos: None, serie: None, lista_aberta: false, lista_coluna: None, sugestao_valor: None, desfazer_estrutura: Vec::new(), refazer_estrutura: Vec::new(), lista_pagina: 0, lista_destaque: 0, lista_busca: String::new(), lista_filtrada: Vec::new(), lista_grupo: None, lista_propria: false, listas_vistas: Vec::new(), cabecalho_dados: false,
             assistente_divisao: None,
             divisao_personalizada: false, divisao_outro: String::new(),
             // Sem macro de exemplo: o editor abre vazio até a pessoa criar ou abrir um módulo (#139).
@@ -1858,7 +1868,11 @@ impl App {
                 // `Msg::CursorJanela`): o de Configurações, Ajuda… não vira posição na planilha.
                 if !objetos::arrastando() && eh_janela_principal(id) { msgs.push(Msg::CursorJanela(id, *p)); }
             }
-            Event::MousePressed(_) => msgs.extend(self.clique_mouse_caneta()),
+            Event::MousePressed(_) => {
+                // Alt+clique (ou Alt+arrastar imagem) não liga as dicas ao soltar o Alt; clique fecha as abertas.
+                if self.dicas.alt_sozinho || self.dicas.nivel.is_some() { msgs.push(Msg::FecharDicas); }
+                msgs.extend(self.clique_mouse_caneta());
+            }
             Event::MouseReleased(pelicano::MouseButton::Left) => {
                 if self.dinamica.as_ref().is_some_and(|e| e.arrastando()) {
                     msgs.push(Msg::Dinamica(dinamica_ui::Evento::ArrastoSoltar));

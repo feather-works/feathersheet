@@ -245,6 +245,15 @@ fn gravar_coluna(aba: &mut feathersheet_core::planilha::sheet::Sheet, inicio: u3
             texto(aba, inicio, col, v.as_string::<i32>(), datas);
         }
     }
+    // Coluna de data do Arquivo (Date32/Date64/Timestamp) aparece como data, não como o número de série.
+    let formato = match a.data_type() {
+        DataType::Date32 | DataType::Date64 => Some("date"),
+        DataType::Timestamp(..) => Some("datetime"),
+        _ => None,
+    };
+    if let Some(f) = formato {
+        aba.col_styles.entry(col).or_default().insert("format".into(), feathersheet_core::celulas::estilo_parcial::Campo::Texto(f.into()));
+    }
     // Só texto de verdade vira data (o Decimal convertido em texto não).
     if !matches!(a.data_type(), DataType::Utf8 | DataType::LargeUtf8) { datas.nao_e = true; }
     Ok(())

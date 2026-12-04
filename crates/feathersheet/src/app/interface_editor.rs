@@ -72,7 +72,7 @@ impl App {
         let abas_escolha: Element<'_, Msg> = if micro {
             row![botao_menu, self.barra_menu_classico(LARGURA_TITULO_MENU)].spacing(4).align(pelicano::Align::Center).into()
         } else { row![
-            botao_menu,
+            self.com_dica_menu(botao_menu.into()),
             self.aba_faixa(tr!("Página Inicial"), AbaFaixa::Inicio),
             self.aba_faixa(tr!("Inserir"), AbaFaixa::Inserir),
             self.aba_faixa(tr!("Desenhar"), AbaFaixa::Desenhar),
@@ -132,8 +132,7 @@ impl App {
                 column![
                     text(tr!("Alt+Enter: nova linha  •  Enter: confirmar  •  Esc: cancelar"))
                         .size(11).color(COR_TEXTO_MUTED()),
-                    // Na barra lateral o editor toma o painel (#177).
-                    editor_multilinha(conteudo, 14.0, if self.config.barra_lateral { 420.0 } else { 105.0 }),
+                    editor_multilinha(conteudo, 14.0, 105.0),
                 ].spacing(4).into()
             } else { Space::new(0.0, 0).into() }
         } else { Space::new(0.0, 0).into() };
@@ -161,21 +160,25 @@ impl App {
                 &self.edicao
             ).into(),
         };
-        let confirmar = button(feather_ui::icones::icone("circle-check", 16.0).color(pelicano::Color::WHITE))
-            .padding([6, 9]).style(estilo_botao_primario).on_press(Msg::Confirmar);
-        // Na barra lateral (#177) o fx ocupa a largura toda, embaixo do endereço.
-        let editor = if self.config.barra_lateral && !self.faixa_micro() { column![
-            row![end.width(Length::FILL), confirmar].spacing(6).align(pelicano::Align::Center),
-            row![text("fx").size(16).color(COR_AZUL_ACENTO()), campo_fx].spacing(6).align(pelicano::Align::Center),
-            expansao,
-        ].spacing(6) } else { column![
+        // Na barra lateral (#177) a barra fx fica em cima da grade, como na faixa, com Copiar e Colar
+        // na frente e a pesquisa de comandos no fim: uma linha só no alto.
+        let lateral_fx = self.config.barra_lateral && !self.faixa_micro();
+        let inicio_fx: Element<'_, Msg> = if lateral_fx { row![
+            tooltip(button(feather_ui::icones::icone("copy", 15.0)).padding([6, 8]).style(estilo_botao_secundario).on_press(Msg::Copiar),
+                tr!("Copiar (Ctrl+C)"), TooltipPosition::Bottom),
+            tooltip(button(feather_ui::icones::icone("clipboard", 15.0)).padding([6, 8]).style(estilo_botao_secundario).on_press(Msg::ColarSolicitar),
+                tr!("Colar (Ctrl+V)"), TooltipPosition::Bottom),
+        ].spacing(4).into() } else { Space::new(0.0, 0).into() };
+        let fim_fx: Element<'_, Msg> = if lateral_fx { self.faixa_pesquisa() } else { Space::new(0.0, 0).into() };
+        let editor = { column![
             row![
-                end, text("fx").size(16).color(COR_AZUL_ACENTO()),
+                inicio_fx, end, text("fx").size(16).color(COR_AZUL_ACENTO()),
                 self.botao_travas(),
                 campo_fx,
                 button(feather_ui::icones::icone("circle-check", 16.0)
                     .color(pelicano::Color::WHITE))
-                    .padding([6, 9]).style(estilo_botao_primario).on_press(Msg::Confirmar)
+                    .padding([6, 9]).style(estilo_botao_primario).on_press(Msg::Confirmar),
+                fim_fx,
             ].spacing(8).align(pelicano::Align::Center),
             expansao,
         ].padding([7,12]).spacing(3) };
@@ -359,8 +362,7 @@ impl App {
                 .spacing(5).height(Length::FILL).align(pelicano::Align::Center),
         ).on_right_press(Msg::BarraStatus(barra_status::Evento::Abrir));
         let rodape = row![
-            // Na barra lateral as abas moram no painel Abas (#177); o rodapé mostra o nome da ativa.
-            if self.config.barra_lateral && !self.faixa_micro() { Space::new(Length::FILL, 0.0).into() } else { self.view_abas() },
+            self.view_abas(),
             // Aviso temporário ao lado das guias (antes cobria as abas).
             self.view_aviso_abas().unwrap_or_else(|| Space::new(0, 0.0).into()),
             self.view_progresso_abertura(),
@@ -422,7 +424,7 @@ impl App {
         let centro = self.sobrepor_cenarios(centro);
         let lateral = self.config.barra_lateral && !micro;
         let (editor_visivel, painel_lateral): (Element<'_, Msg>, Option<Element<'_, Msg>>) = if lateral {
-            (Space::new(0.0, 0).into(), Some(self.view_lateral(editor.into())))
+            (container(editor).style(estilo_container_topo).into(), Some(self.view_lateral()))
         } else if self.mostrar_fx {
             (container(editor).style(estilo_container_topo).into(), None)
         } else { (Space::new(0.0, 0).into(), None) };
@@ -438,27 +440,14 @@ impl App {
             corpo,
             column![
                 Space::new(0.0, 52),
-                row![Space::new(132, 0.0),
+                row![Space::new(if lateral { 206.0 } else { 132.0 }, 0.0),
                     assistente.unwrap_or_else(|| Space::new(0.0, 0).into())]
             ]
         ].height(Length::FILL).into();
         let base: Element<'_, Msg> = match painel_lateral {
-            // Barra lateral (#177): no alto só a barra do editor e uma linha fina (Menu, Imprimir, pesquisa).
+            // Barra lateral (#177): no alto só a barra de título; a barra fx fica no corpo, ao lado do painel.
             Some(painel) => column![
                 topo,
-                container(row![
-                    button(row![feather_ui::icones::icone("menu-2", 14.0), text(tr!("Menu")).size(13)].spacing(6)
-                        .align(pelicano::Align::Center)).padding([7, 12]).style(estilo_botao_secundario).on_press(Msg::Menu),
-                    tooltip(button(feather_ui::icones::icone("copy", 15.0)).padding([6, 8]).style(estilo_botao_secundario).on_press(Msg::Copiar),
-                        tr!("Copiar (Ctrl+C)"), TooltipPosition::Bottom),
-                    tooltip(button(feather_ui::icones::icone("clipboard", 15.0)).padding([6, 8]).style(estilo_botao_secundario).on_press(Msg::ColarSolicitar),
-                        tr!("Colar (Ctrl+V)"), TooltipPosition::Bottom),
-                    self.botao_travas(),
-                    button(row![feather_ui::icones::icone("printer", 14.0), text(tr!("Imprimir")).size(12)].spacing(6)
-                        .align(pelicano::Align::Center)).padding([6, 10]).style(estilo_botao_secundario).on_press(Msg::Impressao(EventoImpressao::Abrir)),
-                    Space::new(Length::FILL, 0.0),
-                    self.faixa_pesquisa(),
-                ].spacing(6).padding([4, 8]).align(pelicano::Align::Center)).style(estilo_barra_abas),
                 {
                     let meio = if self.config.lateral_direita { row![corpo, painel] } else { row![painel, corpo] };
                     // Só durante o arrasto da borda o movimento vira mensagem (como no editor de macros).
@@ -995,31 +984,20 @@ impl App {
         opcoes
     }
 
-    /// Botão "$" da barra fx (#178), o F4 de quem usa o mouse: clicado, liga a trava (ou volta ao
-    /// relativo) na referência sob o cursor e nas próximas apontadas; a lista ao lado escolhe o tipo.
+    /// Travas da barra fx (#178), o F4 de quem usa o mouse: três botões colados ($A$1, $A1, A$1). Clicar
+    /// num liga esse tipo na referência sob o cursor e nas próximas apontadas; clicar no aceso volta ao relativo.
     fn botao_travas(&self) -> Element<'_, Msg> {
-        const TIPOS: [&str; 3] = ["$A$1", "$A1", "A$1"];
-        let tipo = self.editor_formula.tipo_trava.map_or(0, |t| match (t.c0, t.r0) { (true, false) => 1, (false, true) => 2, _ => 0 });
-        row![
-            self.botao_travas_ligar(),
-            tooltip(pelicano::pick_list(&TIPOS[..], Some(TIPOS[tipo]),
-                    |s: &str| Msg::TipoTrava(TIPOS.iter().position(|t| *t == s).unwrap_or(0) as u8))
-                .size(11).padding([4, 5]).width(Length::Fixed(62.0)),
-                tr!("Tipo da trava: linha e coluna, só a coluna ou só a linha"), TooltipPosition::Bottom),
-        ].spacing(2).align(pelicano::Align::Center).into()
-    }
-
-    fn botao_travas_ligar(&self) -> Element<'_, Msg> {
+        const TIPOS: [(&str, bool, bool); 3] = [("$A$1", true, true), ("$A1", true, false), ("A$1", false, true)];
         let t = self.editor_formula.travas;
-        let rotulo = format!("{}A{}1", if t.c0 { "$" } else { "" }, if t.r0 { "$" } else { "" });
-        tooltip(
-            {
-                let b = button(text(rotulo).size(12)).padding([5, 7]).on_press(Msg::TrocarTravas);
-                if t.c0 || t.r0 { b.style(estilo_botao_pequeno(true)) } else { b.style(estilo_botao_secundario) }
-            },
-            tr!("Referências fixas ($), como o F4: clique para ligar ou desligar"),
-            TooltipPosition::Bottom,
-        ).padding([4, 8]).style(estilo_dica).into()
+        let mut linha = row![].spacing(0);
+        for (i, (rotulo, c, r)) in TIPOS.into_iter().enumerate() {
+            let aceso = (t.c0 || t.r0) && t.c0 == c && t.r0 == r;
+            let msg = if aceso { Msg::TrocarTravas } else { Msg::TipoTrava(i as u8) };
+            let b = button(text(rotulo).size(11.5)).padding([4, 6]).on_press(msg);
+            linha = linha.push(if aceso { b.style(estilo_botao_pequeno(true)) } else { b.style(estilo_botao_secundario) });
+        }
+        tooltip(linha, tr!("Referências fixas ($), como o F4: clique para fixar; clique de novo para voltar ao relativo"),
+            TooltipPosition::Bottom).padding([4, 8]).style(estilo_dica).into()
     }
 
     /// A célula ativa está na área de resultado de uma tabela dinâmica
@@ -1350,6 +1328,7 @@ impl App {
             "exportar" if texto == "json" => Msg::ExportarJson,
             "exportar" if texto == "csv" => Msg::ExportarDelimitado(false),
             "exportar" if texto == "tsv" => Msg::ExportarDelimitado(true),
+            "exportar" if texto == "parquet" => Msg::ExportarParquet,
             "undo" => Msg::Desfazer,
             "redo" => Msg::Refazer,
             "clipboard" => match texto {

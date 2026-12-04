@@ -189,10 +189,6 @@ impl App {
 
     /// Texto "A1 · 2 abas" do rodapé.
     pub(super) fn texto_celula_abas(&self) -> String {
-        // Barra lateral (#177): as abas saem do rodapé para o painel, então o nome da ativa fica aqui.
-        if self.config.barra_lateral {
-            return format!("{}  ·  {}", self.workbook.nomes().get(self.folha).cloned().unwrap_or_default(), cell_name(self.linha, self.coluna));
-        }
         if self.workbook.len() == 1 {
             trf!("{}  ·  {} aba", cell_name(self.linha, self.coluna), 1)
         } else {

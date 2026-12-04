@@ -38,6 +38,8 @@ pub enum Opcao {
 #[derive(Debug, Clone)]
 pub enum Evento {
     Abrir,
+    /// Atalho do Excel (Ctrl+Shift+O, Ctrl+[, Alt+;…): a opção direto, sem abrir a janela.
+    Direto(Opcao),
     Referencia(String),
     Opcao(Opcao),
     Numeros(bool),
@@ -58,6 +60,11 @@ pub(super) struct Estado {
 
 impl App {
     pub(super) fn evento_ir_para(&mut self, evento: Evento) -> Task<Msg> {
+        if let Evento::Direto(opcao) = evento {
+            if !self.confirmar() { return Task::none(); }
+            if let Err(m) = self.ir_para_especial(opcao, Tipos::default()) { self.status = m; }
+            return Task::none();
+        }
         let Some(e) = self.ir_para.as_mut() else {
             if matches!(evento, Evento::Abrir) {
                 if !self.confirmar() { return Task::none(); }
@@ -67,7 +74,7 @@ impl App {
             return Task::none();
         };
         match evento {
-            Evento::Abrir => {}
+            Evento::Abrir | Evento::Direto(_) => {}
             Evento::Referencia(t) => {
                 e.referencia = t;
                 e.opcao = Opcao::Referencia;

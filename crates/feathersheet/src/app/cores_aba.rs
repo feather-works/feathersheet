@@ -56,6 +56,15 @@ mod testes {
         assert!(matches!(tipo, Contexto::Aba(0)));
         assert_eq!(x, 98.0);
         assert_eq!(y, 0.0);
+        // Barra lateral à esquerda: o mouse vem em coordenadas da janela, o menu conta do começo do corpo.
+        app.config.barra_lateral = true;
+        app.update(Msg::PonteiroSobreAbas(112.0 + app.largura_da_lateral().0));
+        app.update(Msg::AbrirContexto(Contexto::Aba(0), 8.0, 8.0));
+        assert_eq!(app.contexto.unwrap().1, 98.0, "o menu fica sobre a aba, não deslocado pela barra");
+        app.config.barra_lateral = false;
+        app.update(Msg::FecharContexto);
+        app.update(Msg::PonteiroSobreAbas(112.0));
+        app.update(Msg::AbrirContexto(Contexto::Aba(0), 8.0, 8.0));
         // Altura acompanha os itens do menu (sem painel com sobra vazia).
         let itens = app.opcoes_contexto(tipo).len();
         assert_eq!(app.contexto_tamanho.1, itens as f32 * 35.0 + 12.0);

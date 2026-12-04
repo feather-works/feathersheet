@@ -14,7 +14,8 @@ impl App {
                 | Msg::RenomearArquivo | Msg::DestinoRenomear(_)
                 | Msg::ExportarXlsx | Msg::DestinoXlsx(_)
                 | Msg::ExportarJson | Msg::DestinoJson(_)
-                | Msg::ExportarDelimitado(_) | Msg::DestinoDelimitado(..))
+                | Msg::ExportarDelimitado(_) | Msg::DestinoDelimitado(..)
+                | Msg::ExportarParquet | Msg::DestinoParquet(_))
         {
             self.status=tr!("Aguarde a conversão terminar ou cancele antes de salvar").into();
             return Task::none();
@@ -912,6 +913,18 @@ impl App {
             }
             Msg::DestinoXlsx(None) => Task::none(),
             Msg::Exportado(resultado) => self.exportacao_terminou(resultado),
+            Msg::ExportarParquet => {
+                self.menu_aberto = false;
+                self.confirmar();
+                self.dialogo_exportar_parquet()
+            }
+            Msg::DestinoParquet(Some(mut path)) => {
+                if !path.extension().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case("parquet")) {
+                    path.set_extension("parquet");
+                }
+                self.exportar_em_segundo_plano(path, documento_operacoes::Exportacao::Parquet)
+            }
+            Msg::DestinoParquet(None) => Task::none(),
             Msg::ExportarJson => {
                 self.menu_aberto = false;
                 self.confirmar();
@@ -1295,6 +1308,7 @@ impl App {
                     None => (self.linha_inicio as i64 + dr as i64)
                         .clamp(fixas_linhas as i64, MAX_ROWS as i64-1) as u32,
                 };
+                if dr > 0 { self.crescer_grade_ate_o_pe(); }
                 // Não atravessa colunas ocultas em passos de largura zero.
                 self.rolar_colunas_visiveis(dc);
                 Task::none()
@@ -1316,7 +1330,9 @@ impl App {
                 // imediatamente, sem avançar para além de 10 milhões.
                 self.contexto = None;
                 let (fixas_linhas, _) = self.congelamento_atual();
+                let antes = self.linha_inicio;
                 self.linha_inicio = primeira_linha.max(fixas_linhas).min(MAX_ROWS - 1);
+                if self.linha_inicio > antes { self.crescer_grade_ate_o_pe(); }
                 // Parte da coluna de fato visível: depois de Ctrl+→ até XFD, rolar
                 // para a esquerda responde já no primeiro giro.
                 if dc != 0 { self.coluna_inicio = primeira_coluna; }
@@ -1354,6 +1370,29 @@ impl App {
                 self.config.gravar();
                 Task::none()
             }
+            Msg::ZoomArrastar(zoom) => {
+                if self.edicao_inline.is_some() && !self.confirmar() { return Task::none(); }
+                self.config.zoom = self.config.zoom_limitado(zoom);
+                if self.ancorar_rodape { self.linha_inicio = MAX_ROWS - 1; }
+                self.zoom_por_gravar = true;
+                Task::none()
+            }
+            Msg::FonteArrastar(tamanho) => {
+                // Passo seguinte do mesmo arrasto (nada mais mudou na aba): desfaz o anterior antes, para o
+                // arrasto inteiro ser um Ctrl+Z só.
+                let folha = self.folha;
+                if self.fonte_slider.is_some_and(|(f, v, t)| f == folha && v == self.workbook.versao(folha) && t.elapsed().as_secs_f32() < 2.0) {
+                    let _ = self.update(Msg::Desfazer);
+                }
+                self.aplicar_estilo_menu("fontSize", Campo::Numero(f64::from(tamanho)));
+                self.fonte_slider = Some((folha, self.workbook.versao(folha), std::time::Instant::now()));
+                Task::none()
+            }
+            Msg::FecharDicas => {
+                self.dicas.alt_sozinho = false;
+                if self.dicas.nivel.is_some() { self.fechar_dicas(); }
+                Task::none()
+            }
             Msg::TeclaLiberada(key) => {
                 if matches!(key, keyboard::Key::Named(keyboard::key::Named::Control)) {
                     self.ctrl_pressionado = false;
@@ -1363,6 +1402,7 @@ impl App {
                 }
                 if matches!(key, keyboard::Key::Named(keyboard::key::Named::Alt)) {
                     self.imagens_importadas.alt.set(false);
+                    self.alt_solto();
                 }
                 Task::none()
             }

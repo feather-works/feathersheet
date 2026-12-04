@@ -437,6 +437,16 @@ impl App {
                 Task::none()
             }
             Msg::MostrarCatalogoFuncoes => {
+                // Barra lateral: sem faixa, o catálogo é o cartão Função do painel Inserir (aberto e desenrolado).
+                if self.config.barra_lateral && !self.faixa_micro() {
+                    if let Some(caminho) = lateral::cartao_do_catalogo() {
+                        self.lateral_expandidos.remove(&caminho);
+                        self.aba_lateral = lateral::AbaLateral::Menu(caminho[0]);
+                        self.lateral_aberta = true;
+                        self.menu_aberto = false;
+                    }
+                    return Task::none();
+                }
                 self.selecionar_faixa(AbaFaixa::Inserir);
                 if self.config.faixa_recolhida {
                     self.config.faixa_recolhida = false;
@@ -914,8 +924,10 @@ impl App {
                 self.menu_aberto = false;
                 self.contexto_sub = None;
                 self.contexto = if matches!(tipo, Contexto::Aba(_)) {
+                    let (lateral, a_esquerda) = self.largura_da_lateral();
                     let xx = cores_aba::x_menu_aba(
-                        self.ponteiro_abas_x, self.tamanho_principal.width, 248.0
+                        self.ponteiro_abas_x - if a_esquerda { lateral } else { 0.0 },
+                        self.tamanho_principal.width - lateral, 248.0
                     );
                     Some((tipo, xx, 0.0))
                 } else { Some((tipo, x, y)) };
@@ -1332,31 +1344,17 @@ impl App {
                                 .and_then(|t| t["nome"].as_str().map(str::to_owned)).unwrap_or_default())));
                             let _ = self.update(Msg::Confirmar);
                         }
-                        // FEATHERSHEET_CAPTURAR_LATERAL=formula|abas|comandos (#177): a interface com barra lateral.
+                        // FEATHERSHEET_CAPTURAR_LATERAL=menu:N[:M] (#177): a interface com barra lateral.
                         if let Ok(aba) = std::env::var("FEATHERSHEET_CAPTURAR_LATERAL") {
                             self.config.barra_lateral = true;
-                            self.ler_pastas_abertas();
                             self.aba_lateral = match aba.as_str() {
-                                "abas" => lateral::AbaLateral::Abas,
-                                // Exemplo com grupos e subgrupos para a foto do painel (#179).
-                                "abas:exemplo" => {
-                                    let _ = self.workbook.renomear_aba(0, "Summary");
-                                    for (nome, grupo) in [("January", Some("Sales/2026")), ("February", Some("Sales/2026")),
-                                        ("Customers", Some("Sales")), ("Nails", Some("Stock")), ("Screws", Some("Stock"))] {
-                                        let i = self.workbook.criar_aba(nome);
-                                        if let Some(a) = self.workbook.aba_mut(i) { a.sheet.grupo = grupo.map(str::to_owned); }
-                                    }
-                                    self.abas_recolhidas.insert("/Stock".into());
-                                    let _ = self.update(Msg::AbasPainel(lateral::EventoAbas::Editar(1)));
-                                    lateral::AbaLateral::Abas
-                                }
-                                // `menu:4` = Formatar; `menu:4:2` já com o terceiro item aberto.
+                                // `menu:4` = Formatar; `menu:4:2` com o cartão do terceiro item recolhido.
                                 m if m.starts_with("menu:") => {
                                     let n: Vec<usize> = m[5..].split(':').filter_map(|x| x.parse().ok()).collect();
                                     if n.len() > 1 { self.lateral_expandidos.insert(n.clone()); }
                                     lateral::AbaLateral::Menu(n.first().copied().unwrap_or(0))
                                 }
-                                _ => lateral::AbaLateral::Formula,
+                                _ => lateral::AbaLateral::Menu(0),
                             };
                         }
                         // FEATHERSHEET_CAPTURAR_LISTAS='Pregos:Prego 2cm;Prego 5cm|-|Martelos:Martelo' (#176): várias
@@ -1734,6 +1732,7 @@ impl App {
             }
             Msg::CopiaPulso => Task::none(),
             Msg::MonitorPulso => {
+                if std::mem::take(&mut self.zoom_por_gravar) { self.config.gravar(); }
                 self.recolher_diario_motor();
                 // O horário de verão pode mudar com o app aberto: AGORA()/HOJE() seguem o fuso do sistema.
                 fuso::aplicar(self.config.fuso_minutos);
@@ -1807,11 +1806,12 @@ impl App {
             Msg::MonitorEvento(evento) => self.monitor.atualizar(evento),
             Msg::AjudaAbrirSecao(secao) => {
                 self.ajuda_estado.abrir(ajuda::modelo(), secao, None);
-                // Já aberta: só traz para a frente (alternar a fecharia).
-                match self.janelas.id(Auxiliar::Ajuda) {
-                    Some(id) => Task::window_of(id, pelicano::WindowCmd::Focus),
-                    None => self.alternar(Auxiliar::Ajuda),
-                }
+                // Já aberta: fecha e reabre. O Focus no Wayland só pisca na barra, e a Ajuda atrás da
+                // planilha mudava de seção sem ninguém ver ("Todas as funções não faz nada").
+                let fechar = self.janelas.fechar_tipo::<Msg>(Auxiliar::Ajuda);
+                let abrir = self.janelas.alternar::<Msg>(Auxiliar::Ajuda, Self::tamanho_aux(Auxiliar::Ajuda), self.config.barra_propria)
+                    .map(|_| Msg::AuxAberta);
+                Task::batch([fechar, abrir])
             }
             Msg::AjudaSecao(secao) => {
                 self.ajuda_estado.atualizar(
@@ -1940,21 +1940,8 @@ impl App {
             }
             Msg::BarraLateral(v) => { self.config.barra_lateral = v; self.config.gravar(); Task::none() }
             Msg::Lateral(aba) => { self.escolher_lateral(aba); Task::none() }
-            Msg::ExpandirFx => {
-                if !self.editor_formula.ativo {
-                    self.editor_formula.ativo = true;
-                    self.editor_formula.origem = Some((self.folha, self.linha, self.coluna));
-                    self.editor_formula.posicionar(&self.edicao, self.edicao.chars().count());
-                }
-                // Já com quebras (Alt+Enter), cada argumento do SE numa linha fica como está.
-                let conteudo = pelicano::Content::with_text(&self.edicao);
-                conteudo.go_to_line(usize::MAX);
-                self.multilinha = Some(conteudo);
-                crate::campo_fx::focar_multilinha()
-            }
             Msg::LateralDireita(v) => { self.config.lateral_direita = v; self.config.gravar(); Task::none() }
             Msg::LateralBorda(b) => { self.arrastar_borda_lateral(b); Task::none() }
-            Msg::AbasPainel(e) => self.evento_painel_abas(e),
             Msg::LateralExpandir(c) => { if !self.lateral_expandidos.remove(&c) { self.lateral_expandidos.insert(c); } Task::none() }
             Msg::FaixaMicro => {
                 self.config.faixa_micro = !self.config.faixa_micro;
@@ -2085,7 +2072,7 @@ impl App {
                 Task::none()
             }
             Msg::CapturarAtalho(id) => {
-                if configuracoes_ui::ATALHOS.iter().any(|(atual, _, _)| *atual == id) {
+                if atalhos_teclado::ATALHOS.iter().any(|x| x.id == id) {
                     self.atalho_captura = Some(id);
                 }
                 Task::none()

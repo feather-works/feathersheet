@@ -18,15 +18,6 @@ fn nome_zoom(opcoes: &[&'static str], valor: u16) -> Option<&'static str> {
     opcoes.iter().copied().find(|v|
         v.trim_end_matches('%').parse::<u16>().ok() == Some(valor))
 }
-pub(super) const ATALHOS: &[(&str, &str, &str)] = &[
-    ("save", "Salvar documento", "Ctrl+S"),
-    ("saveAs", "Salvar como…", "Ctrl+Shift+S"),
-    ("createTable", "Criar tabela", "Ctrl+T"),
-    ("toggleFilter", "Alternar filtro", "Ctrl+Shift+L"),
-    ("findReplace", "Localizar e substituir", "Ctrl+H"),
-    ("toggleFormulas", "Mostrar fórmulas", "Ctrl+`"),
-    ("colarValores", "Colar somente valores", "Ctrl+Shift+V"),
-];
 
 pub(super) fn opcao<'a>(rotulo: &str, icone: &str, ativo: bool, evento: Msg)
     -> crate::compat::Botao<'a, Msg>
@@ -411,15 +402,21 @@ pub(super) fn visualizar(app: &App) -> Element<'_, Msg> {
                     tr!("Selecione uma combinação e pressione o novo atalho. Esc cancela."),
                     opcao(tr!("Restaurar padrões"), "refresh", false, Msg::RestaurarAtalhos)),
             ].spacing(0);
-            for &(id, rotulo, padrao) in ATALHOS {
-                let capturando = app.atalho_captura == Some(id);
-                let atual = app.config.atalhos.get(id).map(String::as_str).unwrap_or(padrao);
-                col = col.push(linha(tr!(rotulo), &trf!("Padrão: {padrao}"),
-                    button(text(if capturando { tr!("Pressione teclas…").to_owned() } else { atual.to_owned() }).size(12))
-                        .padding([7, 12])
-                        .width(Length::Fixed(154.0))
-                        .style(estilo_botao_pequeno(capturando))
-                        .on_press(Msg::CapturarAtalho(id))));
+            // Todos os atalhos, por grupo (`atalhos_teclado::ATALHOS`); a tela rola.
+            for grupo in super::atalhos_teclado::grupos() {
+                col = col.push(container(text(tr!(grupo)).size(13).font(super::menu_principal::negrito()))
+                    .padding(pelicano::Padding { top: 14.0, right: 0.0, bottom: 2.0, left: 0.0 }));
+                for x in super::atalhos_teclado::ATALHOS.iter().filter(|x| x.grupo == grupo) {
+                    let capturando = app.atalho_captura == Some(x.id);
+                    let atual = super::atalhos_teclado::em_uso(app, x);
+                    let padrao = x.padrao;
+                    col = col.push(linha(tr!(x.nome), &trf!("Padrão: {padrao}"),
+                        button(text(if capturando { tr!("Pressione teclas…").to_owned() } else { atual.to_owned() }).size(12))
+                            .padding([7, 12])
+                            .width(Length::Fixed(154.0))
+                            .style(estilo_botao_pequeno(capturando))
+                            .on_press(Msg::CapturarAtalho(x.id))));
+                }
             }
             col.into()
         }
@@ -555,43 +552,6 @@ fn secao_atualizacao(app: &App) -> Element<'_, Msg> {
     ].spacing(8).into()
 }
 
-/// Apenas comandos com implementação nativa real são editáveis.
-pub(super) fn comando_do_atalho(app: &App, combo: &str) -> Option<Msg> {
-    ATALHOS.iter().find_map(|&(id, _, padrao)| {
-        let atual = app.config.atalhos.get(id).map(String::as_str).unwrap_or(padrao);
-        if atual != combo { return None; }
-        match id {
-            "save" => Some(Msg::Salvar),
-            "saveAs" => Some(Msg::SalvarComo),
-            "createTable" => Some(Msg::TabelaAbrir),
-            "toggleFilter" => Some(Msg::TabelaAcao(tabelas::Acao::AlternarAutoFiltro)),
-            "findReplace" => Some(Msg::BuscaAba(true)),
-            "toggleFormulas" => Some(Msg::AlternarMostrarFormulas),
-            "colarValores" => Some(Msg::ColarValoresSolicitar),
-            _ => None,
-        }
-    })
-}
-
-/// Não permitir combinações globais, edição básica ou duplicadas.
-pub(super) fn atalho_valido(app: &App, id: &str, combo: &str) -> Result<(), &'static str> {
-    if !combo.contains('+') || combo.len() > 40 {
-        return Err(tr!("Escolha um atalho com Ctrl ou Alt."));
-    }
-    if matches!(combo,
-        "Ctrl+C" | "Ctrl+X" | "Ctrl+V" | "Ctrl+Z" | "Ctrl+Y" |
-        "Ctrl+B" | "Ctrl+I" | "Ctrl+U" | "Ctrl+N" | "Ctrl+O" | "Ctrl+1" |
-        "Ctrl+F" | "Ctrl+F1" | "Alt+F11" | "Ctrl+Shift+M"
-    ) {
-        return Err(tr!("Combinação reservada por outro comando."));
-    }
-    for &(outro, _, padrao) in ATALHOS {
-        let atual = app.config.atalhos.get(outro).map(String::as_str).unwrap_or(padrao);
-        if outro != id && atual == combo { return Err(tr!("Este atalho já está em uso.")); }
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -608,6 +568,7 @@ mod testes {
 
     #[test]
     fn atalhos_editados_despacham_comando_real_e_respeitam_conflitos() {
+        use crate::app::atalhos_teclado::{atalho_valido, comando_do_atalho};
         let mut app = App::default();
         assert!(matches!(comando_do_atalho(&app, "Ctrl+S"), Some(Msg::Salvar)));
         app.config.atalhos.insert("save".into(), "Alt+S".into());

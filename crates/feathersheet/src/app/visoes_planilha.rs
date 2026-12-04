@@ -4,12 +4,12 @@ use super::*;
 impl App {
     pub(super) fn aba_faixa(&self, titulo: &'static str, aba: AbaFaixa) -> Element<'_, Msg> {
         // Contrato visual e callbacks comuns; enum e comandos permanecem no Sheet.
-        feather_ui::ribbon::aba_com_padding(
+        self.com_dica_aba(feather_ui::ribbon::aba_com_padding(
             &feather_ui::ribbon::AbaRibbon::nova(aba, titulo),
             &self.faixa_ativa,
             Msg::AbaFaixa,
             12.0,
-        )
+        ), aba)
     }
 
     pub(super) fn icone_menu(nome: &str) -> &'static str {

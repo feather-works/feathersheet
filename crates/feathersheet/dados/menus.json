@@ -204,6 +204,21 @@
                 ]
               },
               "filhos": []
+            },
+            {
+              "rotulo": "Aba atual (.parquet)",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "exportar",
+                "args": [
+                  "parquet"
+                ]
+              },
+              "filhos": []
             }
           ]
         },
@@ -3361,6 +3376,21 @@
                     "id": "exportar",
                     "args": [
                       "tsv"
+                    ]
+                  },
+                  "filhos": []
+                },
+                {
+                  "rotulo": "Aba atual (.parquet)",
+                  "icone": "",
+                  "dica": "",
+                  "atalho": "",
+                  "separador": false,
+                  "catalogo": false,
+                  "acao": {
+                    "id": "exportar",
+                    "args": [
+                      "parquet"
                     ]
                   },
                   "filhos": []

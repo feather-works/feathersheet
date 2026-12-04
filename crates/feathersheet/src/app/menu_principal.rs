@@ -327,6 +327,8 @@ impl App {
                 tr!("Só a aba atual, valores separados por vírgula."), Msg::ExportarDelimitado(false)),
             cartao("file-code", "TSV", ".tsv",
                 tr!("Só a aba atual, valores separados por tabulação."), Msg::ExportarDelimitado(true)),
+            cartao("file-code", "Parquet", ".parquet",
+                tr!("Só a aba atual, com o tipo de cada coluna, para Python, DuckDB e Power BI."), Msg::ExportarParquet),
             cartao("file-code", "JSON", ".json",
                 tr!("Todas as abas, para integrar com outros programas."), Msg::ExportarJson),
         ].spacing(12).into()
@@ -338,7 +340,14 @@ impl App {
     ) -> Element<'a, Msg> {
         if !self.menu_aberto { return base; }
         let largura = (self.tamanho_principal.width - 20.0).min(885.0).max(310.0);
-        let y = if self.faixa_micro() { 43.0 } else if self.config.barra_propria { 95.0 } else { 52.0 };
+        // Barra lateral (#177): abre colado ao trilho, logo abaixo da barra de título.
+        let lateral = self.config.barra_lateral && !self.faixa_micro();
+        let y = if self.faixa_micro() { 43.0 } else if lateral { 47.0 } else if self.config.barra_propria { 95.0 } else { 52.0 };
+        let x = match (lateral, self.config.lateral_direita) {
+            (true, false) => super::lateral::TRILHO + 4.0,
+            (true, true) => (self.tamanho_principal.width - super::lateral::TRILHO - 4.0 - largura).max(4.0),
+            _ => 12.0,
+        };
         let altura = (self.tamanho_principal.height - y - 12.0).max(175.0);
         let painel = container(pelicano::row![
             self.menu_lateral(),
@@ -364,7 +373,7 @@ impl App {
             pelicano::column![
                 Space::new(0.0, Length::Fixed(y)),
                 pelicano::row![
-                    Space::new(Length::Fixed(12.0), 0.0),
+                    Space::new(Length::Fixed(x), 0.0),
                     painel,
                 ],
             ],
@@ -464,7 +473,7 @@ fn selo_tipo(caminho: &str) -> (String, Color) {
     (rotulo, cor)
 }
 
-fn negrito() -> pelicano::Font {
+pub(super) fn negrito() -> pelicano::Font {
     pelicano::Font { weight: 600, ..pelicano::Font::DEFAULT }
 }
 

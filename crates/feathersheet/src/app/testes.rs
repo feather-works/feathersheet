@@ -1262,6 +1262,18 @@ fn grade_limitada_tem_minimo_e_cresce_com_dados_selecao_e_mais() {
     let _ = app.update(Msg::InserirVarias(Iv::Valor("4".into())));
     let _ = app.update(Msg::InserirVarias(Iv::Aplicar));
     assert_eq!(app.grade().limite.map(|l| l.1), Some(17));
+    // Rolar para baixo cresce a grade até o pé da tela (sem canvas conta 800 px de altura).
+    let antes = app.grade().limite.unwrap().0;
+    let _ = app.update(Msg::RolarNaGrade(antes + 3, 0, 0, false));
+    let depois = app.grade().limite.unwrap().0;
+    assert!(depois >= antes + 3 + 25, "{antes} → {depois}");
+    let _ = app.update(Msg::RolarNaGrade(0, 0, 0, false));
+    assert_eq!(app.grade().limite.unwrap().0, depois, "subir não encolhe");
+    // Longe do fim da grade (Ctrl+G A5000 e roda), não cresce: voltando ao A1 a grade fica como estava.
+    let _ = app.update(Msg::Selecionar(5000, 0));
+    let _ = app.update(Msg::RolarNaGrade(4990, 0, 0, false));
+    let _ = app.update(Msg::Selecionar(0, 0));
+    assert_eq!(app.grade().limite.unwrap().0, depois);
 }
 
 /// Tamanho inicial nas Configurações e excluir colunas/linhas encolhe a grade limitada (pedido do fadi123go).
