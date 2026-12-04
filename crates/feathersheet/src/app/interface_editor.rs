@@ -42,9 +42,9 @@ fn editor_multilinha<'a>(conteudo: &'a pelicano::Content,
 impl App {
     pub(super) fn view_editor(&self, id: window::Id) -> Element<'_, Msg> {
         let titulo = self.nome_documento();
-        let barra = cromo::barra_editor(
-            // Sem o botão "Arquivos": o botão Menu da faixa já abre o mesmo painel.
-            &titulo, self.alterado, None,
+        // A pena abre o Menu (abrir, recentes, salvar), como o botão Arquivo do Office.
+        let barra = cromo::barra_editor_menu(
+            &titulo, self.alterado, Msg::Menu,
             [
                 cromo::Acao { icone:"file-plus", dica:tr!("Novo (Ctrl+N)"), mensagem:Some(Msg::Novo) },
                 cromo::Acao { icone:"folder-open", dica:tr!("Abrir (Ctrl+O)"), mensagem:Some(Msg::Abrir) },

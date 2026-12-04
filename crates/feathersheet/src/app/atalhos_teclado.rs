@@ -50,6 +50,7 @@ pub(super) const ATALHOS: &[Atalho] = &[
     a("inserirCelulas", "Inserir células…", EDI, "Ctrl+Shift+=", &["Ctrl++", "Ctrl+Shift++"]),
     a("excluirCelulas", "Excluir células…", EDI, "Ctrl+-", &[]),
     a("link", "Inserir link", EDI, "Ctrl+K", &[]),
+    a("pesquisarComandos", "Pesquisar comandos", EDI, "Alt+Q", &[]),
     a("comentario", "Novo comentário", EDI, "Shift+F2", &[]),
     a("ortografia", "Verificar ortografia", EDI, "F7", &[]),
 
@@ -176,6 +177,7 @@ fn comando(app: &App, id: &str) -> Option<Msg> {
     use ir_para::{Evento as Ir, Opcao};
     Some(match id {
         "novo" => Msg::Novo,
+        "pesquisarComandos" => Msg::FocarBuscaComandos,
         "abrir" => Msg::Abrir,
         "save" => Msg::Salvar,
         "saveAs" => Msg::SalvarComo,

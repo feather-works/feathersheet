@@ -4,6 +4,11 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Retorno do fadi123go na #177 (04/12/2026)**: a pena da barra de título abre o Menu (`cromo::barra_editor_menu`, feather-ui
+  v0.3.18); Alt+Q põe o cursor em Pesquisar comandos, como no Excel (`ID_BUSCA_COMANDOS`, atalho `pesquisarComandos`; o
+  Ctrl+K continua Inserir link); o trilho da barra lateral mostra o nome embaixo de cada ícone (`TRILHO` 52 → 68).
+  Recusados por decisão do usuário: abas de pastas como no WPS (prefere uma janela por pasta) e barra de status em cima.
+
 - **Sem os botões $A$1/$A1/A$1 na barra fx (04/12/2026)**: o usuário pediu para limpar; fixar referência fica no F4,
   como no Excel. Saíram `botao_travas`, `Msg::TipoTrava`/`TrocarTravas` e a linha da Ajuda F1 nas quatro línguas.
 

@@ -1273,6 +1273,7 @@ impl App {
                 }
             }
             // ✓ confirma no endereço atual, mas também libera o foco de fx.
+            Msg::FocarBuscaComandos => Task::focus(super::faixa_nativa::ID_BUSCA_COMANDOS),
             Msg::Confirmar => {
                 if self.confirmar() { crate::campo_fx::desfocar() }
                 else { Task::none() }

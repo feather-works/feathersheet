@@ -6,7 +6,7 @@ use super::*;
 use pelicano::column; use pelicano::tooltip; use pelicano::TooltipPosition;
 
 /// Largura do trilho de ícones (botão de 40 + margens), para a conta da borda arrastada.
-pub(super) const TRILHO: f32 = 52.0;
+pub(super) const TRILHO: f32 = 68.0;
 const LARGURA_MINIMA: f32 = 220.0;
 
 /// Arrastar a borda do painel (cursor ↔): a posição x do ponteiro na área da barra + grade.
@@ -76,14 +76,14 @@ impl App {
 
     /// O trilho de ícones e, aberto, o painel do ícone escolhido.
     pub(super) fn view_lateral(&self) -> Element<'_, Msg> {
-        // Ícones de uma cor só; o ativo fica numa caixa destacada, na cor de destaque.
-        let item = |icone: &'static str, dica: String, ativo: bool, msg: Msg| -> Element<'_, Msg> {
+        // Ícone com o nome embaixo (quem chega não sabe qual ícone é qual); o ativo fica destacado.
+        let item = |icone: &'static str, nome: String, ativo: bool, msg: Msg| -> Element<'_, Msg> {
             let cor = if ativo { COR_AZUL_ACENTO() } else { COR_TEXTO_MUTED() };
-            tooltip(
-                button(feather_ui::icones::icone(icone, 19.0).color(cor)).width(Length::Fixed(40.0)).height(Length::Fixed(40.0))
-                    .padding(10).style(estilo_botao_grande(ativo)).on_press(msg),
-                dica, TooltipPosition::Right,
-            ).into()
+            button(column![
+                feather_ui::icones::icone(icone, 18.0).color(cor),
+                text(nome).size(9.5).color(cor),
+            ].spacing(2).align(pelicano::Align::Center).width(Length::FILL))
+                .width(Length::Fixed(60.0)).padding([5, 0]).style(estilo_botao_grande(ativo)).on_press(msg).into()
         };
         // O Menu (abrir, recentes, salvar) em primeiro, como o botão Menu da faixa.
         let mut icones = column![self.com_dica_trilho(item("menu-2", tr!("Menu").to_string(), self.menu_aberto, Msg::Menu), None)]
@@ -93,7 +93,7 @@ impl App {
             icones = icones.push(self.com_dica_trilho(
                 item(icone, dica, !self.menu_aberto && self.lateral_aberta && self.aba_lateral == alvo, Msg::Lateral(alvo)), Some(i)));
         }
-        let trilho = container(icones).padding([8, 6]).width(Length::Fixed(TRILHO)).height(Length::FILL).style(estilo_barra_abas);
+        let trilho = container(icones).padding([8, 4]).width(Length::Fixed(TRILHO)).height(Length::FILL).style(estilo_barra_abas);
         if !self.lateral_aberta {
             return trilho.into();
         }
@@ -424,7 +424,7 @@ mod testes {
         let _ = app.update(Msg::LateralBorda(Borda::Mover(500.0)));
         assert_eq!(app.config.largura_lateral, 300.0, "sem arrasto, nada muda");
         let _ = app.update(Msg::LateralBorda(Borda::Inicio));
-        let _ = app.update(Msg::LateralBorda(Borda::Mover(452.0)));
+        let _ = app.update(Msg::LateralBorda(Borda::Mover(400.0 + TRILHO)));
         assert_eq!(app.config.largura_lateral, 400.0);
         let _ = app.update(Msg::LateralBorda(Borda::Mover(10.0)));
         assert_eq!(app.config.largura_lateral, LARGURA_MINIMA);

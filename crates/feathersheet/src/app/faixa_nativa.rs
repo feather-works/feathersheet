@@ -81,6 +81,8 @@ pub(super) fn montar_catalogos_funcoes() -> Vec<Vec<String>> {
     }).collect()
 }
 
+pub(super) const ID_BUSCA_COMANDOS: &str = "feathersheet.busca-comandos";
+
 impl App {
     pub(super) fn faixa_pequeno(&self, rotulo: &str, icone: &str, msg: Option<Msg>, ativo: bool) -> Element<'_, Msg> {
         notar_icone(icone, false);
@@ -612,10 +614,11 @@ impl App {
         Some(lista)
     }
 
+    /// Alt+Q põe o cursor aqui, como o "Pesquisar" do Excel.
     pub(super) fn faixa_pesquisa(&self) -> Element<'_, Msg> {
         let largura = self.largura_pesquisa();
         let campo = text_input(if largura < 150.0 { tr!("Pesquisar") } else { tr!("Pesquisar comandos...") }, &self.busca_comandos)
-            .on_input(Msg::BuscaComandos).width(Length::Fixed(largura))
+            .on_input(Msg::BuscaComandos).id(ID_BUSCA_COMANDOS).width(Length::Fixed(largura))
             .size(12).padding([6, 9]);
         let mut lista = column![campo].spacing(2);
         // No modo micro a lista flutua (`sobrepor_busca_micro`): a barra de título não cresce.
