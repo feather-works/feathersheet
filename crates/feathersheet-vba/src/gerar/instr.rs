@@ -1,7 +1,7 @@
 //! Instruções e blocos. Uma instrução que não converte vira comentário com o VBA original
 //! e entra na lista de pendências — o resto do procedimento continua sendo convertido.
 
-use super::contexto::{e_inteiro, Gerador, Laco, Pendencia};
+use super::contexto::{e_inteiro, Gerador, Laco, Pendencia, Var};
 use super::funcoes::num;
 use super::tipos::{Motivo, Obj, Tipo, R, T, V};
 use crate::sintaxe::{Arg, Caso, Decl, Expr, Instr, Op, TipoInstr};
@@ -395,54 +395,55 @@ impl Gerador<'_> {
         }
     }
 
-    fn atribuir_nome(&mut self, i: &Instr, n: &str, valor: &Expr, set: bool) -> R<String> {
-        let chave = n.to_lowercase();
+    /// Os `Set` que já dizem o que a variável guarda: tabela, retorno da função, objeto de classe,
+    /// objeto que só se conhece ao rodar, coleção. `None`: segue o caminho comum.
+    fn atribuir_set_especial(&mut self, n: &str, chave: &str, valor: &Expr) -> R<Option<String>> {
         // `Set c = New Collection`, `Set d = CreateObject("Scripting.Dictionary")`, `Set c = outra`,
         // `Set c = Nothing`: a variável passa a guardar coleção (mesmo declarada `As Object`).
         // `Set t = ws.ListObjects("X")`: a variável guarda o nome da tabela; a aba fica anotada.
-        if set && matches!(valor, Expr::Chamada(f, _) if matches!(&**f, Expr::Membro(_, m) | Expr::MembroDoCom(m) if m.eq_ignore_ascii_case("listobjects"))) {
+        if matches!(valor, Expr::Chamada(f, _) if matches!(&**f, Expr::Membro(_, m) | Expr::MembroDoCom(m) if m.eq_ignore_ascii_case("listobjects"))) {
             let atual = self.var(n).or_else(|| self.global(n));
             if atual.as_ref().is_none_or(|v| matches!(v.tipo, Tipo::Tabela | Tipo::Impossivel(_) | Tipo::Valor(T::Var | T::Obj))) {
                 if let Obj::Tabela(aba, quem) = self.objeto(valor)? {
                     let js = match atual {
                         Some(v) => {
-                            if let Some(v) = self.escopo.vars.get_mut(&chave) { v.tipo = Tipo::Tabela; }
+                            if let Some(v) = self.escopo.vars.get_mut(chave) { v.tipo = Tipo::Tabela; }
                             v.js
                         }
                         None => self.declarar(n, Tipo::Tabela, false),
                     };
                     self.escopo.aba_da_faixa.insert(js.clone(), aba);
-                    return Ok(format!("{js} = {quem};"));
+                    return Ok(Some(format!("{js} = {quem};")));
                 }
             }
         }
         // `Set NomeDaFuncao = objeto`: é o retorno, não uma variável nova.
-        if set && self.escopo.funcao.as_deref() == Some(chave.as_str()) {
+        if self.escopo.funcao.as_deref() == Some(chave) {
             let v = self.valor(valor)?;
-            return Ok(format!("$r = {};", v.js));
+            return Ok(Some(format!("$r = {};", v.js)));
         }
         // `Set obj = New Classe` / `Set obj = outro`: a variável passa a guardar objeto da classe.
-        if set {
+        {
             if let Some(c) = self.classe_de_expr(valor) {
                 let atual = self.var(n).or_else(|| self.global(n));
                 let js = match atual {
                     Some(v) if matches!(v.tipo, Tipo::Objeto(_) | Tipo::Impossivel(_) | Tipo::Valor(T::Var | T::Obj)) => {
-                        if let Some(v) = self.escopo.vars.get_mut(&chave) { v.tipo = Tipo::Objeto(c); }
+                        if let Some(v) = self.escopo.vars.get_mut(chave) { v.tipo = Tipo::Objeto(c); }
                         v.js
                     }
                     Some(_) => return Err(Motivo::novo(feathersheet_core::trf!("objeto da classe guardado em {n}, que tem outro tipo"))),
                     None => self.declarar(n, Tipo::Objeto(c), false),
                 };
                 let v = self.valor(valor)?;
-                return Ok(format!("{js} = {};", v.js));
+                return Ok(Some(format!("{js} = {};", v.js)));
             }
         }
         // `Set json = JsonConverter.ParseJson(texto)`: objeto que só se conhece ao rodar (ver `gerar/dinamico.rs`).
-        if set && (self.e_chamada_de_funcao_do_projeto(valor) || self.dinamico(valor).is_some()) {
+        if self.e_chamada_de_funcao_do_projeto(valor) || self.dinamico(valor).is_some() {
             let atual = self.var(n).or_else(|| self.global(n));
             let js = match atual {
                 Some(v) if matches!(v.tipo, Tipo::Impossivel(_) | Tipo::Valor(T::Var | T::Obj)) && !v.matriz => {
-                    if let Some(v) = self.escopo.vars.get_mut(&chave) { v.tipo = Tipo::Valor(T::Obj); }
+                    if let Some(v) = self.escopo.vars.get_mut(chave) { v.tipo = Tipo::Valor(T::Obj); }
                     v.js
                 }
                 Some(v) if v.tipo == Tipo::Colecao => v.js,
@@ -450,9 +451,9 @@ impl Gerador<'_> {
                 None => self.declarar(n, Tipo::Valor(T::Obj), false),
             };
             let v = self.valor(valor)?;
-            return Ok(format!("{js} = {};", v.js));
+            return Ok(Some(format!("{js} = {};", v.js)));
         }
-        if set {
+        {
             let nova = match self.criar_colecao(valor) {
                 Some(js) => Some(js),
                 None => self.var_colecao(valor),
@@ -461,14 +462,22 @@ impl Gerador<'_> {
             if nova.is_some() || matches!(valor, Expr::Nada) && atual.as_ref().is_some_and(|v| v.tipo == Tipo::Colecao) {
                 let js = match atual {
                     Some(v) if matches!(v.tipo, Tipo::Colecao | Tipo::Impossivel(_) | Tipo::Valor(T::Var | T::Obj)) => {
-                        if let Some(v) = self.escopo.vars.get_mut(&chave) { v.tipo = Tipo::Colecao; }
+                        if let Some(v) = self.escopo.vars.get_mut(chave) { v.tipo = Tipo::Colecao; }
                         v.js
                     }
                     Some(_) => return Err(Motivo::novo(feathersheet_core::trf!("coleção guardada em {n}, que tem outro tipo"))),
                     None => self.declarar(n, Tipo::Colecao, false),
                 };
-                return Ok(format!("{js} = {};", nova.unwrap_or_else(|| "null".into())));
+                return Ok(Some(format!("{js} = {};", nova.unwrap_or_else(|| "null".into()))));
             }
+        }
+        Ok(None)
+    }
+
+    fn atribuir_nome(&mut self, i: &Instr, n: &str, valor: &Expr, set: bool) -> R<String> {
+        let chave = n.to_lowercase();
+        if set {
+            if let Some(js) = self.atribuir_set_especial(n, &chave, valor)? { return Ok(js); }
         }
         if self.escopo.funcao.as_deref() == Some(chave.as_str()) {
             let t = self.escopo.vars.get("$r").map(|v| v.tipo.clone()).unwrap_or(Tipo::Valor(T::Var));
@@ -533,6 +542,11 @@ impl Gerador<'_> {
                 return Ok(String::new());
             }
         }
+        self.atribuir_pelo_tipo(&var, &chave, valor, set)
+    }
+
+    /// `var = valor` / `Set var = valor` pelo tipo que a variável já tem.
+    fn atribuir_pelo_tipo(&mut self, var: &Var, chave: &str, valor: &Expr, set: bool) -> R<String> {
         match &var.tipo {
             Tipo::Funcoes => Err(Motivo::novo(feathersheet_core::tr!("WorksheetFunction guardada em variável e trocada depois"))),
             // `Set sh = Nothing` no fim: nada a soltar.
@@ -552,7 +566,7 @@ impl Gerador<'_> {
             Tipo::Impossivel(antes) if set && antes.starts_with("objeto do tipo") => {
                 // O `Set` diz o motivo melhor que o `As Object` (ex.: `CreateObject("WScript.Shell")`).
                 let m = self.motivo_do_objeto(valor);
-                if let Some(v) = self.escopo.vars.get_mut(&chave) {
+                if let Some(v) = self.escopo.vars.get_mut(chave) {
                     v.tipo = Tipo::Impossivel(m.0.clone());
                 }
                 Err(m)
@@ -580,7 +594,7 @@ impl Gerador<'_> {
                 },
             },
             Tipo::Faixa(_) => {
-                let f = self.faixa_da_var(&var);
+                let f = self.faixa_da_var(var);
                 self.atribuir_propriedade(Obj::Faixa(f), "value", valor)
             }
             Tipo::Valor(_) => {

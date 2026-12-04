@@ -218,23 +218,30 @@ impl Gerador<'_> {
             Obj::Ordem(aba) if matches!(n.as_str(), "sortfields" | "sort") => Ok(Obj::Ordem(aba)),
             Obj::Janela => Ok(Obj::Janela),
             Obj::Shell => Err(Motivo::novo(feathersheet_core::trf!("WScript.Shell.{nome} (só o Run converte)"))),
+            o => self.membro_de_outro_objeto(o, nome, &n, args),
+        }
+    }
+
+    /// O resto do [`Self::membro_objeto`]: Word, pasta nova, formulário, formatação condicional e formas.
+    fn membro_de_outro_objeto(&mut self, obj: Obj, nome: &str, n: &str, args: &[Arg]) -> R<Obj> {
+        match obj {
             Obj::Word if n == "documents" => Ok(Obj::DocumentosWord),
             // `Documents.Open(modelo)` e `Documents.Add(Template:=modelo)`: o documento novo nasce do modelo.
-            Obj::DocumentosWord if matches!(n.as_str(), "open" | "add") => {
+            Obj::DocumentosWord if matches!(n, "open" | "add") => {
                 let modelo = self.arg_js(args, if n == "open" { &["filename"] } else { &["template"] }, 0)?;
                 Ok(Obj::DocWord(format!("vba.{}(String({modelo}))", self.ajuda("wordDoc"))))
             }
-            Obj::DocWord(js) if matches!(n.as_str(), "content" | "range") => Ok(Obj::DocWord(js)),
+            Obj::DocWord(js) if matches!(n, "content" | "range") => Ok(Obj::DocWord(js)),
             Obj::DocWord(js) if n == "find" => Ok(Obj::BuscaWord(js)),
             Obj::BuscaWord(js) if n == "replacement" => Ok(Obj::SubstWord(js)),
             Obj::Word | Obj::DocumentosWord | Obj::DocWord(_) | Obj::BuscaWord(_) | Obj::SubstWord(_) =>
                 Err(Motivo::novo(feathersheet_core::trf!("Word.{nome} (só abrir o modelo, Localizar e Substituir e Salvar como convertem)"))),
-            Obj::Pastas => match n.as_str() {
+            Obj::Pastas => match n {
                 "add" => Ok(Obj::NovaPasta(format!("vba.{}()", self.ajuda("novaPasta")))),
                 "open" => Err(Motivo::novo(feathersheet_core::tr!("abrir outra pasta de trabalho (Workbooks.Open)"))),
                 _ => Err(Motivo::novo(feathersheet_core::tr!("outra pasta de trabalho aberta (Workbooks(…))"))),
             },
-            Obj::NovaPasta(p) => match n.as_str() {
+            Obj::NovaPasta(p) => match n {
                 "sheets" | "worksheets" if args.is_empty() => Ok(Obj::AbasNovas(p)),
                 "sheets" | "worksheets" => self.aba_nova(p, args),
                 _ => Err(Motivo::novo(feathersheet_core::trf!("Workbook.{nome} da pasta nova"))),
@@ -250,21 +257,22 @@ impl Gerador<'_> {
             Obj::Condicao(c) if n == "interior" => Ok(Obj::EstiloCondicao(c, Parte::Interior)),
             Obj::Condicao(c) if n == "font" => Ok(Obj::EstiloCondicao(c, Parte::Fonte)),
             Obj::Condicoes(_) | Obj::Condicao(_) | Obj::EstiloCondicao(..) => Err(Motivo::novo(feathersheet_core::trf!("FormatConditions: {nome} (só Add, Delete, Interior e Font convertem)"))),
-            Obj::Formas(aba) => match n.as_str() {
+            Obj::Formas(aba) => match n {
                 "item" | "range" if args.len() == 1 => self.forma_do_argumento(&aba, &args[0]),
                 _ => Err(Motivo::novo(format!("Shapes.{nome}"))),
             },
             // O texto da forma: TextFrame2.TextRange e TextFrame.Characters dão no mesmo.
-            Obj::Forma(js) => match n.as_str() {
+            Obj::Forma(js) => match n {
                 "textframe2" | "textframe" | "textrange" | "characters" | "shaperange" | "item" => Ok(Obj::Forma(js)),
                 "font" => Ok(Obj::FonteForma(js)),
                 _ => Err(Motivo::novo(format!("Shape.{nome}"))),
             },
-            Obj::FonteForma(js) => match n.as_str() {
+            Obj::FonteForma(js) => match n {
                 "fill" | "forecolor" => Ok(Obj::FonteForma(js)),
                 _ => Err(Motivo::novo(feathersheet_core::trf!("Font.{nome} da forma"))),
             },
-            Obj::Dimensao(..) | Obj::Contagem(..) | Obj::Parte(..) | Obj::FuncoesDaPlanilha | Obj::Nomes | Obj::Ordem(_) | Obj::Validacao(_) => Err(Motivo::novo(format!("membro {nome}"))),
+            // Dimensão, contagem, parte, funções da planilha, nomes, ordem, validação (os outros ficam no `membro_objeto`).
+            _ => Err(Motivo::novo(format!("membro {nome}"))),
         }
     }
 

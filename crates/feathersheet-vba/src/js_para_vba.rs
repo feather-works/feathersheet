@@ -654,53 +654,53 @@ impl<'a> Tradutor<'a> {
             }
         }
         if let No::Membro { obj, prop, .. } = *self.arv.no(func) {
-            let p = self.atomo(prop);
-            // docs.fill(modelo, { "#X#": valor }, destino): o Localizar e Substituir do Word.
-            if matches!(*self.arv.no(obj), No::Nome(a) if self.lex.atomos.texto(a) == "docs") && p == "fill" && lista.len() == 3 {
-                return self.docs_fill(lista[0], lista[1], lista[2]);
-            }
-            let o = self.expr(obj)?;
-            let v = self.args(args)?;
-            let a = |i: usize| v.get(i).map(|x| x.s.clone()).ok_or_else(|| feathersheet_core::trf!("{p} sem argumento"));
-            match (o.t, p.as_str()) {
-                (Tipo::Aba, "set" | "write") => {
-                    if let (Some(&end), Some(&valor)) = (lista.first(), lista.get(1)) {
-                        if let No::Array(_) = self.arv.no(valor) { return self.set_matriz(&o.s, end, valor); }
-                    }
-                    let set = format!("{}.Value = {}", faixa(&o.s, &a(0)?), a(1)?);
-                    self.linha(&set);
-                    return Ok(());
-                }
-                (Tipo::Aba, "setFormula") => {
-                    let f = self.formula_vba(lista.get(1).copied())?;
-                    let set = format!("{}.{f}", faixa(&o.s, &a(0)?));
-                    self.linha(&set);
-                    return Ok(());
-                }
-                (Tipo::Aba, "setNumberFormat") => { let l = format!("{}.NumberFormat = {}", faixa(&o.s, &a(0)?), a(1)?); self.linha(&l); return Ok(()); }
-                (Tipo::Aba, "setBold") => { let l = format!("{}.Font.Bold = {}", faixa(&o.s, &a(0)?), v.get(1).map_or("True".into(), |x| x.s.clone())); self.linha(&l); return Ok(()); }
-                (Tipo::Aba, "setItalic") => { let l = format!("{}.Font.Italic = {}", faixa(&o.s, &a(0)?), v.get(1).map_or("True".into(), |x| x.s.clone())); self.linha(&l); return Ok(()); }
-                (Tipo::Aba, "clear") => { let l = format!("{}.Clear", faixa(&o.s, &a(0)?)); self.linha(&l); return Ok(()); }
-                (Tipo::Aba, "clearContents") => { let l = format!("{}.ClearContents", faixa(&o.s, &a(0)?)); self.linha(&l); return Ok(()); }
-                (Tipo::Aba, "activate") => { let l = format!("{}.Activate", if o.s.is_empty() { "ActiveSheet".into() } else { o.s.clone() }); self.linha(&l); return Ok(()); }
-                (Tipo::Faixa, "set") => { let l = format!("{}.Value = {}", o.s, a(0)?); self.linha(&l); return Ok(()); }
-                (Tipo::Faixa, "setFormula") => { let f = self.formula_vba(lista.first().copied())?; let l = format!("{}.{f}", o.s); self.linha(&l); return Ok(()); }
-                (Tipo::Faixa, "clear") => { let l = format!("{}.Clear", o.s); self.linha(&l); return Ok(()); }
-                (Tipo::Faixa, "clearContents") => { let l = format!("{}.ClearContents", o.s); self.linha(&l); return Ok(()); }
-                (Tipo::Faixa, "select" | "activate") => { let l = format!("{}.Select", o.s); self.linha(&l); return Ok(()); }
-                _ => {}
-            }
-            if o.s == "Application" {
-                match p.as_str() {
-                    "calculate" => { self.linha("Application.Calculate"); return Ok(()); }
-                    "status" => { let l = format!("Application.StatusBar = {}", a(0)?); self.linha(&l); return Ok(()); }
-                    _ => {}
-                }
-            }
+            if self.comando_de_membro(obj, prop, args, &lista)? { return Ok(()); }
         }
         let v = self.expr_chamada(func, args)?;
         self.linha(&format!("Call {}", v.s));
         Ok(())
+    }
+
+    /// `obj.metodo(args)` como comando: `sheet.set`, `range.clear`, `Application.calculate`, `docs.fill`…
+    /// `false`: não é um desses (vira `Call`).
+    fn comando_de_membro(&mut self, obj: NoId, prop: falcao_sintaxe::Atomo, args: falcao_sintaxe::arvore::Lista, lista: &[NoId]) -> R<bool> {
+        let p = self.atomo(prop);
+        // docs.fill(modelo, { "#X#": valor }, destino): o Localizar e Substituir do Word.
+        if matches!(*self.arv.no(obj), No::Nome(a) if self.lex.atomos.texto(a) == "docs") && p == "fill" && lista.len() == 3 {
+            return self.docs_fill(lista[0], lista[1], lista[2]).map(|_| true);
+        }
+        let o = self.expr(obj)?;
+        let v = self.args(args)?;
+        let a = |i: usize| v.get(i).map(|x| x.s.clone()).ok_or_else(|| feathersheet_core::trf!("{p} sem argumento"));
+        let verdadeiro = |i: usize| v.get(i).map_or("True".into(), |x| x.s.clone());
+        let linha = match (o.t, p.as_str()) {
+            (Tipo::Aba, "set" | "write") => {
+                if let (Some(&end), Some(&valor)) = (lista.first(), lista.get(1)) {
+                    if let No::Array(_) = self.arv.no(valor) { return self.set_matriz(&o.s, end, valor).map(|_| true); }
+                }
+                format!("{}.Value = {}", faixa(&o.s, &a(0)?), a(1)?)
+            }
+            (Tipo::Aba, "setFormula") => {
+                let f = self.formula_vba(lista.get(1).copied())?;
+                format!("{}.{f}", faixa(&o.s, &a(0)?))
+            }
+            (Tipo::Aba, "setNumberFormat") => format!("{}.NumberFormat = {}", faixa(&o.s, &a(0)?), a(1)?),
+            (Tipo::Aba, "setBold") => format!("{}.Font.Bold = {}", faixa(&o.s, &a(0)?), verdadeiro(1)),
+            (Tipo::Aba, "setItalic") => format!("{}.Font.Italic = {}", faixa(&o.s, &a(0)?), verdadeiro(1)),
+            (Tipo::Aba, "clear") => format!("{}.Clear", faixa(&o.s, &a(0)?)),
+            (Tipo::Aba, "clearContents") => format!("{}.ClearContents", faixa(&o.s, &a(0)?)),
+            (Tipo::Aba, "activate") => format!("{}.Activate", if o.s.is_empty() { "ActiveSheet" } else { &o.s }),
+            (Tipo::Faixa, "set") => format!("{}.Value = {}", o.s, a(0)?),
+            (Tipo::Faixa, "setFormula") => { let f = self.formula_vba(lista.first().copied())?; format!("{}.{f}", o.s) }
+            (Tipo::Faixa, "clear") => format!("{}.Clear", o.s),
+            (Tipo::Faixa, "clearContents") => format!("{}.ClearContents", o.s),
+            (Tipo::Faixa, "select" | "activate") => format!("{}.Select", o.s),
+            _ if o.s == "Application" && p == "calculate" => "Application.Calculate".into(),
+            _ if o.s == "Application" && p == "status" => format!("Application.StatusBar = {}", a(0)?),
+            _ => return Ok(false),
+        };
+        self.linha(&linha);
+        Ok(true)
     }
 
     /// `sheet.set("A1", [[1, 2], [3, 4]])`: uma linha por célula, a partir do canto.

@@ -25,8 +25,3 @@ Lançar (tag, release, snap) continua só com ordem do usuário; o plano deixa t
 
 Atrasou: cortar de baixo para cima (4, depois 9/12). 3a e 3c são o centro e não saem.
 
-## Pendências do loop
-
-- `cargo clippy --all-targets` no `feathersheet-vba` falha pelas travas do próprio `Cargo.toml`
-  (`cognitive_complexity`/`too_many_lines` = deny): `gerar/excel.rs::membro_objeto`, `gerar/instr.rs::atribuir_nome`
-  (185 linhas), `js_para_vba.rs::chamada_comando`. Quebrar em funções menores com a suíte do conversor passando.
