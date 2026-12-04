@@ -67,6 +67,15 @@ fn resposta_de_json(j: serde_json::Value) -> Resposta {
     }
 }
 
+/// O resultado da consulta derramado: o cabeçalho na primeira linha.
+fn resposta_de_tabela(t: feathersheet_core::consulta::query::Tabela) -> Resposta {
+    use feathersheet_core::celulas::values::Value;
+    if t.cabecalho.is_empty() { return Resposta::Valor(Value::Empty); }
+    let mut linhas = vec![t.cabecalho.into_iter().map(Value::Text).collect::<Vec<_>>()];
+    linhas.extend(t.linhas);
+    Resposta::Matriz(linhas)
+}
+
 /// O endereço da pergunta (`web:texto:URL`, `web:dados:URL\0sep`, `web:json:URL\0caminho`).
 fn url_da_chave(chave: &str) -> Option<&str> {
     let resto = ["web:texto:", "web:dados:", "web:json:"].iter().find_map(|p| chave.strip_prefix(p))?;
@@ -112,6 +121,14 @@ impl App {
             let novas = aba.sheet.assincronos.borrow_mut().tomar_pendentes();
             let id = aba.id;
             self.web.fila.extend(novas.into_iter().map(|chave| (id, chave)));
+        }
+        // `=CONSULTA("nome")`: a fonte é a própria pasta (ou a cópia guardada), nada vai à rede.
+        // shortcut: roda na thread da janela, como o Atualizar tudo; consulta sobre aba enorme trava enquanto roda — levar para fora junto com ele.
+        let (consultas, resto): (VecDeque<_>, VecDeque<_>) = std::mem::take(&mut self.web.fila).into_iter().partition(|(_, k)| k.starts_with("consulta:"));
+        self.web.fila = resto;
+        for (id, chave) in consultas {
+            let r = self.resultado_da_salva(&chave["consulta:".len()..], 0).map_or_else(Resposta::falha, resposta_de_tabela);
+            self.web_aplicar(id, &chave, r);
         }
         let mut tarefas = Vec::new();
         while self.web.no_ar < NO_AR {

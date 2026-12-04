@@ -373,6 +373,7 @@ static FUNCOES: &[(&str, FnImpl)] = &[
     ("IMPORTDATA", fn_info::fn_importdata),
     ("IMPORTJSON", fn_info::fn_importjson),
     ("FETCHTEXT", fn_info::fn_fetchtext),
+    ("FEATHERQUERY", fn_info::fn_featherquery),
     // Financeiras (fn_fin.rs).
     ("PMT", fn_fin::fn_pmt),
     ("FV", fn_fin::fn_fv),
@@ -1030,6 +1031,7 @@ static ALIASES: &[(&str, &str)] = &[
     ("IMPORTARJSON", "IMPORTJSON"),
     ("BUSCAR.TEXTO", "FETCHTEXT"),
     ("BUSCARTEXTO", "FETCHTEXT"),
+    ("CONSULTA", "FEATHERQUERY"),
     // Financeiras (fn_fin.rs)
     ("PGTO", "PMT"),
     ("VF", "FV"),
@@ -1229,6 +1231,7 @@ static DINAMICAS: &[&str] = &[
     // Leem de fora e derramam o que vier.
     "IMPORTDATA",
     "IMPORTJSON",
+    "FEATHERQUERY",
 ];
 
 /// Funções que só viram matriz quando o argumento é matriz.

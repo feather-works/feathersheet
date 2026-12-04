@@ -4,6 +4,12 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **`=CONSULTA("nome")` (04/12/2026)**: `FEATHERQUERY` em inglês (es `CONSULTA`, fr `REQUETE`; fora do Excel)
+  derrama o resultado de uma consulta salva do FeatherQuery, com o cabeçalho. `fn_info::fn_featherquery` pergunta
+  `consulta:NOME` no `Assincronos`; o pulso da `web_ui` roda `resultado_da_salva` (na thread da janela, como o
+  Atualizar tudo; `shortcut` anotado) e não espera o "Ativar conteúdo" (a fonte é a pasta ou a cópia guardada).
+  Renova quando os metadados das consultas mudam (`registro::aplicar_gravacao`) e no Atualizar tudo
+  (`registro::esquecer_respostas`). Teste `consulta_na_formula_derrama_e_renova_no_atualizar_tudo`.
 - **Correções da auditoria de 02/12/2026**: (1) Ctrl+S não grava por cima de quem salvou o arquivo depois que ele
   foi aberto aqui: `App::assinatura_disco` (data e tamanho ao abrir/salvar/renomear), `arquivo_mudou_no_disco`; o
   Ctrl+S pede "Salvar como" (o mesmo arquivo confirma) e o salvamento automático espera. Teste

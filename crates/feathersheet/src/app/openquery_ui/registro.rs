@@ -312,6 +312,17 @@ pub(super) fn aplicar_gravacao(w: &mut Workbook, mudancas: Vec<(usize, String)>)
     for (aba, raw) in mudancas {
         w.editar(aba, move |sheet| sheet.oq = Some(raw));
     }
+    // As consultas mudaram (salva, atualizada, renomeada, excluída): `=CONSULTA(...)` pergunta de novo.
+    esquecer_respostas(w);
+}
+
+/// Esquece o resultado de `=CONSULTA(...)` guardado; quem pediu recalcula e pergunta de novo.
+pub(in crate::app) fn esquecer_respostas(w: &Workbook) {
+    for i in 0..w.len() {
+        let Some(aba) = w.aba(i) else { continue };
+        let quem = aba.sheet.assincronos.borrow_mut().esquecer("consulta:");
+        aba.sheet.sujar_celulas(&quem);
+    }
 }
 /// Troca o nome da consulta `id` e o `Consulta: nome` de quem a lê (origem, fontes
 /// extras e o `fonte` das etapas de juntar/acrescentar), em toda aba que guarda o registro.

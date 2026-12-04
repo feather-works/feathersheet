@@ -77,7 +77,7 @@ impl App {
 
     /// O resultado de uma consulta gravada pelo nome, sem abrir o editor (a fonte
     /// de quem a referencia).
-    pub(super) fn resultado_da_salva(&self, nome: &str, profundidade: u8) -> Result<Tabela, String> {
+    pub(in crate::app) fn resultado_da_salva(&self, nome: &str, profundidade: u8) -> Result<Tabela, String> {
         if profundidade > 8 {
             return Err(trf!("A consulta '{nome}' referencia a si mesma (ou uma cadeia longa demais)"));
         }
@@ -764,6 +764,8 @@ impl App {
     /// Dados ▸ Atualizar Tudo (`so_ao_abrir = false`) ou as marcadas "Atualizar ao abrir".
     // shortcut: uma consulta de cada vez na thread da janela; fonte grande pede reimportar (fica nas falhas).
     pub(in crate::app) fn atualizar_consultas(&mut self, so_ao_abrir: bool) {
+        // A fonte pode ter mudado sem a consulta mudar (apenas conexão não grava nada).
+        registro::esquecer_respostas(&self.workbook);
         let ids: Vec<String> = registro::listar(&self.workbook).unwrap_or_default().into_iter()
             .filter(|s| !so_ao_abrir || registro::atualiza_ao_abrir(&s.dados))
             .filter_map(|s| s.dados["id"].as_str().map(str::to_owned)).collect();
@@ -830,6 +832,30 @@ mod testes {
         let r = app.resultado_da_salva("Juntas", 0).unwrap();
         assert_eq!(r.linhas.len(), 4);
         assert_eq!(r.linhas.iter().filter(|l| l[0] == Value::Number(7.0)).count(), 2, "{:?}", r.linhas);
+    }
+
+    #[test]
+    fn consulta_na_formula_derrama_e_renova_no_atualizar_tudo() {
+        let mut app = App::default();
+        app.workbook.escrever_celula(0, 0, 0, "Valor".into());
+        app.workbook.escrever_celula(0, 1, 0, "1".into());
+        abrir_aba_para_teste(&mut app);
+        app.openquery.as_mut().unwrap().nome = "Base".into();
+        app.evento_openquery(Evento::Destino(DestinoModo::ApenasConexao));
+        app.evento_openquery(Evento::Carregar);
+        app.workbook.escrever_celula(0, 0, 3, "=CONSULTA(\"Base\")".into());
+        app.workbook.escrever_celula(0, 0, 4, "=CONSULTA(\"Nenhuma\")".into());
+        let _ = (app.workbook.valor(0, 0, 3), app.workbook.valor(0, 0, 4));
+        let _ = app.pulso_web();
+        assert_eq!(app.workbook.valor(0, 0, 3), Value::Text("Valor".into()));
+        assert_eq!(app.workbook.valor(0, 1, 3), Value::Number(1.));
+        assert!(matches!(app.workbook.valor(0, 0, 4), Value::Error(_)), "consulta que não existe");
+        // A fonte muda e a consulta é atualizada: a fórmula pergunta de novo.
+        app.workbook.escrever_celula(0, 1, 0, "7".into());
+        app.atualizar_consultas(false);
+        let _ = app.workbook.valor(0, 0, 3);
+        let _ = app.pulso_web();
+        assert_eq!(app.workbook.valor(0, 1, 3), Value::Number(7.));
     }
 
     #[test]

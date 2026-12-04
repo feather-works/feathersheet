@@ -2440,6 +2440,13 @@ pub static HELP: &[(&str, FunctionHelp)] = &[
             doc: "Devolve o conteúdo de um endereço como texto cru, sem interpretar.",
         },
     ),
+    (
+        "FEATHERQUERY",
+        FunctionHelp {
+            args: &["nome"],
+            doc: "Derrama o resultado de uma consulta salva do FeatherQuery, com o cabeçalho. Atualiza ao salvar a consulta ou em Dados ▸ Atualizar tudo.",
+        },
+    ),
     // Financeiras (fn_fin.rs)
     (
         "PMT",

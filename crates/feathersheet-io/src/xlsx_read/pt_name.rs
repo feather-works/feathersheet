@@ -43,6 +43,7 @@ pub const PT_NAME: &[(&str, &str)] = &[
     ("EOMONTH", "FIMMÊS"),
     ("FACT", "FATORIAL"),
     ("FALSE", "FALSO"),
+    ("FEATHERQUERY", "CONSULTA"),
     ("FETCHTEXT", "BUSCAR.TEXTO"),
     ("FILTER", "FILTRO"),
     ("FIND", "PROCURAR"),

@@ -321,6 +321,22 @@ pub fn fn_fetchtext(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
 }
 
+/// `=CONSULTA("nome")` / `=FEATHERQUERY("nome")`: o resultado de uma consulta salva do FeatherQuery,
+/// derramado com o cabeçalho. Quem roda a consulta é a interface (chave `consulta:NOME`); como no
+/// Excel, a resposta só muda ao salvar a consulta ou em Dados ▸ Atualizar tudo.
+pub fn fn_featherquery(args: &[Node], ev: &Evaluator<'_>) -> Computed {
+    if let Some(e) = arity(args, 1, 1) {
+        return Computed::Scalar(Value::Error(e));
+    }
+    match ev.eval(&args[0]) {
+        Value::Error(e) => Computed::Scalar(Value::Error(e)),
+        v => match to_text(&v).trim() {
+            "" => Computed::Scalar(Value::Error(CellError::new(ErrorCode::Value))),
+            nome => perguntar(ev, format!("consulta:{nome}")),
+        },
+    }
+}
+
 /// `=IMPORTARDADOS(url; [separador])` / `=IMPORTDATA(...)`
 pub fn fn_importdata(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     if let Some(e) = arity(args, 1, 2) {
