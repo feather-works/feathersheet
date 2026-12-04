@@ -566,7 +566,7 @@ Faltando:
 - [x] Cálculo em várias threads: escolhe de 1 até todos os núcleos menos um (Configurações → Desempenho; padrão todos menos um). Calcula em paralelo, coluna por coluna, na ordem das dependências (`planilha/calculo_paralelo.rs`, 13/10: Planilha Pesada de 25,9 s para 5,5 s).
 - [~] Gerenciador de nomes: definir, listar, usar em fórmula e **criar a partir da seleção** (títulos das bordas viram nomes: `app/formulas_ui.rs:170-202`, regra em `planilha/sheet/nomes_selecao.rs`). Escopo por aba e nomes de valor/fórmula: feitos em 24/11/2026 (`Workbook::nomes_formula`, coluna Escopo no gerenciador, `localSheetId` no `.xlsx`). Falta: aplicar nomes.
 - [ ] Estilo de referência L1C1/R1C1 (a API de macros aceita `setFormulaR1C1`, a grade não).
-- [~] Referências 3D (`Jan:Dez!B5`, também `'Jan:Dez'!B5`): SOMA, MÉDIA, CONT, MÁXIMO, MÍNIMO… leem o mesmo endereço em todas as abas do trecho, e mudar uma aba do meio recalcula (10/11, `tests/referencia_3d.rs`). Renomear uma ponta reescreve a fórmula (11/11). Falta: inserir linha numa aba do trecho não desloca a referência.
+- [~] Referências 3D (`Jan:Dez!B5`, também `'Jan:Dez'!B5`): SOMA, MÉDIA, CONT, MÁXIMO, MÍNIMO… leem o mesmo endereço em todas as abas do trecho, e mudar uma aba do meio recalcula (10/11, `tests/referencia_3d.rs`). Renomear uma ponta reescreve a fórmula (11/11). Inserir linha numa aba do trecho não desloca a referência, como no Excel (04/12/2026, teste `inserir_linha_numa_aba_do_trecho_nao_mexe_na_3d`; antes a fórmula ganhava aspas `'Jan:Mar'!B5`).
 - [ ] Precisão conforme exibido.
 - [~] Sistema de datas 1904: o `.xlsx` com `date1904` abre com as datas certas (10/11; +1462 dias nas células com formato de data). O motor continua só na base 1900 e grava assim.
 

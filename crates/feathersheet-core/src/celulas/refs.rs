@@ -159,7 +159,9 @@ pub fn quote_sheet(name: &str) -> String {
         col_index(&nome[..i]).is_some() && nome[i..].bytes().all(|b| b.is_ascii_digit())
     });
     let aba = name.strip_prefix('[').and_then(|resto| resto.split_once(']')).map_or(name, |(_, aba)| aba);
-    if (externo_simples || nome_simples(name)) && !parece_celula(aba) {
+    // `Jan:Mar` (3D): duas abas simples dispensam aspas, como o Excel escreve (aba não tem `:` no nome).
+    let tres_d = name.split_once(':').is_some_and(|(a, b)| nome_simples(a) && nome_simples(b) && !parece_celula(a) && !parece_celula(b));
+    if tres_d || ((externo_simples || nome_simples(name)) && !parece_celula(aba)) {
         name.to_owned()
     } else {
         format!("'{}'", name.replace('\'', "''"))

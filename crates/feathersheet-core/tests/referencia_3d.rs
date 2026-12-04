@@ -52,3 +52,13 @@ fn renomear_uma_ponta_reescreve_a_referencia() {
     assert_eq!(w.valor(0, 0, 0), Value::Number(60.), "última ponta, nome com espaço vai entre aspas");
     assert!(!w.renomear_aba(2, "Fev:2"), "dois-pontos é da referência 3D");
 }
+
+#[test]
+fn inserir_linha_numa_aba_do_trecho_nao_mexe_na_3d() {
+    // Como no Excel: a 3D vale para várias abas, então inserir linha numa só não a desloca.
+    let mut w = pasta();
+    w.escrever_celula(0, 0, 0, "=SOMA(Jan:Mar!B5)".into());
+    w.inserir_linhas(2, 0, 1);
+    assert_eq!(w.aba(0).unwrap().sheet.get_raw(0, 0), "=SOMA(Jan:Mar!B5)");
+    assert_eq!(w.valor(0, 0, 0), Value::Number(40.), "Fev!B5 ficou vazia: 10 + 30");
+}
