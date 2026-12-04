@@ -4,6 +4,9 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Sem os botões $A$1/$A1/A$1 na barra fx (04/12/2026)**: o usuário pediu para limpar; fixar referência fica no F4,
+  como no Excel. Saíram `botao_travas`, `Msg::TipoTrava`/`TrocarTravas` e a linha da Ajuda F1 nas quatro línguas.
+
 ## v0.5.0 (04/12/2026): fórmulas como no Excel 365
 
 Notas da release: `docs/planejamento/NOTAS-v0.5.0.md`. Medição do dia (Planilha Pesada, mediana de 3, intercalado): 0.4.2 5,20 s e pico 843 MB; 0.5.0 5,30 s e pico 774 MB, resultados iguais. O que entrou:

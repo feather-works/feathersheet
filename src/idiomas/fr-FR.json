@@ -55,7 +55,6 @@
         "corpo": [
           "Toute formule commence par \"=\". Les arguments sont séparés par le séparateur d'arguments de la langue (en français, le point-virgule) et la virgule est le séparateur décimal. Exemple : =SOMME(A1:A10; 0,5).",
           "• A1 est une cellule ; A1:B10 est une plage ; $A$1 reste fixe quand la formule est copiée.",
-          "• Sans clavier : les boutons $A$1, $A1 et A$1 à côté de fx font ce que fait F4 : un clic fixe la référence sous le curseur avec ce type ($A$1 ligne et colonne, $A1 colonne seule, A$1 ligne seule) ; cliquer sur celui qui est allumé revient au relatif. Les cellules cliquées ensuite entrent fixées jusqu'à la désactivation.",
           "• Autre feuille : 'Ma feuille'!A1 (les guillemets ne sont nécessaires que si le nom contient un espace).",
           "• Les fonctions acceptent leur nom en français, en portugais ou en anglais (SOMME, SOMA ou SUM). La liste complète se trouve dans \"Fonctions de la feuille de calcul\".",
           "Pendant la saisie, des suggestions et des aides sur les arguments apparaissent. Cliquer ou faire glisser sur la grille insère la référence ; chaque cadre de référence coloré peut être déplacé (glisser) ou étiré par son coin (redimensionner).",

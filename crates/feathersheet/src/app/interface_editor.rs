@@ -173,7 +173,6 @@ impl App {
         let editor = { column![
             row![
                 inicio_fx, end, text("fx").size(16).color(COR_AZUL_ACENTO()),
-                self.botao_travas(),
                 campo_fx,
                 button(feather_ui::icones::icone("circle-check", 16.0)
                     .color(pelicano::Color::WHITE))
@@ -982,22 +981,6 @@ impl App {
             }
         }
         opcoes
-    }
-
-    /// Travas da barra fx (#178), o F4 de quem usa o mouse: três botões colados ($A$1, $A1, A$1). Clicar
-    /// num liga esse tipo na referência sob o cursor e nas próximas apontadas; clicar no aceso volta ao relativo.
-    fn botao_travas(&self) -> Element<'_, Msg> {
-        const TIPOS: [(&str, bool, bool); 3] = [("$A$1", true, true), ("$A1", true, false), ("A$1", false, true)];
-        let t = self.editor_formula.travas;
-        let mut linha = row![].spacing(0);
-        for (i, (rotulo, c, r)) in TIPOS.into_iter().enumerate() {
-            let aceso = (t.c0 || t.r0) && t.c0 == c && t.r0 == r;
-            let msg = if aceso { Msg::TrocarTravas } else { Msg::TipoTrava(i as u8) };
-            let b = button(text(rotulo).size(11.5)).padding([4, 6]).on_press(msg);
-            linha = linha.push(if aceso { b.style(estilo_botao_pequeno(true)) } else { b.style(estilo_botao_secundario) });
-        }
-        tooltip(linha, tr!("Referências fixas ($), como o F4: clique para fixar; clique de novo para voltar ao relativo"),
-            TooltipPosition::Bottom).padding([4, 8]).style(estilo_dica).into()
     }
 
     /// A célula ativa está na área de resultado de uma tabela dinâmica

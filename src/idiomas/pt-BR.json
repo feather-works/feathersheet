@@ -55,7 +55,6 @@
         "corpo": [
           "Toda fórmula começa com \"=\". Os argumentos são separados por \";\" e a vírgula é decimal: =SOMA(A1:A10; 0,5).",
           "• A1 é uma célula; A1:B10 é um intervalo; $A$1 não muda ao copiar a fórmula.",
-          "• Sem teclado: os botões $A$1, $A1 e A$1 ao lado de fx fazem o que o F4 faz: um clique trava a referência onde está o cursor com esse tipo ($A$1 linha e coluna, $A1 só a coluna, A$1 só a linha); clicar no aceso volta ao relativo. As células clicadas depois entram travadas até desligar.",
           "• Outra aba: 'Minha Aba'!A1 (as aspas só são precisas quando o nome tem espaço).",
           "• As funções aceitam o nome em português ou em inglês (SOMA ou SUM). A lista completa está em \"Funções da planilha\".",
           "Enquanto você digita, aparecem sugestões e a dica dos argumentos. Clicar ou arrastar na grade insere a referência; o retângulo colorido de cada referência pode ser arrastado (move) ou puxado pelo canto (redimensiona).",

@@ -55,7 +55,6 @@
         "corpo": [
           "Every formula starts with \"=\". In this locale arguments are separated by \",\" and \".\" is the decimal point: =SUM(A1:A10, 0.5).",
           "• A1 is a cell; A1:B10 is a range; $A$1 stays fixed when the formula is copied.",
-          "• Without the keyboard: the $A$1, $A1 and A$1 buttons next to fx do what F4 does: one click locks the reference at the cursor with that type ($A$1 row and column, $A1 column only, A$1 row only); clicking the lit one goes back to relative. Cells you click afterwards come in locked until you turn it off.",
           "• Another sheet: 'My Sheet'!A1 (quotes are only needed when the name has a space).",
           "• Functions accept their Portuguese or English name (SOMA or SUM). The full list is under \"Spreadsheet functions\".",
           "While you type, suggestions and argument hints show up. Clicking or dragging on the grid inserts the reference; each colored reference box can be dragged (move) or pulled by its corner (resize).",

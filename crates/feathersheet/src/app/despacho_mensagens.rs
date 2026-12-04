@@ -1273,20 +1273,6 @@ impl App {
                 }
             }
             // ✓ confirma no endereço atual, mas também libera o foco de fx.
-            Msg::TipoTrava(i) => {
-                let (c, r) = match i { 1 => (true, false), 2 => (false, true), _ => (true, true) };
-                let tipo = feathersheet_core::formula::assistente::Travas { c0: c, r0: r, c1: c, r1: r };
-                if self.editor_formula.escolher_tipo_trava(&mut self.edicao, tipo) {
-                    return crate::campo_fx::posicionar(self.editor_formula.posicao(&self.edicao));
-                }
-                Task::none()
-            }
-            Msg::TrocarTravas => {
-                if self.editor_formula.trocar_travas(&mut self.edicao) {
-                    return crate::campo_fx::posicionar(self.editor_formula.posicao(&self.edicao));
-                }
-                Task::none()
-            }
             Msg::Confirmar => {
                 if self.confirmar() { crate::campo_fx::desfocar() }
                 else { Task::none() }
