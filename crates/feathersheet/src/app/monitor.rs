@@ -51,6 +51,7 @@ impl App {
             (tr!("Abas").into(), self.workbook.len().to_string(), tr!("No documento atual").into()),
             (tr!("Células ocupadas").into(), celulas.to_string(), tr!("Dados e fórmulas").into()),
         ];
+        linhas.extend(self.linhas_por_aba());
         // MEM-10: o Monitor do sistema (GNOME) mostra a residente menos a compartilhada (`RssAnon`);
         // a "Memória em uso" da aba Memória é o `VmRSS`, que soma bibliotecas, fontes e o driver de vídeo.
         if let (Some(propria), Some(rss)) = (campo_status_kb("RssAnon:"), campo_status_kb("VmRSS:")) {
@@ -90,6 +91,18 @@ impl App {
         cache.as_ref().map(|(_, _, l)| l.clone())
     }
 
+    /// Uma linha por aba, como Revisão ▸ Estatísticas da pasta do Excel: células, fórmulas e a última célula (Ctrl+End).
+    // shortcut: conta as fórmulas avulsas a cada quadro com o F12 aberto; se pesar em aba com milhões delas, guardar a conta.
+    fn linhas_por_aba(&self) -> Vec<(String, String)> {
+        (0..self.workbook.len()).filter_map(|i| self.workbook.aba(i)).map(|aba| {
+            let s = &aba.sheet;
+            let formulas = s.formulas.size() as usize + s.cells.values().filter(|c| c.formula.is_some()).count();
+            let u = s.used_rect();
+            let ultima = if s.is_empty() { "—".to_owned() } else { feathersheet_core::celulas::refs::cell_name(u.r1, u.c1) };
+            (s.name.clone(), trf!("{} células, {} fórmulas, última célula {}", s.len(), formulas, ultima))
+        }).collect()
+    }
+
     /// Uma linha por tipo do que o .xlsx/.xlsm aberto tem e não foi convertido (por aba).
     fn linhas_nao_convertidas(&self) -> Vec<(String, String)> {
         let rotulo = || tr!("Não convertido do Excel").to_owned();
@@ -121,6 +134,16 @@ mod tests {
             let _ = app.update(Msg::MonitorEvento(EventoMonitor::Aba(aba)));
             let _view = app.view_monitor();
         }
+    }
+
+    #[test]
+    fn metricas_dizem_celulas_formulas_e_ultima_celula_de_cada_aba() {
+        let mut app = App::default();
+        app.workbook.escrever_celula(0, 0, 0, "1".into());
+        app.workbook.escrever_celula(0, 4, 2, "=A1*2".into());
+        let linhas = app.linhas_por_aba();
+        assert_eq!(linhas.len(), app.workbook.len());
+        assert!(linhas[0].1.contains("2 células, 1 fórmulas, última célula C5"), "{:?}", linhas[0]);
     }
 
     #[test]

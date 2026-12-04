@@ -4071,6 +4071,7 @@
  "Índice": "Índice",
  "Ótimo!": "¡Excelente!",
  "Última célula": "Última celda",
+ "{} células, {} fórmulas, última célula {}": "{} celdas, {} fórmulas, última celda {}",
  "Última mensagem: {}": "Último mensaje: {}",
  "Últimas {} amostras": "Últimas {} muestras",
  "Últimos": "Últimos",

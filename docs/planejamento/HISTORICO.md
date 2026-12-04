@@ -4,6 +4,9 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **F12 ▸ Métricas por aba (04/12/2026)**: uma linha por aba, como Revisão ▸ Estatísticas da pasta do Excel: células,
+  fórmulas (empacotadas + avulsas) e a última célula (Ctrl+End). `monitor::linhas_por_aba`; teste
+  `metricas_dizem_celulas_formulas_e_ultima_celula_de_cada_aba`.
 - **Filtros de data Antes de, Depois de e Entre… (04/12/2026)**: no topo de Filtros de data (e Entre… também em Filtros de
   número e em Filtrar por condição). Abrem a janela de condição, que já lia a data digitada; Entre… tem um segundo campo
   (`filtro_extra::Estado::criterio_ate`, `Acao::CriterioAte`) e vira `{"op":"e","val":[">=a","<=b"]}` (o `Criterio::Duas`,

@@ -4075,6 +4075,7 @@
  "Índice": "Index",
  "Ótimo!": "Parfait !",
  "Última célula": "Dernière cellule",
+ "{} células, {} fórmulas, última célula {}": "{} cellules, {} formules, dernière cellule {}",
  "Última mensagem: {}": "Dernier message : {}",
  "Últimas {} amostras": "{} derniers échantillons",
  "Últimos": "Derniers",
