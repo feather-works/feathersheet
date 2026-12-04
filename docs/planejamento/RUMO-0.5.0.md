@@ -18,7 +18,7 @@ Lançar (tag, release, snap) continua só com ordem do usuário; o plano deixa t
 | 01/12 (feito) | **5. `[@Coluna]` na coluna empacotada**: a coluna lida entra nas referências do padrão. | 1 M linhas abaixo de ~700 MB, resultado igual |
 | 04/12 (feito) | **4. `=CONSULTA("nome")`** (`FEATHERQUERY` em inglês) devolve a consulta do FeatherQuery derramada, com o cabeçalho. Pergunta `consulta:NOME` no `Assincronos`; o pulso da `web_ui` roda `resultado_da_salva` (na thread da janela, como o Atualizar tudo: `shortcut` anotado). Renova quando os metadados das consultas mudam (`registro::aplicar_gravacao`: salvar, renomear, excluir) e no Atualizar tudo (`esquecer_respostas`). | teste `consulta_na_formula_derrama_e_renova_no_atualizar_tudo` |
 | 01/12 (feito) | Sobras dos itens 1–2: LAMBDA com nome derramar (`=IMPOSTO(A2:A9)`) e aparecer no autocompletar. | |
-| 01/12 (bateria 954/956 como antes; clippy só avisos antigos) | Robustez: bateria de `.xlsx` de novo, clippy, testes do core/io, medir 1 M linhas do que mudou. | nada pior que a 0.4.2 |
+| 01/12 e 04/12 (bateria 954/956 como antes; clippy sem erros em 04/12) | Robustez: bateria de `.xlsx` de novo, clippy, testes do core/io, medir 1 M linhas do que mudou. | nada pior que a 0.4.2 |
 | 01/12 (feito, sem fotos novas) | Ajuda F1 nas quatro línguas, `VERSOES`, fotos da Ajuda (`scripts/ajuda_fotos.sh`). | |
 | 13/12 | Revisão do conjunto (regra 11), README "New in v0.5.0", notas da versão. | |
 | 14/12 | Lançamento, se o usuário mandar. | |
