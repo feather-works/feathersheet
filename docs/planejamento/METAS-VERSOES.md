@@ -413,12 +413,12 @@ desse arquivo (medido em 02/11/2026).
       em pt, en e es. 13 são só reconhecidas (CUBE*, RTD, CALL, REGISTER.ID, STOCKHISTORY,
       TRANSLATE, DETECTLANGUAGE: dependem de servidor, DLL ou serviço da Microsoft).
 - [ ] Toda função nova com teste contra o resultado do Excel.
-- [ ] Consulta na célula: `=CONSULTA("nome_da_consulta")` derrama o resultado
-      e atualiza com a origem.
-- [ ] SQL na célula (`=SQL("SELECT … FROM Dados")`) sobre abas e tabelas.
+- [x] Consulta na célula: `=CONSULTA("nome_da_consulta")` derrama o resultado
+      e atualiza com a origem. *04/12/2026 (706e772): renova ao salvar a consulta e no Atualizar todos; não vigia a origem sozinha.*
+- [x] SQL na célula (`=SQL("SELECT … FROM Dados")`) sobre abas e tabelas. *JOIN desde a 0.4.2.*
 - [x] Funções de texto com expressão regular (REGEXTEST, REGEXEXTRACT, REGEXREPLACE, mais REGEXMATCH).
-- [ ] LAMBDA com nome no Gerenciador de nomes e funções da macro chamáveis
-      da planilha (`sheet.defineFunction`).
+- [x] LAMBDA com nome no Gerenciador de nomes e funções da macro chamáveis
+      da planilha (`sheet.defineFunction`). *66891a3 e 89ccddf.*
 
 ---
 
