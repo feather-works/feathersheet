@@ -15,7 +15,7 @@ pub enum Acao {
     IniciarRedimensionamento, CancelarRedimensionamento, Intervalo(String), Redimensionar,
     Faixas, FaixasColuna, Borda, Totais, Tema(&'static str),
     Funcao(&'static str), Ordenar(bool), Operador(&'static str),
-    Criterio(String), AplicarFiltro, LimparFiltro, LimparTodosFiltros, FiltrarUnico(String),
+    Criterio(String), CriterioAte(String), AplicarFiltro, LimparFiltro, LimparTodosFiltros, FiltrarUnico(String),
     BuscaLista(String), MarcarValor(String), MarcarTodos(bool), AplicarLista,
     ScrollLista(f32), CarregarMais, CarregarTodos, PararCarga, ProximoLote(u64),
     AbrirCondicoes, VoltarCondicoes, FecharCondicoes,
@@ -43,7 +43,7 @@ pub(super) const OPERADORES: &[(&str,&str)] = &[
     ("Contém","contains"), ("Igual","equals_text"), ("Começa com","starts_with"),
     ("Termina com","ends_with"), ("Não contém","not_contains"),
     ("Maior que","gt"), ("Menor que","lt"), ("Maior ou igual","gte"),
-    ("Menor ou igual","lte"),
+    ("Menor ou igual","lte"), ("Está entre…","between"),
     ("Diferente de","not_equals_text"),
     ("Não começa com","not_starts_with"),
     ("Não termina com","not_ends_with"),
@@ -366,7 +366,7 @@ impl App {
             },
             Acao::Submenu(p) => {
                 self.tabela_filtro_pagina = if self.tabela_filtro_pagina == p { 0 } else { p };
-                if p == PAG_NUMERO { self.tabela_filtro_extra.voltar = PAG_NUMERO; }
+                if matches!(p, PAG_NUMERO | PAG_DATA) { self.tabela_filtro_extra.voltar = p; }
                 return Task::none();
             },
             Acao::Top10Topo(v) => { self.tabela_filtro_extra.top_topo = v; return Task::none(); },
@@ -451,9 +451,11 @@ impl App {
                     .map(|n| trf!("Filtro aplicado: {n} linhas ocultadas."))
             },
             Acao::Criterio(s)=>{self.tabela_criterio=s;return Task::none();}
+            Acao::CriterioAte(s)=>{self.tabela_filtro_extra.criterio_ate=s;return Task::none();}
             Acao::Operador(op)=>{
                 self.tabela_operador=op;
                 self.tabela_criterio.clear();
+                self.tabela_filtro_extra.criterio_ate.clear();
                 self.tabela_filtro_pagina=2;
                 return Task::none();
             }
@@ -528,13 +530,17 @@ impl App {
                         ("not_equals_text",true)=>"neq_num",
                         (op,_)=>op,
                     };
+                    let numero=|texto: &str| texto.replace(',', ".").parse::<f64>().ok()
+                        .or(match parse_literal(texto).value { Value::Number(n) => Some(n), _ => None })
+                        .ok_or_else(||tr!("Informe um número ou uma data válida para comparação.").to_string());
                     let regra=if sem_parametro {
                         Ok(json!({"op":operador,"val":null}))
+                    } else if operador=="between" {
+                        // "Entre…": as duas condições com E do Excel (`customFilters and="1"`), nos dois sentidos.
+                        numero(valor).and_then(|a| numero(self.tabela_filtro_extra.criterio_ate.trim()).map(|b| (a.min(b), a.max(b))))
+                            .map(|(a,b)|json!({"op":"e","val":[format!(">={a}"),format!("<={b}")]}))
                     } else if ["gt","lt","gte","lte","eq_num","neq_num"].contains(&operador) {
-                        let numero=valor.replace(',', ".").parse::<f64>().ok()
-                            .or(match literal.value { Value::Number(n) => Some(n), _ => None })
-                            .ok_or_else(||tr!("Informe um número ou uma data válida para comparação.").to_string());
-                        numero.map(|n|json!({"op":operador,"val":n}))
+                        numero(valor).map(|n|json!({"op":operador,"val":n}))
                     } else {Ok(json!({"op":operador,"val":valor}))};
                     regra.and_then(|crit|filtrar(&mut self.workbook,self.folha,&id,rel,Some(crit)))
                         .map(|q|trf!("Filtro aplicado: {q} linhas ocultadas."))

@@ -60,6 +60,8 @@ pub(in crate::app) struct Estado {
     pub top_percentual: bool,
     /// Lista própria digitada em "Classificar por lista".
     pub lista_texto: String,
+    /// O segundo valor de "Entre…" (o primeiro é o `tabela_criterio`).
+    pub criterio_ate: String,
     /// Página para onde "Voltar" leva depois de "Configurar condição".
     pub voltar: u8,
 }
@@ -74,6 +76,7 @@ impl Default for Estado {
             top_n: "10".into(),
             top_percentual: false,
             lista_texto: String::new(),
+            criterio_ate: String::new(),
             voltar: 1,
         }
     }
@@ -472,8 +475,8 @@ impl App {
             PAG_NUMERO => {
                 for (rotulo, op) in [(tr!("É igual a…"), "eq_num"), (tr!("É diferente de…"), "neq_num"),
                     (tr!("É maior do que…"), "gt"), (tr!("É maior ou igual a…"), "gte"),
-                    (tr!("É menor do que…"), "lt"), (tr!("É menor ou igual a…"), "lte")] {
-                    let ativo = atual.is_some_and(|a| a["op"] == op);
+                    (tr!("É menor do que…"), "lt"), (tr!("É menor ou igual a…"), "lte"), (tr!("Está entre…"), "between")] {
+                    let ativo = atual.is_some_and(|a| a["op"] == op || (op == "between" && a["op"] == "e"));
                     corpo = corpo.push(item(rotulo, Some(Acao::Operador(op)), ativo));
                 }
                 corpo = corpo.push(divisor());
@@ -489,7 +492,7 @@ impl App {
                     let ativo = atual.is_some_and(|a| filtro_json_igual(a, &crit));
                     corpo = corpo.push(item(rotulo, Some(Acao::AplicarCriterio(crit)), ativo));
                 }
-                altura += 9.0 * 30.0 + 11.0;
+                altura += 10.0 * 30.0 + 11.0;
             }
             PAG_TOP10 => {
                 corpo = corpo.push(text(tr!("Mostrar os itens")).size(11.5).color(COR_TEXTO_MUTED()));
@@ -521,6 +524,12 @@ impl App {
             }
             PAG_DATA => {
                 let mut lista = column(Vec::<pelicano::Element<_>>::new()).spacing(1);
+                // Antes de / Depois de / Entre: a janela de condição, que lê a data digitada (15/11/2026).
+                for (rotulo, op) in [(tr!("Antes de"), "lt"), (tr!("Depois de"), "gt"), (tr!("Entre…"), "between")] {
+                    let ativo = atual.is_some_and(|a| a["op"] == op || (op == "between" && a["op"] == "e"));
+                    lista = lista.push(item(rotulo, Some(Acao::Operador(op)), ativo));
+                }
+                lista = lista.push(divisor());
                 for linha in DATAS {
                     lista = match linha {
                         None => lista.push(divisor()),
@@ -760,6 +769,32 @@ mod testes {
         let _ = app.acao_tabela(Acao::FiltroCabecalho(0, 0, 120.0, 20.0));
         let _ = app.acao_tabela(Acao::AplicarCriterio(criterio_cor(AlvoCor::Fonte, Some("#0000ff".into()))));
         assert_eq!(escondidas(&app), vec![1, 3, 4]);
+    }
+
+    #[test]
+    fn filtros_de_data_antes_depois_e_entre() {
+        let mut app = app_com_coluna(&["10/11/2026", "20/11/2026", "30/11/2026", "05/12/2026"]);
+        let _ = app.acao_tabela(Acao::FiltroCabecalho(0, 0, 120.0, 20.0));
+        assert_eq!(app.tabela_filtro_extra.tipo, TipoColuna::Data);
+        let _ = app.acao_tabela(Acao::Submenu(PAG_DATA));
+        { let _sub: Element<'_, Msg> = app.menu_condicoes_tabela(); }
+        let _ = app.acao_tabela(Acao::Operador("gt"));
+        let _ = app.acao_tabela(Acao::VoltarCondicoes);
+        assert_eq!(app.tabela_filtro_pagina, PAG_DATA, "Voltar leva aos filtros de data");
+        let _ = app.acao_tabela(Acao::Operador("gt"));
+        let _ = app.acao_tabela(Acao::Criterio("15/11/2026".into()));
+        let _ = app.acao_tabela(Acao::AplicarFiltro);
+        assert_eq!(escondidas(&app), vec![1], "{}", app.status);
+        // Entre, com as datas trocadas de ordem.
+        let _ = app.acao_tabela(Acao::FiltroCabecalho(0, 0, 120.0, 20.0));
+        let _ = app.acao_tabela(Acao::Operador("between"));
+        { let _sub: Element<'_, Msg> = app.menu_condicoes_tabela(); }
+        let _ = app.acao_tabela(Acao::Criterio("01/12/2026".into()));
+        let _ = app.acao_tabela(Acao::CriterioAte("15/11/2026".into()));
+        let _ = app.acao_tabela(Acao::AplicarFiltro);
+        assert_eq!(escondidas(&app), vec![1, 4], "{}", app.status);
+        let t = super::super::sob_id(&app.workbook, 0, "tab_Tabela1").unwrap();
+        assert_eq!(t["filtros"][0]["criterio"]["op"], "e");
     }
 
     #[test]

@@ -4,6 +4,11 @@
 
 ## Depois da v0.4.2 (para a 0.5.0)
 
+- **Filtros de data Antes de, Depois de e Entre… (04/12/2026)**: no topo de Filtros de data (e Entre… também em Filtros de
+  número e em Filtrar por condição). Abrem a janela de condição, que já lia a data digitada; Entre… tem um segundo campo
+  (`filtro_extra::Estado::criterio_ate`, `Acao::CriterioAte`) e vira `{"op":"e","val":[">=a","<=b"]}` (o `Criterio::Duas`,
+  que vai e volta no `.xlsx` como `customFilters and="1"`), com os valores em qualquer ordem. Voltar leva ao submenu de
+  data. Teste `filtros_de_data_antes_depois_e_entre`; Ajuda F1 (Tabelas) nas quatro línguas.
 - **Classificar pelas listas da pessoa (04/12/2026)**: a seta da coluna ▸ Classificar por lista mostra, depois das
   prontas, as listas de Configurações ▸ Listas personalizadas da alça (`ordenacao_ext::listas_do_usuario`), como no
   Excel, que usa a mesma lista para a alça e para classificar. Ajuda F1 (alça) nas quatro línguas.

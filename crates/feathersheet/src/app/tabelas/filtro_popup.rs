@@ -351,6 +351,17 @@ impl App {
                         .padding([7, 8])
                         .width(Length::FILL),
                 );
+                if self.tabela_operador == "between" {
+                    corpo = corpo.push(
+                        text_input(tr!("Até"), &self.tabela_filtro_extra.criterio_ate)
+                            .on_input(|v| Msg::TabelaAcao(Acao::CriterioAte(v)))
+                            .on_submit(Msg::TabelaAcao(Acao::AplicarFiltro))
+                            .style(estilo_entrada_suspensa)
+                            .size(12)
+                            .padding([7, 8])
+                            .width(Length::FILL),
+                    );
+                }
             }
             corpo = corpo.push(divisor());
             corpo = corpo.push(row![
@@ -365,7 +376,7 @@ impl App {
                     .on_press(Msg::TabelaAcao(Acao::AplicarFiltro)),
             ].spacing(5).align(pelicano::Align::Center));
         }
-        let altura = if pagina == 1 { 270.0 } else { 150.0 };
+        let altura = if pagina == 1 { 270.0 } else if self.tabela_operador == "between" { 190.0 } else { 150.0 };
         pelicano::column![
             Space::new(0.0, Length::Fixed(self.recuo_flyout(altura))),
             container(corpo)
