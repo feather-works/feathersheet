@@ -310,6 +310,7 @@ mod testes {
     }
 
     #[test]
+    #[allow(clippy::approx_constant)] // 3.14 e 3.142 são texto colado, não o π
     fn editar_numero_existente_e_colar_coluna_nao_multiplicam_por_mil() {
         use feathersheet_core::Value;
         let mut app = App::default();

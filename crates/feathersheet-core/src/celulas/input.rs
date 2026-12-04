@@ -493,6 +493,7 @@ mod testes_entrada {
     }
 
     #[test]
+    #[allow(clippy::approx_constant)] // 3.14 e 3.142 são números digitados, não o π
     fn barra_mostra_o_numero_na_lingua_e_a_coluna_diz_o_decimal() {
         use crate::celulas::locale::LocaleConfig;
         let (pt, en) = (LocaleConfig::pt_br(), LocaleConfig::en_us());

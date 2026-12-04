@@ -411,6 +411,7 @@ mod testes {
     }
 
     #[test]
+    #[allow(clippy::approx_constant)] // 3.14 e 3.142 são números digitados, não o π
     fn csv_le_cada_coluna_pelo_decimal_que_ela_mostra() {
         use feathersheet_core::Value;
         // Coluna A: formato americano (ponto decimal, vírgula de milhar entre aspas).
