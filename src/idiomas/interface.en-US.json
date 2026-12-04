@@ -6737,5 +6737,9 @@
  "{nome} foi alterado por outro programa depois de aberto aqui. Escolha onde salvar (o mesmo arquivo grava por cima).": "{nome} was changed by another program after it was opened here. Choose where to save (the same file overwrites it).",
  "Ctrl+S não grava por cima de quem salvou o arquivo depois que você o abriu; pasta com senha tem cópia de recuperação.": "Ctrl+S does not overwrite someone who saved the file after you opened it; password-protected workbooks get a recovery copy.",
  "A soma e a média do rodapé usam os separadores da sua língua (1,234.5 em inglês).": "The status bar sum and average use your language’s separators (1,234.5 in English).",
- "PROCX de várias colunas derrama também digitado em inglês (XLOOKUP).": "XLOOKUP with several return columns spills when typed in English too."
+ "PROCX de várias colunas derrama também digitado em inglês (XLOOKUP).": "XLOOKUP with several return columns spills when typed in English too.",
+ "Cor da célula": "Cell color",
+ "Cor da fonte": "Font color",
+ "Cor:": "Color:",
+ "A coluna não tem cores": "The column has no colors"
 }

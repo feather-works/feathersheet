@@ -4,6 +4,12 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Janela Classificar com cor e lista (04/12/2026)**: `classificar::Nivel` ganhou `criterio` (`CriterioOrdem`); "Classificar em"
+  escolhe Valores, Cor da célula ou Cor da fonte (amostras da coluna, `filtro::cores_da_coluna`, até 100 mil linhas; Ordem vira
+  Em cima/Embaixo); a Ordem oferece as listas prontas e as do usuário (`listas_de_ordem`). Só valor: `ops::planejar_ordenacao_com`
+  como antes; com cor ou lista: `ordenacao_ext::planejar_por_linhas` com o valor calculado da pasta. Um Ctrl+Z. Teste
+  `nivel_por_cor_e_por_lista_na_janela`; foto `FEATHERSHEET_CAPTURAR_DIALOGO=classificar_cor`. Falta: por ícone.
+
 - **Texto que começa por U+0003 (04/12/2026)**: `data_table::id_do_texto` põe a `MARCA_TEXTO` também na frente de texto que já
   começa por ela (a leitura tira uma). Bateria de `.xlsx`: 956/956 (as duas falhas eram `optimize06` e `shared_strings01`).
 

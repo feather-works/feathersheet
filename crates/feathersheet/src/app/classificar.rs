@@ -6,17 +6,26 @@
 //! (até onde vai o AutoFiltro ou a tabela: a última linha com dados, N linhas antes dela, ou uma linha fixa).
 use super::*;
 use feathersheet_core::celulas::{refs::col_name, values::Value};
-use feathersheet_core::operacoes::ops;
+use feathersheet_core::operacoes::{filtro::{self, AlvoCor}, ops, ordenacao_ext::{self, ChaveOrdem, CriterioOrdem}};
 use pelicano::checkbox; use pelicano::column; use pelicano::tooltip; use pelicano::TooltipPosition;
 
 /// O Excel aceita até 64 níveis.
 const MAX_NIVEIS: usize = 64;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(super) struct Nivel {
     pub coluna: u32,
     pub crescente: bool,
+    /// Valor, cor (a escolhida em cima ou embaixo) ou lista, como no Excel.
+    pub criterio: CriterioOrdem,
 }
+
+impl Nivel {
+    fn valor(coluna: u32) -> Self { Nivel { coluna, crescente: true, criterio: CriterioOrdem::Valor } }
+}
+
+/// Linhas lidas para achar as cores de uma coluna (o mesmo teto do menu do filtro).
+const AMOSTRA_CORES: u32 = 100_000;
 
 /// As abas da janela Classificar e filtrar (#175).
 pub(super) const ABA_CLASSIFICAR: u8 = 0;
@@ -39,6 +48,10 @@ pub enum Evento {
     /// Nível e rótulo da coluna escolhida na lista.
     Coluna(usize, String),
     Ordem(usize, String),
+    /// "Classificar em": Valores, Cor da célula ou Cor da fonte.
+    Criterio(usize, String),
+    /// A cor do nível (`None` = sem preenchimento / automática).
+    Cor(usize, Option<String>),
     Cabecalho(bool),
     Maiusculas(bool),
     AlternarOpcoes,
@@ -94,11 +107,11 @@ impl App {
                 // A próxima coluna ainda sem nível, como o Excel sugere.
                 let usada = |c: u32| e.niveis.iter().any(|n| n.coluna == c);
                 let coluna = (e.area.c0..=e.area.c1).find(|c| !usada(*c)).unwrap_or(e.area.c0);
-                e.niveis.push(Nivel { coluna, crescente: true });
+                e.niveis.push(Nivel::valor(coluna));
                 e.selecionado = e.niveis.len() - 1;
             }
             Evento::Copiar => {
-                let copia = e.niveis[e.selecionado];
+                let copia = e.niveis[e.selecionado].clone();
                 e.niveis.insert(e.selecionado + 1, copia);
                 e.selecionado += 1;
             }
@@ -123,8 +136,32 @@ impl App {
             }
             Evento::Ordem(i, rotulo) => {
                 if let Some(n) = e.niveis.get_mut(i) {
-                    n.crescente = ORDENS.iter().any(|par| par[0] == rotulo || tr!(par[0]) == rotulo);
+                    match &mut n.criterio {
+                        CriterioOrdem::Cor { em_cima, .. } => *em_cima = rotulo == tr!("Em cima"),
+                        criterio => match listas_de_ordem().into_iter().find(|(r, _)| *r == rotulo) {
+                            Some((_, itens)) => { *criterio = CriterioOrdem::Lista(itens); n.crescente = true; }
+                            None => {
+                                *criterio = CriterioOrdem::Valor;
+                                n.crescente = ORDENS.iter().any(|par| par[0] == rotulo || tr!(par[0]) == rotulo);
+                            }
+                        },
+                    }
                 }
+                e.selecionado = i;
+            }
+            Evento::Criterio(i, rotulo) => {
+                if let Some(n) = e.niveis.get_mut(i) {
+                    let alvo = [(tr!("Cor da célula"), AlvoCor::Fundo), (tr!("Cor da fonte"), AlvoCor::Fonte)]
+                        .into_iter().find(|(r, _)| *r == rotulo).map(|(_, a)| a);
+                    n.criterio = match alvo {
+                        Some(alvo) => CriterioOrdem::Cor { alvo, cor: None, em_cima: true },
+                        None => CriterioOrdem::Valor,
+                    };
+                }
+                e.selecionado = i;
+            }
+            Evento::Cor(i, nova) => {
+                if let Some(CriterioOrdem::Cor { cor, .. }) = e.niveis.get_mut(i).map(|n| &mut n.criterio) { *cor = nova; }
                 e.selecionado = i;
             }
             Evento::Cabecalho(v) => e.cabecalho = v,
@@ -170,7 +207,7 @@ impl App {
             && (area.c0..=area.c1).any(|c| numero(area.r0 + 1, c));
         let coluna = self.coluna.clamp(area.c0, area.c1);
         self.classificar = Some(Estado {
-            area, cabecalho, niveis: vec![Nivel { coluna, crescente: true }],
+            area, cabecalho, niveis: vec![Nivel::valor(coluna)],
             selecionado: 0, maiusculas: false, opcoes: false, erro: None,
             aba: ABA_CLASSIFICAR, fim_modo: 0, fim_numero: String::new(),
         });
@@ -196,13 +233,30 @@ impl App {
             .is_some_and(|v| matches!(v, Value::Number(_)))
     }
 
+    /// As cores de preenchimento e de fonte que aparecem na coluna (abaixo do cabeçalho).
+    fn cores_da_coluna(&self, e: &Estado, coluna: u32) -> (Vec<Option<String>>, Vec<Option<String>>) {
+        let Some(aba) = self.workbook.aba(self.folha) else { return Default::default() };
+        let inicio = e.area.r0 + u32::from(e.cabecalho);
+        let fim = e.area.r1.min(inicio.saturating_add(AMOSTRA_CORES - 1));
+        filtro::cores_da_coluna(inicio, fim, coluna, &|r, c| filtro::cores_da_celula(&aba.sheet, r, c))
+    }
+
     fn aplicar_classificar(&mut self) {
         let Some(e) = self.classificar.clone() else { return };
-        let chaves: Vec<ops::SortKey> = e.niveis.iter()
-            .map(|n| ops::SortKey { col: n.coluna, ascending: n.crescente }).collect();
         let Some(aba) = self.workbook.aba(self.folha) else { return };
-        let plano = ops::planejar_ordenacao_com(e.area.clone(), &chaves, e.cabecalho,
-            aba.sheet.used_rect().r1, e.maiusculas, |r, c| self.workbook.valor(self.folha, r, c));
+        let max_row = aba.sheet.used_rect().r1;
+        let plano = if e.niveis.iter().all(|n| n.criterio == CriterioOrdem::Valor) {
+            let chaves: Vec<ops::SortKey> = e.niveis.iter()
+                .map(|n| ops::SortKey { col: n.coluna, ascending: n.crescente }).collect();
+            ops::planejar_ordenacao_com(e.area.clone(), &chaves, e.cabecalho,
+                max_row, e.maiusculas, |r, c| self.workbook.valor(self.folha, r, c))
+        } else {
+            // Cor e lista: o motor da classificação estendida, com o valor calculado da pasta.
+            let chaves: Vec<ChaveOrdem> = e.niveis.iter()
+                .map(|n| ChaveOrdem { indice: n.coluna, ascendente: n.crescente, criterio: n.criterio.clone() }).collect();
+            ordenacao_ext::planejar_por_linhas(e.area.clone(), &chaves, e.cabecalho, e.maiusculas, max_row,
+                &|r, c| self.workbook.valor(self.folha, r, c), &|r, c| filtro::cores_da_celula(&aba.sheet, r, c))
+        };
         self.classificar = None;
         self.cabecalho_dados = e.cabecalho;
         let area = e.area.clone();
@@ -277,8 +331,26 @@ impl App {
         for (i, nivel) in e.niveis.iter().enumerate() {
             let rotulo = rotulos.get((nivel.coluna - e.area.c0) as usize).cloned().unwrap_or_default();
             let par = ORDENS[usize::from(self.coluna_numerica(e, nivel.coluna))];
-            let ordem = tr!(if nivel.crescente { par[0] } else { par[1] });
-            let ordens: Vec<String> = par.iter().map(|s| tr!(*s).to_string()).collect();
+            let listas = listas_de_ordem();
+            let (ordem, ordens): (String, Vec<String>) = match &nivel.criterio {
+                CriterioOrdem::Cor { em_cima, .. } => (
+                    tr!(if *em_cima { "Em cima" } else { "Embaixo" }).to_string(),
+                    vec![tr!("Em cima").to_string(), tr!("Embaixo").to_string()]),
+                criterio => {
+                    let atual = match criterio {
+                        CriterioOrdem::Lista(itens) => listas.iter().find(|(_, l)| l == itens)
+                            .map_or_else(|| itens.join(", "), |(r, _)| r.clone()),
+                        _ => tr!(if nivel.crescente { par[0] } else { par[1] }).to_string(),
+                    };
+                    (atual, par.iter().map(|s| tr!(*s).to_string()).chain(listas.into_iter().map(|(r, _)| r)).collect())
+                }
+            };
+            let em = match &nivel.criterio {
+                CriterioOrdem::Cor { alvo: AlvoCor::Fundo, .. } => tr!("Cor da célula"),
+                CriterioOrdem::Cor { alvo: AlvoCor::Fonte, .. } => tr!("Cor da fonte"),
+                _ => tr!("Valores"),
+            };
+            let criterios = vec![tr!("Valores").to_string(), tr!("Cor da célula").to_string(), tr!("Cor da fonte").to_string()];
             let selecionado = i == e.selecionado;
             let linha = row![
                 button(text(if i == 0 { tr!("Classificar por") } else { tr!("E depois por") }).size(12.5))
@@ -286,15 +358,28 @@ impl App {
                     .on_press(ev(Evento::Selecionar(i))),
                 crate::compat::pick_list_vec(rotulos.clone(), Some(rotulo), move |r| Msg::Classificar(Evento::Coluna(i, r)))
                     .size(12.5).padding([4, 8]).width(w2),
-                container(tooltip(
-                    container(text(tr!("Valores")).size(12.5)).padding([6, 8]).width(Length::FILL),
-                    tr!("Cor da célula, cor da fonte e ícone: em breve"),
-                    TooltipPosition::Bottom,
-                ).padding([4, 8]).style(estilo_dica)).width(w3),
-                crate::compat::pick_list_vec(ordens, Some(ordem.to_string()), move |o| Msg::Classificar(Evento::Ordem(i, o)))
+                crate::compat::pick_list_vec(criterios, Some(em.to_string()), move |c| Msg::Classificar(Evento::Criterio(i, c)))
+                    .size(12.5).padding([4, 8]).width(w3),
+                crate::compat::pick_list_vec(ordens, Some(ordem), move |o| Msg::Classificar(Evento::Ordem(i, o)))
                     .size(12.5).padding([4, 8]).width(w4),
             ].spacing(8).align(pelicano::Align::Center);
             linhas = linhas.push(container(linha).padding([2, 10]));
+            // Cor: as que aparecem na coluna, como amostras para escolher (a escolhida fica marcada).
+            if let CriterioOrdem::Cor { alvo, cor, .. } = &nivel.criterio {
+                let (fundos, fontes) = self.cores_da_coluna(e, nivel.coluna);
+                let presentes = if *alvo == AlvoCor::Fundo { fundos } else { fontes };
+                let mut amostras = row![Space::new(w1, 0.0), text(tr!("Cor:")).size(12).color(COR_TEXTO_MUTED())]
+                    .spacing(6).align(pelicano::Align::Center);
+                if presentes.iter().all(Option::is_none) {
+                    amostras = amostras.push(text(tr!("A coluna não tem cores")).size(12).color(COR_TEXTO_MUTED()));
+                }
+                for c in presentes {
+                    let marcada = filtro::mesma_cor(c.as_deref(), cor.as_deref());
+                    amostras = amostras.push(button(super::tabelas::filtro_extra::amostra(*alvo, c.as_deref()))
+                        .padding(3).style(estilo_botao_pequeno(marcada)).on_press(ev(Evento::Cor(i, c))));
+                }
+                linhas = linhas.push(container(amostras).padding([0, 10]));
+            }
         }
 
         if e.aba == ABA_INTERVALO {
@@ -435,6 +520,14 @@ pub(super) fn abas_classificar_filtrar<'a>(ativa: u8) -> Element<'a, Msg> {
 }
 
 /// Rótulos da ordem: [crescente, decrescente] para texto e para número.
+/// As listas da Ordem: as prontas e as da pessoa (Configurações ▸ Listas), com o rótulo da lista.
+fn listas_de_ordem() -> Vec<(String, Vec<String>)> {
+    // O rótulo são os itens na língua do app (o nome da lista pronta é em português).
+    ordenacao_ext::listas_prontas().into_iter().map(|(_, itens)| (itens.join(", "), itens))
+        .chain(ordenacao_ext::listas_do_usuario().into_iter().map(|itens| (itens.join(", "), itens)))
+        .collect()
+}
+
 const ORDENS: [[&str; 2]; 2] = [
     ["A a Z", "Z a A"],
     ["Do menor para o maior", "Do maior para o menor"],
@@ -514,6 +607,37 @@ mod testes {
         assert_eq!(app.workbook.valor(0, 0, 0), Value::Text("Cidade".into()));
         let _ = app.update(Msg::Desfazer);
         assert_eq!(valor(&app, 1), Value::Number(1.));
+    }
+
+    #[test]
+    fn nivel_por_cor_e_por_lista_na_janela() {
+        use feathersheet_core::celulas::estilo_parcial::{Campo, EstiloParcial};
+        let mut app = App::default();
+        for (r, t) in ["Dia", "qua", "seg", "dom", "sáb"].iter().enumerate() { app.workbook.escrever_celula(0, r as u32, 0, (*t).into()); }
+        let mut verde = EstiloParcial::new();
+        verde.insert("bg".into(), Campo::Texto("#00ff00".into()));
+        app.workbook.editar(0, |s| s.set_style(&Rect::cell(3, 0), &verde));
+        let coluna = |app: &App| (1..=4).map(|r| app.workbook.valor(0, r, 0)).collect::<Vec<_>>();
+        let textos = |v: &[&str]| v.iter().map(|s| Value::Text((*s).into())).collect::<Vec<_>>();
+        let _ = app.update(Msg::Classificar(Evento::Abrir));
+        let _ = app.update(Msg::Classificar(Evento::Cabecalho(true)));
+        // Cor da célula: o verde vai para cima.
+        let _ = app.update(Msg::Classificar(Evento::Criterio(0, tr!("Cor da célula").into())));
+        let _ = app.update(Msg::Classificar(Evento::Cor(0, Some("#00ff00".into()))));
+        let _: Element<'_, Msg> = app.view_classificar();
+        let _ = app.update(Msg::Classificar(Evento::Confirmar));
+        assert_eq!(coluna(&app), textos(&["dom", "qua", "seg", "sáb"]), "{}", app.status);
+        // Lista dos dias, por Ordem.
+        let _ = app.update(Msg::Selecionar(1, 0));
+        let _ = app.update(Msg::Classificar(Evento::Abrir));
+        let _ = app.update(Msg::Classificar(Evento::Cabecalho(true)));
+        let rotulo = listas_de_ordem().remove(0).0;
+        let _ = app.update(Msg::Classificar(Evento::Ordem(0, rotulo)));
+        let _: Element<'_, Msg> = app.view_classificar();
+        let _ = app.update(Msg::Classificar(Evento::Confirmar));
+        assert_eq!(coluna(&app), textos(&["dom", "seg", "qua", "sáb"]), "{}", app.status);
+        let _ = app.update(Msg::Desfazer);
+        assert_eq!(coluna(&app), textos(&["dom", "qua", "seg", "sáb"]), "um Ctrl+Z desfaz a classificação inteira");
     }
 
     #[test]

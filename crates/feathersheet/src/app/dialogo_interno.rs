@@ -82,6 +82,26 @@ impl App {
                 self.update(Msg::ColarEspecialJanela(colar_especial::Evento::Abrir))
             }
             "classificar" => self.update(Msg::Classificar(classificar::Evento::Abrir)),
+            // Um exemplo com cores (vermelho, amarelo, verde) e um nível por cor da célula abaixo do de valor.
+            "classificar_cor" => {
+                let dados = [("Tarefa", "Prazo", None), ("Relatório", "12/12/2026", Some("#f4cccc")),
+                    ("Orçamento", "08/12/2026", Some("#fff2cc")), ("Contrato", "15/12/2026", Some("#d9ead3")),
+                    ("Pagamento", "05/12/2026", Some("#f4cccc"))];
+                for (r, (a, b, cor)) in dados.into_iter().enumerate() {
+                    self.workbook.escrever_celula(self.folha, r as u32, 0, a.into());
+                    self.workbook.escrever_celula(self.folha, r as u32, 1, b.into());
+                    if let Some(cor) = cor {
+                        let mut e = feathersheet_core::celulas::estilo_parcial::EstiloParcial::new();
+                        e.insert("bg".into(), feathersheet_core::celulas::estilo_parcial::Campo::Texto(cor.into()));
+                        self.workbook.editar(self.folha, |s| s.set_style(&feathersheet_core::celulas::refs::Rect::cell(r as u32, 0), &e));
+                    }
+                }
+                let _ = self.update(Msg::Classificar(classificar::Evento::Abrir));
+                let _ = self.update(Msg::Classificar(classificar::Evento::Criterio(0, tr!("Cor da célula").into())));
+                let _ = self.update(Msg::Classificar(classificar::Evento::Cor(0, Some("#f4cccc".into()))));
+                let _ = self.update(Msg::Classificar(classificar::Evento::Adicionar));
+                self.update(Msg::Classificar(classificar::Evento::Coluna(1, "Prazo".into())))
+            }
             "classificar_intervalo" => {
                 let _ = self.update(Msg::Classificar(classificar::Evento::Abrir));
                 self.update(Msg::Classificar(classificar::Evento::Aba(classificar::ABA_INTERVALO)))

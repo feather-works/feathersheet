@@ -6737,5 +6737,9 @@
  "{nome} foi alterado por outro programa depois de aberto aqui. Escolha onde salvar (o mesmo arquivo grava por cima).": "{nome} fue modificado por otro programa después de abrirse aquí. Elige dónde guardar (el mismo archivo lo sobrescribe).",
  "Ctrl+S não grava por cima de quem salvou o arquivo depois que você o abriu; pasta com senha tem cópia de recuperação.": "Ctrl+S no sobrescribe a quien guardó el archivo después de que lo abriste; los libros con contraseña tienen copia de recuperación.",
  "A soma e a média do rodapé usam os separadores da sua língua (1,234.5 em inglês).": "La suma y el promedio de la barra de estado usan los separadores de tu idioma (1.234,5 en español).",
- "PROCX de várias colunas derrama também digitado em inglês (XLOOKUP).": "BUSCARX de varias columnas se desborda también escrito en inglés (XLOOKUP)."
+ "PROCX de várias colunas derrama também digitado em inglês (XLOOKUP).": "BUSCARX de varias columnas se desborda también escrito en inglés (XLOOKUP).",
+ "Cor da célula": "Color de celda",
+ "Cor da fonte": "Color de fuente",
+ "Cor:": "Color:",
+ "A coluna não tem cores": "La columna no tiene colores"
 }

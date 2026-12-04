@@ -233,7 +233,7 @@ fn item_sub(rotulo: &str, acao: Acao) -> Element<'static, Msg> {
 
 /// Amostra da cor: barra preenchida (fundo), "Abc" colorido (fonte) ou
 /// quadro vazio para "Sem preenchimento" / "Automático".
-fn amostra(alvo: AlvoCor, cor: Option<&str>) -> Element<'static, Msg> {
+pub(in crate::app) fn amostra(alvo: AlvoCor, cor: Option<&str>) -> Element<'static, Msg> {
     let c = cor.and_then(cor_de_hex);
     if alvo == AlvoCor::Fonte {
         return container(text("Abc").size(12.5).color(c.unwrap_or(COR_TEXTO())))
