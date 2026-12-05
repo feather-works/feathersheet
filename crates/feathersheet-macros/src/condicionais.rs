@@ -73,7 +73,7 @@ fn condicao(op: &str, o: &Json) -> Result<Condition,String> {
                 italic:o.get("italic").map(truthy),
                 ..CondStyle::default()
             };
-            Ok(Condition::Cell(CellCondition { op:operator, values, style }))
+            Ok(Condition::Cell(CellCondition { op:operator, values, style, stop: false }))
         }
         "addColorScale" => Ok(Condition::ColorScale(ColorScaleCondition {
             min:ponto(ScalePointType::Min,cor(o.get("min"),"min")?,None),

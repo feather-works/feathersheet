@@ -18,6 +18,7 @@ mod caixas;
 mod dinamica_visual;
 mod minigraficos_visual;
 mod condicional;
+mod icones_condicionais;
 mod geometria_overlay;
 mod bordas_comuns;
 mod estilos_comuns;

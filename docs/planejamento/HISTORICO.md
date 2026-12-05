@@ -4,6 +4,21 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Barra de dados com negativos (04/12/2026)**: `BarPaint::axis` (posição do zero quando há negativos); a grade desenha o eixo
+  tracejado. `.xlsx`: `negativeFillColor` lido do x14 pelo `<x14:id>` da regra clássica e gravado (`xlsx_write_condicional::ext_da_aba`,
+  só para barra com cor negativa; entra no mesmo `extLst` dos minigráficos). Foto: `FEATHERSHEET_CAPTURAR_JANELA=barras_negativas`.
+
+- **Parar se verdadeiro (04/12/2026)**: `CellCondition::stop` (só regras de célula/fórmula, como no Excel; fica fora do JSON quando
+  falso). `format_for` para na regra que bate. `.xlsx`: `stopIfTrue` lido e gravado. Janela: chave abaixo dos efeitos de texto.
+  Teste `parar_se_verdadeiro_corta_as_regras_de_baixo` e ida e volta em `condicional_xlsx`.
+
+- **Conjuntos de ícones (04/12/2026)**: `rules::Condition::IconSet` (`IconSetCondition`: nome do Excel, limites `IconPoint` do 2º
+  ícone em diante, `reverse`, `hide_value`; `padrao` = partes iguais em %) e `CellFormat::icon`. Desenho em
+  `icones_condicionais.rs` (uma geometria 16×16 para a grade e o SVG da janela). `.xlsx`: `<iconSet>` clássico lido e gravado;
+  x14 (3Stars, 3Triangles, 5Boxes) lido e contado como não convertido. Janela: tipo "Conjunto de ícones" (estilo, inverter, só o
+  ícone); menu Condicional ▸ Conjuntos de ícones. Fotos: `FEATHERSHEET_CAPTURAR_JANELA=icones_grade|condicional_icones`.
+  Limites: texto à esquerda passa por cima do ícone (`shortcut:` na grade); limites só editáveis pelo arquivo.
+
 - **Janela Classificar com cor e lista (04/12/2026)**: `classificar::Nivel` ganhou `criterio` (`CriterioOrdem`); "Classificar em"
   escolhe Valores, Cor da célula ou Cor da fonte (amostras da coluna, `filtro::cores_da_coluna`, até 100 mil linhas; Ordem vira
   Em cima/Embaixo); a Ordem oferece as listas prontas e as do usuário (`listas_de_ordem`). Só valor: `ops::planejar_ordenacao_com`

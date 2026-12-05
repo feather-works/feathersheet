@@ -220,15 +220,15 @@ pub enum TipoCondicional {
     Maior, MaiorIgual, Menor, MenorIgual, Igual, Diferente, Entre, Fora,
     Vazia, NaoVazia, Contem, NaoContem, Comeca, Termina,
     DataAntes, DataDepois, DataIgual, Duplicado, Unico,
-    AcimaMedia, AbaixoMedia, Formula, Escala, Barra,
+    AcimaMedia, AbaixoMedia, Formula, Escala, Barra, Icones,
 }
 impl TipoCondicional {
-    const TODOS: [Self; 24] = [
+    const TODOS: [Self; 25] = [
         Self::Maior,Self::MaiorIgual,Self::Menor,Self::MenorIgual,Self::Igual,Self::Diferente,
         Self::Entre,Self::Fora,Self::Vazia,Self::NaoVazia,Self::Contem,Self::NaoContem,
         Self::Comeca,Self::Termina,Self::DataAntes,Self::DataDepois,Self::DataIgual,
         Self::Duplicado,Self::Unico,Self::AcimaMedia,Self::AbaixoMedia,
-        Self::Formula,Self::Escala,Self::Barra,
+        Self::Formula,Self::Escala,Self::Barra,Self::Icones,
     ];
     /// Inverso tipado dos operadores do motor TS/Rust ao abrir uma regra existente.
     fn de_operador(op: feathersheet_core::operacoes::rules::CellOp) -> Self {
@@ -273,7 +273,7 @@ impl TipoCondicional {
             Self::Duplicado=>tr!("Duplicados"),Self::Unico=>tr!("Únicos"),
             Self::AcimaMedia=>tr!("Acima da média"),Self::AbaixoMedia=>tr!("Abaixo da média"),
             Self::Formula=>tr!("Fórmula personalizada"),Self::Escala=>tr!("Escala de cores"),
-            Self::Barra=>tr!("Barra de dados"),
+            Self::Barra=>tr!("Barra de dados"),Self::Icones=>tr!("Conjunto de ícones"),
         }
     }
     fn operador(self) -> Option<&'static str> {
@@ -289,13 +289,13 @@ impl TipoCondicional {
             Self::DataIgual=>"dateOn",Self::Duplicado=>"duplicate",
             Self::Unico=>"unique",Self::AcimaMedia=>"aboveAverage",
             Self::AbaixoMedia=>"belowAverage",Self::Formula=>"formula",
-            Self::Escala|Self::Barra=>return None,
+            Self::Escala|Self::Barra|Self::Icones=>return None,
         })
     }
     fn aridade(self) -> usize {
         match self {
             Self::Vazia|Self::NaoVazia|Self::Duplicado|Self::Unico|
-            Self::AcimaMedia|Self::AbaixoMedia|Self::Escala|Self::Barra=>0,
+            Self::AcimaMedia|Self::AbaixoMedia|Self::Escala|Self::Barra|Self::Icones=>0,
             Self::Entre|Self::Fora=>2,
             _=>1,
         }
@@ -482,7 +482,7 @@ pub enum Msg {
     CondicionalValor2(String), CondicionalIntervalo(String), CondicionalPegar, CondicionalSoSelecao(bool), CondicionalCor(String), CondicionalCorTexto(String),
     CondicionalCorMin(String), CondicionalCorMeio(String), CondicionalCorNegativa(String),
     CondicionalCorAbrir(condicional_ui::CorRegra), CondicionalSeletorCor(feather_ui::seletor_cor::Evento),
-    CondicionalPontoMeio(bool), CondicionalOcultarValor(bool),
+    CondicionalPontoMeio(bool), CondicionalOcultarValor(bool), CondicionalIcones(String), CondicionalInverter(bool), CondicionalParar(bool),
     CondicionalNegrito(bool), CondicionalItalico(bool),
     CondicionalSublinhado(bool), CondicionalRiscado(bool),
     CondicionalAdicionar, CondicionalEditar(usize), CondicionalRemover(usize), CondicionalMover(usize, i32),
@@ -951,6 +951,10 @@ pub struct App {
     condicional_cor_negativa: String,
     condicional_ponto_meio: bool,
     condicional_ocultar_valor: bool,
+    /// Conjunto de ícones da regra em edição (nome do Excel) e se a ordem vai invertida.
+    condicional_icones: String,
+    condicional_inverter: bool,
+    condicional_parar: bool,
     condicional_negrito: bool,
     condicional_italico: bool,
     condicional_sublinhado: bool,
@@ -1321,6 +1325,9 @@ impl Default for App {
             condicional_cor_negativa: "#d93025".into(),
             condicional_ponto_meio: false,
             condicional_ocultar_valor: false,
+            condicional_icones: "3Arrows".into(),
+            condicional_inverter: false,
+            condicional_parar: false,
             condicional_negrito: false,
             condicional_italico: false,
             condicional_sublinhado: false,

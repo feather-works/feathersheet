@@ -74,6 +74,9 @@ pub struct CellCondition {
     pub values: Vec<String>,
     #[serde(default)]
     pub style: CondStyle,
+    /// "Parar se verdadeiro" do Excel: quando bate, as regras de baixo não valem nesta célula.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stop: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +123,44 @@ pub struct DataBarCondition {
     pub max: Option<ScalePoint>,
 }
 
+/// Limite de um ícone: a partir deste valor (número, percentual ou percentil do intervalo).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IconPoint {
+    #[serde(rename = "type")]
+    pub point_type: ScalePointType,
+    pub value: f64,
+    /// `>` em vez de `>=` (o `gte="0"` do Excel).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gt: bool,
+}
+
+/// Conjunto de ícones, como no Excel: `set` é o nome do Excel ("3Arrows", "3TrafficLights1"…), o número
+/// na frente é quantos ícones; `points` são os limites do segundo ícone em diante (o primeiro é o resto).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IconSetCondition {
+    pub set: String,
+    pub points: Vec<IconPoint>,
+    #[serde(default)]
+    pub reverse: bool,
+    #[serde(default)]
+    pub hide_value: bool,
+}
+
+impl IconSetCondition {
+    /// Os limites que o Excel põe ao criar: partes iguais em percentual (33/67, 25/50/75, 20/40/60/80).
+    pub fn padrao(set: &str) -> Self {
+        let n = icones_do_conjunto(set);
+        let points = (1..n).map(|i| IconPoint { point_type: ScalePointType::Percent, value: (100 * i / n) as f64, gt: false }).collect();
+        IconSetCondition { set: set.to_owned(), points, reverse: false, hide_value: false }
+    }
+}
+
+/// Quantos ícones o conjunto tem (o número na frente do nome do Excel; 3 se não tiver).
+pub fn icones_do_conjunto(set: &str) -> usize {
+    set.chars().next().and_then(|c| c.to_digit(10)).map_or(3, |n| n.clamp(3, 5) as usize)
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind")]
 pub enum Condition {
@@ -129,6 +170,8 @@ pub enum Condition {
     ColorScale(ColorScaleCondition),
     #[serde(rename = "dataBar")]
     DataBar(DataBarCondition),
+    #[serde(rename = "iconSet")]
+    IconSet(IconSetCondition),
 }
 
 /// O retângulo como o arquivo guarda (`{ r0, c0, r1, c1 }`).
@@ -161,6 +204,17 @@ pub struct BarPaint {
     pub to: f64,
     pub color: String,
     pub hide_value: bool,
+    /// Onde fica o eixo (fração da largura) quando o intervalo tem negativos; o Excel o desenha tracejado.
+    pub axis: Option<f64>,
+}
+
+/// O ícone de uma célula: o conjunto e a posição (0 = o ícone do menor valor, como o Excel numera).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IconPaint {
+    pub set: String,
+    pub index: usize,
+    pub hide_value: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize)]
@@ -169,6 +223,8 @@ pub struct CellFormat {
     pub style: Option<CondStyle>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bar: Option<BarPaint>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<IconPaint>,
 }
 
 /// O que o motor de regras precisa da aba (o `RuleHost` do TypeScript).
@@ -240,6 +296,7 @@ impl ConditionalFormats {
         }
         let mut style: Option<CondStyle> = None;
         let mut bar: Option<BarPaint> = None;
+        let mut icon: Option<IconPaint> = None;
         for i in 0..self.rules.len() {
             if !Self::covers(&self.rules[i], row, col) {
                 continue;
@@ -254,6 +311,9 @@ impl ConditionalFormats {
                         Some(s) => fill_gaps(s, &cond.style),
                         None => cond.style.clone(),
                     });
+                    if cond.stop {
+                        break;
+                    }
                 }
                 Condition::ColorScale(cond) => {
                     if style.as_ref().is_some_and(|s| s.bg.is_some()) {
@@ -269,12 +329,17 @@ impl ConditionalFormats {
                         bar = self.bar_for(host, &rule, cond, value);
                     }
                 }
+                Condition::IconSet(cond) => {
+                    if icon.is_none() {
+                        icon = self.icon_for(host, &rule, cond, value);
+                    }
+                }
             }
         }
-        if style.is_none() && bar.is_none() {
+        if style.is_none() && bar.is_none() && icon.is_none() {
             None
         } else {
-            Some(CellFormat { style, bar })
+            Some(CellFormat { style, bar, icon })
         }
     }
 
@@ -397,7 +462,21 @@ impl ConditionalFormats {
         let zero = clamp01((0.0 - low) / span);
         let here = clamp01((n - low) / span);
         let color = if n < 0.0 { cond.negative_color.clone().unwrap_or_else(|| cond.color.clone()) } else { cond.color.clone() };
-        Some(BarPaint { from: zero.min(here), to: zero.max(here), color, hide_value: cond.hide_value })
+        Some(BarPaint { from: zero.min(here), to: zero.max(here), color, hide_value: cond.hide_value, axis: (low < 0.0).then_some(zero) })
+    }
+
+    /// O maior limite que o valor alcança dá o ícone (como o Excel: `>=` ou `>`, do último para o primeiro).
+    fn icon_for(&mut self, host: &dyn RuleHost, rule: &ConditionalRule, cond: &IconSetCondition, value: &Value) -> Option<IconPaint> {
+        let n = numeric(value)?;
+        let stats = self.stats_of(host, rule);
+        let mut index = 0;
+        for (i, p) in cond.points.iter().enumerate() {
+            let limite = point_value(&ScalePoint { point_type: p.point_type, value: Some(p.value), color: String::new() }, stats, 0.0);
+            if if p.gt { n > limite } else { n >= limite } { index = i + 1; }
+        }
+        let total = icones_do_conjunto(&cond.set);
+        let index = if cond.reverse { total.saturating_sub(1).saturating_sub(index) } else { index.min(total - 1) };
+        Some(IconPaint { set: cond.set.clone(), index, hide_value: cond.hide_value })
     }
 
     /// Percorre o que a regra cobre, sem passar do que a aba ocupa: uma regra
@@ -630,6 +709,19 @@ mod testes {
     }
 
     #[test]
+    fn parar_se_verdadeiro_corta_as_regras_de_baixo() {
+        let s = planilha(&[("A1", "5"), ("A2", "15")]);
+        let mut parar = regra("A1:A2", "greaterThan", &["10"], r#"{"bold":true}"#);
+        let Condition::Cell(c) = &mut parar.condition else { unreachable!() };
+        c.stop = true;
+        let mut f = com(vec![parar, regra("A1:A2", "greaterThan", &["0"], AMARELO)]);
+        assert_eq!(bg(&mut f, &s, "A1").as_deref(), Some("#ffff00"), "a de cima não bateu: a de baixo vale");
+        assert_eq!(bg(&mut f, &s, "A2"), None, "a de cima bateu e para");
+        assert!(serde_json::to_string(&f.rules[0]).unwrap().contains("\"stop\":true"));
+        assert!(!serde_json::to_string(&f.rules[1]).unwrap().contains("stop"));
+    }
+
+    #[test]
     fn vazia_fica_de_fora_mas_esta_vazia_a_pega() {
         let s = planilha(&[("A2", "3")]);
         let mut f = com(vec![regra("A1:A3", "lessThan", &["10"], AMARELO)]);
@@ -749,6 +841,25 @@ mod testes {
     }
 
     #[test]
+    fn conjunto_de_icones_pelos_percentuais_e_invertido() {
+        let mut s = crate::planilha::sheet::Sheet::new("A");
+        for (r, v) in ["0", "40", "70", "100", "x"].iter().enumerate() { s.set_cell(r as u32, 0, v); }
+        let mut f = ConditionalFormats::new();
+        let mut cond = IconSetCondition::padrao("3Arrows");
+        f.set_rules(vec![ConditionalRule { id: "i".into(), ranges: vec![Faixa { r0: 0, c0: 0, r1: 4, c1: 0 }],
+            condition: Condition::IconSet(cond.clone()) }]);
+        let icone = |f: &mut ConditionalFormats, r: u32| f.format_for(&s, r, 0, &s.get_value(r, 0)).and_then(|x| x.icon).map(|i| i.index);
+        assert_eq!((0..5).map(|r| icone(&mut f, r)).collect::<Vec<_>>(), [Some(0), Some(1), Some(2), Some(2), None]);
+        cond.reverse = true;
+        let mut f = ConditionalFormats::new();
+        f.set_rules(vec![ConditionalRule { id: "i".into(), ranges: vec![Faixa { r0: 0, c0: 0, r1: 4, c1: 0 }],
+            condition: Condition::IconSet(cond) }]);
+        assert_eq!(icone(&mut f, 0), Some(2));
+        let json = serde_json::to_string(&f.rules[0]).unwrap();
+        assert_eq!(serde_json::from_str::<ConditionalRule>(&json).unwrap(), f.rules[0]);
+    }
+
+    #[test]
     fn barra_cresce_dos_dois_lados_do_zero() {
         let s = planilha(&[("A1", "-10"), ("A2", "0"), ("A3", "10")]);
         let mut f = com(vec![de_json(
@@ -760,6 +871,10 @@ mod testes {
         assert_eq!((neg.from, neg.to, neg.color.as_str()), (0.0, 0.5, "#d93025"));
         assert_eq!((zero.from, zero.to), (0.5, 0.5));
         assert_eq!((pos.from, pos.to, pos.color.as_str()), (0.5, 1.0, "#3b78e7"));
+        assert_eq!(pos.axis, Some(0.5), "com negativos, o eixo fica no zero");
+        let s = planilha(&[("A1", "1"), ("A2", "2"), ("A3", "3")]);
+        let mut f = com(f.rules.clone());
+        assert_eq!(f.format_for(&s, 0, 0, &s.get_value(0, 0)).unwrap().bar.unwrap().axis, None, "sem negativos, sem eixo");
     }
 
     #[test]

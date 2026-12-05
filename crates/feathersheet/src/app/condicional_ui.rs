@@ -149,6 +149,7 @@ impl App {
                 Condition::ColorScale(e) => (tr!("Escala de cores").into(), amostra_escala(
                     &[Some(e.min.color.as_str()), e.mid.as_ref().map(|m| m.color.as_str()), Some(e.max.color.as_str())])),
                 Condition::DataBar(b) => (tr!("Barras de dados").into(), amostra_barra(&b.color)),
+                Condition::IconSet(i) => (tr!("Conjunto de ícones").into(), amostra_icones(&i.set, i.reverse)),
             };
             let editando = self.condicional_editando == Some(i);
             let acao = |icone: &'static str, dica: &'static str, msg: Option<Msg>| -> Element<'_, Msg> {
@@ -312,6 +313,28 @@ impl App {
                     ].spacing(8).align(pelicano::Align::Center));
                 amostra_barra(&self.condicional_cor)
             }
+            TipoCondicional::Icones => {
+                let nomes: Vec<String> = crate::icones_condicionais::CONJUNTOS.iter().map(|(_, n)| tr!(*n).to_string()).collect();
+                let atual = crate::icones_condicionais::CONJUNTOS.iter().find(|(s, _)| *s == self.condicional_icones)
+                    .map(|(_, n)| tr!(*n).to_string());
+                formulario = formulario
+                    .push(campo(tr!("Estilo dos ícones"), crate::compat::pick_list_vec(nomes, atual, |escolhido| {
+                        let set = crate::icones_condicionais::CONJUNTOS.iter().find(|(_, n)| tr!(*n) == escolhido)
+                            .map_or("3Arrows", |(s, _)| s);
+                        Msg::CondicionalIcones(set.to_string())
+                    }).padding([7, 10]).size(12.5).style(crate::compat::estilo_menu_da_faixa)
+                        .handle_color(COR_AZUL_ACENTO()).width(Length::FILL).into()))
+                    .push(row![
+                        toggler("", self.condicional_inverter).on_toggle(Msg::CondicionalInverter).size(18),
+                        text(tr!("Inverter a ordem dos ícones")).size(12),
+                    ].spacing(8).align(pelicano::Align::Center))
+                    .push(row![
+                        toggler("", self.condicional_ocultar_valor).on_toggle(Msg::CondicionalOcultarValor).size(18),
+                        text(tr!("Mostrar só o ícone, sem o número")).size(12),
+                    ].spacing(8).align(pelicano::Align::Center))
+                    .push(text(tr!("Os limites são partes iguais entre o menor e o maior valor, como o Excel cria.")).size(11.5).color(COR_TEXTO_MUTED()));
+                amostra_icones(&self.condicional_icones, self.condicional_inverter)
+            }
             _ => {
                 let efeito = |icone: &'static str, dica: &'static str, ligado: bool, msg: fn(bool) -> Msg| -> Element<'static, Msg> {
                     tooltip(
@@ -340,7 +363,11 @@ impl App {
                         efeito("italic", tr!("Itálico"), self.condicional_italico, Msg::CondicionalItalico),
                         efeito("underline", tr!("Sublinhado"), self.condicional_sublinhado, Msg::CondicionalSublinhado),
                         efeito("strikethrough", tr!("Tachado"), self.condicional_riscado, Msg::CondicionalRiscado),
-                    ].spacing(6));
+                    ].spacing(6))
+                    .push(row![
+                        toggler("", self.condicional_parar).on_toggle(Msg::CondicionalParar).size(18),
+                        text(tr!("Parar se verdadeiro: as regras de baixo não valem onde esta bater")).size(12),
+                    ].spacing(8).align(pelicano::Align::Center));
                 let fundo = (!self.condicional_cor.trim().is_empty()).then_some(self.condicional_cor.as_str());
                 let texto = (!self.condicional_cor_texto.trim().is_empty()).then_some(self.condicional_cor_texto.as_str());
                 amostra_estilo(fundo, texto, self.condicional_negrito, self.condicional_italico)
@@ -422,6 +449,7 @@ impl App {
             TipoCondicional::NaoVazia => ("#2a9ca5", "M6 7h10v10H6zM9 12h4"),
             TipoCondicional::Escala => ("#2b9b70", "M5 9h4v7H5zM9 9h4v7H9zM13 9h4v7h-4z"),
             TipoCondicional::Barra => ("#2877ce", "M5 16V9h3v7m2 0V6h3v10m2 0v-4h3v4"),
+            TipoCondicional::Icones => ("#e0383e", "M7 15V8m-3 3l3-3 3 3M15 8v7m-3-3l3 3 3-3"),
             TipoCondicional::Formula => ("#9356c9", "M7 7l3 5-3 5m8-10l-3 10"),
             _ => ("#64748b", "M5 12h13"),
         };
@@ -461,6 +489,7 @@ impl App {
                 (tr!("Células não vazias…"), TipoCondicional::NaoVazia),
                 (tr!("Escala de cores…"), TipoCondicional::Escala),
                 (tr!("Barras de dados…"), TipoCondicional::Barra),
+                (tr!("Conjuntos de ícones…"), TipoCondicional::Icones),
                 (tr!("Usar uma fórmula…"), TipoCondicional::Formula),
             ]),
         ];
@@ -626,6 +655,21 @@ fn amostra_escala<'a>(cores: &[Option<&str>]) -> Element<'a, Msg> {
 }
 
 /// Três barras de tamanhos diferentes na cor escolhida.
+/// Os ícones do conjunto lado a lado, do menor valor ao maior (ou ao contrário).
+fn amostra_icones<'a>(set: &str, inverter: bool) -> Element<'a, Msg> {
+    let n = feathersheet_core::operacoes::rules::icones_do_conjunto(set);
+    let mut linha = row![].spacing(3).align(pelicano::Align::Center);
+    for k in 0..n {
+        let i = if inverter { n - 1 - k } else { k };
+        let svg = crate::icones_condicionais::svg(set, i);
+        linha = linha.push(match pelicano::Svg::from_bytes(svg.as_bytes()) {
+            Some(s) => Element::from(pelicano::svg(s).width(16.0).height(16.0)),
+            None => Space::new(16.0, 16.0).into(),
+        });
+    }
+    linha.into()
+}
+
 fn amostra_barra<'a>(hex: &str) -> Element<'a, Msg> {
     let cor = cor_de(hex).unwrap_or(COR_AZUL_ACENTO());
     let mut barras = column![].spacing(3);
@@ -669,7 +713,7 @@ mod testes {
         assert!(app.condicional_menu_x > 0.0);
         let _: Element<'_, Msg> = app.menu_condicional();
         for tipo in [TipoCondicional::Maior, TipoCondicional::Duplicado,
-                     TipoCondicional::Escala, TipoCondicional::Barra] {
+                     TipoCondicional::Escala, TipoCondicional::Barra, TipoCondicional::Icones] {
             let _: Element<'static, Msg> = App::icone_regra(tipo);
         }
         app.update(Msg::CondicionalMostrar);

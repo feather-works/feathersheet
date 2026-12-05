@@ -91,6 +91,7 @@ fn descrever(r: &ConditionalRule) -> String {
         Condition::ColorScale(e) => format!("escala {} → {}{}", e.min.color,
             e.mid.as_ref().map(|m| format!("{} → ", m.color)).unwrap_or_default(), e.max.color),
         Condition::DataBar(b) => format!("barra {}", b.color),
+        Condition::IconSet(i) => format!("ícones {}", i.set),
     };
     format!("{} em {}: {o_que}", r.id, onde.join(", "))
 }
@@ -140,7 +141,7 @@ pub fn condicional(h: &mut dyn Hospede, args: &Json) -> Saida {
                         return Err(format!("`{tipo}` pede {} valor(es) em `valores`{}.", aridade(op),
                             if op == CellOp::Formula { " (a fórmula da primeira célula, ex.: \"=$C2>100\")" } else { "" }));
                     }
-                    Condition::Cell(CellCondition { op, values: values.into_iter().take(aridade(op)).collect(), style: estilo(args)? })
+                    Condition::Cell(CellCondition { op, values: values.into_iter().take(aridade(op)).collect(), style: estilo(args)?, stop: false })
                 }
             };
             let mut lista = regras(h, aba)?;

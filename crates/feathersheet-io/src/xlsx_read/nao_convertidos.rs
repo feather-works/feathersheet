@@ -223,7 +223,6 @@ mod testes {
             (None, "Comentário em conversa (vira anotação simples)", 1),
             (None, "Conexão de dados externos", 1),
             (Some("Vendas"), "Controle ActiveX", 2),
-            (Some("Vendas"), "Formatação condicional sem equivalente", 1),
             (None, "Planilha de gráfico", 1),
             (None, "Preenchimento com hachura", 1),
             (None, "Preenchimento em degradê", 1),

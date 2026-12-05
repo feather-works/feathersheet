@@ -25,7 +25,7 @@ use super::xml::XmlNode;
 use feathersheet_core::celulas::refs::{cell_name, parse_range_ref};
 use feathersheet_core::operacoes::rules::{
     CellCondition, CellOp, ColorScaleCondition, CondStyle, Condition, ConditionalRule, DataBarCondition, Faixa,
-    ScalePoint, ScalePointType,
+    IconPoint, IconSetCondition, ScalePoint, ScalePointType,
 };
 
 /// O resultado da leitura de uma aba.
@@ -84,8 +84,20 @@ pub(super) fn ler(root: &XmlNode, xfs: &[XfStyle]) -> Lidas {
         .into_iter()
         .flat_map(|e| e.children_named("ext"))
         .flat_map(|e| e.children_named("conditionalFormattings"))
-        .flat_map(|c| c.children_named("conditionalFormatting"));
-    for cf in novos {
+        .flat_map(|c| c.children_named("conditionalFormatting"))
+        .collect::<Vec<_>>();
+    // Cor das barras negativas: só o x14 tem; a clássica aponta para ele pelo `<x14:id>`.
+    let mut negativas: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for cf in &novos {
+        for r in cf.children_named("cfRule").filter(|r| r.attr("type") == Some("dataBar")) {
+            let Some(b) = r.child("dataBar") else { continue };
+            if matches!(b.attr("negativeBarColorSameAsPositive"), Some("1" | "true")) { continue }
+            if let (Some(id), Some(cor)) = (r.attr("id"), b.child("negativeFillColor").and_then(cor_de)) {
+                negativas.insert(id.to_string(), cor);
+            }
+        }
+    }
+    for cf in novos.iter().copied() {
         let ranges = faixas(&cf.child("sqref").map(|s| s.text.clone()).unwrap_or_default());
         for r in cf.children_named("cfRule") {
             // Barra de dados e ícones do x14 repetem (ou estendem) a regra
@@ -94,11 +106,12 @@ pub(super) fn ler(root: &XmlNode, xfs: &[XfStyle]) -> Lidas {
                 continue;
             }
             if r.attr("type") == Some("iconSet") {
-                // Ícones que só o Excel 2010+ tem (3 estrelas, 3 triângulos, 5 caixas) vêm sem a clássica:
-                // sem o motor para eles, contam como não convertidos em vez de sumir calados.
+                // Ícones que só o Excel 2010+ tem (3 estrelas, 3 triângulos, 5 caixas) vêm sem a clássica: lidos daqui
+                // para aparecer, e contados como não convertidos porque a gravação não os devolve (ver `xlsx_write_condicional`).
                 let sqref = cf.child("sqref").map(|s| s.text.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
                 if !icones_classicos.contains(&sqref) {
                     total += 1;
+                    brutas.push(Bruta { prioridade: prioridade(r), ranges: ranges.clone(), regra: r, dxf: None });
                     let nome = r.child("iconSet").and_then(|i| i.attr("iconSet")).unwrap_or("?");
                     fora.push(feathersheet_core::trf!("ícones {}: só do Excel 2010+", nome));
                 }
@@ -125,7 +138,16 @@ pub(super) fn ler(root: &XmlNode, xfs: &[XfStyle]) -> Lidas {
         };
         match converter(b, estilo) {
             Ok(itens) => {
-                for (ranges, condition) in itens {
+                let parar = matches!(b.regra.attr("stopIfTrue"), Some("1" | "true"));
+                for (ranges, mut condition) in itens {
+                    match &mut condition {
+                        Condition::Cell(c) => c.stop = parar,
+                        Condition::DataBar(d) => {
+                            let id = b.regra.child("extLst").and_then(|e| e.child("ext")).and_then(|e| e.child("id"));
+                            d.negative_color = id.and_then(|i| negativas.get(i.text.trim())).cloned();
+                        }
+                        _ => {}
+                    }
                     n += 1;
                     let regra = ConditionalRule { id: format!("cf_{n}"), ranges, condition };
                     if let Ok(v) = serde_json::to_value(&regra) {
@@ -146,7 +168,7 @@ fn prioridade(r: &XmlNode) -> i64 {
 type Itens = Vec<(Vec<Faixa>, Condition)>;
 
 fn celula(ranges: Vec<Faixa>, op: CellOp, values: Vec<String>, style: CondStyle) -> Itens {
-    vec![(ranges, Condition::Cell(CellCondition { op, values, style }))]
+    vec![(ranges, Condition::Cell(CellCondition { op, values, style, stop: false }))]
 }
 
 /// Fórmula do Excel (relativa ao canto superior esquerdo de `ranges`) vira
@@ -164,7 +186,7 @@ fn por_faixa(ranges: &[Faixa], excel: &str, estilo: &CondStyle) -> Itens {
             };
             (
                 vec![*r],
-                Condition::Cell(CellCondition { op: CellOp::Formula, values: vec![formula_from_excel(&f)], style: estilo.clone() }),
+                Condition::Cell(CellCondition { op: CellOp::Formula, values: vec![formula_from_excel(&f)], style: estilo.clone(), stop: false }),
             )
         })
         .collect()
@@ -361,7 +383,26 @@ fn converter(b: &Bruta, estilo: CondStyle) -> Result<Itens, String> {
                 }),
             )])
         }
-        "iconSet" => Err(feathersheet_core::tr!("conjunto de ícones").into()),
+        "iconSet" => {
+            let c = r.child("iconSet").ok_or_else(|| feathersheet_core::tr!("conjunto de ícones"))?;
+            let set = c.attr("iconSet").unwrap_or("3TrafficLights1").to_owned();
+            let sim = |a: &str| matches!(c.attr(a), Some("1") | Some("true"));
+            let mut points = Vec::new();
+            // O primeiro cfvo é o piso (o resto); os outros são o começo de cada ícone. No x14 o valor vem em `<xm:f>`.
+            for vo in c.children_named("cfvo").skip(1) {
+                let val = vo.attr("val").map(str::to_owned).or_else(|| vo.child("f").map(|f| f.text.clone()));
+                let numero = val.as_deref().and_then(|v| v.trim().parse::<f64>().ok())
+                    .ok_or_else(|| feathersheet_core::tr!("ícone com limite em fórmula"))?;
+                let point_type = match vo.attr("type").unwrap_or("") {
+                    "percent" => ScalePointType::Percent,
+                    "percentile" => ScalePointType::Percentile,
+                    _ => ScalePointType::Number,
+                };
+                points.push(IconPoint { point_type, value: numero, gt: matches!(vo.attr("gte"), Some("0") | Some("false")) });
+            }
+            let hide_value = matches!(c.attr("showValue"), Some("0") | Some("false"));
+            Ok(vec![(ranges.clone(), Condition::IconSet(IconSetCondition { set, points, reverse: sim("reverse"), hide_value }))])
+        }
         // "Datas que ocorrem" (ontem, este mês…): o Excel grava a fórmula da regra junto; sem ela, pelo período.
         "timePeriod" => {
             let expr = match fs.first() {
@@ -452,11 +493,14 @@ mod testes {
             <cfRule type="duplicateValues" dxfId="0" priority="4"/>
             <cfRule type="aboveAverage" dxfId="0" priority="5" aboveAverage="0"/>
             <cfRule type="top10" dxfId="0" priority="6" rank="3"/>
-            <cfRule type="iconSet" priority="7"><iconSet iconSet="3Arrows"/></cfRule>
+            <cfRule type="iconSet" priority="7"><iconSet iconSet="3Arrows" reverse="1"><cfvo type="percent" val="0"/><cfvo type="num" val="10"/><cfvo type="percentile" val="80" gte="0"/></iconSet></cfRule>
             </conditionalFormatting>"#);
-        assert_eq!((l.total, l.regras.len()), (7, 6));
-        assert_eq!(l.fora, vec!["iconSet: conjunto de ícones".to_string()]);
-        let ops: Vec<CellOp> = l.regras.iter().map(|v| match regra(v).condition { Condition::Cell(c) => c.op, _ => panic!() }).collect();
+        assert_eq!((l.total, l.regras.len()), (7, 7));
+        assert!(l.fora.is_empty(), "{:?}", l.fora);
+        let Condition::IconSet(i) = regra(&l.regras[6]).condition else { panic!() };
+        assert_eq!((i.set.as_str(), i.reverse, i.points.len()), ("3Arrows", true, 2));
+        assert_eq!((i.points[0].point_type, i.points[0].value, i.points[1].gt), (ScalePointType::Number, 10.0, true));
+        let ops: Vec<CellOp> = l.regras[..6].iter().map(|v| match regra(v).condition { Condition::Cell(c) => c.op, _ => panic!() }).collect();
         assert_eq!(ops, [CellOp::TextContains, CellOp::TextStartsWith, CellOp::IsEmpty, CellOp::Duplicate, CellOp::BelowAverage, CellOp::Formula]);
         let Condition::Cell(top) = regra(&l.regras[5]).condition else { panic!() };
         assert_eq!(top.values, vec!["=ORDEM(A1;$A$1:$A$9)<=3".to_string()]);
@@ -475,6 +519,14 @@ mod testes {
         assert_eq!(d.color, "#638ec6");
         assert_eq!(d.min.map(|p| (p.point_type, p.value)), Some((ScalePointType::Number, Some(0.0))));
         assert!(d.max.is_none());
+    }
+
+    #[test]
+    fn estrelas_do_x14_viram_conjunto_de_icones() {
+        let l = lidas(r#"<extLst><ext uri="{78C0D931}"><x14:conditionalFormattings><x14:conditionalFormatting><x14:cfRule type="iconSet" priority="1" id="{1}"><x14:iconSet iconSet="3Stars"><x14:cfvo type="percent"><xm:f>0</xm:f></x14:cfvo><x14:cfvo type="percent"><xm:f>33</xm:f></x14:cfvo><x14:cfvo type="percent"><xm:f>67</xm:f></x14:cfvo></x14:iconSet></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"#);
+        assert_eq!(l.fora.len(), 1, "aparece, mas não volta ao .xlsx: {:?}", l.fora);
+        let Condition::IconSet(i) = regra(&l.regras[0]).condition else { panic!() };
+        assert_eq!((i.set.as_str(), i.points.iter().map(|p| p.value).collect::<Vec<_>>()), ("3Stars", vec![33.0, 67.0]));
     }
 
     #[test]

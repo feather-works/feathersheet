@@ -136,7 +136,7 @@ mod testes {
             ranges: vec![Faixa {r0:0,c0:0,r1:3,c1:3}],
             condition: Condition::Cell(CellCondition {
                 op: CellOp::GreaterThan,values:vec!["10".into()],
-                style: CondStyle {bg:Some(bg.into()),..Default::default()},
+                style: CondStyle {bg:Some(bg.into()),..Default::default()}, stop: false,
             }),
         }
     }

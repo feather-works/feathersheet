@@ -1367,6 +1367,7 @@ impl App {
                 "linha" => Msg::CondicionalPredefinida(TipoCondicional::Formula),
                 "barra" => Msg::CondicionalPredefinida(TipoCondicional::Barra),
                 "escala" => Msg::CondicionalPredefinida(TipoCondicional::Escala),
+                "icones" => Msg::CondicionalPredefinida(TipoCondicional::Icones),
                 _ => return None,
             },
             "clearContents" => Msg::Limpar,

@@ -5,7 +5,7 @@
 //! tipos próprios do Excel; fórmula personalizada vira `expression`; escala de
 //! cor e barra de dados vão como estão. O estilo da regra vai para
 //! `<dxfs>` do `styles.xml` (a tabela quem guarda). A cor negativa da barra
-//! de dados só existe no bloco x14 do Excel e não é gravada.
+//! de dados só existe no bloco x14 do Excel: vai no `extLst` da aba (`ext_da_aba`).
 //!
 //! Fórmula do Excel é relativa ao canto superior esquerdo do `sqref`; o motor
 //! usa o canto de cada retângulo da regra. Por isso a regra de fórmula sai um
@@ -18,7 +18,7 @@ use feathersheet_core::celulas::number::to_js_string;
 use feathersheet_core::celulas::refs::cell_name;
 use feathersheet_core::celulas::values::Value;
 use feathersheet_core::operacoes::rules::{
-    CellCondition, CellOp, ColorScaleCondition, ConditionalRule, DataBarCondition, Faixa, ScalePoint, ScalePointType,
+    CellCondition, CellOp, ColorScaleCondition, ConditionalRule, DataBarCondition, Faixa, IconSetCondition, ScalePoint, ScalePointType,
 };
 use feathersheet_core::planilha::sheet::Sheet;
 
@@ -88,6 +88,59 @@ fn barra(d: &DataBarCondition) -> Option<String> {
     Some(format!("<dataBar{oculta}>{}{}<color rgb=\"{cor}\"/></dataBar>", extremo(&d.min, "min")?, extremo(&d.max, "max")?))
 }
 
+const EXT_CF_X14: &str = "{78C0D931-6437-407d-A8EE-F0AAD7539E65}";
+const EXT_ID_X14: &str = "{B025F937-C7B1-47D3-B67F-A62EFF666E3E}";
+const NS_X14: &str = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+const NS_XM: &str = "http://schemas.microsoft.com/office/excel/2006/main";
+
+/// Id que liga a barra clássica ao bloco x14 (o mesmo dos dois lados, pela posição da regra).
+fn id_x14(i: usize) -> String {
+    format!("{{0E1B5A7C-F5A1-4E7B-8C3D-{i:012X}}}")
+}
+
+/// O `<ext>` x14 das barras com cor negativa, para o `extLst` da aba; `None` se não há nenhuma.
+pub(crate) fn ext_da_aba(sheet: &Sheet) -> Option<String> {
+    use feathersheet_core::operacoes::rules::Condition;
+    let regras = serde_json::from_str::<Vec<ConditionalRule>>(sheet.r.as_deref()?).ok()?;
+    let mut x = String::new();
+    for (i, regra) in regras.iter().enumerate() {
+        let Condition::DataBar(d) = &regra.condition else { continue };
+        let (Some(neg), Some(_)) = (d.negative_color.as_deref().and_then(para_argb_pub), para_argb_pub(&d.color)) else { continue };
+        if regra.ranges.is_empty() { continue }
+        let vo = |p: &Option<ScalePoint>, auto: &str| match p.as_ref().map(|p| (p.point_type, p.value.unwrap_or(0.0))) {
+            None => format!("<x14:cfvo type=\"{auto}\"/>"),
+            Some((ScalePointType::Min, _)) => "<x14:cfvo type=\"min\"/>".into(),
+            Some((ScalePointType::Max, _)) => "<x14:cfvo type=\"max\"/>".into(),
+            Some((t, v)) => {
+                let nome = match t { ScalePointType::Percent => "percent", ScalePointType::Percentile => "percentile", _ => "num" };
+                format!("<x14:cfvo type=\"{nome}\"><xm:f>{}</xm:f></x14:cfvo>", to_js_string(v))
+            }
+        };
+        let todos = regra.ranges.iter().map(intervalo).collect::<Vec<_>>().join(" ");
+        let _ = write!(x, "<x14:conditionalFormatting xmlns:xm=\"{NS_XM}\"><x14:cfRule type=\"dataBar\" id=\"{}\"><x14:dataBar minLength=\"0\" maxLength=\"100\" gradient=\"0\" negativeBarColorSameAsPositive=\"0\">{}{}<x14:negativeFillColor rgb=\"{neg}\"/><x14:axisColor rgb=\"FF000000\"/></x14:dataBar></x14:cfRule><xm:sqref>{todos}</xm:sqref></x14:conditionalFormatting>",
+            id_x14(i), vo(&d.min, "autoMin"), vo(&d.max, "autoMax"));
+    }
+    (!x.is_empty()).then(|| format!("<ext uri=\"{EXT_CF_X14}\" xmlns:x14=\"{NS_X14}\"><x14:conditionalFormattings>{x}</x14:conditionalFormattings></ext>"))
+}
+
+/// Os conjuntos que o `<iconSet>` clássico aceita (os outros só existem no x14 do Excel 2010+).
+const ICONES_CLASSICOS: [&str; 17] = ["3Arrows", "3ArrowsGray", "3Flags", "3TrafficLights1", "3TrafficLights2", "3Signs",
+    "3Symbols", "3Symbols2", "4Arrows", "4ArrowsGray", "4RedToBlack", "4Rating", "4TrafficLights", "5Arrows", "5ArrowsGray",
+    "5Rating", "5Quarters"];
+
+fn icones(c: &IconSetCondition) -> Option<String> {
+    // shortcut: 3 estrelas, 3 triângulos e 5 caixas (só x14) não vão ao .xlsx; gravar o extLst x14 se alguém pedir.
+    if !ICONES_CLASSICOS.contains(&c.set.as_str()) { return None; }
+    let mut vos = String::from("<cfvo type=\"percent\" val=\"0\"/>");
+    for p in &c.points {
+        let tipo = match p.point_type { ScalePointType::Percent => "percent", ScalePointType::Percentile => "percentile", _ => "num" };
+        let gte = if p.gt { " gte=\"0\"" } else { "" };
+        let _ = write!(vos, "<cfvo type=\"{tipo}\" val=\"{}\"{gte}/>", to_js_string(p.value));
+    }
+    let attrs = format!("{}{}", if c.reverse { " reverse=\"1\"" } else { "" }, if c.hide_value { " showValue=\"0\"" } else { "" });
+    Some(format!("<iconSet iconSet=\"{}\"{attrs}>{vos}</iconSet>", c.set))
+}
+
 /// Grava as regras da aba. `dxf` devolve o `dxfId` do estilo (ou `None` se o
 /// estilo é vazio).
 pub(crate) fn condicional_xml(
@@ -100,7 +153,7 @@ pub(crate) fn condicional_xml(
     let Ok(regras) = serde_json::from_str::<Vec<ConditionalRule>>(json) else { return String::new() };
     let mut saida = String::new();
     let mut prioridade = 0usize;
-    for regra in &regras {
+    for (i, regra) in regras.iter().enumerate() {
         if regra.ranges.is_empty() {
             continue;
         }
@@ -109,6 +162,7 @@ pub(crate) fn condicional_xml(
         match &regra.condition {
             Condition::Cell(c) => {
                 let id = dxf(&c.style);
+                let parar = if c.stop { " stopIfTrue=\"1\"" } else { "" };
                 if c.op == CellOp::Formula {
                     let corpo = c.values.first().map(String::as_str).unwrap_or("");
                     if corpo.trim_start_matches('=').trim().is_empty() {
@@ -119,7 +173,7 @@ pub(crate) fn condicional_xml(
                         prioridade += 1;
                         let _ = write!(
                             saida,
-                            "<conditionalFormatting sqref=\"{}\"><cfRule type=\"expression\"{} priority=\"{prioridade}\"><formula>{f}</formula></cfRule></conditionalFormatting>",
+                            "<conditionalFormatting sqref=\"{}\"><cfRule type=\"expression\"{}{parar} priority=\"{prioridade}\"><formula>{f}</formula></cfRule></conditionalFormatting>",
                             intervalo(r), atributo_dxf(id)
                         );
                     }
@@ -127,7 +181,7 @@ pub(crate) fn condicional_xml(
                 }
                 let Some(corpo) = regra_de_celula(c, &tl, id) else { continue };
                 prioridade += 1;
-                let _ = write!(saida, "<conditionalFormatting sqref=\"{todos}\">{}</conditionalFormatting>", corpo.replacen("PRIO", &prioridade.to_string(), 1));
+                let _ = write!(saida, "<conditionalFormatting sqref=\"{todos}\">{}</conditionalFormatting>", corpo.replacen(" priority=\"PRIO\"", &format!("{parar} priority=\"{prioridade}\""), 1));
             }
             Condition::ColorScale(e) => {
                 let Some(x) = escala(e) else { continue };
@@ -137,7 +191,17 @@ pub(crate) fn condicional_xml(
             Condition::DataBar(d) => {
                 let Some(x) = barra(d) else { continue };
                 prioridade += 1;
-                let _ = write!(saida, "<conditionalFormatting sqref=\"{todos}\"><cfRule type=\"dataBar\" priority=\"{prioridade}\">{x}</cfRule></conditionalFormatting>");
+                // Mesma condição de `ext_da_aba`: só a barra que tem o bloco x14 aponta para ele.
+                let liga = match d.negative_color.as_deref().and_then(para_argb_pub) {
+                    Some(_) => format!("<extLst><ext uri=\"{EXT_ID_X14}\" xmlns:x14=\"{NS_X14}\"><x14:id>{}</x14:id></ext></extLst>", id_x14(i)),
+                    None => String::new(),
+                };
+                let _ = write!(saida, "<conditionalFormatting sqref=\"{todos}\"><cfRule type=\"dataBar\" priority=\"{prioridade}\">{x}{liga}</cfRule></conditionalFormatting>");
+            }
+            Condition::IconSet(c) => {
+                let Some(x) = icones(c) else { continue };
+                prioridade += 1;
+                let _ = write!(saida, "<conditionalFormatting sqref=\"{todos}\"><cfRule type=\"iconSet\" priority=\"{prioridade}\">{x}</cfRule></conditionalFormatting>");
             }
         }
     }

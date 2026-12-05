@@ -1,8 +1,8 @@
 //! Formatação condicional vai e volta do `.xlsx`: gravar com o `xlsx_write`,
 //! reler com o `xlsx_read` e encontrar a mesma regra.
 use feathersheet_core::operacoes::rules::{
-    CellCondition, CellOp, ColorScaleCondition, CondStyle, Condition, ConditionalRule, DataBarCondition, Faixa, ScalePoint,
-    ScalePointType,
+    CellCondition, CellOp, ColorScaleCondition, CondStyle, Condition, ConditionalRule, DataBarCondition, Faixa, IconPoint,
+    IconSetCondition, ScalePoint, ScalePointType,
 };
 use feathersheet_core::planilha::workbook::Workbook;
 use feathersheet_io::xlsx_read::ler_xlsx_workbook;
@@ -31,7 +31,7 @@ fn celula(i: usize, faixa: Faixa, op: CellOp, values: &[&str]) -> ConditionalRul
     ConditionalRule {
         id: format!("cf_{i}"),
         ranges: vec![faixa],
-        condition: Condition::Cell(CellCondition { op, values: values.iter().map(|s| s.to_string()).collect(), style: estilo() }),
+        condition: Condition::Cell(CellCondition { op, values: values.iter().map(|s| s.to_string()).collect(), style: estilo(), stop: false }),
     }
 }
 
@@ -67,6 +67,11 @@ fn cada_tipo_de_regra_vai_e_volta() {
     for (i, (op, v)) in casos.iter().enumerate() {
         originais.push(celula(i + 1, f, *op, v));
     }
+    // "Parar se verdadeiro" numa de comparação e na de fórmula.
+    for i in [0, casos.len() - 1] {
+        let Condition::Cell(c) = &mut originais[i].condition else { unreachable!() };
+        c.stop = true;
+    }
     let n = originais.len();
     originais.push(ConditionalRule {
         id: format!("cf_{}", n + 1),
@@ -91,12 +96,17 @@ fn cada_tipo_de_regra_vai_e_volta() {
         ranges: vec![Faixa { r0: 0, c0: 7, r1: 9, c1: 7 }],
         condition: Condition::DataBar(DataBarCondition {
             color: "#638ec6".into(),
-            negative_color: None,
+            negative_color: Some("#ff0000".into()),
             hide_value: true,
             min: Some(ponto(ScalePointType::Number, Some(0.0), "#638ec6")),
             max: None,
         }),
     });
+    let mut icones = IconSetCondition::padrao("4Arrows");
+    icones.reverse = true;
+    icones.points[1] = IconPoint { point_type: ScalePointType::Number, value: 10.0, gt: true };
+    originais.push(ConditionalRule { id: format!("cf_{}", n + 4), ranges: vec![Faixa { r0: 0, c0: 8, r1: 9, c1: 8 }],
+        condition: Condition::IconSet(icones) });
     let lidas = volta(&originais);
     assert_eq!(lidas.len(), originais.len());
     for (a, b) in originais.iter().zip(&lidas) {
@@ -109,7 +119,7 @@ fn formula_em_varios_retangulos_vira_uma_regra_por_retangulo() {
     let regra = ConditionalRule {
         id: "cf_1".into(),
         ranges: vec![Faixa { r0: 0, c0: 0, r1: 2, c1: 0 }, Faixa { r0: 4, c0: 2, r1: 6, c1: 2 }],
-        condition: Condition::Cell(CellCondition { op: CellOp::Formula, values: vec!["=A1>0".into()], style: estilo() }),
+        condition: Condition::Cell(CellCondition { op: CellOp::Formula, values: vec!["=A1>0".into()], style: estilo(), stop: true }),
     };
     let lidas = volta(&[regra]);
     assert_eq!(lidas.len(), 2);
@@ -120,6 +130,7 @@ fn formula_em_varios_retangulos_vira_uma_regra_por_retangulo() {
         // No motor a fórmula é relativa ao canto de cada retângulo; no arquivo
         // cada retângulo é um `sqref` próprio, então a fórmula não muda.
         assert_eq!(c.values, vec!["=A1>0".to_string()]);
+        assert!(c.stop);
     }
 }
 

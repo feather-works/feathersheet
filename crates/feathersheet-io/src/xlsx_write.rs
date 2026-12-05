@@ -2037,6 +2037,13 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
         }
         // Minigráficos e segmentações: o `extLst` é o último filho do CT_Worksheet, um só para os dois.
         let mut ext = pasta.aba(i).and_then(|a| crate::xlsx_write_minigraficos::ext_da_aba(&a.sheet)).unwrap_or_default();
+        // Barras de dados com cor negativa: o bloco x14 vem primeiro, como o Excel grava.
+        if let Some(cf) = pasta.aba(i).and_then(|a| crate::xlsx_write_condicional::ext_da_aba(&a.sheet)) {
+            ext = match ext.strip_prefix("<extLst>") {
+                Some(resto) => format!("<extLst>{cf}{resto}"),
+                None => format!("<extLst>{cf}</extLst>"),
+            };
+        }
         if segmentacoes_da_aba.is_some() {
             let da_segmentacao = crate::xlsx_write_segmentacao::Livro::ext_da_aba();
             match ext.rfind("</extLst>") {

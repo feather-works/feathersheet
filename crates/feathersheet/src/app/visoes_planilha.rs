@@ -63,6 +63,7 @@ impl App {
         let regras = condicional::regras(&self.workbook, self.folha);
         let Some(regra) = regras.get(indice) else { return };
         self.condicional_editando = Some(indice);
+        self.condicional_parar = matches!(&regra.condition, Condition::Cell(c) if c.stop);
         match &regra.condition {
             Condition::Cell(c) => {
                 self.condicional_operador = TipoCondicional::de_operador(c.op);
@@ -90,6 +91,12 @@ impl App {
                 self.condicional_cor_negativa = c.negative_color.clone().unwrap_or_default();
                 self.condicional_ocultar_valor = c.hide_value;
             }
+            Condition::IconSet(c) => {
+                self.condicional_operador = TipoCondicional::Icones;
+                self.condicional_icones = c.set.clone();
+                self.condicional_inverter = c.reverse;
+                self.condicional_ocultar_valor = c.hide_value;
+            }
         }
         self.condicional_aberto = true;
         self.condicional_pegando = false;
@@ -101,7 +108,7 @@ impl App {
     pub(super) fn adicionar_condicional(&mut self, cores_alternadas: bool) {
         use feathersheet_core::operacoes::rules::{
             CellCondition,CellOp,CondStyle,Condition,ConditionalRule,ColorScaleCondition,
-            DataBarCondition,Faixa,ScalePoint,ScalePointType,
+            DataBarCondition,Faixa,IconSetCondition,ScalePoint,ScalePointType,
         };
         self.confirmar();
         use feathersheet_core::operacoes::rules::parse_color;
@@ -150,7 +157,7 @@ impl App {
         let condicao = if cores_alternadas {
             Condition::Cell(CellCondition {
                 op: CellOp::Formula, values:vec!["=ÉPAR(LIN())".into()],
-                style: CondStyle {bg:Some("#f3f3f3".into()),..Default::default()},
+                style: CondStyle {bg:Some("#f3f3f3".into()),..Default::default()}, stop: false,
             })
         } else {
             match self.condicional_operador {
@@ -181,6 +188,16 @@ impl App {
                     });
                     Condition::ColorScale(ColorScaleCondition {min, mid, max})
                 },
+                TipoCondicional::Icones => {
+                    // Editando com o mesmo número de ícones, os limites ficam; senão, os do Excel (partes iguais).
+                    let mut c = IconSetCondition::padrao(&self.condicional_icones);
+                    if let Some(Condition::IconSet(antes)) = editando.map(|i| &lista[i].condition) {
+                        if antes.points.len() == c.points.len() { c.points = antes.points.clone(); }
+                    }
+                    c.reverse = self.condicional_inverter;
+                    c.hide_value = self.condicional_ocultar_valor;
+                    Condition::IconSet(c)
+                },
                 TipoCondicional::Barra => {
                     let anterior = editando.and_then(|i| match &lista[i].condition {
                         Condition::DataBar(barra) => Some(barra),
@@ -204,7 +221,7 @@ impl App {
                     let mut values=Vec::new();
                     if tipo.aridade()>0 { values.push(self.condicional_valor.clone()); }
                     if tipo.aridade()>1 { values.push(self.condicional_valor2.clone()); }
-                    Condition::Cell(CellCondition {op,values,style:estilo})
+                    Condition::Cell(CellCondition {op,values,style:estilo,stop:self.condicional_parar})
                 }
             }
         };

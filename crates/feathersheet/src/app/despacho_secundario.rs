@@ -129,6 +129,7 @@ impl App {
                 self.condicional_menu_aberto = false;
                 self.condicional_aberto = true;
                 self.condicional_editando = None;
+                self.condicional_parar = false;
                 self.condicional_intervalo = endereco_area(&self.area_selecionada());
                 Task::none()
             }
@@ -144,6 +145,7 @@ impl App {
                 self.condicional_menu_aberto = false;
                 self.condicional_aberto = true;
                 self.condicional_editando = None;
+                self.condicional_parar = false;
                 self.condicional_intervalo = endereco_area(&self.area_selecionada());
                 self.condicional_operador = TipoCondicional::Maior;
                 self.condicional_valor = "10".into();
@@ -154,6 +156,7 @@ impl App {
                 self.condicional_menu_aberto = false;
                 self.condicional_aberto = true;
                 self.condicional_editando = None;
+                self.condicional_parar = false;
                 self.condicional_intervalo = endereco_area(&self.area_selecionada());
                 self.condicional_operador = tipo;
                 self.condicional_valor = match tipo {
@@ -189,6 +192,9 @@ impl App {
             Msg::CondicionalCorNegativa(cor) => {self.condicional_cor_negativa=cor;Task::none()}
             Msg::CondicionalPontoMeio(b) => {self.condicional_ponto_meio=b;Task::none()}
             Msg::CondicionalOcultarValor(b) => {self.condicional_ocultar_valor=b;Task::none()}
+            Msg::CondicionalIcones(s) => {self.condicional_icones=s;Task::none()}
+            Msg::CondicionalInverter(b) => {self.condicional_inverter=b;Task::none()}
+            Msg::CondicionalParar(b) => {self.condicional_parar=b;Task::none()}
             Msg::CondicionalNegrito(b) => {self.condicional_negrito=b;Task::none()}
             Msg::CondicionalItalico(b) => {self.condicional_italico=b;Task::none()}
             Msg::CondicionalSublinhado(b) => {self.condicional_sublinhado=b;Task::none()}
@@ -1455,6 +1461,33 @@ impl App {
                             return self.update(Msg::Impressao(impressao_ui::Evento::Abrir));
                         }
                         // FEATHERSHEET_CAPTURAR_JANELA=condicional: uma regra de exemplo e a janela aberta.
+                        // FEATHERSHEET_CAPTURAR_JANELA=condicional_icones (a janela com o tipo Conjunto de ícones) ou
+                        // icones_grade (a grade com setas em B2:B11).
+                        if let Ok(j @ ("condicional_icones" | "icones_grade")) = std::env::var("FEATHERSHEET_CAPTURAR_JANELA").as_deref() {
+                            let _ = self.update(Msg::Selecionar(0, 0));
+                            for (r, v) in ["Vendas", "12", "45", "78", "30", "95", "60", "5", "88", "40", "70"].iter().enumerate() {
+                                self.workbook.escrever_celula(self.folha, r as u32, 1, (*v).into());
+                            }
+                            let _ = self.update(Msg::CondicionalPredefinida(TipoCondicional::Icones));
+                            let _ = self.update(Msg::CondicionalIntervalo("B2:B11".into()));
+                            let _ = self.update(Msg::CondicionalAdicionar);
+                            if j == "icones_grade" { self.condicional_aberto = false; return Task::none(); }
+                            let _ = self.update(Msg::CondicionalNovaRegra);
+                            let _ = self.update(Msg::CondicionalTipo(TipoCondicional::Icones));
+                            return self.update(Msg::CondicionalIcones("3TrafficLights1".into()));
+                        }
+                        // FEATHERSHEET_CAPTURAR_JANELA=barras_negativas: barras de dados com negativos (eixo no zero) em B2:B11.
+                        if std::env::var("FEATHERSHEET_CAPTURAR_JANELA").as_deref() == Ok("barras_negativas") {
+                            for (r, v) in ["Saldo", "120", "-45", "78", "-90", "30", "0", "-15", "60", "-70", "100"].iter().enumerate() {
+                                self.workbook.escrever_celula(self.folha, r as u32, 1, (*v).into());
+                            }
+                            let _ = self.update(Msg::CondicionalPredefinida(TipoCondicional::Barra));
+                            self.condicional_cor_negativa = "#e0383e".into();
+                            let _ = self.update(Msg::CondicionalIntervalo("B2:B11".into()));
+                            let _ = self.update(Msg::CondicionalAdicionar);
+                            self.condicional_aberto = false;
+                            return Task::none();
+                        }
                         if std::env::var("FEATHERSHEET_CAPTURAR_JANELA").as_deref() == Ok("condicional") {
                             let _ = self.update(Msg::CondicionalPredefinida(TipoCondicional::Maior));
                             let _ = self.update(Msg::CondicionalIntervalo("B2:B20".into()));
@@ -1699,7 +1732,7 @@ impl App {
                         } else {
                             match std::env::var("FEATHERSHEET_CAPTURAR_JANELA").as_deref() {
                                 Ok("inspecao") => self.janelas.id(Auxiliar::Inspecao),
-                                Ok("condicional") => self.janelas.id(Auxiliar::Condicional),
+                                Ok("condicional" | "condicional_icones") => self.janelas.id(Auxiliar::Condicional),
                                 Ok("dividir") => self.janelas.id(Auxiliar::DividirTexto),
                                 Ok("historico_macros" | "busca_macros" | "relatorio_vba") => self.janelas.id(Auxiliar::Macros),
                                 Ok("nova_janela") => self.janelas.id(Auxiliar::NovaJanela),

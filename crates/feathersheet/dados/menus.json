@@ -2184,6 +2184,21 @@
               "filhos": []
             },
             {
+              "rotulo": "Conjuntos de ícones",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "condicional",
+                "args": [
+                  "icones"
+                ]
+              },
+              "filhos": []
+            },
+            {
               "rotulo": "",
               "icone": "",
               "dica": "",
@@ -4355,6 +4370,21 @@
                     "id": "condicional",
                     "args": [
                       "escala"
+                    ]
+                  },
+                  "filhos": []
+                },
+                {
+                  "rotulo": "Conjuntos de ícones",
+                  "icone": "",
+                  "dica": "",
+                  "atalho": "",
+                  "separador": false,
+                  "catalogo": false,
+                  "acao": {
+                    "id": "condicional",
+                    "args": [
+                      "icones"
                     ]
                   },
                   "filhos": []

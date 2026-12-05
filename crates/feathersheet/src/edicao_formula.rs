@@ -19,8 +19,6 @@ pub struct EditorFormula {
     ocultar_sugestoes: bool,
     /// Botão "$" da barra fx (#178): as referências apontadas entram com estas travas.
     pub travas: Travas,
-    /// O tipo de trava que o botão liga (#178): `$A$1` (padrão), `$A1` ou `A$1`.
-    pub tipo_trava: Option<Travas>,
 }
 impl EditorFormula {
     /// O modo de trava do botão "$" sobrevive ao fim da edição.
@@ -178,20 +176,6 @@ impl EditorFormula {
     pub fn alternar_referencia(&mut self, texto: &mut String) -> bool {
         self.travar(texto, proximas_travas)
     }
-    /// Botão "$" (#178): troca o modo e aplica-o à referência sob o cursor, se houver.
-    /// O botão A1/$ (#178): liga a trava do tipo escolhido ou volta ao relativo.
-    pub fn trocar_travas(&mut self, texto: &mut String) -> bool {
-        let tipo = self.tipo_trava.unwrap_or(Travas { c0: true, r0: true, c1: true, r1: true });
-        self.travas = if self.travas == Travas::default() { tipo } else { Travas::default() };
-        let travas = self.travas;
-        self.travar(texto, |_| travas)
-    }
-    /// A lista ao lado do botão: escolhe o tipo e já trava com ele.
-    pub fn escolher_tipo_trava(&mut self, texto: &mut String, tipo: Travas) -> bool {
-        self.tipo_trava = Some(tipo);
-        self.travas = tipo;
-        self.travar(texto, |_| tipo)
-    }
     /// Reescreve a referência sob o cursor com as travas que `escolher` dá a partir das atuais.
     fn travar(&mut self, texto: &mut String, escolher: impl FnOnce(Travas) -> Travas) -> bool {
         if !self.ativo || !texto.starts_with('=') { return false; }
@@ -219,29 +203,6 @@ fn byte_em_char(s:&str,pos:usize)->usize {
 #[cfg(test)]
 mod testes {
     use super::*;
-    #[test]
-    fn botao_cifrao_trava_a_apontada_e_a_proxima() {
-        let mut e=EditorFormula::default();e.ativo=true;
-        let mut t="=A1".to_owned();
-        e.posicionar(&t,3);
-        assert!(e.trocar_travas(&mut t));
-        assert_eq!(t,"=$A$1","trava a referência sob o cursor");
-        let mut t="=".to_owned();
-        e.posicionar(&t,1);
-        assert!(e.referencia_faixa(&mut t,(1,1),(2,2),None));
-        assert_eq!(t,"=$B$2:$C$3","a apontada entra fixa");
-        e.encerrar();
-        assert_eq!(e.travas, Travas{c0:true,r0:true,c1:true,r1:true},"o modo sobrevive");
-        let mut t="=B2".to_owned();
-        e.ativo=true; e.posicionar(&t,3);
-        assert!(e.trocar_travas(&mut t));
-        assert_eq!(t,"=B2","clicar de novo volta ao relativo");
-        let so_linha=Travas{c0:false,r0:true,c1:false,r1:true};
-        assert!(e.escolher_tipo_trava(&mut t, so_linha));
-        assert_eq!(t,"=B$2","a lista escolhe o tipo e trava");
-        assert!(e.trocar_travas(&mut t)); assert_eq!(t,"=B2");
-        assert!(e.trocar_travas(&mut t)); assert_eq!(t,"=B$2","o botão liga o tipo escolhido");
-    }
     #[test]
     fn autocomplete_portugues() {
         let mut e=EditorFormula::default();e.ativo=true;

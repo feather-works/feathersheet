@@ -357,6 +357,23 @@ impl canvas::Program<Msg> for Grade<'_> {
                             );
                         }
                     }
+                    // Eixo tracejado no zero quando a faixa tem negativos, como o Excel.
+                    if let Some(eixo) = barra.axis {
+                        let ex = (x + eixo.clamp(0.0,1.0) as f32 * desenhar_w).floor();
+                        let mut ey = y + 1.0;
+                        while ey < y + desenhar_h - 1.0 {
+                            f.fill_rectangle(Point::new(ex,ey), Size::new(1.0,2.0f32.min(y+desenhar_h-1.0-ey)), Color::rgb8(40,40,40));
+                            ey += 4.0;
+                        }
+                    }
+                }
+                // Conjunto de ícones: o ícone à esquerda, centrado na altura, como no Excel.
+                // shortcut: texto alinhado à esquerda passa por cima do ícone; recuar o texto se alguém reclamar.
+                if let Some(ic) = cond.as_ref().and_then(|v| v.icon.as_ref()) {
+                    let lado = (desenhar_h - 4.0).min(16.0);
+                    if lado >= 6.0 {
+                        crate::icones_condicionais::desenhar(&mut f, &ic.set, ic.index, x + 3.0, y + (desenhar_h - lado) / 2.0, lado);
+                    }
                 }
                 // Minigráfico: como a barra de dados, acima do fundo e abaixo da seleção e do texto.
                 if let Some(m) = &minigraficos {
@@ -423,8 +440,8 @@ impl canvas::Program<Msg> for Grade<'_> {
                     f.fill_rectangle(Point::new(x,y),Size::new(2.0,desenhar_h),ativo);
                     f.fill_rectangle(Point::new(x+desenhar_w-2.0,y),Size::new(2.0,desenhar_h),ativo);
                 }
-                let esconder = cond.as_ref().and_then(|f|f.bar.as_ref())
-                    .is_some_and(|b|b.hide_value);
+                let esconder = cond.as_ref().and_then(|f|f.bar.as_ref()).is_some_and(|b|b.hide_value)
+                    || cond.as_ref().and_then(|f|f.icon.as_ref()).is_some_and(|i|i.hide_value);
                 // Caixa de seleção: no lugar do VERDADEIRO/FALSO, a caixa centrada.
                 let caixa = (!self.mostrar_formulas).then(|| caixas.caixa_em(r, c)).flatten()
                     .and_then(|(m, d)| self.workbook.aba(self.aba)
