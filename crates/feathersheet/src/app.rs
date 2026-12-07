@@ -524,7 +524,7 @@ pub enum Msg {
     MostrarAbasOcultas, FecharAbasOcultas, AbaFaixa(AbaFaixa),
     /// Barra lateral (#177): ligar/desligar e a aba dela.
     BarraLateral(bool), Lateral(lateral::AbaLateral), LateralExpandir(Vec<usize>),
-    LateralDireita(bool), LateralBorda(lateral::Borda),
+    LateralDireita(bool), LateralBorda(lateral::Borda), AbasPainel(lateral::EventoAbas),
     NomearAba(String), EditarNomeAba, RenomearAba, RemoverAba, RemoverAbaConfirmada, RemoverAbaCancelar, IrPara(String), AlterarEndereco(String),
     Menu, MenuGrupo(usize), MenuEscolher(usize), MenuVoltar, MenuMover(i32),
     MenuPagina(menu_principal::Pagina), MenuAbrirRecente(usize),
@@ -1069,6 +1069,8 @@ pub struct App {
     /// Painel lateral (caminho no catálogo de menus): cartões recolhidos (começam abertos) e, dentro deles,
     /// submenus abertos.
     lateral_expandidos: std::collections::HashSet<Vec<usize>>,
+    /// O painel Abas da barra lateral (#177, #179).
+    abas_painel: lateral::EstadoAbas,
     formulas_menu: Option<formulas_ui::MenuFormulas>,
     /// Onde o menu de Fórmulas abriu: fica parado, não segue o mouse.
     formulas_menu_x: f32,
@@ -1370,6 +1372,7 @@ impl Default for App {
             tipo_coluna: None,
 
             lateral_expandidos: Default::default(),
+            abas_painel: Default::default(),
             formulas_menu: None, formulas_menu_x: 8.0, formulas_menu_y: 140.0, rastreio: formulas_ui::Rastreio::default(), criar_nomes: None, avaliar: None, inspecoes: Vec::new(), inspecao_selecionada: None,
             faixa_extras_aberto: false, faixa_grupo_aberto: None,
             config_secao: 0, atalho_captura: None, dicas: Default::default(), zoom_por_gravar: false, fonte_slider: None, auto_salvar_desde: None, auto_salvar_ultimo_custo_ms: 0, pendente: None, salvando: false, maximizadas: Default::default(), apos_gravar: None, busca: dados::Busca::default(), validacao_formulario: None, erro_explicando: None, validacao_erro: None, validacao_editando: None, validacao_aba: Default::default(), validacao_alerta: None, validacao_aceita: false, validacao_circulos: None, serie: None, lista_aberta: false, lista_coluna: None, sugestao_valor: None, desfazer_estrutura: Vec::new(), refazer_estrutura: Vec::new(), lista_pagina: 0, lista_destaque: 0, lista_busca: String::new(), lista_filtrada: Vec::new(), lista_grupo: None, lista_propria: false, listas_vistas: Vec::new(), cabecalho_dados: false,

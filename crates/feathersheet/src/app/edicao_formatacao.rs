@@ -113,7 +113,8 @@ impl App {
                     "Courier New" => "'Courier New', monospace",
                     "Verdana" => "Verdana, sans-serif",
                     "Times New Roman" => "'Times New Roman', serif",
-                    _ => return Task::none(),
+                    // Uma das instaladas no computador: o nome puro, como o Excel grava.
+                    outra => match crate::estilos_comuns::fonte_instalada(outra) { Some(nome) => nome, None => return Task::none() },
                 };
                 self.update(Msg::EstiloMenu("fontFamily".into(), Campo::Texto(familia.into())))
             }

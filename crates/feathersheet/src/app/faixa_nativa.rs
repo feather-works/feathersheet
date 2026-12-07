@@ -38,7 +38,16 @@ fn guardar_icone_do_grupo(titulo: &'static str) {
     }
 }
 
-pub(super) const FONTES: &[&str] = &["Padrão", "Serifada", "Monoespaçada", "Arial", "Georgia", "Courier New", "Verdana", "Times New Roman"];
+const FONTES_FIXAS: &[&str] = &["Padrão", "Serifada", "Monoespaçada", "Arial", "Georgia", "Courier New", "Verdana", "Times New Roman"];
+
+/// As fixas e depois todas as instaladas no computador (antes da janela abrir, só as fixas).
+pub(super) fn fontes() -> &'static [&'static str] {
+    static TODAS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    let sistema = crate::estilos_comuns::fontes_do_sistema();
+    if sistema.is_empty() { return FONTES_FIXAS; }
+    TODAS.get_or_init(|| FONTES_FIXAS.iter().copied()
+        .chain(sistema.iter().copied().filter(|n| !FONTES_FIXAS.contains(n))).collect())
+}
 pub(super) const TAMANHOS: &[&str] = &["6", "8", "9", "10", "11", "12", "13", "14", "16", "18", "20", "24", "28", "32", "36", "48", "72", "96"];
 pub(super) const FORMATOS: &[&str] = &["Geral", "1.234,56", "1.235", "R$ 1.234,56", "12,34%", "Data", "Data e hora", "Hora", "Texto", "Mais formatos de número…"];
 pub(super) const ZOOMS: &[&str] = &["25%", "50%", "75%", "90%", "100%", "125%", "150%", "200%", "250%", "300%", "400%"];
@@ -544,7 +553,7 @@ impl App {
             "'Courier New', monospace" => "Courier New",
             "Verdana, sans-serif" => "Verdana",
             "'Times New Roman', serif" => "Times New Roman",
-            _ => "Padrão",
+            f => crate::estilos_comuns::fonte_instalada(f).unwrap_or("Padrão"),
         }
     }
 
@@ -782,7 +791,7 @@ impl App {
                 let tamanho=estilo.font_size.unwrap_or(13.).round().clamp(6.,96.) as i32;
                 self.faixa_pilha(vec![
                     self.faixa_linha(vec![
-                        self.faixa_lista(tr!("Fonte"),"fonte",FONTES,Some(self.faixa_nome_fonte()),106.),
+                        self.faixa_lista(tr!("Fonte"),"fonte",fontes(),Some(self.faixa_nome_fonte()),106.),
                         self.faixa_lista(tr!("Tamanho"),"tamanho",TAMANHOS,
                             TAMANHOS.iter().copied().find(|x|x.parse::<i32>().ok()==Some(tamanho)),55.),
                         self.faixa_tamanho_acao("A+",tr!("Aumentar fonte"),1),

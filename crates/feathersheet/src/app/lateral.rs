@@ -13,9 +13,23 @@ const LARGURA_MINIMA: f32 = 220.0;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Borda { Inicio, Mover(f32), Fim }
 
-/// O que o painel mostra: um menu clássico (índice no catálogo).
+/// O que o painel mostra: a fórmula da célula com as funções, as abas da pasta ou um menu clássico (índice no catálogo).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AbaLateral { Menu(usize) }
+pub enum AbaLateral { Formula, Abas, Menu(usize) }
+
+/// O painel Abas (#179): grupos recolhidos, a aba com as ações abertas e o grupo em edição.
+#[derive(Debug, Default)]
+pub struct EstadoAbas {
+    recolhidos: std::collections::HashSet<String>,
+    acoes: Option<usize>,
+    /// (nome antigo, `None` = grupo novo; texto digitado).
+    editando: Option<(Option<String>, String)>,
+    /// shortcut: grupo ainda sem aba vive só nesta sessão (o `.fshz` guarda o grupo em cada aba); gravar na pasta se pedirem.
+    vazios: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum EventoAbas { Recolher(String), Acoes(usize), Grupo(usize, Option<String>), Editar(Option<String>), Texto(String), Salvar, Cancelar, Excluir(String) }
 
 impl Default for AbaLateral {
     fn default() -> Self { AbaLateral::Menu(0) }
@@ -32,7 +46,10 @@ fn icone_do_menu(titulo: &str) -> &'static str {
 
 /// O trilho: ícone, dica e destino.
 fn trilho() -> Vec<(&'static str, String, AbaLateral)> {
-    let mut v = Vec::new();
+    let mut v = vec![
+        ("math-function", tr!("Fórmula").to_string(), AbaLateral::Formula),
+        ("table", tr!("Abas").to_string(), AbaLateral::Abas),
+    ];
     for (i, m) in menu_nativo::catalogo().menus.iter().enumerate() {
         v.push((icone_do_menu(&m.titulo), crate::idioma::tr(&m.titulo).to_string(), AbaLateral::Menu(i)));
     }
@@ -40,6 +57,56 @@ fn trilho() -> Vec<(&'static str, String, AbaLateral)> {
 }
 
 impl App {
+    /// Os eventos do painel Abas (#179).
+    pub(super) fn evento_painel_abas(&mut self, e: EventoAbas) -> Task<Msg> {
+        let est = &mut self.abas_painel;
+        match e {
+            EventoAbas::Recolher(g) => { if !est.recolhidos.remove(&g) { est.recolhidos.insert(g); } }
+            EventoAbas::Acoes(i) => {
+                est.acoes = (est.acoes != Some(i) || self.folha != i).then_some(i);
+                if self.folha != i { return self.update(Msg::Aba(i)); }
+            }
+            EventoAbas::Grupo(i, g) => {
+                est.vazios.retain(|v| Some(v) != g.as_ref());
+                if let Some(a) = self.workbook.aba_mut(i) {
+                    if a.sheet.grupo != g { a.sheet.grupo = g; self.alterado = true; }
+                }
+            }
+            EventoAbas::Editar(g) => { est.editando = Some((g.clone(), g.unwrap_or_default())); return Task::focus("feathersheet.grupo-abas"); }
+            EventoAbas::Texto(t) => if let Some((_, v)) = &mut est.editando { *v = t; },
+            EventoAbas::Cancelar => est.editando = None,
+            EventoAbas::Salvar => {
+                let Some((antigo, novo)) = est.editando.take() else { return Task::none() };
+                let novo = novo.trim().to_owned();
+                if novo.is_empty() || antigo.as_ref() == Some(&novo) { return Task::none(); }
+                match antigo {
+                    None => if !est.vazios.contains(&novo) { est.vazios.push(novo) },
+                    Some(antigo) => {
+                        for v in est.vazios.iter_mut().filter(|v| **v == antigo) { v.clone_from(&novo); }
+                        if est.recolhidos.remove(&antigo) { est.recolhidos.insert(novo.clone()); }
+                        self.trocar_grupo(&antigo, Some(&novo));
+                    }
+                }
+            }
+            EventoAbas::Excluir(g) => {
+                est.editando = None;
+                est.vazios.retain(|v| *v != g);
+                self.trocar_grupo(&g, None);
+            }
+        }
+        Task::none()
+    }
+
+    /// Renomeia o grupo nas abas dele; `None` desfaz o grupo e as abas ficam soltas.
+    fn trocar_grupo(&mut self, antigo: &str, novo: Option<&str>) {
+        for i in 0..self.workbook.len() {
+            if let Some(a) = self.workbook.aba_mut(i).filter(|a| a.sheet.grupo.as_deref() == Some(antigo)) {
+                a.sheet.grupo = novo.map(str::to_owned);
+                self.alterado = true;
+            }
+        }
+    }
+
     /// A largura acompanha o ponteiro; ao soltar, fica gravada nas preferências.
     pub(super) fn arrastar_borda_lateral(&mut self, b: Borda) {
         match b {
@@ -89,9 +156,9 @@ impl App {
         let mut icones = column![self.com_dica_trilho(item("menu-2", tr!("Menu").to_string(), self.menu_aberto, Msg::Menu), None)]
             .spacing(4).align(pelicano::Align::Center);
         for (icone, dica, alvo) in trilho() {
-            let AbaLateral::Menu(i) = alvo;
+            let menu = if let AbaLateral::Menu(i) = alvo { Some(i) } else { None };
             icones = icones.push(self.com_dica_trilho(
-                item(icone, dica, !self.menu_aberto && self.lateral_aberta && self.aba_lateral == alvo, Msg::Lateral(alvo)), Some(i)));
+                item(icone, dica, !self.menu_aberto && self.lateral_aberta && self.aba_lateral == alvo, Msg::Lateral(alvo)), menu));
         }
         let trilho = container(icones).padding([8, 4]).width(Length::Fixed(TRILHO)).height(Length::FILL).style(estilo_barra_abas);
         if !self.lateral_aberta {
@@ -108,6 +175,8 @@ impl App {
                 tr!("Recolher painel"), TooltipPosition::Bottom),
         ].spacing(8).align(pelicano::Align::Center);
         let conteudo: Element<'_, Msg> = match self.aba_lateral {
+            AbaLateral::Formula => self.painel_formula(),
+            AbaLateral::Abas => self.painel_abas(),
             AbaLateral::Menu(i) => {
                 let lista = menu_nativo::catalogo().menus.get(i)
                     .map_or_else(|| column![].into(), |menu| self.cartoes_do_menu(i, &menu.itens));
@@ -203,10 +272,15 @@ impl App {
         // Tamanho da fonte: slider de 6 a 72 com o tamanho atual; o arrasto inteiro é um Ctrl+Z só.
         if !ids.is_empty() && ids.iter().all(|id| *id == "setFontSize") {
             let atual = self.faixa_estilo().font_size.unwrap_or(f32::from(self.config.tamanho_fonte_grade)).round() as u16;
-            return Some(row![
-                pelicano::slider(6.0..=72.0, f32::from(atual), |v| Msg::FonteArrastar(v.round() as u16)).step(1.0).width(Length::FILL),
-                text(format!("{atual}")).size(12).width(Length::Fixed(28.0)),
-            ].spacing(8).align(pelicano::Align::Center).into());
+            // A família em cima (as fixas e as instaladas no computador), como a caixa Fonte da faixa.
+            let largura = self.config.largura_lateral.max(LARGURA_MINIMA) - 52.0;
+            return Some(column![
+                self.faixa_lista(tr!("Fonte"), "fonte", super::faixa_nativa::fontes(), Some(self.faixa_nome_fonte()), largura),
+                row![
+                    pelicano::slider(6.0..=72.0, f32::from(atual), |v| Msg::FonteArrastar(v.round() as u16)).step(1.0).width(Length::FILL),
+                    text(format!("{atual}")).size(12).width(Length::Fixed(28.0)),
+                ].spacing(8).align(pelicano::Align::Center),
+            ].spacing(6).into());
         }
         if !ids.is_empty() && ids.iter().all(|id| id.starts_with("freeze")) {
             let (linhas, colunas) = self.congelamento_atual();
@@ -382,6 +456,187 @@ impl App {
     }
 }
 
+/// Título de cartão: ícone e nome em negrito.
+fn titulo_cartao<'a>(icone: &'static str, nome: String) -> Element<'a, Msg> {
+    row![feather_ui::icones::icone(icone, 14.0), text(nome).size(12.5).font(super::menu_principal::negrito())]
+        .spacing(7).align(pelicano::Align::Center).into()
+}
+
+/// Bolinha da cor da aba (sem cor: só o contorno).
+fn ponto<'a>(cor: Option<pelicano::Color>, tamanho: f32) -> Element<'a, Msg> {
+    container(Space::new(Length::Fixed(tamanho), Length::Fixed(tamanho))).style(move |_| pelicano::Style {
+        background: cor.map(pelicano::Background::Color),
+        border: pelicano::Border { color: cor.unwrap_or(COR_TEXTO_MUTED()), width: 1.0, radius: [tamanho / 2.0; 4] },
+        ..Default::default()
+    }).into()
+}
+
+/// `=SE(A>1;"x";SE(B;1;2))` → uma linha por argumento, recuada pelo nível dos parênteses. Só para ler.
+pub(super) fn formula_indentada(f: &str) -> String {
+    let (mut saida, mut nivel, mut aspas) = (String::new(), 0usize, false);
+    let quebra = |s: &mut String, n: usize| { s.push('\n'); s.push_str(&"    ".repeat(n)); };
+    for c in f.chars() {
+        if c == '"' { aspas = !aspas; }
+        if aspas { saida.push(c); continue; }
+        match c {
+            '(' => { saida.push(c); nivel += 1; quebra(&mut saida, nivel); }
+            ')' => { nivel = nivel.saturating_sub(1); quebra(&mut saida, nivel); saida.push(c); }
+            ';' | ',' if nivel > 0 => { saida.push(c); quebra(&mut saida, nivel); }
+            ' ' if saida.ends_with(' ') || saida.ends_with('\n') => {}
+            _ => saida.push(c),
+        }
+    }
+    saida
+}
+
+impl App {
+    /// Painel Fórmula: a fórmula da célula por níveis (cada função aninhada numa linha) e o catálogo de funções.
+    fn painel_formula(&self) -> Element<'_, Msg> {
+        let celula = feathersheet_core::celulas::refs::cell_name(self.linha, self.coluna);
+        let corpo: Element<'_, Msg> = if self.edicao.is_empty() {
+            text(tr!("Célula vazia")).size(12).color(COR_TEXTO_MUTED()).into()
+        } else {
+            let t = if self.edicao.starts_with('=') && self.edicao.contains('(') { formula_indentada(&self.edicao) } else { self.edicao.clone() };
+            container(text(t).size(12.5)).padding([8, 10]).width(Length::FILL).style(estilo_container_topo).into()
+        };
+        scrollable(container(column![
+            cartao(Some(titulo_cartao("math-function", trf!("Fórmula de {}", celula))), corpo),
+            cartao(Some(titulo_cartao("search", tr!("Funções").to_string())), self.catalogo_de_funcoes()),
+            text(tr!("Alt+Enter quebra a linha dentro da fórmula; Enter confirma.")).size(11).color(COR_TEXTO_MUTED()),
+        ].spacing(10)).padding(pelicano::Padding { top: 0.0, right: 12.0, bottom: 0.0, left: 0.0 })).height(Length::FILL).into()
+    }
+
+    /// Painel Abas: as abas soltas num cartão e cada grupo no seu, com seta para recolher; a seta da aba (ou botão direito)
+    /// abre as ações da aba ali mesmo.
+    fn painel_abas(&self) -> Element<'_, Msg> {
+        let ev = Msg::AbasPainel;
+        let est = &self.abas_painel;
+        let visiveis: Vec<usize> = self.workbook.abas_visiveis().collect();
+        let grupo_de = |i: usize| self.workbook.aba(i).and_then(|a| a.sheet.grupo.clone());
+        let mut grupos: Vec<String> = Vec::new();
+        for g in visiveis.iter().filter_map(|&i| grupo_de(i)).chain(est.vazios.iter().cloned()) {
+            if !grupos.contains(&g) { grupos.push(g); }
+        }
+        let mut c = column![].spacing(10);
+        let soltas: Vec<usize> = visiveis.iter().copied().filter(|&i| grupo_de(i).is_none()).collect();
+        if !soltas.is_empty() { c = c.push(cartao(None, self.linhas_de_abas(&soltas, &grupos))); }
+        for g in &grupos {
+            let dentro: Vec<usize> = visiveis.iter().copied().filter(|&i| grupo_de(i).as_ref() == Some(g)).collect();
+            if matches!(&est.editando, Some((Some(v), _)) if v == g) {
+                c = c.push(cartao(Some(titulo_cartao("folder", tr!("Renomear grupo").to_string())), self.caixa_grupo(Some(g))));
+                continue;
+            }
+            let recolhido = est.recolhidos.contains(g);
+            let titulo = row![
+                button(row![
+                    feather_ui::icones::icone(if recolhido { "folder" } else { "folder-open" }, 14.0),
+                    text(g.clone()).size(12.5).font(super::menu_principal::negrito()),
+                    text(dentro.len().to_string()).size(11).color(COR_TEXTO_MUTED()),
+                    Space::new(Length::FILL, 0.0),
+                    feather_ui::icones::icone(if recolhido { "chevron-right" } else { "chevron-down" }, 13.0),
+                ].spacing(7).align(pelicano::Align::Center)).width(Length::FILL).padding([2, 0])
+                    .style(estilo_botao_pequeno(false)).on_press(ev(EventoAbas::Recolher(g.clone()))),
+                tooltip(button(feather_ui::icones::icone("pencil", 13.0)).padding([3, 5]).style(estilo_botao_pequeno(false))
+                    .on_press(ev(EventoAbas::Editar(Some(g.clone())))), tr!("Renomear ou excluir o grupo"), TooltipPosition::Left),
+            ].spacing(4).align(pelicano::Align::Center);
+            let titulo = pelicano::mouse_area(titulo).on_right_press(ev(EventoAbas::Editar(Some(g.clone()))));
+            let corpo: Element<'_, Msg> = if recolhido { Space::new(0.0, 0.0).into() }
+                else if dentro.is_empty() { text(tr!("Grupo vazio: abra as ações de uma aba para trazê-la.")).size(11.5).color(COR_TEXTO_MUTED()).into() }
+                else { self.linhas_de_abas(&dentro, &grupos) };
+            c = c.push(cartao(Some(titulo.into()), corpo));
+        }
+        if matches!(est.editando, Some((None, _))) {
+            c = c.push(cartao(Some(titulo_cartao("plus", tr!("Novo grupo").to_string())), self.caixa_grupo(None)));
+        }
+        let botao = |icone: &'static str, rotulo: &'static str, msg: Msg| button(row![feather_ui::icones::icone(icone, 14.0), text(rotulo).size(12)]
+            .spacing(6).align(pelicano::Align::Center)).width(Length::FILL).padding([7, 9]).style(estilo_botao_secundario).on_press(msg);
+        column![
+            scrollable(container(c).padding(pelicano::Padding { top: 0.0, right: 12.0, bottom: 0.0, left: 0.0 })).height(Length::FILL),
+            row![botao("plus", tr!("Nova aba"), Msg::AdicionarAba), botao("plus", tr!("Novo grupo"), ev(EventoAbas::Editar(None)))].spacing(6),
+        ].spacing(10).height(Length::FILL).into()
+    }
+
+    /// Nome do grupo (novo ou o atual) com OK, Cancelar e, num grupo que já existe, Excluir (as abas ficam).
+    fn caixa_grupo(&self, antigo: Option<&String>) -> Element<'_, Msg> {
+        let ev = Msg::AbasPainel;
+        let texto = self.abas_painel.editando.as_ref().map_or("", |(_, t)| t.as_str());
+        let mut botoes = row![
+            button(text(tr!("OK")).size(12)).padding([5, 12]).style(estilo_botao_primario).on_press(ev(EventoAbas::Salvar)),
+            button(text(tr!("Cancelar")).size(12)).padding([5, 10]).style(estilo_botao_secundario).on_press(ev(EventoAbas::Cancelar)),
+        ].spacing(6).align(pelicano::Align::Center);
+        if let Some(g) = antigo {
+            botoes = botoes.push(Space::new(Length::FILL, 0.0)).push(tooltip(
+                button(row![feather_ui::icones::icone("trash", 13.0), text(tr!("Excluir")).size(12)].spacing(5).align(pelicano::Align::Center))
+                    .padding([5, 9]).style(estilo_botao_pequeno(false)).on_press(ev(EventoAbas::Excluir(g.clone()))),
+                tr!("Excluir o grupo; as abas ficam"), TooltipPosition::Bottom));
+        }
+        column![
+            text_input(tr!("Nome do grupo"), texto).id("feathersheet.grupo-abas").on_input(move |t| ev(EventoAbas::Texto(t)))
+                .on_submit(ev(EventoAbas::Salvar)).size(12.5).padding([6, 8]),
+            botoes,
+        ].spacing(8).into()
+    }
+
+    /// Uma linha por aba (bolinha da cor e o nome; a ativa marcada) e, na ativa com a seta aberta, as ações dela.
+    fn linhas_de_abas<'a>(&'a self, abas: &[usize], grupos: &[String]) -> Element<'a, Msg> {
+        let ev = Msg::AbasPainel;
+        let mut lista = column![].spacing(2);
+        for &i in abas {
+            let Some(a) = self.workbook.aba(i) else { continue };
+            let ativa = i == self.folha;
+            let cor = a.sheet.tab_color.as_deref().and_then(super::cores_aba::cor_css);
+            let nome = button(row![ponto(cor, 9.0), text(a.sheet.name.clone()).size(13)].spacing(9).align(pelicano::Align::Center))
+                .width(Length::FILL).padding([6, 8]).style(estilo_botao_pequeno(ativa)).on_press(Msg::Aba(i));
+            let aberta = ativa && self.abas_painel.acoes == Some(i);
+            lista = lista.push(row![
+                pelicano::mouse_area(nome).on_right_press(ev(EventoAbas::Acoes(i))),
+                tooltip(button(feather_ui::icones::icone(if aberta { "chevron-up" } else { "chevron-down" }, 13.0)).padding([6, 6]).style(estilo_botao_pequeno(aberta))
+                    .on_press(ev(EventoAbas::Acoes(i))), tr!("Ações da aba"), TooltipPosition::Left),
+            ].spacing(2).align(pelicano::Align::Center));
+            if aberta { lista = lista.push(self.acoes_da_aba(i, a.sheet.grupo.as_ref(), a.sheet.tab_color.as_deref(), grupos)); }
+        }
+        lista.into()
+    }
+
+    /// As ações da aba ativa: renomear, duplicar, ocultar e excluir; a cor; e o grupo dela.
+    fn acoes_da_aba<'a>(&'a self, i: usize, grupo: Option<&String>, cor_atual: Option<&str>, grupos: &[String]) -> Element<'a, Msg> {
+        let ev = Msg::AbasPainel;
+        let acao = |icone: &'static str, rotulo: &'static str, msg: Option<Msg>| button(row![feather_ui::icones::icone(icone, 14.0), text(rotulo).size(12)]
+            .spacing(6).align(pelicano::Align::Center)).width(Length::FILL).padding([6, 8]).style(estilo_botao_secundario).on_press_maybe(msg);
+        let varias = self.workbook.abas_visiveis().count() > 1;
+        let mut cores = row![].spacing(5).align(pelicano::Align::Center);
+        for (nome, hex) in super::cores_aba::PALETA {
+            let marcada = cor_atual == Some(*hex);
+            cores = cores.push(tooltip(button(ponto(super::cores_aba::cor_css(hex), if marcada { 16.0 } else { 13.0 }))
+                .padding(2).style(estilo_botao_pequeno(marcada)).on_press(Msg::PintarAba(Some(*hex))), tr!(*nome), TooltipPosition::Bottom));
+        }
+        cores = cores.push(tooltip(button(feather_ui::icones::icone("x", 12.0)).padding(3).style(estilo_botao_pequeno(cor_atual.is_none()))
+            .on_press(Msg::PintarAba(None)), tr!("Sem cor"), TooltipPosition::Bottom));
+        // O grupo: "Sem grupo" e os que existem, três por linha, o atual marcado.
+        let opcoes: Vec<(String, Option<String>)> = std::iter::once((tr!("Sem grupo").to_string(), None))
+            .chain(grupos.iter().map(|g| (g.clone(), Some(g.clone())))).collect();
+        let mut chips = column![].spacing(4);
+        for par in opcoes.chunks(3) {
+            let mut r = row![].spacing(4);
+            for (rotulo, g) in par {
+                let marcado = grupo == g.as_ref();
+                r = r.push(button(text(rotulo.clone()).size(11.5).align_x(pelicano::Align::Center).width(Length::FILL))
+                    .width(Length::FILL).padding([4, 6]).style(estilo_botao_grande(marcado))
+                    .on_press(ev(EventoAbas::Grupo(i, g.clone()))));
+            }
+            for _ in par.len()..3 { r = r.push(Space::new(Length::FILL, 0.0)); }
+            chips = chips.push(r);
+        }
+        let rotulo = |t: &'static str| text(t).size(11).color(COR_TEXTO_MUTED());
+        container(column![
+            row![acao("pencil", tr!("Renomear"), Some(Msg::EditarNomeAba)), acao("copy", tr!("Duplicar"), Some(Msg::DuplicarAba))].spacing(4),
+            row![acao("eye-off", tr!("Ocultar"), varias.then_some(Msg::OcultarAba(i))), acao("trash", tr!("Excluir"), varias.then_some(Msg::RemoverAba))].spacing(4),
+            rotulo(tr!("Cor")), cores,
+            rotulo(tr!("Grupo")), chips,
+        ].spacing(6)).padding([8, 8]).width(Length::FILL).style(estilo_container_topo).into()
+    }
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -439,5 +694,43 @@ mod testes {
         let _ = app.view(id);
         let _ = app.update(Msg::BarraLateral(false));
         assert!(!app.config.barra_lateral);
+    }
+
+    #[test]
+    fn se_aninhado_fica_um_argumento_por_linha() {
+        assert_eq!(formula_indentada("=SE(B2>2;\"a;b\";SE(B2>1;1;2))"),
+            "=SE(\n    B2>2;\n    \"a;b\";\n    SE(\n        B2>1;\n        1;\n        2\n    )\n)");
+    }
+
+    #[test]
+    fn painel_abas_cria_renomeia_e_desfaz_grupos() {
+        let mut app = App::default();
+        app.workbook.criar_aba("Fevereiro");
+        let ev = |e| Msg::AbasPainel(e);
+        // Grupo novo nasce vazio; a aba entra pelas ações dela.
+        let _ = app.update(ev(EventoAbas::Editar(None)));
+        let _ = app.update(ev(EventoAbas::Texto(" Vendas ".into())));
+        let _ = app.update(ev(EventoAbas::Salvar));
+        assert_eq!(app.abas_painel.vazios, ["Vendas"]);
+        assert!(app.workbook.aba(1).unwrap().sheet.grupo.is_none(), "o grupo novo começa vazio");
+        let _ = app.update(ev(EventoAbas::Acoes(1)));
+        assert_eq!((app.folha, app.abas_painel.acoes), (1, Some(1)), "a seta vai à aba e abre as ações");
+        let _ = app.update(ev(EventoAbas::Grupo(1, Some("Vendas".into()))));
+        assert_eq!(app.workbook.aba(1).unwrap().sheet.grupo.as_deref(), Some("Vendas"));
+        assert!(app.abas_painel.vazios.is_empty());
+        let _ = app.update(ev(EventoAbas::Editar(Some("Vendas".into()))));
+        let _ = app.update(ev(EventoAbas::Texto("Receitas".into())));
+        let _ = app.update(ev(EventoAbas::Salvar));
+        assert_eq!(app.workbook.aba(1).unwrap().sheet.grupo.as_deref(), Some("Receitas"));
+        let _ = app.update(Msg::Lateral(AbaLateral::Abas));
+        let _ = app.update(ev(EventoAbas::Recolher("Receitas".into())));
+        let _ = app.view_lateral();
+        let _ = app.update(ev(EventoAbas::Excluir("Receitas".into())));
+        assert!(app.workbook.aba(1).unwrap().sheet.grupo.is_none(), "excluir o grupo deixa as abas soltas");
+        let _ = app.update(Msg::Lateral(AbaLateral::Formula));
+        let _ = app.view_lateral();
+        for icone in ["chevron-up", "chevron-down", "folder", "folder-open", "plus", "pencil", "copy", "eye-off", "trash", "x", "search"] {
+            assert!(feather_ui::icones::existe(icone), "{icone}");
+        }
     }
 }

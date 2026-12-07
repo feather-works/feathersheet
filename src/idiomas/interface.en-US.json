@@ -6773,5 +6773,15 @@
  "Bandeiras (3)": "Flags (3)",
  "Avaliação (4)": "Ratings (4)",
  "Avaliação (5)": "Ratings (5)",
- "Quartos (5)": "Quarters (5)"
+ "Quartos (5)": "Quarters (5)",
+ "Fórmula de {}": "Formula in {}",
+ "Alt+Enter quebra a linha dentro da fórmula; Enter confirma.": "Alt+Enter breaks the line inside the formula; Enter confirms.",
+ "Renomear grupo": "Rename group",
+ "Renomear ou excluir o grupo": "Rename or delete the group",
+ "Grupo vazio: abra as ações de uma aba para trazê-la.": "Empty group: open a sheet's actions to bring it here.",
+ "Novo grupo": "New group",
+ "Nome do grupo": "Group name",
+ "Excluir o grupo; as abas ficam": "Delete the group; the sheets stay",
+ "Ações da aba": "Sheet actions",
+ "Sem grupo": "No group"
 }

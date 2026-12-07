@@ -68,15 +68,31 @@ pub fn projetar_estilo(
     EstiloVisualSheet { comum: EstiloCompleto { basico, layout }, riscado }
 }
 
+/// As famílias instaladas, em ordem alfabética (do pelicano: vazio até a janela abrir).
+pub fn fontes_do_sistema() -> &'static [&'static str] {
+    pelicano::system_fonts()
+}
+
+/// O nome instalado da primeira família de uma lista CSS (`'Fira Code', monospace` → `Fira Code`), sem diferenciar maiúsculas.
+pub fn fonte_instalada(familia: &str) -> Option<&'static str> {
+    let primeira = familia.split(',').next()?.trim().trim_matches(['\'', '"']).trim();
+    let nomes = fontes_do_sistema();
+    // Sem alocar: roda em cada célula visível a cada quadro.
+    nomes.binary_search_by(|n| n.chars().flat_map(char::to_lowercase).cmp(primeira.chars().flat_map(char::to_lowercase))).ok().map(|i| nomes[i])
+}
+
+/// A família no pelicano: a instalada pelo nome; sem ela, a genérica mais parecida (sans/serif/mono).
+pub fn familia_da_celula(familia: &str) -> Option<&'static str> {
+    if let Some(nome) = fonte_instalada(familia) { return Some(nome); }
+    if familia.to_ascii_lowercase().contains("mono") { Some("monospace") }
+    else if familia.contains("serif") || familia.contains("Georgia") || familia.contains("Times New Roman") { Some("serif") }
+    else { Some("sans-serif") } // a do sistema: a Feather Sans é só da interface
+}
+
 /// A letra do texto da célula no pelicano, pelas mesmas regras da grade.
 pub fn fonte_da_celula(visual: &EstiloVisualSheet, padrao: &str) -> pelicano::Font {
-    let familia = visual.comum.basico.fonte.as_deref().unwrap_or(padrao);
     pelicano::Font {
-        family: if familia.to_ascii_lowercase().contains("mono") {
-            Some("monospace")
-        } else if familia.contains("serif") || familia.contains("Georgia") || familia.contains("Times New Roman") {
-            Some("serif")
-        } else { Some("sans-serif") }, // a do sistema: a Feather Sans é só da interface
+        family: familia_da_celula(visual.comum.basico.fonte.as_deref().unwrap_or(padrao)),
         weight: if visual.comum.basico.negrito { 700 } else { 400 },
         italic: visual.comum.basico.italico,
         ..pelicano::Font::DEFAULT
@@ -86,6 +102,13 @@ pub fn fonte_da_celula(visual: &EstiloVisualSheet, padrao: &str) -> pelicano::Fo
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn familia_sem_fonte_instalada_cai_na_generica() {
+        assert_eq!(familia_da_celula("'IBM Plex Mono', monospace"), Some("monospace"));
+        assert_eq!(familia_da_celula("Georgia, serif").is_some(), true);
+        assert_eq!(familia_da_celula("Fonte Que Nao Existe 123"), Some("sans-serif"));
+    }
 
     #[test]
     fn estilo_ausente_vira_padroes_sem_apagar_valor_nem_engine() {

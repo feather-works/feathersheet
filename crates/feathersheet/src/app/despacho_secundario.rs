@@ -1351,14 +1351,23 @@ impl App {
                             let _ = self.update(Msg::Confirmar);
                         }
                         // FEATHERSHEET_CAPTURAR_LATERAL=menu:N[:M] (#177): a interface com barra lateral.
+                        // `nao` = a faixa, mesmo com a barra lateral ligada nas preferências.
                         if let Ok(aba) = std::env::var("FEATHERSHEET_CAPTURAR_LATERAL") {
-                            self.config.barra_lateral = true;
+                            self.config.barra_lateral = aba != "nao";
                             self.aba_lateral = match aba.as_str() {
                                 // `menu:4` = Formatar; `menu:4:2` com o cartão do terceiro item recolhido.
                                 m if m.starts_with("menu:") => {
                                     let n: Vec<usize> = m[5..].split(':').filter_map(|x| x.parse().ok()).collect();
                                     if n.len() > 1 { self.lateral_expandidos.insert(n.clone()); }
                                     lateral::AbaLateral::Menu(n.first().copied().unwrap_or(0))
+                                }
+                                "formula" => lateral::AbaLateral::Formula,
+                                // `abas` com a aba 2 num grupo e as ações da primeira abertas.
+                                "abas" => {
+                                    if self.workbook.len() < 3 { self.workbook.criar_aba("Fevereiro"); self.workbook.criar_aba("Março"); }
+                                    if let Some(a) = self.workbook.aba_mut(1) { a.sheet.grupo = Some("Vendas".into()); }
+                                    let _ = self.update(Msg::AbasPainel(lateral::EventoAbas::Acoes(0)));
+                                    lateral::AbaLateral::Abas
                                 }
                                 _ => lateral::AbaLateral::Menu(0),
                             };
@@ -1975,6 +1984,7 @@ impl App {
             Msg::Lateral(aba) => { self.escolher_lateral(aba); Task::none() }
             Msg::LateralDireita(v) => { self.config.lateral_direita = v; self.config.gravar(); Task::none() }
             Msg::LateralBorda(b) => { self.arrastar_borda_lateral(b); Task::none() }
+            Msg::AbasPainel(e) => self.evento_painel_abas(e),
             Msg::LateralExpandir(c) => { if !self.lateral_expandidos.remove(&c) { self.lateral_expandidos.insert(c); } Task::none() }
             Msg::FaixaMicro => {
                 self.config.faixa_micro = !self.config.faixa_micro;

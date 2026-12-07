@@ -162,8 +162,9 @@ impl App {
     fn entrar_comandos(&mut self) {
         *self.dicas.coleta.borrow_mut() = Some(Vec::new());
         if self.lateral_ativa() {
-            let lateral::AbaLateral::Menu(i) = self.aba_lateral;
-            if let Some(menu) = menu_nativo::catalogo().menus.get(i) { let _ = self.cartoes_do_menu(i, &menu.itens); }
+            if let lateral::AbaLateral::Menu(i) = self.aba_lateral {
+                if let Some(menu) = menu_nativo::catalogo().menus.get(i) { let _ = self.cartoes_do_menu(i, &menu.itens); }
+            }
         } else { let _ = self.montar_grupos_faixa(); }
         let mut vistos: Vec<(String, String, Msg)> = Vec::new();
         for (n, c, m) in self.dicas.coleta.borrow_mut().take().unwrap_or_default() {

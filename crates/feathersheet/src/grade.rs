@@ -572,12 +572,7 @@ impl canvas::Program<Msg> for Grade<'_> {
                     };
                     let familia = projetado.comum.basico.fonte.as_deref().unwrap_or(self.fonte_padrao);
                     let fonte = pelicano::Font {
-                        family: if familia.to_ascii_lowercase().contains("mono") {
-                            Some("monospace")
-                        } else if familia.contains("serif") || familia.contains("Georgia") ||
-                            familia.contains("Times New Roman") {
-                            Some("serif")
-                        } else { Some("sans-serif") }, // a do sistema: a Feather Sans é só da interface
+                        family: crate::estilos_comuns::familia_da_celula(familia),
                         weight: if projetado.comum.basico.negrito || cabecalho_tabela || destaque_dinamica {
                             700
                         } else { 400 },

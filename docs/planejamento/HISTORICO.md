@@ -4,6 +4,25 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Painéis Fórmula e Abas de volta na barra lateral (07/12/2026, #177, fadi123go: "I am sad you removed the functions tab and
+  the sheets tab")**: refeitos no desenho dos cartões. `AbaLateral::Formula` = cartão "Fórmula de A1" (`formula_indentada`, um
+  argumento por linha) + cartão Funções (`catalogo_de_funcoes`). `AbaLateral::Abas` (`painel_abas`, estado em `EstadoAbas`): soltas
+  num cartão, cada grupo no seu (pasta, contagem, seta recolhe, lápis/botão direito = renomear ou excluir, as abas ficam); a seta
+  da aba (ou botão direito) abre ali as ações (Renomear, Duplicar, Ocultar, Excluir, cor, grupo em botões). Grupo novo nasce vazio,
+  como ele pediu; limite: grupo sem aba vive só na sessão (o `.fshz` guarda o grupo em cada aba). Ficaram de fora "Agrupar por
+  letra", subgrupo pela `/` (o texto aparece inteiro) e Pastas abertas. Foto: `FEATHERSHEET_CAPTURAR_LATERAL=formula|abas`.
+  Teste `painel_abas_cria_renomeia_e_desfaz_grupos`.
+- **Todas as fontes do computador (07/12/2026)**: a lista das famílias instaladas vem do pelicano (`pelicano::system_fonts`, nova
+  na 0.1.36: o banco que a primeira janela já carregou para desenhar, sem segunda leitura; vazio antes dela). A grade e o editor
+  desenham pelo nome instalado (`estilos_comuns::familia_da_celula`, primeira da lista CSS, sem diferenciar maiúsculas, busca sem
+  alocar); sem a fonte, a genérica de antes (sans/serif/mono). A lista Fonte da faixa e do cartão Tamanho da fonte da lateral =
+  as 8 fixas + as instaladas (`faixa_nativa::fontes`); escolher grava o nome puro, como o Excel. Foto da faixa sem mexer na
+  preferência: `FEATHERSHEET_CAPTURAR_LATERAL=nao`.
+- **Barra do dropdown arrastável (07/12/2026, pelicano 0.1.36)**: no `pick_list` e no `combo_box`, os 12 px da direita do menu
+  aberto são a barra (`na_barra`): apertar rola em vez de escolher e arrastar segue o mouse (`rolagem_da_barra`). Antes o clique
+  ali escolhia o item embaixo e fechava. Teste `dropdown_rola_arrastando_a_barra_sem_escolher` (pelicano). O app já usa a
+  0.1.36 do crates.io.
+
 - **10 primeiros/últimos itens na janela (04/12/2026)**: `TipoCondicional::Primeiros|Ultimos` (menu Condicional e `realcar:top10|bottom10`
   no menus.json); viram `=ORDEM(B1;$B$1:$B$5)<=N` (`;1` para os últimos), como a leitura do `top10`. Uma área só. Limite: ao
   editar volta como "Fórmula personalizada" e o `.xlsx` recebe `expression`. Teste `primeiros_e_ultimos_itens_pintam_os_n_da_ponta`.
