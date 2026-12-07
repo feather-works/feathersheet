@@ -275,7 +275,7 @@ impl App {
             // A família em cima (as fixas e as instaladas no computador), como a caixa Fonte da faixa.
             let largura = self.config.largura_lateral.max(LARGURA_MINIMA) - 52.0;
             return Some(column![
-                self.faixa_lista(tr!("Fonte"), "fonte", super::faixa_nativa::fontes(), Some(self.faixa_nome_fonte()), largura),
+                self.faixa_caixa_fonte(largura),
                 row![
                     pelicano::slider(6.0..=72.0, f32::from(atual), |v| Msg::FonteArrastar(v.round() as u16)).step(1.0).width(Length::FILL),
                     text(format!("{atual}")).size(12).width(Length::Fixed(28.0)),

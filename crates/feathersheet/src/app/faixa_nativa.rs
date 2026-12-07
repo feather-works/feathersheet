@@ -50,6 +50,23 @@ pub(super) fn fontes() -> &'static [&'static str] {
 }
 pub(super) const TAMANHOS: &[&str] = &["6", "8", "9", "10", "11", "12", "13", "14", "16", "18", "20", "24", "28", "32", "36", "48", "72", "96"];
 
+/// Uma opção da caixa Fonte: o nome em português vai na mensagem, o da língua aparece na tela.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct OpcaoFonte(&'static str);
+
+impl std::fmt::Display for OpcaoFonte {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(crate::idioma::tr(self.0)) }
+}
+
+/// As opções da caixa Fonte, na ordem de `fontes()`.
+fn opcoes_fonte() -> &'static [OpcaoFonte] {
+    static FIXAS: std::sync::OnceLock<Vec<OpcaoFonte>> = std::sync::OnceLock::new();
+    static TODAS: std::sync::OnceLock<Vec<OpcaoFonte>> = std::sync::OnceLock::new();
+    let lista = fontes();
+    let celula = if lista.len() == FONTES_FIXAS.len() { &FIXAS } else { &TODAS };
+    celula.get_or_init(|| lista.iter().map(|n| OpcaoFonte(n)).collect())
+}
+
 /// O tamanho atual como texto, mesmo fora da lista (19 de um .xlsx com 14 pt): a caixa não fica com a dica em branco.
 pub(super) fn rotulo_tamanho(n: i32) -> &'static str {
     static NUMEROS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
@@ -349,6 +366,14 @@ impl App {
 
     /// `pick_list` é menu suspenso nativo: mouse, hover, foco, teclado, Esc,
     /// escolha e fechamento são tratados pelo widget do Iced, sem WebView.
+    /// A caixa Fonte: digitar filtra a lista (centenas de fontes instaladas), como a caixa do Excel.
+    pub(super) fn faixa_caixa_fonte(&self, largura: f32) -> Element<'_, Msg> {
+        let opcoes = opcoes_fonte();
+        let atual = self.faixa_nome_fonte();
+        pelicano::combo_box(opcoes, tr!("Fonte"), opcoes.iter().find(|o| o.0 == atual), |o: OpcaoFonte| Msg::FaixaOpcao("fonte", o.0))
+            .size(11).padding([4u16, 8]).width(largura).menu_height(feather_ui::componentes::ALTURA_MAX_DROPDOWN).into()
+    }
+
     pub(super) fn faixa_lista(
         &self, rotulo: &'static str, id: &'static str, opcoes: &'static [&'static str],
         selecionado: Option<&'static str>, largura: f32,
@@ -797,7 +822,7 @@ impl App {
                 let tamanho=estilo.font_size.unwrap_or(13.).round().clamp(6.,96.) as i32;
                 self.faixa_pilha(vec![
                     self.faixa_linha(vec![
-                        self.faixa_lista(tr!("Fonte"),"fonte",fontes(),Some(self.faixa_nome_fonte()),106.),
+                        self.faixa_caixa_fonte(106.),
                         self.faixa_lista(tr!("Tamanho"),"tamanho",TAMANHOS,Some(rotulo_tamanho(tamanho)),55.),
                         self.faixa_tamanho_acao("A+",tr!("Aumentar fonte"),1),
                         self.faixa_tamanho_acao("A−",tr!("Diminuir fonte"),-1),

@@ -29,7 +29,7 @@ impl App {
                 // [B] [I] [Sublinhado] [Bordas ▾] [Balde/cor] [A/cor].
                 // Tachado continua disponível no fim para não perder a função.
                 let fonte_superior = row![
-                    self.faixa_lista(tr!("Fonte"), "fonte", fontes(), Some(self.faixa_nome_fonte()), 126.),
+                    self.faixa_caixa_fonte(126.),
                     self.faixa_lista(tr!("Tamanho"), "tamanho", TAMANHOS, Some(rotulo_tamanho(tamanho)), 68.),
                     self.faixa_tamanho_acao("A+", tr!("Aumentar tamanho da fonte"), 1),
                     self.faixa_tamanho_acao("A−", tr!("Diminuir tamanho da fonte"), -1),

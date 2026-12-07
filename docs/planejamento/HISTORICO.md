@@ -4,6 +4,10 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Caixa Fonte com busca (07/12/2026)**: com centenas de fontes, a lista virou `pelicano::combo_box` (`faixa_caixa_fonte`, na faixa
+  e no cartão Tamanho da fonte da lateral): digitar filtra sem acento nem maiúsculas, Enter aplica. `OpcaoFonte` mostra o nome
+  na língua e manda o português. Limite: a caixa com busca não tem a seta de lista que as outras têm.
+
 - **Caixa Tamanho mostra o tamanho fora da lista (07/12/2026)**: célula de `.xlsx` com 14 pt vira 19 px no motor e a caixa da
   faixa ficava com a dica "Tamanho" (19 não está em `TAMANHOS`). `faixa_nativa::rotulo_tamanho` dá o texto de 6 a 96. Limite:
   a faixa mostra px e o Excel pt (o mesmo 14 pt aparece 19 aqui); trocar a unidade é decisão maior, fica anotado.
