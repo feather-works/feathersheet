@@ -163,7 +163,17 @@ impl App {
         // Na barra lateral (#177) a barra fx fica em cima da grade, como na faixa, com Copiar e Colar
         // na frente e a pesquisa de comandos no fim: uma linha só no alto.
         let lateral_fx = self.config.barra_lateral && !self.faixa_micro();
+        // ‹ aba ativa › (desenho do fadi na #177): as setas andam pelas abas visíveis; o nome abre o painel Abas.
+        let seta = |icone, dica, direita| tooltip(button(feather_ui::icones::icone(icone, 15.0)).padding([6, 6]).style(estilo_botao_secundario)
+            .on_press_maybe(atalhos_teclado::aba_vizinha(self, direita).map(Msg::Aba)), dica, TooltipPosition::Bottom);
+        let nome_aba = self.workbook.aba(self.folha).map(|a| a.sheet.name.clone()).unwrap_or_default();
         let inicio_fx: Element<'_, Msg> = if lateral_fx { row![
+            seta("chevron-left", tr!("Aba anterior (Ctrl+PageUp)"), false),
+            tooltip(button(container(text(nome_aba).size(13).ellipsis()).max_width(140.0)).padding([6, 10])
+                .style(estilo_botao_pequeno(true)).on_press(Msg::Lateral(lateral::AbaLateral::Abas)),
+                tr!("Abas"), TooltipPosition::Bottom),
+            seta("chevron-right", tr!("Próxima aba (Ctrl+PageDown)"), true),
+            Space::new(4.0, 0.0),
             tooltip(button(feather_ui::icones::icone("copy", 15.0)).padding([6, 8]).style(estilo_botao_secundario).on_press(Msg::Copiar),
                 tr!("Copiar (Ctrl+C)"), TooltipPosition::Bottom),
             tooltip(button(feather_ui::icones::icone("clipboard", 15.0)).padding([6, 8]).style(estilo_botao_secundario).on_press(Msg::ColarSolicitar),

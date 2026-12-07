@@ -6803,5 +6803,7 @@
  "Mover para…": "Déplacer vers…",
  "Movendo a aba…": "Déplacement de la feuille…",
  "Aba movida para {arquivo} como {nome}.": "Feuille déplacée vers {arquivo} sous le nom {nome}.",
- "Esse arquivo está aberto em outra janela; feche-o lá antes.": "Ce fichier est ouvert dans une autre fenêtre ; fermez-le d'abord."
+ "Esse arquivo está aberto em outra janela; feche-o lá antes.": "Ce fichier est ouvert dans une autre fenêtre ; fermez-le d'abord.",
+ "Aba anterior (Ctrl+PageUp)": "Feuille précédente (Ctrl+PageUp)",
+ "Próxima aba (Ctrl+PageDown)": "Feuille suivante (Ctrl+PageDown)"
 }

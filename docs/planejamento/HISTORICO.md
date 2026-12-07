@@ -4,6 +4,11 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **‹ aba ativa › na linha do alto da barra lateral (07/12/2026, desenho do fadi123go na #177 "the name of the active sheet,
+  back and forth buttons")**: no começo da linha fx da lateral, as setas (`atalhos_teclado::aba_vizinha`, as mesmas do
+  Ctrl+PageUp/PageDown, só abas visíveis, apagadas na ponta) e o nome da aba ativa (com "…"), que abre o painel Abas. As abas das
+  pastas abertas (WPS) ficaram como a outra opção que ele deu: cada pasta na sua janela (botão Novo, #193).
+
 - **Mover aba para outro arquivo (07/12/2026, #177 "copy or move a sheet to another workbook")**: o `copiar_aba.rs` (que já
   copiava) ganhou o mover: `Evento::Escolher(novo, mover)`; no `Pronto` com sucesso, a aba sai daqui pelo id (a ativa pode ter
   mudado) reaproveitando `RemoverAbaConfirmada`; com erro, fica. Na lateral, "Copiar para…" e "Mover para…" nas ações da aba; no

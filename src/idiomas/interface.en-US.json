@@ -6803,5 +6803,7 @@
  "Mover para…": "Move to…",
  "Movendo a aba…": "Moving the sheet…",
  "Aba movida para {arquivo} como {nome}.": "Sheet moved to {arquivo} as {nome}.",
- "Esse arquivo está aberto em outra janela; feche-o lá antes.": "That file is open in another window; close it there first."
+ "Esse arquivo está aberto em outra janela; feche-o lá antes.": "That file is open in another window; close it there first.",
+ "Aba anterior (Ctrl+PageUp)": "Previous sheet (Ctrl+PageUp)",
+ "Próxima aba (Ctrl+PageDown)": "Next sheet (Ctrl+PageDown)"
 }

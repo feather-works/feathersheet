@@ -6803,5 +6803,7 @@
  "Mover para…": "Mover a…",
  "Movendo a aba…": "Moviendo la hoja…",
  "Aba movida para {arquivo} como {nome}.": "Hoja movida a {arquivo} como {nome}.",
- "Esse arquivo está aberto em outra janela; feche-o lá antes.": "Ese archivo está abierto en otra ventana; ciérralo allí antes."
+ "Esse arquivo está aberto em outra janela; feche-o lá antes.": "Ese archivo está abierto en otra ventana; ciérralo allí antes.",
+ "Aba anterior (Ctrl+PageUp)": "Hoja anterior (Ctrl+RePág)",
+ "Próxima aba (Ctrl+PageDown)": "Hoja siguiente (Ctrl+AvPág)"
 }

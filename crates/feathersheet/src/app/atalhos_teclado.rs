@@ -165,7 +165,7 @@ fn data_hora_de_agora(app: &App, hora: bool) -> String {
 }
 
 /// A aba visível ao lado da atual (as ocultas ficam no arquivo e não pegam a seleção).
-fn aba_vizinha(app: &App, direita: bool) -> Option<usize> {
+pub(super) fn aba_vizinha(app: &App, direita: bool) -> Option<usize> {
     let visiveis: Vec<usize> = app.workbook.abas_visiveis().collect();
     let pos = visiveis.iter().position(|&i| i == app.folha)?;
     if direita { visiveis.get(pos + 1).copied() } else { pos.checked_sub(1).map(|p| visiveis[p]) }
