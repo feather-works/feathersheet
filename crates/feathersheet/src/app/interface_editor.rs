@@ -946,8 +946,9 @@ impl App {
                     Some((tr!("Renomear aba").into(), Msg::EditarNomeAba)),
                     Some((tr!("Cor da aba…").into(), Msg::AlternarPaletaAba)),
                     Some((tr!("Duplicar aba").into(), Msg::DuplicarAba)),
-                    Some((tr!("Copiar aba para outro arquivo…").into(), Msg::CopiarAba(copiar_aba::Evento::Escolher(false)))),
-                    Some((tr!("Copiar aba para arquivo novo…").into(), Msg::CopiarAba(copiar_aba::Evento::Escolher(true)))),
+                    Some((tr!("Copiar aba para outro arquivo…").into(), Msg::CopiarAba(copiar_aba::Evento::Escolher(false, false)))),
+                    Some((tr!("Copiar aba para arquivo novo…").into(), Msg::CopiarAba(copiar_aba::Evento::Escolher(true, false)))),
+                    Some((tr!("Mover aba para outro arquivo…").into(), Msg::CopiarAba(copiar_aba::Evento::Escolher(false, true)))),
                 ]);
                 let visiveis = self.workbook.abas_visiveis().collect::<Vec<_>>();
                 let (esquerda, direita) = self.vizinhas_visiveis(i);

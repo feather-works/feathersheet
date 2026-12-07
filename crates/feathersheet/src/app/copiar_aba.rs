@@ -1,24 +1,28 @@
 //! Copiar a aba ativa para outro arquivo, novo ou existente, sem trocar o documento aberto
 //! (o "Mover ou copiar › Para o livro" do Excel). A leitura e a gravação do destino rodam em
-//! segundo plano.
+//! segundo plano. Mover = copiar e, gravado o destino, excluir a aba daqui.
 use super::*;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone)]
 pub enum Evento {
-    /// Abre a janela de arquivo (`true`: arquivo novo).
-    Escolher(bool),
-    Destino(Option<PathBuf>, bool),
-    /// O nome que a aba ganhou no destino, ou o erro.
-    Pronto(PathBuf, Result<String, String>),
+    /// Abre a janela de arquivo (arquivo novo?, mover?).
+    Escolher(bool, bool),
+    Destino(Option<PathBuf>, bool, bool),
+    /// O nome que a aba ganhou no destino, ou o erro; e o id da aba a excluir daqui, se é mover.
+    Pronto(PathBuf, Result<String, String>, Option<u32>),
 }
 
 impl App {
     pub(super) fn evento_copiar_aba(&mut self, evento: Evento) -> Task<Msg> {
         match evento {
-            Evento::Escolher(novo) => {
+            Evento::Escolher(novo, mover) => {
                 self.contexto = None;
                 if !self.confirmar() { return Task::none(); }
+                if mover && self.workbook.abas_visiveis().count() < 2 {
+                    self.status = tr!("A última aba visível não pode ser excluída").into();
+                    return Task::none();
+                }
                 let nome = format!("{}.fshz", self.workbook.nomes().get(self.folha).cloned().unwrap_or_default());
                 Task::perform(async move {
                     let janela = rfd::AsyncFileDialog::new().set_directory(dialogos::pasta_padrao());
@@ -29,10 +33,10 @@ impl App {
                         janela.add_filter(tr!("Planilhas"), &["fshz", "xlsx", "xlsm"]).pick_file().await
                     };
                     escolhido.map(|f| f.path().to_path_buf())
-                }, move |p| Msg::CopiarAba(Evento::Destino(p, novo)))
+                }, move |p| Msg::CopiarAba(Evento::Destino(p, novo, mover)))
             }
-            Evento::Destino(None, _) => Task::none(),
-            Evento::Destino(Some(path), novo) => {
+            Evento::Destino(None, ..) => Task::none(),
+            Evento::Destino(Some(path), novo, mover) => {
                 let path = if novo && documento_operacoes::formato_excel(&path).is_none() {
                     match documento_operacoes::com_extensao_fshz(path) {
                         Ok(p) => p,
@@ -43,22 +47,37 @@ impl App {
                     self.status = tr!("Para copiar dentro deste arquivo, use Duplicar aba.").into();
                     return Task::none();
                 }
+                if super::vinculos::canal::aberto_em_outra_janela(&path) {
+                    self.status = tr!("Esse arquivo está aberto em outra janela; feche-o lá antes.").into();
+                    return Task::none();
+                }
                 let Some(aba) = self.workbook.aba(self.folha) else { return Task::none() };
+                let sair = mover.then_some(aba.id);
                 let mut so_a_aba = Workbook::vazia();
                 so_a_aba.receber_aba(&aba.sheet);
-                self.status = tr!("Copiando a aba…").into();
+                self.status = if mover { tr!("Movendo a aba…") } else { tr!("Copiando a aba…") }.into();
                 let destino = path.clone();
                 Task::perform(async move {
                     tokio::task::spawn_blocking(move || copiar_para(so_a_aba, &destino, novo)).await
                         .unwrap_or_else(|e| Err(e.to_string()))
-                }, move |r| Msg::CopiarAba(Evento::Pronto(path.clone(), r)))
+                }, move |r| Msg::CopiarAba(Evento::Pronto(path.clone(), r, sair)))
             }
-            Evento::Pronto(path, resultado) => {
+            Evento::Pronto(path, resultado, sair) => {
                 let arquivo = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                self.status = match resultado {
-                    Ok(nome) => trf!("Aba copiada para {arquivo} como {nome}."),
-                    Err(e) => trf!("Não deu para copiar a aba para {arquivo}: {e}"),
+                let nome = match resultado {
+                    Ok(nome) => nome,
+                    Err(e) => { self.status = trf!("Não deu para copiar a aba para {arquivo}: {e}"); return Task::none(); }
                 };
+                // Mover: só depois do destino gravado; a aba é achada pelo id (a ativa pode ter mudado).
+                if let Some(i) = sair.and_then(|id| (0..self.workbook.len()).find(|&i| self.workbook.aba(i).is_some_and(|a| a.id == id))) {
+                    if !self.editor_formula.ativo && self.workbook.abas_visiveis().count() > 1 {
+                        self.folha = i;
+                        let _ = self.update(Msg::RemoverAbaConfirmada);
+                        self.status = trf!("Aba movida para {arquivo} como {nome}.");
+                        return Task::none();
+                    }
+                }
+                self.status = trf!("Aba copiada para {arquivo} como {nome}.");
                 Task::none()
             }
         }
@@ -130,5 +149,20 @@ mod testes {
         std::fs::write(&protegido, include_bytes!("../../../feathersheet-io/tests/arquivos/senha123_libreoffice.xlsx")).unwrap();
         assert!(copiar_para(so(), &protegido, false).is_err());
         let _ = std::fs::remove_dir_all(&pasta);
+    }
+
+    #[test]
+    fn mover_exclui_a_aba_daqui_so_depois_de_gravar() {
+        let mut app = App::default();
+        app.workbook.criar_aba("Outra");
+        let _ = app.update(Msg::CopiarAba(Evento::Escolher(false, true)));
+        let id = app.workbook.aba(0).unwrap().id;
+        app.folha = 1;
+        let _ = app.update(Msg::CopiarAba(Evento::Pronto("x.fshz".into(), Err("falhou".into()), Some(id))));
+        assert_eq!(app.workbook.len(), 2, "o destino falhou: a aba fica");
+        let _ = app.update(Msg::CopiarAba(Evento::Pronto("x.fshz".into(), Ok("Planilha1".into()), Some(id))));
+        assert_eq!(app.workbook.nomes(), vec!["Outra".to_string()], "gravado: sai daqui a aba pelo id, não a ativa");
+        let _ = app.update(Msg::CopiarAba(Evento::Escolher(false, true)));
+        assert_eq!(app.status, tr!("A última aba visível não pode ser excluída"));
     }
 }

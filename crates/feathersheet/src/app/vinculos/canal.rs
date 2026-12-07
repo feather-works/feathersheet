@@ -239,6 +239,11 @@ pub fn registrar_aberto(chave: &str) -> bool {
     true
 }
 
+/// Outra janela viva tem este arquivo aberto: gravar nele por fora perderia o que ela salvar depois.
+pub fn aberto_em_outra_janela(caminho: &Path) -> bool {
+    ler_registro(&chave_caminho(caminho)).is_some_and(|r| r.pid != std::process::id() && processo_vivo(r.pid))
+}
+
 /// Tira o anúncio (a janela fechou o arquivo ou salvou com outro nome). Só
 /// apaga o registro se ele ainda é desta janela.
 pub fn tirar_registro(chave: &str) {

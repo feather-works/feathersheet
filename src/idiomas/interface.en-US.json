@@ -6797,5 +6797,11 @@
  "Grupo excluído": "Group deleted",
  "Excluir grupo": "Delete group",
  "Excluir o grupo com as abas": "Delete the group with its sheets",
- "Excluir o grupo \"{}\" e as abas dele ({})? Os dados delas se perdem e não dá para desfazer.": "Delete the group \"{}\" and its sheets ({})? Their data is lost and this can't be undone."
+ "Excluir o grupo \"{}\" e as abas dele ({})? Os dados delas se perdem e não dá para desfazer.": "Delete the group \"{}\" and its sheets ({})? Their data is lost and this can't be undone.",
+ "Mover aba para outro arquivo…": "Move sheet to another file…",
+ "Copiar para…": "Copy to…",
+ "Mover para…": "Move to…",
+ "Movendo a aba…": "Moving the sheet…",
+ "Aba movida para {arquivo} como {nome}.": "Sheet moved to {arquivo} as {nome}.",
+ "Esse arquivo está aberto em outra janela; feche-o lá antes.": "That file is open in another window; close it there first."
 }

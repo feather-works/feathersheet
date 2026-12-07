@@ -764,6 +764,8 @@ impl App {
         container(column![
             row![acao("pencil", tr!("Renomear"), Some(Msg::EditarNomeAba)), acao("copy", tr!("Duplicar"), Some(Msg::DuplicarAba))].spacing(4),
             row![acao("eye-off", tr!("Ocultar"), varias.then_some(Msg::OcultarAba(i))), acao("trash", tr!("Excluir"), varias.then_some(Msg::RemoverAba))].spacing(4),
+            row![acao("file-export", tr!("Copiar para…"), Some(Msg::CopiarAba(super::copiar_aba::Evento::Escolher(false, false)))),
+                acao("file-export", tr!("Mover para…"), varias.then_some(Msg::CopiarAba(super::copiar_aba::Evento::Escolher(false, true))))].spacing(4),
             rotulo(tr!("Cor")), cores,
             rotulo(tr!("Grupo")), chips,
         ].spacing(6)).padding([8, 8]).width(Length::FILL).style(estilo_container_topo).into()
@@ -904,7 +906,7 @@ mod testes {
         assert_eq!((app.workbook.len(), app.folha), (1, 0), "as duas abas do grupo saíram");
         let _ = app.update(Msg::Lateral(AbaLateral::Formula));
         let _ = app.view_lateral();
-        for icone in ["chevron-up", "chevron-down", "folder", "folder-open", "plus", "pencil", "copy", "eye-off", "trash", "x", "search", "arrow-left", "arrow-right", "arrow-up", "arrow-down", "list-details"] {
+        for icone in ["chevron-up", "chevron-down", "folder", "folder-open", "plus", "pencil", "copy", "eye-off", "trash", "x", "search", "arrow-left", "arrow-right", "arrow-up", "arrow-down", "list-details", "file-export"] {
             assert!(feather_ui::icones::existe(icone), "{icone}");
         }
     }

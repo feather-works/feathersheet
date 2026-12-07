@@ -6797,5 +6797,11 @@
  "Grupo excluído": "Grupo eliminado",
  "Excluir grupo": "Eliminar grupo",
  "Excluir o grupo com as abas": "Eliminar el grupo con sus hojas",
- "Excluir o grupo \"{}\" e as abas dele ({})? Os dados delas se perdem e não dá para desfazer.": "¿Eliminar el grupo \"{}\" y sus hojas ({})? Sus datos se pierden y no se puede deshacer."
+ "Excluir o grupo \"{}\" e as abas dele ({})? Os dados delas se perdem e não dá para desfazer.": "¿Eliminar el grupo \"{}\" y sus hojas ({})? Sus datos se pierden y no se puede deshacer.",
+ "Mover aba para outro arquivo…": "Mover hoja a otro archivo…",
+ "Copiar para…": "Copiar a…",
+ "Mover para…": "Mover a…",
+ "Movendo a aba…": "Moviendo la hoja…",
+ "Aba movida para {arquivo} como {nome}.": "Hoja movida a {arquivo} como {nome}.",
+ "Esse arquivo está aberto em outra janela; feche-o lá antes.": "Ese archivo está abierto en otra ventana; ciérralo allí antes."
 }

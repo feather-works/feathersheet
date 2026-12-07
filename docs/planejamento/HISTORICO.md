@@ -4,6 +4,13 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Mover aba para outro arquivo (07/12/2026, #177 "copy or move a sheet to another workbook")**: o `copiar_aba.rs` (que já
+  copiava) ganhou o mover: `Evento::Escolher(novo, mover)`; no `Pronto` com sucesso, a aba sai daqui pelo id (a ativa pode ter
+  mudado) reaproveitando `RemoverAbaConfirmada`; com erro, fica. Na lateral, "Copiar para…" e "Mover para…" nas ações da aba; no
+  botão direito da aba, "Mover aba para outro arquivo…". Destino aberto em outra janela é recusado
+  (`vinculos::canal::aberto_em_outra_janela`, pelo registro de abertos dos vínculos; arquivo nunca salvo não se registra). Cada
+  pasta tem a sua janela, então não há a lista de pastas abertas do Excel. Teste `mover_exclui_a_aba_daqui_so_depois_de_gravar`.
+
 - **Excluir o grupo com as abas (07/12/2026, #177 "delete a group along with its sheets")**: na caixa do lápis do grupo, embaixo
   de OK/Cancelar, "Excluir o grupo com as abas" (`EventoAbas::ExcluirComAbas`) abre o aviso (`excluir_aba.rs`, mesmo diálogo do
   "Excluir aba"); confirmado, apaga de trás para a frente reaproveitando `Msg::RemoverAbaConfirmada`. A última aba visível não sai
