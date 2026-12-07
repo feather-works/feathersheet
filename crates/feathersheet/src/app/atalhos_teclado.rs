@@ -176,7 +176,7 @@ fn formato(f: &str) -> Msg { Msg::EstiloMenu("format".into(), Campo::Texto(f.int
 fn comando(app: &App, id: &str) -> Option<Msg> {
     use ir_para::{Evento as Ir, Opcao};
     Some(match id {
-        "novo" => Msg::Novo,
+        "novo" => Msg::NovaPasta,
         "pesquisarComandos" => Msg::FocarBuscaComandos,
         "abrir" => Msg::Abrir,
         "save" => Msg::Salvar,

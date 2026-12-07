@@ -6783,5 +6783,7 @@
  "Nome do grupo": "Group name",
  "Excluir o grupo; as abas ficam": "Delete the group; the sheets stay",
  "Ações da aba": "Sheet actions",
- "Sem grupo": "No group"
+ "Sem grupo": "No group",
+ "Nova pasta aberta em outra janela": "New workbook opened in another window",
+ "Não foi possível abrir outra janela: {e}": "Could not open another window: {e}"
 }

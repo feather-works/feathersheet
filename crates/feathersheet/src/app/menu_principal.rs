@@ -133,7 +133,7 @@ impl App {
             self.menu_item(tr!("Início"), "layout-sidebar",
                 Some(Msg::MenuPagina(Pagina::Inicio)),
                 self.menu_pagina == Pagina::Inicio),
-            self.menu_item(tr!("Novo"), "file-plus", Some(Msg::Novo), false),
+            self.menu_item(tr!("Novo"), "file-plus", Some(Msg::NovaPasta), false),
             self.menu_item(tr!("Abrir"), "folder-open", Some(Msg::Abrir), false),
             self.menu_item(tr!("Recentes"), "clock",
                 Some(Msg::MenuPagina(Pagina::Recentes)),

@@ -46,7 +46,7 @@ impl App {
         let barra = cromo::barra_editor_menu(
             &titulo, self.alterado, Msg::Menu,
             [
-                cromo::Acao { icone:"file-plus", dica:tr!("Novo (Ctrl+N)"), mensagem:Some(Msg::Novo) },
+                cromo::Acao { icone:"file-plus", dica:tr!("Novo (Ctrl+N)"), mensagem:Some(Msg::NovaPasta) },
                 cromo::Acao { icone:"folder-open", dica:tr!("Abrir (Ctrl+O)"), mensagem:Some(Msg::Abrir) },
                 cromo::Acao { icone:"device-floppy", dica:tr!("Salvar (Ctrl+S)"), mensagem:Some(Msg::Salvar) },
                 cromo::Acao { icone:"device-floppy", dica:tr!("Salvar como"), mensagem:Some(Msg::SalvarComo) },
@@ -1105,7 +1105,7 @@ impl App {
         let inicio = row![
             cromo::emblema(),
             Space::new(6, 0),
-            cromo::acao("file-plus", tr!("Novo (Ctrl+N)"), Some(Msg::Novo)),
+            cromo::acao("file-plus", tr!("Novo (Ctrl+N)"), Some(Msg::NovaPasta)),
             cromo::acao("folder-open", tr!("Abrir (Ctrl+O)"), Some(Msg::Abrir)),
             cromo::acao("device-floppy", tr!("Salvar (Ctrl+S)"), Some(Msg::Salvar)),
             cromo::acao("arrow-back-up", tr!("Desfazer (Ctrl+Z)"), Some(Msg::Desfazer)),
@@ -1300,7 +1300,7 @@ impl App {
         let arg = acao.args.first();
         let texto = arg.and_then(serde_json::Value::as_str).unwrap_or("");
         Some(match acao.id.as_str() {
-            "newWorkbook" => Msg::Novo,
+            "newWorkbook" => Msg::NovaPasta,
             "insertChart" => Msg::Grafico(graficos::Evento::AbrirNoCentro),
             "openFile" => Msg::Abrir,
             "save" => Msg::Salvar,

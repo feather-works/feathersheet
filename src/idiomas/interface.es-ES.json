@@ -6783,5 +6783,7 @@
  "Nome do grupo": "Nombre del grupo",
  "Excluir o grupo; as abas ficam": "Eliminar el grupo; las hojas se quedan",
  "Ações da aba": "Acciones de la hoja",
- "Sem grupo": "Sin grupo"
+ "Sem grupo": "Sin grupo",
+ "Nova pasta aberta em outra janela": "Libro nuevo abierto en otra ventana",
+ "Não foi possível abrir outra janela: {e}": "No se pudo abrir otra ventana: {e}"
 }

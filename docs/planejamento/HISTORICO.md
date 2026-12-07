@@ -4,6 +4,12 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Novo abre outra janela (07/12/2026, #193, fadi123go na #177 "create new workbook does not work")**: `Msg::NovaPasta` (ícone
+  da barra de título, menu Novo, Ctrl+N, `newWorkbook` do menus.json) abre outro processo com `--nova-pasta`, que nasce já na
+  pasta em branco (sem tela inicial); a pasta aberta fica como está, como no Excel. Na tela inicial e nos testes continua
+  `Msg::Novo` (troca na mesma janela; os testes e o `Workbook_BeforeClose` usam ele). O filho nasce sem `FEATHERSHEET_CAPTURAR*`
+  e `PELICANO_*`: com o roteiro herdado, cada janela abria outra sem fim.
+
 - **Painéis Fórmula e Abas de volta na barra lateral (07/12/2026, #177, fadi123go: "I am sad you removed the functions tab and
   the sheets tab")**: refeitos no desenho dos cartões. `AbaLateral::Formula` = cartão "Fórmula de A1" (`formula_indentada`, um
   argumento por linha) + cartão Funções (`catalogo_de_funcoes`). `AbaLateral::Abas` (`painel_abas`, estado em `EstadoAbas`): soltas

@@ -391,6 +391,8 @@ pub enum Msg {
     ImagemLaboratorioSalvar,
     ImagemLaboratorioDestino(Option<PathBuf>),
     ImagemLaboratorioFechar,
+    /// Botão Novo e Ctrl+N: com uma pasta aberta, outra janela (como o Excel); na tela inicial, `Novo`.
+    NovaPasta,
     Novo, Abrir, RecuperarTemporario, DestinoTemporario(Option<PathBuf>),
     Aberto(Result<Option<PastaLida>, String>),
     /// Pasta nova a partir de um modelo da galeria da tela inicial (id do motor).
@@ -1428,6 +1430,12 @@ impl App {
     }
 
     pub fn novo() -> (Self, Task<Msg>) {
+        // `--nova-pasta`: a janela aberta pelo botão Novo de outra, já com a pasta em branco.
+        if std::env::args_os().nth(1).is_some_and(|a| a == "--nova-pasta") {
+            let (mut app, tarefa) = Self::novo_com(None);
+            app.em_tela_inicio = false;
+            return (app, tarefa);
+        }
         Self::novo_com(std::env::args_os().nth(1).map(PathBuf::from))
     }
 

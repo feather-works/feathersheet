@@ -6783,5 +6783,7 @@
  "Nome do grupo": "Nom du groupe",
  "Excluir o grupo; as abas ficam": "Supprimer le groupe ; les feuilles restent",
  "Ações da aba": "Actions de la feuille",
- "Sem grupo": "Sans groupe"
+ "Sem grupo": "Sans groupe",
+ "Nova pasta aberta em outra janela": "Nouveau classeur ouvert dans une autre fenêtre",
+ "Não foi possível abrir outra janela: {e}": "Impossible d'ouvrir une autre fenêtre : {e}"
 }

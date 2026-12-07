@@ -778,6 +778,25 @@ impl App {
                 self.preencher_pela_alca(destino);
                 Task::none()
             },
+            // Nos testes também: varrer os menus não pode abrir processos.
+            Msg::NovaPasta if self.em_tela_inicio || cfg!(test) => self.update(Msg::Novo),
+            Msg::NovaPasta => {
+                self.menu_aberto = false;
+                // Outra janela (processo) com a pasta em branco; esta fica como está.
+                // Sem as variáveis de foto e roteiro: a janela nova repetiria o roteiro e abriria outra, sem fim.
+                let abrir = |exe| {
+                    let mut c = std::process::Command::new(exe);
+                    for (k, _) in std::env::vars_os() {
+                        if k.to_str().is_some_and(|k| k.starts_with("FEATHERSHEET_CAPTURAR") || k.starts_with("PELICANO_")) { c.env_remove(k); }
+                    }
+                    c.arg("--nova-pasta").spawn()
+                };
+                match std::env::current_exe().and_then(abrir) {
+                    Ok(_) => self.status = tr!("Nova pasta aberta em outra janela").into(),
+                    Err(e) => self.status = trf!("Não foi possível abrir outra janela: {e}"),
+                }
+                Task::none()
+            }
             Msg::Novo => { self.menu_aberto = false; self.proteger(Pendente::Novo) },
             Msg::NovoDeModelo(id) => { self.menu_aberto = false; self.proteger(Pendente::Modelo(id)) },
             Msg::Abrir => {
