@@ -29,7 +29,7 @@ pub struct EstadoAbas {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum EventoAbas { Recolher(String), Acoes(usize), Grupo(usize, Option<String>), Editar(Option<String>), Texto(String), Salvar, Cancelar, Excluir(String) }
+pub enum EventoAbas { Recolher(String), Acoes(usize), Grupo(usize, Option<String>), Editar(Option<String>), Texto(String), Salvar, Cancelar, Excluir(String), NovaAba(String) }
 
 impl Default for AbaLateral {
     fn default() -> Self { AbaLateral::Menu(0) }
@@ -87,6 +87,13 @@ impl App {
                         self.trocar_grupo(&antigo, Some(&novo));
                     }
                 }
+            }
+            EventoAbas::NovaAba(g) => {
+                est.editando = None;
+                est.vazios.retain(|v| *v != g);
+                let tarefa = self.update(Msg::AdicionarAba);
+                if let Some(a) = self.workbook.aba_mut(self.folha) { a.sheet.grupo = Some(g); }
+                return tarefa;
             }
             EventoAbas::Excluir(g) => {
                 est.editando = None;
@@ -566,6 +573,9 @@ impl App {
         ].spacing(6).align(pelicano::Align::Center);
         if let Some(g) = antigo {
             botoes = botoes.push(Space::new(Length::FILL, 0.0)).push(tooltip(
+                button(feather_ui::icones::icone("plus", 13.0)).padding([5, 7]).style(estilo_botao_pequeno(false))
+                    .on_press(ev(EventoAbas::NovaAba(g.clone()))),
+                tr!("Nova aba no grupo"), TooltipPosition::Bottom)).push(tooltip(
                 button(row![feather_ui::icones::icone("trash", 13.0), text(tr!("Excluir")).size(12)].spacing(5).align(pelicano::Align::Center))
                     .padding([5, 9]).style(estilo_botao_pequeno(false)).on_press(ev(EventoAbas::Excluir(g.clone()))),
                 tr!("Excluir o grupo; as abas ficam"), TooltipPosition::Bottom));
@@ -725,6 +735,8 @@ mod testes {
         let _ = app.update(Msg::Lateral(AbaLateral::Abas));
         let _ = app.update(ev(EventoAbas::Recolher("Receitas".into())));
         let _ = app.view_lateral();
+        let _ = app.update(ev(EventoAbas::NovaAba("Receitas".into())));
+        assert_eq!((app.workbook.len(), app.workbook.aba(app.folha).unwrap().sheet.grupo.as_deref()), (3, Some("Receitas")), "a aba nova nasce no grupo");
         let _ = app.update(ev(EventoAbas::Excluir("Receitas".into())));
         assert!(app.workbook.aba(1).unwrap().sheet.grupo.is_none(), "excluir o grupo deixa as abas soltas");
         let _ = app.update(Msg::Lateral(AbaLateral::Formula));
