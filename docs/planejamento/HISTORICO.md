@@ -4,6 +4,10 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Caixa Tamanho mostra o tamanho fora da lista (07/12/2026)**: célula de `.xlsx` com 14 pt vira 19 px no motor e a caixa da
+  faixa ficava com a dica "Tamanho" (19 não está em `TAMANHOS`). `faixa_nativa::rotulo_tamanho` dá o texto de 6 a 96. Limite:
+  a faixa mostra px e o Excel pt (o mesmo 14 pt aparece 19 aqui); trocar a unidade é decisão maior, fica anotado.
+
 - **Novo abre outra janela (07/12/2026, #193, fadi123go na #177 "create new workbook does not work")**: `Msg::NovaPasta` (ícone
   da barra de título, menu Novo, Ctrl+N, `newWorkbook` do menus.json) abre outro processo com `--nova-pasta`, que nasce já na
   pasta em branco (sem tela inicial); a pasta aberta fica como está, como no Excel. Na tela inicial e nos testes continua

@@ -49,6 +49,12 @@ pub(super) fn fontes() -> &'static [&'static str] {
         .chain(sistema.iter().copied().filter(|n| !FONTES_FIXAS.contains(n))).collect())
 }
 pub(super) const TAMANHOS: &[&str] = &["6", "8", "9", "10", "11", "12", "13", "14", "16", "18", "20", "24", "28", "32", "36", "48", "72", "96"];
+
+/// O tamanho atual como texto, mesmo fora da lista (19 de um .xlsx com 14 pt): a caixa não fica com a dica em branco.
+pub(super) fn rotulo_tamanho(n: i32) -> &'static str {
+    static NUMEROS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    &NUMEROS.get_or_init(|| (6..=96).map(|n: i32| n.to_string()).collect())[(n.clamp(6, 96) - 6) as usize]
+}
 pub(super) const FORMATOS: &[&str] = &["Geral", "1.234,56", "1.235", "R$ 1.234,56", "12,34%", "Data", "Data e hora", "Hora", "Texto", "Mais formatos de número…"];
 pub(super) const ZOOMS: &[&str] = &["25%", "50%", "75%", "90%", "100%", "125%", "150%", "200%", "250%", "300%", "400%"];
 pub(super) const FUNCOES: &[&str] = &["SOMA", "MÉDIA", "COUNT", "MAX", "MIN"];
@@ -792,8 +798,7 @@ impl App {
                 self.faixa_pilha(vec![
                     self.faixa_linha(vec![
                         self.faixa_lista(tr!("Fonte"),"fonte",fontes(),Some(self.faixa_nome_fonte()),106.),
-                        self.faixa_lista(tr!("Tamanho"),"tamanho",TAMANHOS,
-                            TAMANHOS.iter().copied().find(|x|x.parse::<i32>().ok()==Some(tamanho)),55.),
+                        self.faixa_lista(tr!("Tamanho"),"tamanho",TAMANHOS,Some(rotulo_tamanho(tamanho)),55.),
                         self.faixa_tamanho_acao("A+",tr!("Aumentar fonte"),1),
                         self.faixa_tamanho_acao("A−",tr!("Diminuir fonte"),-1),
                     ]),
