@@ -15,7 +15,7 @@ pub enum Borda { Inicio, Mover(f32), Fim }
 
 /// O que o painel mostra: a fórmula da célula com as funções, as abas da pasta ou um menu clássico (índice no catálogo).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AbaLateral { Formula, Abas, Menu(usize) }
+pub enum AbaLateral { Formula, Abas, Menu(usize), Contexto(AbaFaixa) }
 
 /// O painel Abas (#179): grupos recolhidos, a aba com as ações abertas e o grupo em edição.
 #[derive(Debug, Default)]
@@ -57,6 +57,16 @@ fn trilho() -> Vec<(&'static str, String, AbaLateral)> {
 }
 
 impl App {
+    /// As abas de contexto da faixa que valem agora (tabela, dinâmica, minigráfico, forma): no trilho, depois dos menus.
+    pub(super) fn contextos_laterais(&self) -> Vec<(&'static str, &'static str, AbaFaixa)> {
+        let mut v = Vec::new();
+        if tabelas::sob_celula(&self.workbook, self.folha, self.linha, self.coluna).is_some() { v.push(("format-table", tr!("Design da Tabela"), AbaFaixa::Tabela)); }
+        if self.dinamica_na_faixa() { v.push(("pivot-table", tr!("Tabela Dinâmica"), AbaFaixa::Dinamica)); }
+        if self.minigrafico_na_celula().is_some() { v.push(("chart-line", tr!("Minigráfico"), AbaFaixa::Minigrafico)); }
+        if self.tem_forma_selecionada() { v.push(("shapes", tr!("Editar forma"), AbaFaixa::EditarForma)); }
+        v
+    }
+
     /// Os eventos do painel Abas (#179).
     pub(super) fn evento_painel_abas(&mut self, e: EventoAbas) -> Task<Msg> {
         let est = &mut self.abas_painel;
@@ -167,12 +177,26 @@ impl App {
             icones = icones.push(self.com_dica_trilho(
                 item(icone, dica, !self.menu_aberto && self.lateral_aberta && self.aba_lateral == alvo, Msg::Lateral(alvo)), menu));
         }
+        // Abas de contexto (como as coloridas da faixa do Excel): aparecem só com o objeto selecionado.
+        let contextos = self.contextos_laterais();
+        if !contextos.is_empty() {
+            icones = icones.push(container(Space::new(Length::Fixed(40.0), 1.0)).style(|_| pelicano::Style {
+                background: Some(pelicano::Background::Color(COR_BORDA())), ..Default::default() }));
+        }
+        for (icone, nome, aba) in contextos {
+            let alvo = AbaLateral::Contexto(aba);
+            icones = icones.push(item(icone, nome.to_string(), !self.menu_aberto && self.lateral_aberta && self.aba_lateral == alvo, Msg::Lateral(alvo)));
+        }
         let trilho = container(icones).padding([8, 4]).width(Length::Fixed(TRILHO)).height(Length::FILL).style(estilo_barra_abas);
         if !self.lateral_aberta {
             return trilho.into();
         }
-        let titulo = trilho_titulo(self.aba_lateral);
-        let icone_titulo = self::trilho().into_iter().find(|(_, _, a)| *a == self.aba_lateral).map_or("layout-grid", |(i, _, _)| i);
+        let contexto = match self.aba_lateral {
+            AbaLateral::Contexto(aba) => self.contextos_laterais().into_iter().find(|(_, _, a)| *a == aba),
+            _ => None,
+        };
+        let titulo = contexto.map_or_else(|| trilho_titulo(self.aba_lateral), |(_, n, _)| n.to_string());
+        let icone_titulo = contexto.map(|(i, _, _)| i).or_else(|| self::trilho().into_iter().find(|(_, _, a)| *a == self.aba_lateral).map(|(i, _, _)| i)).unwrap_or("layout-grid");
         let cabeca = row![
             feather_ui::icones::icone(icone_titulo, 17.0).color(COR_AZUL_ACENTO()),
             text(titulo).size(16).font(super::menu_principal::negrito()),
@@ -183,6 +207,15 @@ impl App {
         ].spacing(8).align(pelicano::Align::Center);
         let conteudo: Element<'_, Msg> = match self.aba_lateral {
             AbaLateral::Formula => self.painel_formula(),
+            // Os grupos da aba de contexto da faixa, um embaixo do outro (os largos rolam de lado).
+            AbaLateral::Contexto(aba) if contexto.is_some() => {
+                let mut c = column![].spacing(10);
+                for grupo in self.montar_grupos_de(aba) {
+                    c = c.push(scrollable(grupo).direction(pelicano::Direction::Horizontal).width(Length::FILL));
+                }
+                scrollable(container(c).padding(pelicano::Padding { top: 0.0, right: 12.0, bottom: 0.0, left: 0.0 })).height(Length::FILL).into()
+            }
+            AbaLateral::Contexto(_) => text(tr!("Selecione uma tabela, tabela dinâmica, minigráfico ou forma.")).size(12).color(COR_TEXTO_MUTED()).into(),
             AbaLateral::Abas => self.painel_abas(),
             AbaLateral::Menu(i) => {
                 let lista = menu_nativo::catalogo().menus.get(i)
@@ -782,6 +815,23 @@ mod testes {
         // A célula nova está vazia: o painel acompanha.
         let _ = app.view_lateral();
         assert_eq!(app.painel_fx.text(), app.edicao);
+    }
+
+    #[test]
+    fn tabela_selecionada_poe_o_design_da_tabela_no_trilho() {
+        let mut app = App::default();
+        let _ = app.update(Msg::BarraLateral(true));
+        assert!(app.contextos_laterais().is_empty(), "sem objeto, sem aba de contexto");
+        let _ = app.update(Msg::Lateral(AbaLateral::Contexto(AbaFaixa::Tabela)));
+        let _ = app.view_lateral();
+        for (r, v) in ["Nome", "Ana", "Bia"].iter().enumerate() { app.workbook.escrever_celula(0, r as u32, 0, (*v).into()); }
+        app.fim_selecao = (2, 0);
+        let _ = app.update(Msg::TabelaAbrir);
+        let _ = app.update(Msg::TabelaConfirmar);
+        assert!(app.contextos_laterais().iter().any(|(_, _, a)| *a == AbaFaixa::Tabela), "{}", app.status);
+        let _ = app.view_lateral();
+        for (icone, _, _) in app.contextos_laterais() { assert!(feather_ui::icones::existe(icone), "{icone}"); }
+        for icone in ["format-table", "pivot-table", "chart-line", "shapes"] { assert!(feather_ui::icones::existe(icone), "{icone}"); }
     }
 
     #[test]

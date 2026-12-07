@@ -1362,6 +1362,17 @@ impl App {
                                     lateral::AbaLateral::Menu(n.first().copied().unwrap_or(0))
                                 }
                                 "formula" => lateral::AbaLateral::Formula,
+                                // `tabela`: uma tabelinha em A1:B4 com a seleção nela e o painel Design da Tabela.
+                                "tabela" => {
+                                    for (r, (a, b)) in [("Produto", "Valor"), ("Café", "12"), ("Pão", "8"), ("Leite", "6")].iter().enumerate() {
+                                        self.workbook.escrever_celula(self.folha, r as u32, 0, (*a).into());
+                                        self.workbook.escrever_celula(self.folha, r as u32, 1, (*b).into());
+                                    }
+                                    (self.linha, self.coluna, self.fim_selecao) = (0, 0, (3, 1));
+                                    let _ = self.update(Msg::TabelaAbrir);
+                                    let _ = self.update(Msg::TabelaConfirmar);
+                                    lateral::AbaLateral::Contexto(AbaFaixa::Tabela)
+                                }
                                 // `abas` com a aba 2 num grupo e as ações da primeira abertas.
                                 "abas" => {
                                     if self.workbook.len() < 3 { self.workbook.criar_aba("Fevereiro"); self.workbook.criar_aba("Março"); }

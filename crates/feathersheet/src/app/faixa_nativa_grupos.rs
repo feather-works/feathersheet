@@ -9,10 +9,13 @@ use super::faixa_nativa::*;
 impl App {
     /// A lista de grupos é única. Ribbon e menu Mais usam os mesmos widgets,
     /// sem duplicar nem reduzir funcionalidade de controles ocultos.
-    pub(super) fn montar_grupos_faixa(&self) -> Vec<Element<'_, Msg>> {
+    pub(super) fn montar_grupos_faixa(&self) -> Vec<Element<'_, Msg>> { self.montar_grupos_de(self.faixa_ativa) }
+
+    /// Os grupos de uma aba da faixa; a barra lateral pede os das abas de contexto (tabela, forma…).
+    pub(super) fn montar_grupos_de(&self, aba: AbaFaixa) -> Vec<Element<'_, Msg>> {
         let estilo = self.faixa_estilo();
         let mut grupos: Vec<Element<'_, Msg>> = Vec::new();
-        match self.faixa_ativa {
+        match aba {
             AbaFaixa::Inicio => {
                 grupos.push(self.faixa_grupo(tr!("Área de transferência"), self.faixa_linha(vec![
                     self.faixa_botao_colar(),

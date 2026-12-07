@@ -4,6 +4,13 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Guias de contexto na barra lateral (07/12/2026, #177 "context tools … like picture tools and design tables")**:
+  `contextos_laterais` (as mesmas condições das abas de contexto da faixa: tabela, dinâmica, minigráfico, forma) põe ícones a mais
+  no trilho, depois de um separador; `AbaLateral::Contexto(AbaFaixa)` desenha os grupos da faixa um embaixo do outro
+  (`montar_grupos_de(aba)`, o antigo `montar_grupos_faixa` agora com a aba como parâmetro; grupo largo rola de lado). Sumindo o
+  objeto, o painel avisa para selecionar um. Foto: `FEATHERSHEET_CAPTURAR_LATERAL=tabela`. Teste
+  `tabela_selecionada_poe_o_design_da_tabela_no_trilho`. Imagem e gráfico não têm aba de contexto na faixa: ficam de fora.
+
 - **Painel Fórmula editável (07/12/2026, desenho do fadi123go na #177)**: o cartão "Fórmula de A1" virou um `text_editor` próprio
   (`App::painel_fx`) já aberto em várias linhas, com ← ↓ ↑ → (`Msg::PainelFxConfirmar(dr, dc)`: confirma e anda) e ✕ (`Cancelar`);
   Enter confirma e desce, Alt+Enter quebra a linha, Esc cancela. Digitar nele segue o caminho do fx (`PainelFxMudou` →

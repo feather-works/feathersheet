@@ -6792,5 +6792,6 @@
  "Confirmar e descer": "Confirm and move down",
  "Confirmar e subir": "Confirm and move up",
  "Confirmar e ir para a direita": "Confirm and move right",
- "Estrutura": "Structure"
+ "Estrutura": "Structure",
+ "Selecione uma tabela, tabela dinâmica, minigráfico ou forma.": "Select a table, PivotTable, sparkline or shape."
 }
