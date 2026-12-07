@@ -149,15 +149,10 @@ impl App {
             "funcao" => self.update(Msg::InserirFuncao(opcao.into())),
             "total_tabela" => self.acao_tabela(tabelas::Acao::Funcao(opcao)),
             "cor-texto" | "cor-fundo" => {
-                let cor = match opcao {
-                    "Preto" => "#1f1f1f", "Branco" => "#ffffff",
-                    "Vermelho" => "#d93025", "Verde" => "#188038",
-                    "Azul" => "#0b57d0", "Amarelo" => "#fff2b2",
-                    "Laranja" => "#e8710a", "Cinza" => "#808080",
-                    "Sem cor" => return self.update(Msg::EstiloMenu(
-                        (if grupo == "cor-texto" { "color" } else { "bg" }).into(), Campo::Nulo)),
-                    _ => return Task::none(),
-                };
+                if opcao == "Sem cor" {
+                    return self.update(Msg::EstiloMenu((if grupo == "cor-texto" { "color" } else { "bg" }).into(), Campo::Nulo));
+                }
+                let Some(&(_, cor)) = CORES_RAPIDAS.iter().find(|(n, _)| *n == opcao) else { return Task::none() };
                 self.update(Msg::EstiloMenu(
                     (if grupo == "cor-texto" { "color" } else { "bg" }).into(),
                     Campo::Texto(cor.into())))
@@ -818,3 +813,9 @@ impl App {
     }
 
 }
+
+/// As cores prontas de Cor do texto / Cor de preenchimento (faixa, menus e barra lateral); "Sem cor" à parte.
+pub(super) const CORES_RAPIDAS: [(&str, &str); 8] = [
+    ("Preto", "#1f1f1f"), ("Branco", "#ffffff"), ("Vermelho", "#d93025"), ("Verde", "#188038"),
+    ("Azul", "#0b57d0"), ("Amarelo", "#fff2b2"), ("Laranja", "#e8710a"), ("Cinza", "#808080"),
+];

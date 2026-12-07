@@ -289,6 +289,18 @@ impl App {
                 ].spacing(8).align(pelicano::Align::Center),
             ].spacing(6).into());
         }
+        // Cor do texto / de preenchimento: amostras lado a lado, o nome na dica; o X tira a cor.
+        if !ids.is_empty() && ids.iter().all(|id| *id == "corTexto" || *id == "corFundo") {
+            let grupo = if ids[0] == "corTexto" { "cor-texto" } else { "cor-fundo" };
+            let mut r = row![].spacing(5).align(pelicano::Align::Center);
+            for (nome, hex) in super::edicao_formatacao::CORES_RAPIDAS {
+                r = r.push(tooltip(button(ponto(super::cores_aba::cor_css(hex), 15.0)).padding(3).style(estilo_botao_pequeno(false))
+                    .on_press(Msg::FaixaOpcao(grupo, nome)), tr!(nome), TooltipPosition::Bottom));
+            }
+            r = r.push(tooltip(button(feather_ui::icones::icone("x", 12.0)).padding(4).style(estilo_botao_pequeno(false))
+                .on_press(Msg::FaixaOpcao(grupo, "Sem cor")), tr!("Sem cor"), TooltipPosition::Bottom));
+            return Some(r.into());
+        }
         if !ids.is_empty() && ids.iter().all(|id| id.starts_with("freeze")) {
             let (linhas, colunas) = self.congelamento_atual();
             // Códigos de `Msg::CongelarAplicar`: os mesmos que `evento_menu` dá às ações do menu.
@@ -308,6 +320,23 @@ impl App {
             ].spacing(6).into());
         }
         None
+    }
+
+    /// Bordas: as prontas numa fileira de ícones (os da faixa, o nome na dica); desenhar e apagar seguem em lista.
+    fn cartao_bordas<'a>(&'a self, filhos: &'a [menu_nativo::Item], caminho: &[usize]) -> Option<Element<'a, Msg>> {
+        let prontas = filhos.iter().take_while(|f| f.acao.as_ref().is_some_and(|a| a.id == "setBorders")).count();
+        if prontas == 0 { return None; }
+        let mut icones = row![].spacing(2).align(pelicano::Align::Center);
+        for f in &filhos[..prontas] {
+            let Some(msg) = f.acao.as_ref().and_then(|a| self.evento_menu(a)) else { continue };
+            let nome = crate::idioma::tr(&f.rotulo).to_string();
+            let desenho = if let Msg::FaixaOpcao(_, opcao) = &msg { *opcao } else { "Todas" };
+            icones = icones.push(tooltip(button(super::menu_bordas::icone_borda(desenho, 18.0)).padding(3)
+                .style(estilo_botao_pequeno(false)).on_press(msg), nome, TooltipPosition::Bottom));
+        }
+        let mut resto = column![].spacing(1);
+        self.linhas_do_menu(&mut resto, &filhos[prontas..], &mut caminho.to_vec(), 1);
+        Some(column![icones, resto].spacing(6).into())
     }
 
     /// O cartão Função: o catálogo da faixa (Inserir ▸ Função) aberto no painel. Categoria, busca e a lista
@@ -405,6 +434,7 @@ impl App {
                 .width(Length::FILL).padding([2, 0]).style(estilo_botao_pequeno(false)).on_press(Msg::LateralExpandir(caminho.clone()));
             let corpo: Element<'a, Msg> = if recolhido { Space::new(0.0, 0.0).into() }
                 else if it.filhos.iter().any(abre_catalogo) { self.catalogo_de_funcoes() }
+                else if let Some(bordas) = self.cartao_bordas(&it.filhos, &caminho) { bordas }
                 else if let Some(especial) = self.cartao_especial(&it.filhos) { especial }
                 else if let Some(lado) = self.opcoes_lado_a_lado(&it.filhos, &caminho) { lado }
                 else {

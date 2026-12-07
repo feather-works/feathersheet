@@ -434,6 +434,19 @@
           ]
         },
         {
+          "rotulo": "Pincel",
+          "icone": "pincel",
+          "dica": "",
+          "atalho": "",
+          "separador": false,
+          "catalogo": false,
+          "acao": {
+            "id": "copyFormat",
+            "args": []
+          },
+          "filhos": []
+        },
+        {
           "rotulo": "",
           "icone": "",
           "dica": "",
@@ -564,6 +577,47 @@
               "acao": {
                 "id": "clearHyperlinks",
                 "args": []
+              },
+              "filhos": []
+            }
+          ]
+        },
+        {
+          "rotulo": "Preencher",
+          "icone": "",
+          "dica": "",
+          "atalho": "",
+          "separador": false,
+          "catalogo": false,
+          "acao": null,
+          "filhos": [
+            {
+              "rotulo": "Para baixo",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "preencher",
+                "args": [
+                  "baixo"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "À direita",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "preencher",
+                "args": [
+                  "direita"
+                ]
               },
               "filhos": []
             }
@@ -1194,6 +1248,19 @@
           "filhos": []
         },
         {
+          "rotulo": "Link",
+          "icone": "link",
+          "dica": "",
+          "atalho": "",
+          "separador": false,
+          "catalogo": false,
+          "acao": {
+            "id": "editarLink",
+            "args": []
+          },
+          "filhos": []
+        },
+        {
           "rotulo": "",
           "icone": "",
           "dica": "",
@@ -1201,6 +1268,19 @@
           "separador": true,
           "catalogo": false,
           "acao": null,
+          "filhos": []
+        },
+        {
+          "rotulo": "AutoSoma",
+          "icone": "soma",
+          "dica": "",
+          "atalho": "",
+          "separador": false,
+          "catalogo": false,
+          "acao": {
+            "id": "autoSoma",
+            "args": []
+          },
           "filhos": []
         },
         {
@@ -1481,6 +1561,46 @@
                 "id": "setFormat",
                 "args": [
                   "text"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": true,
+              "catalogo": false,
+              "acao": null,
+              "filhos": []
+            },
+            {
+              "rotulo": "Aumentar casas decimais",
+              "icone": "numero",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "stepDecimals",
+                "args": [
+                  1
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Diminuir casas decimais",
+              "icone": "numero",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "stepDecimals",
+                "args": [
+                  -1
                 ]
               },
               "filhos": []
@@ -1939,6 +2059,298 @@
           ]
         },
         {
+          "rotulo": "Cor do texto",
+          "icone": "",
+          "dica": "",
+          "atalho": "",
+          "separador": false,
+          "catalogo": false,
+          "acao": null,
+          "filhos": [
+            {
+              "rotulo": "Preto",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corTexto",
+                "args": [
+                  "Preto"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Branco",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corTexto",
+                "args": [
+                  "Branco"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Vermelho",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corTexto",
+                "args": [
+                  "Vermelho"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Verde",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corTexto",
+                "args": [
+                  "Verde"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Azul",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corTexto",
+                "args": [
+                  "Azul"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Amarelo",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corTexto",
+                "args": [
+                  "Amarelo"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Laranja",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corTexto",
+                "args": [
+                  "Laranja"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Cinza",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corTexto",
+                "args": [
+                  "Cinza"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Sem cor",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corTexto",
+                "args": [
+                  "Sem cor"
+                ]
+              },
+              "filhos": []
+            }
+          ]
+        },
+        {
+          "rotulo": "Cor de preenchimento",
+          "icone": "",
+          "dica": "",
+          "atalho": "",
+          "separador": false,
+          "catalogo": false,
+          "acao": null,
+          "filhos": [
+            {
+              "rotulo": "Preto",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corFundo",
+                "args": [
+                  "Preto"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Branco",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corFundo",
+                "args": [
+                  "Branco"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Vermelho",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corFundo",
+                "args": [
+                  "Vermelho"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Verde",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corFundo",
+                "args": [
+                  "Verde"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Azul",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corFundo",
+                "args": [
+                  "Azul"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Amarelo",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corFundo",
+                "args": [
+                  "Amarelo"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Laranja",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corFundo",
+                "args": [
+                  "Laranja"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Cinza",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corFundo",
+                "args": [
+                  "Cinza"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Sem cor",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "corFundo",
+                "args": [
+                  "Sem cor"
+                ]
+              },
+              "filhos": []
+            }
+          ]
+        },
+        {
           "rotulo": "",
           "icone": "",
           "dica": "",
@@ -2373,6 +2785,77 @@
           "filhos": []
         },
         {
+          "rotulo": "Ocultar e reexibir",
+          "icone": "",
+          "dica": "",
+          "atalho": "",
+          "separador": false,
+          "catalogo": false,
+          "acao": null,
+          "filhos": [
+            {
+              "rotulo": "Ocultar linhas",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "ocultar",
+                "args": [
+                  "row"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Ocultar colunas",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "ocultar",
+                "args": [
+                  "col"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Reexibir linhas",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "reexibir",
+                "args": [
+                  "row"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Reexibir colunas",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "reexibir",
+                "args": [
+                  "col"
+                ]
+              },
+              "filhos": []
+            }
+          ]
+        },
+        {
           "rotulo": "Limpar formatação",
           "icone": "limpar",
           "dica": "",
@@ -2394,6 +2877,151 @@
           "catalogo": false,
           "acao": null,
           "filhos": [
+            {
+              "rotulo": "Todas",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "setBorders",
+                "args": [
+                  "all"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Externas",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "setBorders",
+                "args": [
+                  "outer"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Horizontais internas",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "setBorders",
+                "args": [
+                  "inner-horizontal"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Verticais internas",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "setBorders",
+                "args": [
+                  "inner-vertical"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Superior",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "setBorders",
+                "args": [
+                  "top"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Inferior",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "setBorders",
+                "args": [
+                  "bottom"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Esquerda",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "setBorders",
+                "args": [
+                  "left"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Direita",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "setBorders",
+                "args": [
+                  "right"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "Nenhuma",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": false,
+              "catalogo": false,
+              "acao": {
+                "id": "setBorders",
+                "args": [
+                  "none"
+                ]
+              },
+              "filhos": []
+            },
+            {
+              "rotulo": "",
+              "icone": "",
+              "dica": "",
+              "atalho": "",
+              "separador": true,
+              "catalogo": false,
+              "acao": null,
+              "filhos": []
+            },
             {
               "rotulo": "Desenhar borda",
               "icone": "",
@@ -2654,7 +3282,7 @@
           "filhos": []
         },
         {
-          "rotulo": "OpenQuery…",
+          "rotulo": "FeatherQuery…",
           "icone": "estatistica",
           "dica": "",
           "atalho": "",
@@ -2662,6 +3290,19 @@
           "catalogo": false,
           "acao": {
             "id": "openOpenQuery",
+            "args": []
+          },
+          "filhos": []
+        },
+        {
+          "rotulo": "Atualizar vínculos",
+          "icone": "link",
+          "dica": "",
+          "atalho": "",
+          "separador": false,
+          "catalogo": false,
+          "acao": {
+            "id": "atualizarVinculos",
             "args": []
           },
           "filhos": []
@@ -2690,6 +3331,19 @@
           "filhos": []
         },
         {
+          "rotulo": "Perfil da coluna",
+          "icone": "grafico",
+          "dica": "",
+          "atalho": "",
+          "separador": false,
+          "catalogo": false,
+          "acao": {
+            "id": "perfilDaColuna",
+            "args": []
+          },
+          "filhos": []
+        },
+        {
           "rotulo": "Remover duplicados",
           "icone": "duplicados",
           "dica": "",
@@ -2698,6 +3352,19 @@
           "catalogo": false,
           "acao": {
             "id": "removeDuplicates",
+            "args": []
+          },
+          "filhos": []
+        },
+        {
+          "rotulo": "Validação de dados…",
+          "icone": "validacao",
+          "dica": "",
+          "atalho": "",
+          "separador": false,
+          "catalogo": false,
+          "acao": {
+            "id": "validacaoDeDados",
             "args": []
           },
           "filhos": []

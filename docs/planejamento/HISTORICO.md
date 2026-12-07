@@ -4,6 +4,14 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Barra lateral com os comandos da faixa (07/12/2026, #177 "the side bar tabs do not contain all the options found in the
+  ribbon")**: comparação `abas` × `menus` do menus.json; entraram nos menus clássicos (e, por eles, na lateral) Pincel, Preencher,
+  AutoSoma, Link, casas decimais (Número), Bordas prontas (`setBorders`, na lateral uma fileira de ícones de `menu_bordas::icone_borda`,
+  `cartao_bordas`), Ocultar e reexibir, Cor do texto e Cor de preenchimento (`corTexto`/`corFundo`, amostras na lateral;
+  `edicao_formatacao::CORES_RAPIDAS` é a tabela única com a faixa), Validação de dados, Perfil da coluna e Atualizar vínculos
+  (só com vínculo externo). O item "OpenQuery…" do menu Dados virou "FeatherQuery…" (regra 9). Ficou de fora "Faixas alternadas"
+  (`toggleFaixas` não tinha ação; Cores alternadas já está no Formatar). Faltam as guias de contexto (imagem, tabela, gráfico).
+
 - **Caixa Fonte com busca (07/12/2026)**: com centenas de fontes, a lista virou `pelicano::combo_box` (`faixa_caixa_fonte`, na faixa
   e no cartão Tamanho da fonte da lateral): digitar filtra sem acento nem maiúsculas, Enter aplica. `OpcaoFonte` mostra o nome
   na língua e manda o português. Limite: a caixa com busca não tem a seta de lista que as outras têm.

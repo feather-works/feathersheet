@@ -6786,5 +6786,7 @@
  "Sem grupo": "No group",
  "Nova pasta aberta em outra janela": "New workbook opened in another window",
  "Não foi possível abrir outra janela: {e}": "Could not open another window: {e}",
- "Nova aba no grupo": "New sheet in the group"
+ "Nova aba no grupo": "New sheet in the group",
+ "Ocultar e reexibir": "Hide & Unhide",
+ "FeatherQuery…": "FeatherQuery…"
 }
