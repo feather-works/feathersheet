@@ -220,14 +220,14 @@ pub enum TipoCondicional {
     Maior, MaiorIgual, Menor, MenorIgual, Igual, Diferente, Entre, Fora,
     Vazia, NaoVazia, Contem, NaoContem, Comeca, Termina,
     DataAntes, DataDepois, DataIgual, Duplicado, Unico,
-    AcimaMedia, AbaixoMedia, Formula, Escala, Barra, Icones,
+    AcimaMedia, AbaixoMedia, Primeiros, Ultimos, Formula, Escala, Barra, Icones,
 }
 impl TipoCondicional {
-    const TODOS: [Self; 25] = [
+    const TODOS: [Self; 27] = [
         Self::Maior,Self::MaiorIgual,Self::Menor,Self::MenorIgual,Self::Igual,Self::Diferente,
         Self::Entre,Self::Fora,Self::Vazia,Self::NaoVazia,Self::Contem,Self::NaoContem,
         Self::Comeca,Self::Termina,Self::DataAntes,Self::DataDepois,Self::DataIgual,
-        Self::Duplicado,Self::Unico,Self::AcimaMedia,Self::AbaixoMedia,
+        Self::Duplicado,Self::Unico,Self::AcimaMedia,Self::AbaixoMedia,Self::Primeiros,Self::Ultimos,
         Self::Formula,Self::Escala,Self::Barra,Self::Icones,
     ];
     /// Inverso tipado dos operadores do motor TS/Rust ao abrir uma regra existente.
@@ -272,6 +272,7 @@ impl TipoCondicional {
             Self::DataIgual=>tr!("Data é"),
             Self::Duplicado=>tr!("Duplicados"),Self::Unico=>tr!("Únicos"),
             Self::AcimaMedia=>tr!("Acima da média"),Self::AbaixoMedia=>tr!("Abaixo da média"),
+            Self::Primeiros=>tr!("Primeiros itens"),Self::Ultimos=>tr!("Últimos itens"),
             Self::Formula=>tr!("Fórmula personalizada"),Self::Escala=>tr!("Escala de cores"),
             Self::Barra=>tr!("Barra de dados"),Self::Icones=>tr!("Conjunto de ícones"),
         }
@@ -288,7 +289,7 @@ impl TipoCondicional {
             Self::DataAntes=>"dateBefore",Self::DataDepois=>"dateAfter",
             Self::DataIgual=>"dateOn",Self::Duplicado=>"duplicate",
             Self::Unico=>"unique",Self::AcimaMedia=>"aboveAverage",
-            Self::AbaixoMedia=>"belowAverage",Self::Formula=>"formula",
+            Self::AbaixoMedia=>"belowAverage",Self::Formula|Self::Primeiros|Self::Ultimos=>"formula",
             Self::Escala|Self::Barra|Self::Icones=>return None,
         })
     }

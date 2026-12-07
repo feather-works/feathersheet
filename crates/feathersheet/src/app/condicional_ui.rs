@@ -273,6 +273,8 @@ impl App {
             ].spacing(6).align(pelicano::Align::Center).into()),
         ].spacing(12);
         match tipo.aridade() {
+            1 if matches!(tipo, TipoCondicional::Primeiros | TipoCondicional::Ultimos) => formulario = formulario.push(campo(
+                tr!("Quantos itens"), entrada("10", &self.condicional_valor, Msg::CondicionalValor))),
             1 => formulario = formulario.push(campo(tr!("Valor, texto ou fórmula"),
                 entrada(tr!("Ex.: 10, Aprovado ou =A1>B1"), &self.condicional_valor, Msg::CondicionalValor))),
             2 => formulario = formulario.push(row![
@@ -443,6 +445,8 @@ impl App {
             TipoCondicional::Contem => ("#d14c75", "M5 11h12M5 15h7"),
             TipoCondicional::Duplicado => ("#f27a32", "M6 7h9v10H6zM10 5h8v9"),
             TipoCondicional::AcimaMedia => ("#23965e", "M6 16l5-7 5 7M11 9V6"),
+            TipoCondicional::Primeiros => ("#23965e", "M6 7h10M6 11h7M6 15h4"),
+            TipoCondicional::Ultimos => ("#e75459", "M6 7h4M6 11h7M6 15h10"),
             TipoCondicional::AbaixoMedia => ("#e75459", "M6 9l5 7 5-7M11 16v2"),
             TipoCondicional::Unico => ("#9356d0", "M6 12l3 3 6-7"),
             TipoCondicional::Vazia => ("#287de2", "M6 7h10v10H6z"),
@@ -480,6 +484,8 @@ impl App {
                 (tr!("Valores duplicados…"), TipoCondicional::Duplicado),
             ]),
             (tr!("PRIMEIROS / ÚLTIMOS VALORES"), &[
+                (tr!("10 primeiros itens…"), TipoCondicional::Primeiros),
+                (tr!("10 últimos itens…"), TipoCondicional::Ultimos),
                 (tr!("Acima da média…"), TipoCondicional::AcimaMedia),
                 (tr!("Abaixo da média…"), TipoCondicional::AbaixoMedia),
             ]),
@@ -806,5 +812,28 @@ mod testes {
         ]) {
             assert!(matches!(&regra.condition, Condition::Cell(c) if c.op == esperado));
         }
+    }
+
+    #[test]
+    fn primeiros_e_ultimos_itens_pintam_os_n_da_ponta() {
+        let mut app = App::default();
+        for (r, v) in ["5", "40", "12", "33", "7"].iter().enumerate() {
+            app.workbook.escrever_celula(app.folha, r as u32, 1, (*v).into());
+        }
+        for tipo in [TipoCondicional::Primeiros, TipoCondicional::Ultimos] {
+            app.update(Msg::CondicionalPredefinida(tipo));
+            app.update(Msg::CondicionalIntervalo("B1:B5".into()));
+            app.update(Msg::CondicionalValor("2".into()));
+            app.update(Msg::CondicionalAdicionar);
+        }
+        let regras = condicional::regras(&app.workbook, app.folha);
+        use feathersheet_core::operacoes::rules::Condition;
+        let formula = |i: usize| match &regras[i].condition { Condition::Cell(c) => c.values[0].clone(), _ => panic!() };
+        assert_eq!(formula(0), "=ORDEM(B1;$B$1:$B$5)<=2");
+        assert_eq!(formula(1), "=ORDEM(B1;$B$1:$B$5;1)<=2");
+        let mut estado = condicional::Estado::default();
+        let pintadas: Vec<bool> = (0..5).map(|r| estado.formato(&app.workbook, app.folha, r, 1).is_some()).collect();
+        // 40 e 33 (primeiros), 5 e 7 (últimos); 12 fica de fora.
+        assert_eq!(pintadas, [true, true, false, true, true]);
     }
 }

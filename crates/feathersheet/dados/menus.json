@@ -2107,6 +2107,36 @@
                   "filhos": []
                 },
                 {
+                  "rotulo": "10 primeiros itens",
+                  "icone": "",
+                  "dica": "",
+                  "atalho": "",
+                  "separador": false,
+                  "catalogo": false,
+                  "acao": {
+                    "id": "condicional",
+                    "args": [
+                      "realcar:top10"
+                    ]
+                  },
+                  "filhos": []
+                },
+                {
+                  "rotulo": "10 últimos itens",
+                  "icone": "",
+                  "dica": "",
+                  "atalho": "",
+                  "separador": false,
+                  "catalogo": false,
+                  "acao": {
+                    "id": "condicional",
+                    "args": [
+                      "realcar:bottom10"
+                    ]
+                  },
+                  "filhos": []
+                },
+                {
                   "rotulo": "Acima da média",
                   "icone": "",
                   "dica": "",
@@ -4295,6 +4325,36 @@
                       "separador": true,
                       "catalogo": false,
                       "acao": null,
+                      "filhos": []
+                    },
+                    {
+                      "rotulo": "10 primeiros itens",
+                      "icone": "",
+                      "dica": "",
+                      "atalho": "",
+                      "separador": false,
+                      "catalogo": false,
+                      "acao": {
+                        "id": "condicional",
+                        "args": [
+                          "realcar:top10"
+                        ]
+                      },
+                      "filhos": []
+                    },
+                    {
+                      "rotulo": "10 últimos itens",
+                      "icone": "",
+                      "dica": "",
+                      "atalho": "",
+                      "separador": false,
+                      "catalogo": false,
+                      "acao": {
+                        "id": "condicional",
+                        "args": [
+                          "realcar:bottom10"
+                        ]
+                      },
                       "filhos": []
                     },
                     {

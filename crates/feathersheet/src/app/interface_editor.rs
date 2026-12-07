@@ -1361,6 +1361,8 @@ impl App {
                 "realcar:duplicate" => Msg::CondicionalPredefinida(TipoCondicional::Duplicado),
                 "realcar:unique" => Msg::CondicionalPredefinida(TipoCondicional::Unico),
                 "realcar:isEmpty" => Msg::CondicionalPredefinida(TipoCondicional::Vazia),
+                "realcar:top10" => Msg::CondicionalPredefinida(TipoCondicional::Primeiros),
+                "realcar:bottom10" => Msg::CondicionalPredefinida(TipoCondicional::Ultimos),
                 "realcar:aboveAverage" => Msg::CondicionalPredefinida(TipoCondicional::AcimaMedia),
                 "realcar:belowAverage" => Msg::CondicionalPredefinida(TipoCondicional::AbaixoMedia),
                 // Pintar a linha inteira é uma regra por fórmula (=$A1>10).

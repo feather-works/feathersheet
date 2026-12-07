@@ -236,6 +236,24 @@ impl App {
                 }
             }
         };
+        // 10 primeiros/últimos: fórmula com ORDEM sobre a área, como a leitura do `top10` do .xlsx faz.
+        // shortcut: volta à janela como "Fórmula personalizada" e grava `expression`, não `top10`; virar CellOp próprio se pedirem.
+        let mut condicao = condicao;
+        if let (tipo @ (TipoCondicional::Primeiros | TipoCondicional::Ultimos), false, Condition::Cell(c)) =
+            (self.condicional_operador, cores_alternadas, &mut condicao) {
+            let [r] = ranges.as_slice() else {
+                self.status = tr!("Primeiros/últimos itens: use uma área só").into();
+                return;
+            };
+            let Some(n) = self.condicional_valor.trim().parse::<u32>().ok().filter(|n| *n > 0) else {
+                self.status = tr!("Primeiros/últimos itens: informe quantos (1 ou mais)").into();
+                return;
+            };
+            use feathersheet_core::celulas::refs::cell_name;
+            let abs = |l: u32, col: u32| { let s = cell_name(l, col); let i = s.find(|ch: char| ch.is_ascii_digit()).unwrap_or(s.len()); format!("${}${}", &s[..i], &s[i..]) };
+            let ordem = if tipo == TipoCondicional::Ultimos { ";1" } else { "" };
+            c.values = vec![format!("=ORDEM({};{}:{}{ordem})<={n}", cell_name(r.r0, r.c0), abs(r.r0, r.c0), abs(r.r1, r.c1))];
+        }
         let regra = ConditionalRule {id,ranges,condition:condicao};
         if let Some(i) = editando {
             lista[i] = regra;

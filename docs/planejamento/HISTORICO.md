@@ -4,6 +4,10 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **10 primeiros/últimos itens na janela (04/12/2026)**: `TipoCondicional::Primeiros|Ultimos` (menu Condicional e `realcar:top10|bottom10`
+  no menus.json); viram `=ORDEM(B1;$B$1:$B$5)<=N` (`;1` para os últimos), como a leitura do `top10`. Uma área só. Limite: ao
+  editar volta como "Fórmula personalizada" e o `.xlsx` recebe `expression`. Teste `primeiros_e_ultimos_itens_pintam_os_n_da_ponta`.
+
 - **Barra de dados com negativos (04/12/2026)**: `BarPaint::axis` (posição do zero quando há negativos); a grade desenha o eixo
   tracejado. `.xlsx`: `negativeFillColor` lido do x14 pelo `<x14:id>` da regra clássica e gravado (`xlsx_write_condicional::ext_da_aba`,
   só para barra com cor negativa; entra no mesmo `extLst` dos minigráficos). Foto: `FEATHERSHEET_CAPTURAR_JANELA=barras_negativas`.
