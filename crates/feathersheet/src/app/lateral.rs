@@ -527,20 +527,53 @@ pub(super) fn formula_indentada(f: &str) -> String {
 }
 
 impl App {
-    /// Painel Fórmula: a fórmula da célula por níveis (cada função aninhada numa linha) e o catálogo de funções.
+    /// Painel Fórmula (desenho do fadi123go na #177): a fórmula da célula já aberta em várias linhas para editar, com
+    /// setas que confirmam e vão à célula vizinha e ✕ que cancela; embaixo, a estrutura por níveis e o catálogo de funções.
     fn painel_formula(&self) -> Element<'_, Msg> {
+        // O editor é do painel, mas o texto é o da célula: digitar no fx ou trocar de célula chega aqui.
+        // set_text no desenho só quando difere; digitando no painel os dois já são iguais e o cursor fica onde está.
+        if self.painel_fx.text() != self.edicao { self.painel_fx.set_text(&self.edicao); }
         let celula = feathersheet_core::celulas::refs::cell_name(self.linha, self.coluna);
-        let corpo: Element<'_, Msg> = if self.edicao.is_empty() {
-            text(tr!("Célula vazia")).size(12).color(COR_TEXTO_MUTED()).into()
-        } else {
-            let t = if self.edicao.starts_with('=') && self.edicao.contains('(') { formula_indentada(&self.edicao) } else { self.edicao.clone() };
-            container(text(t).size(12.5)).padding([8, 10]).width(Length::FILL).style(estilo_container_topo).into()
+        let seta = |icone: &'static str, dica: &'static str, msg: Msg| -> Element<'_, Msg> {
+            // Traço simples: "arrow-down" na faixa é o desenho colorido do Preencher.
+            tooltip(button(feather_ui::icones::icone_traco(icone, 14.0)).padding([4, 6]).style(estilo_botao_pequeno(false)).on_press(msg),
+                dica, TooltipPosition::Bottom).into()
         };
-        scrollable(container(column![
-            cartao(Some(titulo_cartao("math-function", trf!("Fórmula de {}", celula))), corpo),
-            cartao(Some(titulo_cartao("search", tr!("Funções").to_string())), self.catalogo_de_funcoes()),
-            text(tr!("Alt+Enter quebra a linha dentro da fórmula; Enter confirma.")).size(11).color(COR_TEXTO_MUTED()),
-        ].spacing(10)).padding(pelicano::Padding { top: 0.0, right: 12.0, bottom: 0.0, left: 0.0 })).height(Length::FILL).into()
+        let cabeca = row![
+            text(celula.clone()).size(13).font(super::menu_principal::negrito()),
+            Space::new(Length::FILL, 0.0),
+            seta("arrow-left", tr!("Confirmar e ir para a esquerda"), Msg::PainelFxConfirmar(0, -1)),
+            seta("arrow-down", tr!("Confirmar e descer"), Msg::PainelFxConfirmar(1, 0)),
+            seta("arrow-up", tr!("Confirmar e subir"), Msg::PainelFxConfirmar(-1, 0)),
+            seta("arrow-right", tr!("Confirmar e ir para a direita"), Msg::PainelFxConfirmar(0, 1)),
+            seta("x", tr!("Cancelar (Esc)"), Msg::Cancelar),
+        ].spacing(2).align(pelicano::Align::Center);
+        let editor = container(pelicano::text_editor(&self.painel_fx)
+            .on_change(Msg::PainelFxMudou)
+            .on_key(|tecla, mods| {
+                use crate::compat::keyboard::key::Named; use crate::compat::keyboard::Key;
+                use crate::compat::keyboard::Modificadores as _;
+                match tecla {
+                    // Alt+Enter: o editor quebra a linha sozinho.
+                    Key::Named(Named::Enter) if !mods.alt() => Some(Msg::PainelFxConfirmar(1, 0)),
+                    Key::Named(Named::Escape) => Some(Msg::Cancelar),
+                    _ => None,
+                }
+            })
+            .size(13.5).padding(6)).width(Length::FILL).height(Length::Fixed(170.0)).style(estilo_container_topo);
+        let mut c = column![
+            cartao(Some(titulo_cartao("math-function", trf!("Fórmula de {}", celula))), column![
+                cabeca, editor,
+                text(tr!("Alt+Enter: nova linha  •  Enter: confirmar  •  Esc: cancelar")).size(11).color(COR_TEXTO_MUTED()),
+            ].spacing(6).into()),
+        ].spacing(10);
+        // A estrutura por níveis só quando há função aninhada para ler.
+        if self.edicao.starts_with('=') && self.edicao.contains('(') {
+            c = c.push(cartao(Some(titulo_cartao("list-details", tr!("Estrutura").to_string())),
+                container(text(formula_indentada(&self.edicao)).size(12.5)).padding([8, 10]).width(Length::FILL).style(estilo_container_topo).into()));
+        }
+        c = c.push(cartao(Some(titulo_cartao("search", tr!("Funções").to_string())), self.catalogo_de_funcoes()));
+        scrollable(container(c).padding(pelicano::Padding { top: 0.0, right: 12.0, bottom: 0.0, left: 0.0 })).height(Length::FILL).into()
     }
 
     /// Painel Abas: as abas soltas num cartão e cada grupo no seu, com seta para recolher; a seta da aba (ou botão direito)
@@ -737,6 +770,21 @@ mod testes {
     }
 
     #[test]
+    fn painel_formula_edita_a_celula_e_as_setas_confirmam_andando() {
+        let mut app = App::default();
+        let _ = app.update(Msg::Lateral(AbaLateral::Formula));
+        app.painel_fx.set_text("=SOMA(\n  1;\n  2)");
+        let _ = app.update(Msg::PainelFxMudou);
+        assert!(app.editor_formula.ativo, "digitar no painel começa a edição da célula");
+        let _ = app.update(Msg::PainelFxConfirmar(0, 1));
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 0), "=SOMA(\n  1;\n  2)");
+        assert_eq!((app.linha, app.coluna), (0, 1), "a seta → confirma e vai para a direita");
+        // A célula nova está vazia: o painel acompanha.
+        let _ = app.view_lateral();
+        assert_eq!(app.painel_fx.text(), app.edicao);
+    }
+
+    #[test]
     fn se_aninhado_fica_um_argumento_por_linha() {
         assert_eq!(formula_indentada("=SE(B2>2;\"a;b\";SE(B2>1;1;2))"),
             "=SE(\n    B2>2;\n    \"a;b\";\n    SE(\n        B2>1;\n        1;\n        2\n    )\n)");
@@ -771,7 +819,7 @@ mod testes {
         assert!(app.workbook.aba(1).unwrap().sheet.grupo.is_none(), "excluir o grupo deixa as abas soltas");
         let _ = app.update(Msg::Lateral(AbaLateral::Formula));
         let _ = app.view_lateral();
-        for icone in ["chevron-up", "chevron-down", "folder", "folder-open", "plus", "pencil", "copy", "eye-off", "trash", "x", "search"] {
+        for icone in ["chevron-up", "chevron-down", "folder", "folder-open", "plus", "pencil", "copy", "eye-off", "trash", "x", "search", "arrow-left", "arrow-right", "arrow-up", "arrow-down", "list-details"] {
             assert!(feather_ui::icones::existe(icone), "{icone}");
         }
     }

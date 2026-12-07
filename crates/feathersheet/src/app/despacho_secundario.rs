@@ -1985,6 +1985,13 @@ impl App {
             Msg::LateralDireita(v) => { self.config.lateral_direita = v; self.config.gravar(); Task::none() }
             Msg::LateralBorda(b) => { self.arrastar_borda_lateral(b); Task::none() }
             Msg::AbasPainel(e) => self.evento_painel_abas(e),
+            // O mesmo caminho do campo fx: começa a edição da célula ativa com o texto do painel.
+            Msg::PainelFxMudou => { let texto = self.painel_fx.text(); self.update(Msg::Editar(texto)) }
+            Msg::PainelFxConfirmar(dr, dc) => {
+                if !self.confirmar() { return Task::none(); }
+                let mover = self.update(Msg::Mover(dr, dc));
+                Task::batch([mover, crate::campo_fx::desfocar()])
+            }
             Msg::LateralExpandir(c) => { if !self.lateral_expandidos.remove(&c) { self.lateral_expandidos.insert(c); } Task::none() }
             Msg::FaixaMicro => {
                 self.config.faixa_micro = !self.config.faixa_micro;

@@ -6775,7 +6775,6 @@
  "Avaliação (5)": "Évaluations (5)",
  "Quartos (5)": "Quartiers (5)",
  "Fórmula de {}": "Formule de {}",
- "Alt+Enter quebra a linha dentro da fórmula; Enter confirma.": "Alt+Entrée passe à la ligne dans la formule ; Entrée valide.",
  "Renomear grupo": "Renommer le groupe",
  "Renomear ou excluir o grupo": "Renommer ou supprimer le groupe",
  "Grupo vazio: abra as ações de uma aba para trazê-la.": "Groupe vide : ouvrez les actions d'une feuille pour l'y mettre.",
@@ -6788,5 +6787,10 @@
  "Não foi possível abrir outra janela: {e}": "Impossible d'ouvrir une autre fenêtre : {e}",
  "Nova aba no grupo": "Nouvelle feuille dans le groupe",
  "Ocultar e reexibir": "Masquer et afficher",
- "FeatherQuery…": "FeatherQuery…"
+ "FeatherQuery…": "FeatherQuery…",
+ "Confirmar e ir para a esquerda": "Valider et aller à gauche",
+ "Confirmar e descer": "Valider et descendre",
+ "Confirmar e subir": "Valider et monter",
+ "Confirmar e ir para a direita": "Valider et aller à droite",
+ "Estrutura": "Structure"
 }

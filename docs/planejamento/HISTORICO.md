@@ -4,6 +4,13 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Painel Fórmula editável (07/12/2026, desenho do fadi123go na #177)**: o cartão "Fórmula de A1" virou um `text_editor` próprio
+  (`App::painel_fx`) já aberto em várias linhas, com ← ↓ ↑ → (`Msg::PainelFxConfirmar(dr, dc)`: confirma e anda) e ✕ (`Cancelar`);
+  Enter confirma e desce, Alt+Enter quebra a linha, Esc cancela. Digitar nele segue o caminho do fx (`PainelFxMudou` →
+  `Msg::Editar`). O texto acompanha `edicao` com `Content::set_text` no desenho, só quando difere (digitando no painel os dois já
+  são iguais e o cursor não pula). A estrutura por níveis ficou num cartão à parte, só com função aninhada. As setas usam
+  `icone_traco` ("arrow-down" na faixa é o Preencher colorido). Teste `painel_formula_edita_a_celula_e_as_setas_confirmam_andando`.
+
 - **Barra lateral com os comandos da faixa (07/12/2026, #177 "the side bar tabs do not contain all the options found in the
   ribbon")**: comparação `abas` × `menus` do menus.json; entraram nos menus clássicos (e, por eles, na lateral) Pincel, Preencher,
   AutoSoma, Link, casas decimais (Número), Bordas prontas (`setBorders`, na lateral uma fileira de ícones de `menu_bordas::icone_borda`,

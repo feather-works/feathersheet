@@ -6775,7 +6775,6 @@
  "Avaliação (5)": "Ratings (5)",
  "Quartos (5)": "Quarters (5)",
  "Fórmula de {}": "Formula in {}",
- "Alt+Enter quebra a linha dentro da fórmula; Enter confirma.": "Alt+Enter breaks the line inside the formula; Enter confirms.",
  "Renomear grupo": "Rename group",
  "Renomear ou excluir o grupo": "Rename or delete the group",
  "Grupo vazio: abra as ações de uma aba para trazê-la.": "Empty group: open a sheet's actions to bring it here.",
@@ -6788,5 +6787,10 @@
  "Não foi possível abrir outra janela: {e}": "Could not open another window: {e}",
  "Nova aba no grupo": "New sheet in the group",
  "Ocultar e reexibir": "Hide & Unhide",
- "FeatherQuery…": "FeatherQuery…"
+ "FeatherQuery…": "FeatherQuery…",
+ "Confirmar e ir para a esquerda": "Confirm and move left",
+ "Confirmar e descer": "Confirm and move down",
+ "Confirmar e subir": "Confirm and move up",
+ "Confirmar e ir para a direita": "Confirm and move right",
+ "Estrutura": "Structure"
 }
