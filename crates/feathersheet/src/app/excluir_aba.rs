@@ -4,6 +4,19 @@ use super::*;
 impl App {
     pub(super) fn sobrepor_excluir_aba<'a>(&'a self, base: Element<'a, Msg>) -> Element<'a, Msg> {
         use super::dialogo_interno::dlg;
+        if let Some(g) = &self.abas_painel.excluir_com_abas {
+            let ev = |e| Msg::AbasPainel(e);
+            let n = (0..self.workbook.len()).filter(|&i| self.workbook.aba(i).is_some_and(|a| a.sheet.grupo.as_ref() == Some(g))).count();
+            let corpo = text(trf!("Excluir o grupo \"{}\" e as abas dele ({})? Os dados delas se perdem e não dá para desfazer.", g, n))
+                .size(12.5).line_height(1.4);
+            return self.dialogo(tr!("Excluir grupo"), corpo)
+                .icone("alert-triangle")
+                .largura(440.0)
+                .secundario(tr!("Cancelar"), Some(ev(lateral::EventoAbas::CancelarExcluirComAbas)))
+                .botao(dlg::botao_primario(tr!("Excluir"), Some(ev(lateral::EventoAbas::ConfirmarExcluirComAbas))))
+                .ao_fechar(ev(lateral::EventoAbas::CancelarExcluirComAbas))
+                .sobre(base);
+        }
         if !self.excluir_aba_pedida { return base; }
         let nome = self.workbook.nomes().get(self.folha).cloned().unwrap_or_default();
         let corpo = text(trf!("A aba \"{}\" tem dados. Excluir a aba apaga esses dados e não dá para desfazer.", nome))

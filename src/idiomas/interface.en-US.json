@@ -6793,5 +6793,9 @@
  "Confirmar e subir": "Confirm and move up",
  "Confirmar e ir para a direita": "Confirm and move right",
  "Estrutura": "Structure",
- "Selecione uma tabela, tabela dinâmica, minigráfico ou forma.": "Select a table, PivotTable, sparkline or shape."
+ "Selecione uma tabela, tabela dinâmica, minigráfico ou forma.": "Select a table, PivotTable, sparkline or shape.",
+ "Grupo excluído": "Group deleted",
+ "Excluir grupo": "Delete group",
+ "Excluir o grupo com as abas": "Delete the group with its sheets",
+ "Excluir o grupo \"{}\" e as abas dele ({})? Os dados delas se perdem e não dá para desfazer.": "Delete the group \"{}\" and its sheets ({})? Their data is lost and this can't be undone."
 }

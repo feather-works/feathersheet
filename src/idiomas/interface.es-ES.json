@@ -6793,5 +6793,9 @@
  "Confirmar e subir": "Confirmar y subir",
  "Confirmar e ir para a direita": "Confirmar e ir a la derecha",
  "Estrutura": "Estructura",
- "Selecione uma tabela, tabela dinâmica, minigráfico ou forma.": "Seleccione una tabla, tabla dinámica, minigráfico o forma."
+ "Selecione uma tabela, tabela dinâmica, minigráfico ou forma.": "Seleccione una tabla, tabla dinámica, minigráfico o forma.",
+ "Grupo excluído": "Grupo eliminado",
+ "Excluir grupo": "Eliminar grupo",
+ "Excluir o grupo com as abas": "Eliminar el grupo con sus hojas",
+ "Excluir o grupo \"{}\" e as abas dele ({})? Os dados delas se perdem e não dá para desfazer.": "¿Eliminar el grupo \"{}\" y sus hojas ({})? Sus datos se pierden y no se puede deshacer."
 }

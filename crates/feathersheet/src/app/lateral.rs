@@ -26,10 +26,12 @@ pub struct EstadoAbas {
     editando: Option<(Option<String>, String)>,
     /// shortcut: grupo ainda sem aba vive só nesta sessão (o `.fshz` guarda o grupo em cada aba); gravar na pasta se pedirem.
     vazios: Vec<String>,
+    /// Grupo à espera do "Excluir com as abas" confirmado.
+    pub(super) excluir_com_abas: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum EventoAbas { Recolher(String), Acoes(usize), Grupo(usize, Option<String>), Editar(Option<String>), Texto(String), Salvar, Cancelar, Excluir(String), NovaAba(String) }
+pub enum EventoAbas { Recolher(String), Acoes(usize), Grupo(usize, Option<String>), Editar(Option<String>), Texto(String), Salvar, Cancelar, Excluir(String), NovaAba(String), ExcluirComAbas(String), ConfirmarExcluirComAbas, CancelarExcluirComAbas }
 
 impl Default for AbaLateral {
     fn default() -> Self { AbaLateral::Menu(0) }
@@ -109,6 +111,26 @@ impl App {
                 est.editando = None;
                 est.vazios.retain(|v| *v != g);
                 self.trocar_grupo(&g, None);
+            }
+            EventoAbas::ExcluirComAbas(g) => {
+                if self.editor_formula.ativo { self.status = tr!("Termine de editar a fórmula antes de excluir a aba.").into(); return Task::none(); }
+                self.abas_painel.excluir_com_abas = Some(g);
+            }
+            EventoAbas::CancelarExcluirComAbas => est.excluir_com_abas = None,
+            EventoAbas::ConfirmarExcluirComAbas => {
+                let Some(g) = est.excluir_com_abas.take() else { return Task::none() };
+                est.editando = None;
+                est.vazios.retain(|v| *v != g);
+                // De trás para a frente, para os índices que faltam não mudarem; reaproveita o "Excluir aba" confirmado.
+                for i in (0..self.workbook.len()).rev() {
+                    if self.workbook.aba(i).is_some_and(|a| a.sheet.grupo.as_deref() == Some(g.as_str())) {
+                        self.folha = i;
+                        let _ = self.update(Msg::RemoverAbaConfirmada);
+                    }
+                }
+                // Sobrou aba do grupo (a última visível não sai): ela fica solta.
+                self.trocar_grupo(&g, None);
+                self.status = tr!("Grupo excluído").into();
             }
         }
         Task::none()
@@ -676,11 +698,16 @@ impl App {
                     .padding([5, 9]).style(estilo_botao_pequeno(false)).on_press(ev(EventoAbas::Excluir(g.clone()))),
                 tr!("Excluir o grupo; as abas ficam"), TooltipPosition::Bottom));
         }
-        column![
+        let mut c = column![
             text_input(tr!("Nome do grupo"), texto).id("feathersheet.grupo-abas").on_input(move |t| ev(EventoAbas::Texto(t)))
                 .on_submit(ev(EventoAbas::Salvar)).size(12.5).padding([6, 8]),
             botoes,
-        ].spacing(8).into()
+        ].spacing(8);
+        if let Some(g) = antigo {
+            c = c.push(button(row![feather_ui::icones::icone("trash", 13.0), text(tr!("Excluir o grupo com as abas")).size(12)].spacing(5).align(pelicano::Align::Center))
+                .width(Length::FILL).padding([5, 9]).style(estilo_botao_pequeno(false)).on_press(ev(EventoAbas::ExcluirComAbas(g.clone()))));
+        }
+        c.into()
     }
 
     /// Uma linha por aba (bolinha da cor e o nome; a ativa marcada) e, na ativa com a seta aberta, as ações dela.
@@ -867,6 +894,14 @@ mod testes {
         assert_eq!((app.workbook.len(), app.workbook.aba(app.folha).unwrap().sheet.grupo.as_deref()), (3, Some("Receitas")), "a aba nova nasce no grupo");
         let _ = app.update(ev(EventoAbas::Excluir("Receitas".into())));
         assert!(app.workbook.aba(1).unwrap().sheet.grupo.is_none(), "excluir o grupo deixa as abas soltas");
+        for i in [1, 2] { app.workbook.aba_mut(i).unwrap().sheet.grupo = Some("Fim".into()); }
+        let _ = app.update(ev(EventoAbas::ExcluirComAbas("Fim".into())));
+        let _ = app.update(ev(EventoAbas::CancelarExcluirComAbas));
+        assert_eq!(app.workbook.len(), 3, "cancelar não apaga nada");
+        let _ = app.update(ev(EventoAbas::ExcluirComAbas("Fim".into())));
+        let _ = app.sobrepor_excluir_aba(text("").into());
+        let _ = app.update(ev(EventoAbas::ConfirmarExcluirComAbas));
+        assert_eq!((app.workbook.len(), app.folha), (1, 0), "as duas abas do grupo saíram");
         let _ = app.update(Msg::Lateral(AbaLateral::Formula));
         let _ = app.view_lateral();
         for icone in ["chevron-up", "chevron-down", "folder", "folder-open", "plus", "pencil", "copy", "eye-off", "trash", "x", "search", "arrow-left", "arrow-right", "arrow-up", "arrow-down", "list-details"] {

@@ -6793,5 +6793,9 @@
  "Confirmar e subir": "Valider et monter",
  "Confirmar e ir para a direita": "Valider et aller à droite",
  "Estrutura": "Structure",
- "Selecione uma tabela, tabela dinâmica, minigráfico ou forma.": "Sélectionnez un tableau, un tableau croisé dynamique, un graphique sparkline ou une forme."
+ "Selecione uma tabela, tabela dinâmica, minigráfico ou forma.": "Sélectionnez un tableau, un tableau croisé dynamique, un graphique sparkline ou une forme.",
+ "Grupo excluído": "Groupe supprimé",
+ "Excluir grupo": "Supprimer le groupe",
+ "Excluir o grupo com as abas": "Supprimer le groupe avec ses feuilles",
+ "Excluir o grupo \"{}\" e as abas dele ({})? Os dados delas se perdem e não dá para desfazer.": "Supprimer le groupe « {} » et ses feuilles ({}) ? Leurs données sont perdues et c'est irréversible."
 }

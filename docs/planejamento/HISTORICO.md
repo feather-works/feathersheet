@@ -4,6 +4,11 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Excluir o grupo com as abas (07/12/2026, #177 "delete a group along with its sheets")**: na caixa do lápis do grupo, embaixo
+  de OK/Cancelar, "Excluir o grupo com as abas" (`EventoAbas::ExcluirComAbas`) abre o aviso (`excluir_aba.rs`, mesmo diálogo do
+  "Excluir aba"); confirmado, apaga de trás para a frente reaproveitando `Msg::RemoverAbaConfirmada`. A última aba visível não sai
+  e fica solta. Não entra no Ctrl+Z (igual ao "Excluir aba"). Teste em `painel_abas_cria_renomeia_e_desfaz_grupos`.
+
 - **Guias de contexto na barra lateral (07/12/2026, #177 "context tools … like picture tools and design tables")**:
   `contextos_laterais` (as mesmas condições das abas de contexto da faixa: tabela, dinâmica, minigráfico, forma) põe ícones a mais
   no trilho, depois de um separador; `AbaLateral::Contexto(AbaFaixa)` desenha os grupos da faixa um embaixo do outro
