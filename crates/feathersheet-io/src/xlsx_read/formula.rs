@@ -152,11 +152,17 @@ pub fn formula_from_excel(text: &str) -> String {
         if c == '[' {
             // Até o colchete que fecha este: `Tabela1[[#This Row],[Preço]]` tem colchetes dentro, e parar no
             // primeiro `]` trocava a vírgula do meio pelo `;` do separador.
-            let mut fundo = 0usize;
-            let fim = src[i..].iter().position(|&c| {
-                if c == '[' { fundo += 1 } else if c == ']' { fundo -= 1 }
-                fundo == 0
-            }).map(|p| i + p + 1).unwrap_or(src.len());
+            // `'` protege o caractere seguinte no nome da coluna (`Tabela1[Preço'[R$']]`).
+            let (mut fundo, mut k, mut fim) = (0usize, i, src.len());
+            while k < src.len() {
+                match src[k] {
+                    '\'' => k += 1,
+                    '[' => fundo += 1,
+                    ']' => { fundo -= 1; if fundo == 0 { fim = k + 1; break; } }
+                    _ => {}
+                }
+                k += 1;
+            }
             let grupo: String = src[i..fim].iter().collect();
             out.push_str(&esta_linha_do_excel(&grupo));
             i = fim;
@@ -222,6 +228,10 @@ mod tests {
         assert_eq!(crate::xlsx_write::formula_to_excel("=[@[Preço unit]]"), "[[#This Row],[Preço unit]]");
         let volta = formula_from_excel(&crate::xlsx_write::formula_to_excel("=Vendas[@Produto]&\"!\""));
         assert_eq!(volta, "=Vendas[@[Produto]]&\"!\"");
+        // `'` protege `[`/`]` no nome da coluna: o `]` protegido não fecha o grupo.
+        assert_eq!(formula_from_excel("SUM(T[Preço'[R$'], x],1)"), "=SOMA(T[Preço'[R$'], x];1)");
+        let volta = formula_from_excel(&crate::xlsx_write::formula_to_excel("=SOMA(T[Preço'[R$']];1)"));
+        assert_eq!(volta, "=SOMA(T[Preço'[R$']];1)");
     }
 
     use super::*;

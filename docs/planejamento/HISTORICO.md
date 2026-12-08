@@ -4,6 +4,13 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Nome de coluna com `[`, `]`, `#` ou `'` na referência estruturada (08/12/2026, sobra da bateria de 30/11)**: o Excel
+  protege esses caracteres com `'` (`Vendas[Preço'[R$']]`, `T[O''Brien '#1]`). O `achar_fechamento_colchete` do
+  tokenizador e o laço de colchetes do leitor de `.xlsx` (`xlsx_read/formula.rs`) pulam o caractere protegido, e o
+  `resolver_estruturada` tira o `'` antes de comparar com o cabeçalho. Testes `coluna_com_colchete_e_aspas_simples_no_nome`
+  e `esta_linha_da_tabela_ida_e_volta`. Limite: o Total da tabela (`tabelas/totais.rs`) continua usando A1 para cabeçalho
+  com esses caracteres.
+
 - **‹ aba ativa › na linha do alto da barra lateral (07/12/2026, desenho do fadi123go na #177 "the name of the active sheet,
   back and forth buttons")**: no começo da linha fx da lateral, as setas (`atalhos_teclado::aba_vizinha`, as mesmas do
   Ctrl+PageUp/PageDown, só abas visíveis, apagadas na ponta) e o nome da aba ativa (com "…"), que abre o painel Abas. As abas das
@@ -437,7 +444,7 @@ Notas da release: `docs/planejamento/NOTAS-v0.5.0.md`. Medição do dia (Planilh
   Resultado: 954/956 idênticos na ida e volta; no LibreOffice só sobram diferenças que ele mesmo tem com o original
   (recalculando o arquivo do Excel, `[Coluna]` na linha de total também dá #NOME? nele). Ficou para depois:
   `NÚM.CARACT(B1:B3)` e outras funções escalares não derramam como no Excel 365 (só SE/ANO/MÊS/DIA/DIA.DA.SEMANA
-  levantam matriz, `LEVANTAM_MATRIZ`); nome de coluna com `'`, `[`, `]` (`[Column'']`) não é lido.
+  levantam matriz, `LEVANTAM_MATRIZ`); nome de coluna com `'`, `[`, `]` (`[Column'']`) não é lido (lido desde 08/12).
 - **`=SQL` com JOIN e `[@Coluna]` em 1 milhão de linhas (30/11/2026)**, `feathersheet-io/examples/medir_sql_join.rs`
   (Vendas 1 M × Produtos 10 mil, release, MemoryMax 6 G): JOIN + GROUP BY de 10 mil grupos 1,3 s (140 MB); LEFT JOIN
   com IS NULL 0,57 s; WHERE + SUM numa tabela 0,22 s. `=[@Preco]*[@Qtd]` na coluna inteira: **não cabe na coluna

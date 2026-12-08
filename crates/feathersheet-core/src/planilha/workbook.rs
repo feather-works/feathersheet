@@ -1645,7 +1645,13 @@ impl Workbook {
             return None;
         }
         let mut prefix = name[..abre].trim();
-        let campo = name[abre + 1..name.len() - 1].trim();
+        // `'` protege `[`, `]`, `#` e `'` no nome da coluna (`Preço'[R$']` é a coluna `Preço[R$]`).
+        let mut campo = String::new();
+        let mut chars = name[abre + 1..name.len() - 1].trim().chars();
+        while let Some(c) = chars.next() {
+            campo.push(if c == '\'' { chars.next().unwrap_or(c) } else { c });
+        }
+        let campo = campo.as_str();
 
         let mut target_sheet_name: Option<String> = None;
         if let Some(bang) = prefix.rfind('!') {

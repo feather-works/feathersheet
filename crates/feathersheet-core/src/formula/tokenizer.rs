@@ -229,7 +229,13 @@ fn faixa_inteira_depois(s: &[char], j: usize, inicio: &str) -> Option<(String, u
 
 fn achar_fechamento_colchete(s: &[char], inicio: usize) -> Option<usize> {
     let mut depth = 0usize;
-    for k in inicio..s.len() {
+    let mut k = inicio;
+    while k < s.len() {
+        // `'` protege o caractere seguinte no nome da coluna (`Tabela1[Preço'[R$']]`), como no Excel.
+        if s[k] == '\'' && depth > 0 {
+            k += 2;
+            continue;
+        }
         if s[k] == '[' {
             depth += 1;
         } else if s[k] == ']' {
@@ -238,6 +244,7 @@ fn achar_fechamento_colchete(s: &[char], inicio: usize) -> Option<usize> {
                 return Some(k);
             }
         }
+        k += 1;
     }
     None
 }

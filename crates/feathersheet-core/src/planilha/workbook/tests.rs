@@ -1436,3 +1436,20 @@ fn esta_linha_empacotada_recalcula_certo() {
     assert!(matches!(w.valor(0, 40, 2), Value::Error(_)));
     assert_eq!(w.valor(0, 20, 2), Value::Number(40.0));
 }
+
+#[test]
+fn coluna_com_colchete_e_aspas_simples_no_nome() {
+    // O Excel protege `[`, `]`, `#` e `'` no nome da coluna com `'`.
+    let mut w = Workbook::new();
+    for (r, (a, b)) in [("Preço[R$]", "O'Brien #1"), ("2", "x"), ("40", "y")].iter().enumerate() {
+        w.escrever_celula(0, r as u32, 0, (*a).into());
+        w.escrever_celula(0, r as u32, 1, (*b).into());
+    }
+    w.aba_mut(0).unwrap().sheet.tb = Some(r#"[{"id":"t1","nome":"Vendas","area":{"r0":0,"c0":0,"r1":2,"c1":1},"temCabecalho":true,"filtros":[]}]"#.into());
+    w.escrever_celula(0, 5, 0, "=SOMA(Vendas[Preço'[R$']])".into());
+    w.escrever_celula(0, 5, 1, "=CONT.VALORES(Vendas[O''Brien '#1])".into());
+    w.escrever_celula(0, 1, 2, "=[@[Preço'[R$']]]*2".into());
+    assert_eq!(w.valor(0, 5, 0), Value::Number(42.0));
+    assert_eq!(w.valor(0, 5, 1), Value::Number(2.0));
+    assert_eq!(w.valor(0, 1, 2), Value::Number(4.0));
+}
