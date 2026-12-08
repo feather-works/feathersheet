@@ -53,9 +53,9 @@ RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
 ENV PATH=/root/.cargo/bin:$PATH
 IMG
   fi
-  # Metade do processador (o resto da máquina continua usável) e teto de memória.
-  "$motor" run --rm --memory 8g --cpus 8 -v "$raiz":/src:z -v feathernotes-registro:/root/.cargo/registry \
-    -e CARGO_TARGET_DIR=/src/crates/feathersheet/target/debian12 -e CARGO_BUILD_JOBS=8 -w /src \
+  # Teto de memória sem swap e 4 núcleos: com 8 GB e 8 núcleos o build travava a máquina (MEMORIA/NUCLEOS mudam).
+  "$motor" run --rm --memory "${MEMORIA:-6g}" --memory-swap "${MEMORIA:-6g}" --cpus "${NUCLEOS:-4}" -v "$raiz":/src:z -v feathernotes-registro:/root/.cargo/registry \
+    -e CARGO_TARGET_DIR=/src/crates/feathersheet/target/debian12 -e CARGO_BUILD_JOBS="${NUCLEOS:-4}" -w /src \
     feathernotes-debian12 cargo build --profile "$perfil" --manifest-path crates/feathersheet/Cargo.toml
   bin="$gui/target/debian12/$perfil/$bin_nome"
 }

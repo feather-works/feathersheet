@@ -2,7 +2,13 @@
 
 > **Decisão atual (12/10/2026):** não desenvolver nem manter o frontend TypeScript/Tauri. A interface oficial é Rust/Iced; uma interface web futura utilizará os motores Rust via WebAssembly. A UI TS histórica está em `descarte/feathersheet/legacy-frontend/src/`. Entradas antigas neste documento servem como referência de migração, não como estado vigente.
 
-## Depois da v0.5.0 (para a 0.5.1)
+## Depois da v0.5.1 (para a 0.5.2)
+
+## v0.5.1 (08/12/2026): barra lateral completa e arquivos mais seguros
+
+Lançada a pedido ("pode criar um release novo"). Notas em `docs/planejamento/NOTAS-v0.5.1.md`; `VERSOES` com as
+novidades nas quatro línguas. O `pacote/gerar.sh` passou a compilar o Linux no contêiner com 6 GB sem swap e 4
+núcleos (`MEMORIA`/`NUCLEOS` mudam). O que entrou:
 
 - **Auditoria do FeatherQuery (08/12/2026, último item do ciclo de robustez)**: (1) o SQL "só leitura" escrito pela pessoa
   podia gravar no banco: o `um_comando` não conhece `/* */`, `#` do MySQL nem barra invertida, e `SELECT 1 /* ' */;

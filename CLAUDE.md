@@ -10,7 +10,7 @@ Plano da 0.4.2 e do ciclo de robustez (com o filtro para pedidos de fora): `docs
 
 ## Estado
 
-- Última versão: **v0.5.0** (04/12/2026, fórmulas como no Excel 365). O que entrar depois vai para a **0.5.1**: anotar no topo do `HISTORICO.md`. Versão só sai quando o usuário pedir.
+- Última versão: **v0.5.1** (08/12/2026, barra lateral completa e arquivos mais seguros). O que entrar depois vai para a **0.5.2**: anotar no topo do `HISTORICO.md`. Versão só sai quando o usuário pedir.
 - Dependências só por tag/crates.io: pelicano 0.1.36, feather-ui v0.3.18, feather-charts v0.3.6, feather-io, Falcão
   (motor das macros). Mexer numa biblioteca junto: `[patch]` local provisório, trocar pela tag antes de lançar.
 - Línguas da interface: pt-BR, en-US, es-ES, fr-FR.

@@ -44,10 +44,23 @@ releases list on GitHub; nothing about you or your files is sent) and offers
 
 ## What's new
 
-![The "What's new" window for version 0.5.0: functions that spill, named LAMBDA, web data, macro functions in formulas, [@Column] over 1 million rows and Excel shortcuts](docs/imagens/novidades-0.5.0.png)
+![The "What's new" window for version 0.5.1: complete sidebar, icon sets, sort by color, move a sheet to another file, every font and more robust](docs/imagens/novidades-0.5.1.png)
 
 The same window opens by itself the first time after an update (and in the
 Help menu, under *What's new*).
+
+### New in v0.5.1
+
+A complete sidebar and safer files.
+
+- **The sidebar does everything the ribbon does:** a Formula panel that edits on several lines, a redesigned Sheets panel with groups, contextual tabs as extra icons, arrows that step through the sheets, and the commands it was missing (borders, colors, decimal places, AutoSum, validation…) (#177).
+- **Move a sheet to another file** from its right-click menu: copied, then removed here once the destination is saved.
+- **Conditional formatting as in Excel:** icon sets, *Stop If True*, data bars with negative values, *Top 10* and *Bottom 10*.
+- **Sort by color:** each sort level can use cell color, font color or a custom list.
+- **Every installed font** in the Font list, filtering as you type.
+- **Works like Excel:** Ctrl+N opens a blank workbook in a new window, Alt+Q jumps to *Search commands*, F4 locks references, and `Jan:Mar!B5` stays put when a row is inserted.
+- **Your `.xlsx` files:** 956 of 956 Excel files in the test battery round-trip with every cell equal; sheet names Excel rejects are caught before saving; very long formulas and spilled cells are saved the way Excel reads them.
+- **More robust:** a macro that deletes rows no longer deletes twice after a Yes/No question and undoes with one Ctrl+Z; SQL typed in FeatherQuery only reads; the database password is no longer kept with recent sources; large sources load in the background.
 
 ### New in v0.5.0
 

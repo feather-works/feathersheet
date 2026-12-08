@@ -10,6 +10,34 @@ pub use feather_ui::novidades::Versao;
 /// Da mais nova para a mais antiga. A primeira é a desta compilação.
 pub const VERSOES: &[Versao] = &[
     Versao {
+        numero: "0.5.1",
+        data: "08/12/2026",
+        resumo: "Barra lateral completa e arquivos mais seguros",
+        ilustracao: Ilustracao::Atualizacao,
+        destaques: &[
+            ("layout-grid", "Barra lateral completa", "Painéis de Fórmula e Abas, guias de contexto e os comandos que só a faixa tinha."),
+            ("table", "Conjuntos de ícones", "Formatação condicional com ícones, Parar se verdadeiro e 10 primeiros, como no Excel."),
+            ("list", "Classificar por cor", "Cada nível da classificação usa a cor da célula, a cor da fonte ou uma lista sua."),
+            ("columns", "Mover aba para outro arquivo", "Botão direito na aba: copia para o destino e apaga daqui quando ele for salvo."),
+            ("code", "Todas as fontes", "A lista de Fonte traz todas as fontes instaladas e filtra enquanto você digita."),
+            ("lock", "Mais robusto", "Macro com Sim/Não não exclui duas vezes; SQL digitado só lê; .xlsx que o Excel abre limpo."),
+        ],
+        tambem: &[
+            "Ctrl+N (ou o ícone da barra de título) abre uma pasta em branco em outra janela, como no Excel.",
+            "A pena da barra de título abre o menu, e Alt+Q vai direto para Pesquisar comandos, como no Excel.",
+            "F4 fixa a referência ($A$1, $A1, A$1) como no Excel; os três botões ao lado de fx saíram.",
+            "Barra lateral: setas no alto passam pelas abas visíveis; um grupo de abas ganha aba nova e pode ser excluído com as abas.",
+            "A caixa Tamanho da fonte mostra o tamanho atual mesmo fora da lista (14 pt vindo do .xlsx).",
+            "Uma macro que exclui linhas ou mexe em várias abas se desfaz com um Ctrl+Z só.",
+            "O aviso de macros mostra também abrir endereço da internet e excluir aba.",
+            "Inserir linha numa aba de Jan:Mar!B5 deixa a referência como está, como no Excel.",
+            "Nome de coluna com colchete ou ' na referência estruturada (Vendas[Preço'[USD']]), como no Excel.",
+            "Ao salvar em .xlsx: nome de aba que o Excel recusa pede para renomear, fórmula acima de 8.192 caracteres vai com o valor e célula derramada mantém o formato.",
+            "FeatherQuery lê a fonte grande em segundo plano, sem travar a janela, e não guarda a senha do banco nas fontes recentes.",
+            "Pelo MCP, inserir e excluir linhas tem Ctrl+Z, e escrever além da coluna XFD é recusado.",
+        ],
+    },
+    Versao {
         numero: "0.5.0",
         data: "04/12/2026",
         resumo: "Fórmulas como no Excel 365",
@@ -20,7 +48,7 @@ pub const VERSOES: &[Versao] = &[
             ("world", "Dados da Web", "IMPORTARDADOS e BUSCARTEXTO trazem a resposta; arquivo recebido espera Ativar conteúdo."),
             ("terminal", "Função de macro na fórmula", "sheet.defineFunction ou a Function do VBA valem em =DOBRO(A2) com as macros ativadas."),
             ("bolt", "[@Coluna] em 1 milhão de linhas", "=[@Preço]*[@Qtd] na coluna inteira: preenche na hora, calcula em 1 s, 1/3 da memória."),
-            ("keyboard", "Atalhos do Excel", "Uns 80 atalhos do Excel, que dá para trocar, e dicas de tecla: solte o Alt e cada botão ganha uma letra."),
+            ("keyboard", "Atalhos do Excel", "Uns 80 atalhos do Excel, que dá para trocar; solte o Alt e cada botão ganha uma letra."),
         ],
         tambem: &[
             "Exportar a aba em .parquet, com o tipo de cada coluna (inteiro, decimal, data, lógico, texto), para Python e DuckDB.",
