@@ -19,6 +19,10 @@ pub fn ver(h: &mut dyn Hospede, args: &Json) -> Saida {
         let u = h.pasta().aba(aba).ok_or("Aba inexistente")?.sheet.used_rect();
         (aba, Rect { r0: 0, c0: 0, r1: u.r1.min(LINHAS - 1), c1: u.c1.min(COLUNAS - 1), ..u })
     };
+    // `A:A` montava 100 milhões de linhas no plano antes do teto de 8000 px do desenho.
+    if area.r1 - area.r0 >= 1000 || area.c1 - area.c0 >= 200 {
+        return Err(format!("{} é grande demais para uma imagem; peça até 1000 linhas e 200 colunas.", nome_area(&area)));
+    }
     let (svg, l, a) = feathersheet_io::impressao_pdf::svg_da_area(h.pasta(), aba, area.clone(), arg_bool(args, "grade", true))?;
     let png = png_do_svg(&svg, l, a).ok_or("Não consegui desenhar a imagem.")?;
     Ok(vec![

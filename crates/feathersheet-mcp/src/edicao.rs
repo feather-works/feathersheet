@@ -138,6 +138,10 @@ pub fn dividir(h: &mut dyn Hospede, args: &Json) -> Saida {
         None => (area.r0, area.c0),
     };
     let largura = linhas.iter().map(|(_, p)| p.len()).max().unwrap_or(1) as u32;
+    if dc.saturating_add(largura) > feathersheet_core::celulas::refs::MAX_COLS
+        || (dr + (area.r1 - area.r0)) >= feathersheet_core::celulas::refs::MAX_ROWS {
+        return Err("A divisão passaria do fim da planilha.".into());
+    }
     let linhas: Vec<(u32, Vec<String>)> = linhas.into_iter().map(|(r, p)| (r - area.r0 + dr, p)).collect();
     // A própria coluna de origem pode ser coberta (é o que o Excel faz); o resto, não sem pedir.
     let origem = |r: u32, c: u32| c == area.c0 && (area.r0..=area.r1).contains(&r);

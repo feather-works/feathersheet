@@ -4,6 +4,15 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Auditoria das ferramentas do MCP (08/12/2026, ciclo de robustez)**: (1) `sheet_escrever`/`sheet_dividir` além de XFD
+  gravavam na linha de baixo (a chave é linha*16384+coluna; "b" em XFE1 caía em A2): agora recusam, como o `copiar`.
+  (2) `sheet_ver` com `A:A` montava 100 milhões de linhas antes do teto de pixels: até 1000×200. (3) `sheet_aba excluir`
+  ignorava a recusa da última aba visível e dizia "Ctrl+Z desfaz" (aba excluída não volta). (4) `sheet_limpar` sem teto:
+  `MAX_ESCREVER`. (5) Prévia do `sheet_consulta` sem limite de largura: 40 colunas, cabeçalho encurtado. (6) Fonte
+  `{"arquivo"}` ao vivo roda na thread da janela: acima de 20 MB recusa (`shortcut:`). Teste
+  `escrever_alem_de_xfd_e_recusado_sem_tocar_em_a2`. **Pendente**: `sheet_estrutura` (inserir/excluir) ao vivo esquece o
+  histórico da aba e não tem Ctrl+Z; pede um gancho no `Hospede` com `foto_antes_da_estrutura`/`guardar_foto_da_estrutura`.
+
 - **Auditoria do gravador de `.xlsx` (08/12/2026, item do ciclo de robustez)**: (1) célula derramada (SEQUÊNCIA etc.)
   com estilo passava `None` ao `xf`, que guarda por índice: todas as células com aquele estilo saíam sem ele; e o leitor
   pulava a célula derramada inteira, formatação junto (agora lê só o estilo). (2) Fórmula de matriz antiga levava

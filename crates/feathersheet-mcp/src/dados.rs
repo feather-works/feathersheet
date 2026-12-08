@@ -122,6 +122,11 @@ fn tabela_de(h: &dyn Hospede, nome: &str, v: &Json, cabecalho: bool) -> Result<T
     }
     let arquivo = v.get("arquivo").and_then(Json::as_str)
         .ok_or_else(|| format!("A fonte \"{nome}\" é um endereço (\"Clientes!A1:C50\") ou {{\"arquivo\": \"/caminho/x.csv\"}}."))?;
+    // Ao vivo isto roda na thread da janela: arquivo grande a travaria (regra 5).
+    // shortcut: acima de 20 MB só no MCP avulso; ler em fundo se fizer falta ao vivo.
+    if h.ao_vivo() && std::fs::metadata(arquivo).is_ok_and(|m| m.len() > 20 << 20) {
+        return Err(format!("{arquivo} passa de 20 MB: com o app aberto isso travaria a janela. Abra-o com sheet_abrir ou use o MCP avulso."));
+    }
     let (pasta, _) = crate::arquivo::abrir(std::path::Path::new(arquivo))?;
     let (aba, area) = match v.get("intervalo").and_then(Json::as_str) {
         Some(t) => {
@@ -180,12 +185,15 @@ pub fn consulta(h: &mut dyn Hospede, args: &Json) -> Saida {
 }
 
 fn previa(t: &Tabela, n: usize) -> String {
-    let mut s = t.cabecalho.join("\t");
+    // Até 40 colunas, como a `amostra`: nunca despejar a planilha.
+    const COLUNAS: usize = 40;
+    let mut s = t.cabecalho.iter().take(COLUNAS).map(|c| curto(c, 40)).collect::<Vec<_>>().join("\t");
     for linha in t.linhas.iter().take(n) {
         s.push('\n');
-        s.push_str(&linha.iter().map(|v| curto(&valor_texto(v), 40)).collect::<Vec<_>>().join("\t"));
+        s.push_str(&linha.iter().take(COLUNAS).map(|v| curto(&valor_texto(v), 40)).collect::<Vec<_>>().join("\t"));
     }
     if t.linhas.len() > n { s.push_str(&format!("\n… e mais {} linha(s)", t.linhas.len() - n)); }
+    if t.cabecalho.len() > COLUNAS { s.push_str(&format!("\n… e mais {} coluna(s)", t.cabecalho.len() - COLUNAS)); }
     s
 }
 

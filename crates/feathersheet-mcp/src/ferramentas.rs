@@ -226,6 +226,10 @@ fn escrever(h: &mut dyn Hospede, args: &Json) -> Saida {
     }
     let quantas = celulas.len();
     let fim = celulas.iter().fold((inicio.r0, inicio.c0), |(r, c), (lr, lc, _)| (r.max(*lr), c.max(*lc)));
+    // Passar de XFD não é só erro: a chave da célula (linha*16384+coluna) cairia na linha de baixo.
+    if fim.0 >= feathersheet_core::celulas::refs::MAX_ROWS || fim.1 >= feathersheet_core::celulas::refs::MAX_COLS {
+        return Err("A escrita passaria do fim da planilha (coluna XFD ou linha 1048576).".into());
+    }
     h.pasta_mut().editar(aba, |sheet| {
         sheet.abrir_transacao();
         for (r, c, texto) in &celulas {
@@ -297,6 +301,10 @@ fn limpar(h: &mut dyn Hospede, args: &Json) -> Saida {
     if area.r1 < area.r0 || area.c1 < area.c0 {
         return Ok(conteudo("Nada para limpar: o intervalo está fora da área usada."));
     }
+    let total = u64::from(area.r1 - area.r0 + 1) * u64::from(area.c1 - area.c0 + 1);
+    if total > MAX_ESCREVER {
+        return Err(format!("{total} células numa chamada; o teto é {MAX_ESCREVER}. Divida em partes."));
+    }
     h.pasta_mut().editar(aba, |sheet| {
         sheet.abrir_transacao();
         for r in area.r0..=area.r1 {
@@ -343,10 +351,11 @@ fn aba(h: &mut dyn Hospede, args: &Json) -> Saida {
         "excluir" => {
             let i = indice()?;
             if h.pasta().len() <= 1 { return Err("A pasta precisa de pelo menos uma aba.".into()); }
-            h.pasta_mut().remover_aba(i);
+            // Recusa a última aba visível; e a aba excluída não volta com Ctrl+Z (como na tela).
+            if !h.pasta_mut().remover_aba(i) { return Err("Não excluí: é a última aba visível da pasta.".into()); }
             h.definir_aba_ativa(h.aba_ativa().min(h.pasta().len() - 1));
             h.marcar_alterado();
-            "Aba excluída (Ctrl+Z desfaz)".into()
+            "Aba excluída (não tem Ctrl+Z).".into()
         }
         outra => return Err(format!("Ação desconhecida: {outra}. Use listar, ativar, criar, renomear ou excluir.")),
     };
@@ -862,5 +871,15 @@ mod testes {
         texto(chamar(&mut outro, "sheet_abrir", &json!({ "caminho": arquivo.to_str() })));
         assert_eq!(outro.pasta.valor(0, 0, 1), Value::Number(6.));
         let _ = std::fs::remove_dir_all(&pasta);
+    }
+
+    /// Auditoria de 08/12/2026: passar de XFD caía na linha de baixo (a chave é linha*16384+coluna).
+    #[test]
+    fn escrever_alem_de_xfd_e_recusado_sem_tocar_em_a2() {
+        let mut h = Avulso::default();
+        assert!(chamar(&mut h, "sheet_escrever", &json!({ "celula": "XFD1", "valores": [["a", "b"]] })).is_err());
+        assert_eq!(h.pasta().aba(0).unwrap().sheet.get_raw(1, 0), "");
+        assert!(chamar(&mut h, "sheet_escrever", &json!({ "celula": "XFD1", "valores": [["a"]] })).is_ok());
+        assert!(chamar(&mut h, "sheet_ver", &json!({ "intervalo": "A:A" })).is_err(), "coluna inteira não vira imagem");
     }
 }
