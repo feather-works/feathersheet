@@ -731,3 +731,17 @@ fn funcao_da_macro_e_chamada_pela_formula() {
     let erro = crate::chamar_funcao("sheet.defineFunction('X', () => { throw new Error('ruim'); });", "X", "[]").unwrap_err();
     assert!(erro.contains("ruim"), "{erro}");
 }
+
+/// Auditoria de 08/12/2026: texto enorme, cópia de várias colunas inteiras e coluna da tabela gigante viram erro, sem
+/// estourar a memória nem dar a volta no u32.
+#[test]
+fn macro_recusa_texto_enorme_copia_gigante_e_coluna_fora_da_tabela() {
+    let mut wb = Workbook::new();
+    let r = executar(&mut wb, 0, "sheet.range('A1:A3').value = 'x'.repeat(40000);");
+    assert!(r.erro.is_some(), "texto acima de 32.767");
+    assert_eq!(wb.aba(0).unwrap().sheet.get_raw(0, 0), "");
+    let r = executar(&mut wb, 0, "sheet.range('A:A,B:B,C:C').copy('Z1');");
+    assert!(r.erro.is_some(), "cópia de 3 milhões de células");
+    let r = executar(&mut wb, 0, "sheet.tableRange('Vendas','col:4294967295');");
+    assert!(r.erro.is_some());
+}

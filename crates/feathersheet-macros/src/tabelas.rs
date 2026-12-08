@@ -30,7 +30,7 @@ pub(crate) fn parte(sheet: &Sheet, quem: &Json, parte: &str) -> Result<Json, Str
     let end = |r0: u32, c0: u32, r1: u32, c1: u32| Json::String(format!("{}:{}", cell_name(r0, c0), cell_name(r1, c1)));
     let coluna = |p: &str| -> Result<u32, String> {
         let n: u32 = p.parse().map_err(|_| feathersheet_core::trf!("Coluna da tabela inválida: {p}"))?;
-        if n == 0 || a.c0 + n - 1 > a.c1 { return Err(feathersheet_core::trf!("A tabela não tem a coluna {n}")); }
+        if n == 0 || n > a.c1 - a.c0 + 1 { return Err(feathersheet_core::trf!("A tabela não tem a coluna {n}")); }
         Ok(a.c0 + n - 1)
     };
     Ok(match parte {

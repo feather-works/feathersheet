@@ -176,8 +176,16 @@ fn resolver_caminho(pedido: &str, arquivo: Option<&Path>) -> Result<PathBuf, Str
     let pasta = arquivo.and_then(Path::parent).filter(|p| !p.as_os_str().is_empty())
         .ok_or_else(|| feathersheet_core::trf!("Salve a pasta antes: o caminho {texto} depende da pasta do arquivo"))?;
     let pasta = normalizar(pasta).ok_or_else(|| feathersheet_core::trf!("Pasta do arquivo inválida: {}", pasta.display()))?;
-    let alvo = normalizar(&pasta.join(&caminho)).filter(|c| c.starts_with(&pasta) && *c != pasta);
-    alvo.ok_or_else(|| feathersheet_core::trf!("A macro só grava dentro da pasta do arquivo ({}): {texto}", pasta.display()))
+    let fora = || feathersheet_core::trf!("A macro só grava dentro da pasta do arquivo ({}): {texto}", pasta.display());
+    let alvo = normalizar(&pasta.join(&caminho)).filter(|c| c.starts_with(&pasta) && *c != pasta).ok_or_else(fora)?;
+    // A conta acima é só de texto: uma subpasta que é atalho (symlink) para fora passava.
+    if let (Ok(real), Some(Ok(pai))) = (pasta.canonicalize(), alvo.parent().map(Path::canonicalize)) {
+        if !pai.starts_with(&real) { return Err(fora()); }
+    }
+    if arquivo.and_then(normalizar).is_some_and(|a| a == alvo) {
+        return Err(feathersheet_core::trf!("A macro não grava por cima do arquivo aberto: {texto}"));
+    }
+    Ok(alvo)
 }
 
 /// Tira `.` e resolve `..` só pelo texto (sem tocar no disco); `None` se o
@@ -490,4 +498,19 @@ pub(crate) fn executar(
         }
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod testes_caminho {
+    use super::*;
+
+    /// A macro grava na pasta do arquivo, mas nunca por cima dele nem fora dela.
+    #[test]
+    fn caminho_da_macro_nao_cobre_o_arquivo_aberto_nem_sai_da_pasta() {
+        let aberto = Path::new("/tmp/fs_macro/Vendas.xlsx");
+        assert!(resolver_caminho("Vendas.xlsx", Some(aberto)).is_err());
+        assert!(resolver_caminho("./sub/../Vendas.xlsx", Some(aberto)).is_err());
+        assert!(resolver_caminho("../fora.pdf", Some(aberto)).is_err());
+        assert_eq!(resolver_caminho("Relatorio.pdf", Some(aberto)).unwrap(), Path::new("/tmp/fs_macro/Relatorio.pdf"));
+    }
 }

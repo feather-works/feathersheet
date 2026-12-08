@@ -79,11 +79,15 @@ pub(crate) fn executar(op: &str, dados: &Json, chamar: &dyn Fn(&str, &Json) -> R
 fn copiar_juntando(lista: &[&str], dados: &Json, chamar: &dyn Fn(&str, &Json) -> Result<Json, String>) -> Result<Json, String> {
     let rects: Vec<Rect> = lista.iter().map(|a| parse_range_ref(a).map(|r| r.normalized()).ok_or_else(|| feathersheet_core::trf!("Endereço inválido: {a}")))
         .collect::<Result<_, _>>()?;
+    // O teto antes de montar as listas: `A:A,B:B,…` alocava 100 milhões de linhas por área antes do teto do `copy`.
+    let celulas: u64 = rects.iter().map(|r| u64::from(r.r1 - r.r0 + 1) * u64::from(r.c1 - r.c0 + 1)).sum();
+    if celulas > 500_000 {
+        return Err(feathersheet_core::tr!("Cópia acima de 500.000 células: reduza a origem").into());
+    }
     let mut linhas: Vec<u32> = rects.iter().flat_map(|r| r.r0..=r.r1).collect();
     let mut colunas: Vec<u32> = rects.iter().flat_map(|r| r.c0..=r.c1).collect();
     linhas.sort_unstable(); linhas.dedup();
     colunas.sort_unstable(); colunas.dedup();
-    let celulas: u64 = rects.iter().map(|r| u64::from(r.r1 - r.r0 + 1) * u64::from(r.c1 - r.c0 + 1)).sum();
     if celulas != linhas.len() as u64 * colunas.len() as u64 {
         return Err(feathersheet_core::tr!("Copiar várias áreas só vale quando elas formam uma grade (as mesmas linhas ou as mesmas colunas)").into());
     }

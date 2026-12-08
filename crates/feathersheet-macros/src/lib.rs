@@ -831,6 +831,10 @@ impl HospedeiroMacros for HospedeiroSheet {
                         let texto = if op == "clear" {
                             String::new()
                         } else { bruto(&dados[2]) };
+                        // O teto do Excel por célula; sem ele, um texto enorme era clonado em cada célula da área.
+                        if texto.len() > 32_767 && texto.chars().count() > 32_767 {
+                            return Err(feathersheet_core::tr!("O texto passa de 32.767 caracteres, o limite de uma célula.").into());
+                        }
                         if (op == "setFormula" || op == "setFormulaR1C1")
                             && !texto.trim_start().starts_with('=') {
                             return Err(feathersheet_core::tr!("A fórmula deve começar com '='").into());

@@ -80,7 +80,8 @@ pub(crate) fn substituir(
     sheet: &mut Sheet, area: &Rect, antigo: &str, novo: &str,
     match_case: bool,
 ) -> usize {
-    if antigo.is_empty() { return 0; }
+    // Texto novo acima do limite de uma célula não cabe em célula nenhuma (e seria montado uma vez por célula).
+    if antigo.is_empty() || novo.chars().count() > 32_767 { return 0; }
     let mut alteradas = 0;
     for r in area.r0..=area.r1 {
         for c in area.c0..=area.c1 {

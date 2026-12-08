@@ -210,6 +210,14 @@ impl App {
             corpo = corpo.push(aviso(tr!("Pede para rodar programas no seu computador").into(),
                 tr!("Usa app.shell (o Shell do VBA). Antes de rodar, o FeatherSheet mostra o comando e pergunta.").into()));
         }
+        if !riscos.rede.is_empty() {
+            corpo = corpo.push(aviso(tr!("Abre endereços da internet").into(),
+                trf!("Usa {}: abre um endereço no navegador, e o endereço pode levar dados da planilha para fora.", lista(&riscos.rede))));
+        }
+        if !riscos.apaga.is_empty() {
+            corpo = corpo.push(aviso(tr!("Exclui abas").into(),
+                trf!("Usa {}: apaga abas desta pasta, e isso não se desfaz com Ctrl+Z.", lista(&riscos.apaga))));
+        }
         if !riscos.binario.is_empty() {
             let vermelho = COR_ERRO();
             corpo = corpo.push(pelicano::column![

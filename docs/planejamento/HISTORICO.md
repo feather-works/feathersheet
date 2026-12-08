@@ -4,6 +4,20 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Auditoria do motor das macros (08/12/2026, ciclo de robustez)**: (1) o aviso de riscos não via `openUrl` (o endereço
+  pode levar dados da planilha para fora) nem `deleteSheet` (não volta com Ctrl+Z): dois avisos novos (`Riscos::rede`,
+  `Riscos::apaga`), e `__ft` (a chamada de baixo nível das de arquivo) entra em "grava". (2) `resolver_caminho` deixava a
+  macro gravar por cima do próprio arquivo aberto e, por subpasta que é atalho, fora da pasta: recusa os dois. (3) Texto
+  acima de 32.767 caracteres em `value`/`setFormula` era clonado em cada célula da área (500 mil × 10 MB): erro; no
+  `replace`, o texto novo acima disso não troca nada. (4) `copy` de várias áreas (`A:A,B:B,…`) montava as listas de linhas
+  antes do teto de 500 mil: o teto vem antes. (5) `tableRange(…, "col:4294967295")` dava a volta no u32. Testes
+  `macro_recusa_texto_enorme_copia_gigante_e_coluna_fora_da_tabela` e `caminho_da_macro_nao_cobre_o_arquivo_aberto_nem_sai_da_pasta`.
+  **Pendente (decisão de desenho)**: inserir/excluir linhas, colunas e renomear aba dentro da macro chama
+  `esquecer_historico`, que esvazia a transação da macro: com pergunta Sim/Não (`confirm`) a macro roda de novo e exclui
+  duas vezes; erro depois disso não desfaz; e a execução não tem Ctrl+Z. Caminho: foto da pasta antes da macro que usa
+  estrutura (`foto_antes_da_estrutura`), devolvida no erro/pergunta e guardada no sucesso, nos dois executores
+  (`macro_dialogo.rs` e `em_fundo.rs`). Também: o Ctrl+Z da macro é por aba (macro em duas abas = dois Ctrl+Z).
+
 - **Auditoria das ferramentas do MCP (08/12/2026, ciclo de robustez)**: (1) `sheet_escrever`/`sheet_dividir` além de XFD
   gravavam na linha de baixo (a chave é linha*16384+coluna; "b" em XFE1 caía em A2): agora recusam, como o `copiar`.
   (2) `sheet_ver` com `A:A` montava 100 milhões de linhas antes do teto de pixels: até 1000×200. (3) `sheet_aba excluir`
