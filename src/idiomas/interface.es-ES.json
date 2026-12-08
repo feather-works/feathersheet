@@ -4387,6 +4387,7 @@
  "Texto separado por tabulações (.tsv)": "Texto delimitado por tabulaciones (.tsv)",
  "Este arquivo tem macros. Elas podem alterar a planilha e rodar sozinhas (ao mudar células, ao trocar de aba ou ao clicar em botões). Ative só se você confia na origem do arquivo.": "Este archivo tiene macros. Pueden modificar la hoja y ejecutarse solas (al cambiar celdas, al cambiar de hoja o al hacer clic en botones). Actívelas solo si confía en el origen del archivo.",
  "Grava arquivos no seu computador": "Guarda archivos en su equipo",
+ "O Excel não aceita o nome da aba \"{nome}\" (até 31 caracteres, sem [ ] * ? / \\ : e sem repetir). Renomeie a aba antes de salvar em .xlsx.": "Excel no acepta el nombre de hoja \"{nome}\" (hasta 31 caracteres, sin [ ] * ? / \\ : y sin repetir). Cambie el nombre de la hoja antes de guardar en .xlsx.",
  "A macro não grava por cima do arquivo aberto: {texto}": "La macro no escribe sobre el archivo abierto: {texto}",
  "O texto passa de 32.767 caracteres, o limite de uma célula.": "El texto supera los 32.767 caracteres, el límite de una celda.",
  "Abre endereços da internet": "Abre direcciones de internet",

@@ -2337,6 +2337,15 @@ pub fn gerar_xlsx(pasta: &Workbook) -> Result<Vec<u8>, String> {
 /// releitura perderia o resto. Erro antes de gravar, para o usuário salvar em `.fshz`.
 fn cabe_no_excel(pasta: &Workbook) -> Result<(), String> {
     let nomes = pasta.nomes();
+    // As regras do `renomear_aba`: um `.fshz` antigo (ou o .xlsb) pode trazer nome que o Excel recusa ao abrir.
+    for (i, nome) in nomes.iter().enumerate() {
+        let ruim = nome.is_empty() || nome.contains(['[', ']', '*', '?', '/', '\\', ':']) || nome.starts_with('\'')
+            || nome.ends_with('\'') || nome.encode_utf16().count() > 31
+            || nomes[..i].iter().any(|outro| outro.to_lowercase() == nome.to_lowercase());
+        if ruim {
+            return Err(feathersheet_core::trf!("O Excel não aceita o nome da aba \"{nome}\" (até 31 caracteres, sem [ ] * ? / \\ : e sem repetir). Renomeie a aba antes de salvar em .xlsx."));
+        }
+    }
     for i in 0..pasta.len() {
         let Some(aba) = pasta.aba(i) else { continue };
         if !aba.sheet.is_empty() && aba.sheet.used_rect().r1 >= MAX_ROWS_XLSX {
@@ -2988,5 +2997,9 @@ mod testes_sem_dados_pessoais {
         let partes = montar_partes(&pasta);
         let aba = String::from_utf8(partes.iter().find(|(k, _)| k == "xl/worksheets/sheet1.xml").unwrap().1.clone()).unwrap();
         assert!(aba.contains("<c r=\"A1\"") && !aba.contains("<f>"), "{aba}");
+        // 8. Nome de aba que o Excel recusa (de .fshz antigo): erro pedindo para renomear, em vez de arquivo "consertado".
+        let mut pasta = Workbook::new();
+        pasta.criar_aba("Vendas [2026]");
+        assert!(gerar_xlsx(&pasta).is_err());
     }
 }

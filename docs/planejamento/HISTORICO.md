@@ -56,7 +56,10 @@
   `shortcut:` para gravar numa área oculta). Teste `auditoria_do_gravador_de_08_12`. Renomear tabela usa o
   `nomes_ui::validar_nome` (recusa `ABC1`, `R1C1`, `C`, que o Excel recusa ao abrir). Fórmula com mais de 8.192
   caracteres (o Excel a apaga ao abrir) vai só com o valor e uma nota no diário (`FORMULAS_LONGAS`; a empacotada não é
-  medida, `shortcut:`). Ficou anotado: nome de aba fora das regras vindo de `.fshz` antigo (o gravador não confere).
+  medida, `shortcut:`). Nome de aba que o Excel recusa (mais
+  de 31 caracteres, `[ ] * ? / \ :`, repetido sem diferença de maiúsculas) vindo de `.fshz` antigo ou do `.xlsb`: o
+  `cabe_no_excel` dá erro pedindo para renomear (o `criar_aba` do motor continua aceitando tudo; seis testes do `io`
+  criavam "Planilha1" duas vezes e passaram a usar `Workbook::vazia`).
 
 - **Nome de coluna com `[`, `]`, `#` ou `'` na referência estruturada (08/12/2026, sobra da bateria de 30/11)**: o Excel
   protege esses caracteres com `'` (`Vendas[Preço'[R$']]`, `T[O''Brien '#1]`). O `achar_fechamento_colchete` do

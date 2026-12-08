@@ -53,7 +53,7 @@ fn exemplo() -> Vec<Validacao> {
 
 #[test]
 fn cada_regra_vai_e_volta_do_xlsx() {
-    let mut w = Workbook::new();
+    let mut w = Workbook::vazia();
     w.criar_aba("Planilha1");
     let originais = exemplo();
     w.aba_mut(0).unwrap().sheet.va = Some(serde_json::to_string(&originais).unwrap());
@@ -68,7 +68,7 @@ fn cada_regra_vai_e_volta_do_xlsx() {
 
 #[test]
 fn bloco_fica_na_ordem_do_esquema_e_em_ingles() {
-    let mut w = Workbook::new();
+    let mut w = Workbook::vazia();
     w.criar_aba("Planilha1");
     w.escrever_celula(0, 0, 0, "x".to_string());
     w.aba_mut(0).unwrap().sheet.va = Some(serde_json::to_string(&exemplo()).unwrap());
@@ -89,7 +89,7 @@ fn bloco_fica_na_ordem_do_esquema_e_em_ingles() {
 
 #[test]
 fn aba_sem_validacao_nao_ganha_bloco() {
-    let mut w = Workbook::new();
+    let mut w = Workbook::vazia();
     w.criar_aba("Planilha1");
     let partes = montar_partes(&w);
     let xml = String::from_utf8(partes.iter().find(|(n, _)| n == "xl/worksheets/sheet1.xml").unwrap().1.clone()).unwrap();
@@ -131,7 +131,7 @@ fn planilha_de_informacoes_v6_vai_e_volta() {
 }
 
 fn ida_e_volta(originais: &[Validacao]) -> Vec<Validacao> {
-    let mut w = Workbook::new();
+    let mut w = Workbook::vazia();
     w.criar_aba("Planilha1");
     w.aba_mut(0).unwrap().sheet.va = Some(serde_json::to_string(originais).unwrap());
     let (lida, _) = ler_xlsx_workbook(gerar_xlsx(&w).expect("gravar")).expect("ler");
@@ -168,7 +168,7 @@ fn mensagem_de_entrada_alerta_e_estilos_voltam_do_xlsx() {
     let originais = vec![a, b, c];
     assert_eq!(ida_e_volta(&originais), originais);
 
-    let mut w = Workbook::new();
+    let mut w = Workbook::vazia();
     w.criar_aba("Planilha1");
     w.escrever_celula(0, 0, 0, "x".to_string());
     w.aba_mut(0).unwrap().sheet.va = Some(serde_json::to_string(&originais).unwrap());

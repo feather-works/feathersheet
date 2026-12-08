@@ -15,7 +15,7 @@ fn regras(w: &Workbook, aba: usize) -> Vec<ConditionalRule> {
 }
 
 fn volta(originais: &[ConditionalRule]) -> Vec<ConditionalRule> {
-    let mut w = Workbook::new();
+    let mut w = Workbook::vazia();
     w.criar_aba("Planilha1");
     w.aba_mut(0).unwrap().sheet.r = Some(serde_json::to_string(originais).unwrap());
     let bytes = gerar_xlsx(&w).expect("gravar");
