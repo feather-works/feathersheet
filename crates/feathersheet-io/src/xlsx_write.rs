@@ -71,6 +71,7 @@ fn escrever_escapado(out: &mut String, texto: &str) {
             '"' => out.push_str("&quot;"),
             '\'' => out.push_str("&apos;"),
             c if c < ' ' && c != '\t' && c != '\n' && c != '\r' => {}
+            '\u{FFFE}' | '\u{FFFF}' => {}
             c => out.push(c),
         }
     }
@@ -83,7 +84,7 @@ fn escrever_texto_celula(out: &mut String, texto: &str) {
     for (i, ch) in texto.char_indices() {
         match ch {
             '_' if parece_escape(&texto.as_bytes()[i..]) => out.push_str("_x005F_"),
-            c if c < ' ' && c != '\t' && c != '\n' => { let _ = write!(out, "_x{:04X}_", c as u32); }
+            c if (c < ' ' && c != '\t' && c != '\n') || c == '\u{FFFE}' || c == '\u{FFFF}' => { let _ = write!(out, "_x{:04X}_", c as u32); }
             _ => escrever_escapado(out, &texto[i..i + ch.len_utf8()]),
         }
     }
@@ -676,6 +677,8 @@ struct TextosCompartilhados {
     /// Imagens na célula (`data:image/…`), cada uma uma vez: o `vm` da célula é a posição + 1.
     imagens: Vec<(&'static str, Vec<u8>)>,
     indice_imagens: HashMap<String, usize>,
+    /// Alguma célula levou `cm="1"`: aí o `metadata.xml` precisa existir (fórmula de matriz antiga também leva).
+    usou_cm: bool,
 }
 
 impl TextosCompartilhados {
@@ -930,7 +933,10 @@ impl Escritor<'_> {
                     if matches!(valor, Value::Empty) {
                         return None;
                     }
-                    let (xf, _) = self.xf(sheet.get_style_idx(row, col), None, None);
+                    // Com o estilo de verdade: o `xf` guarda por índice, e `None` aqui apagava o estilo das outras células.
+                    let idx = sheet.get_style_idx(row, col);
+                    let (xf, _) = if self.externo { self.xf_combinado(row, col, None) }
+                        else { self.xf(idx, None, idx.and_then(|i| sheet.style_parts.get(i))) };
                     escrever_c(out, row, col, xf, &Formula::Nenhuma, &valor, self.textos);
                     return Some(None);
                 }
@@ -999,6 +1005,7 @@ impl Escritor<'_> {
             out.push_str(&trecho);
             if let Some(f) = fim_ref {
                 out.insert_str(f, " cm=\"1\"");
+                self.textos.usou_cm = true;
             }
         }
         Some(link.map(|l| (cell_name(row, col), l)))
@@ -1343,6 +1350,16 @@ fn literal_excel(texto: &str) -> String {
     format!("\"{}\"", texto.replace('"', "\"\""))
 }
 
+/// A lista escrita da validação como o Excel aceita: até 255 caracteres e item sem vírgula (a vírgula separa).
+/// Fora disso o Excel "repara" o arquivo e apaga a regra; aqui ela fica de fora e vai para o diário.
+// shortcut: lista longa sai do .xlsx; gravar os itens numa área oculta e apontar para ela se alguém sentir falta.
+fn lista_excel(itens: &[&str], aba: &str) -> Option<String> {
+    let junta = itens.join(",");
+    if junta.chars().count() <= 255 && !itens.iter().any(|i| i.contains(',')) { return Some(literal_excel(&junta)); }
+    feathersheet_core::diario::anotar(format!("Aba '{aba}': lista de validação com mais de 255 caracteres ou item com vírgula não foi para o .xlsx."));
+    None
+}
+
 /// `<dataValidations>` da aba, a partir do `Sheet.va` (JSON de
 /// `Vec<Validacao>`). Vazio quando a aba não tem regra que o Excel entenda.
 ///
@@ -1372,7 +1389,10 @@ fn validacoes_xml(sheet: &Sheet) -> String {
         }
         // (type, operator, formula1, formula2), fórmulas já em inglês e sem `=`.
         let (tipo, operador, f1, f2): (&str, Option<&str>, String, Option<String>) = match &v.regra {
-            Regra::Lista { valores } => ("list", None, literal_excel(&valores.join(",")), None),
+            Regra::Lista { valores } => {
+                let Some(f) = lista_excel(&valores.iter().map(String::as_str).collect::<Vec<_>>(), &sheet.name) else { continue };
+                ("list", None, f, None)
+            }
             Regra::Intervalo { origem } => {
                 let area = format!(
                     "${}${}:${}${}",
@@ -1394,7 +1414,11 @@ fn validacoes_xml(sheet: &Sheet) -> String {
             Regra::Listas { grupos } => {
                 let grupos: Vec<_> = grupos.iter().filter(|g| !g.separador).collect();
                 match grupos.iter().map(|g| g.itens_literais()).collect::<Option<Vec<_>>>() {
-                    Some(itens) => ("list", None, literal_excel(&itens.concat().join(",")), None),
+                    Some(itens) => {
+                        let itens = itens.concat();
+                        let Some(f) = lista_excel(&itens.iter().map(String::as_str).collect::<Vec<_>>(), &sheet.name) else { continue };
+                        ("list", None, f, None)
+                    }
                     None => match grupos.iter().find(|g| g.itens_literais().is_none()) {
                         Some(g) => ("list", None, formula_to_excel(&g.fonte), None),
                         None => continue,
@@ -1619,7 +1643,8 @@ fn aba_xml(
         let mut itens: String = larguras
             .iter()
             .map(|(&c, w)| {
-                let mut col = faixa_da_aba(proxima, c.saturating_sub(1)).to_string();
+                // Coluna A com largura: sem buraco antes (com `c - 1` saturado dava a faixa A:A repetida).
+                let mut col = if c > proxima { faixa_da_aba(proxima, c - 1) } else { String::new() };
                 proxima = c + 1;
                 let _ = write!(col, "<col min=\"{0}\" max=\"{0}\"", c + 1);
                 match w {
@@ -2061,9 +2086,7 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
 
     let nomes_das_abas = pasta.nomes();
     let n = nomes_das_abas.len();
-    let ha_metadata = (0..n).any(|i| {
-        pasta.aba(i).is_some_and(|a| a.sheet.tem_derrame_bloqueado() || a.sheet.areas_derramadas().iter().any(|r| r.r0 != r.r1 || r.c0 != r.c1))
-    });
+    let ha_metadata = textos.usou_cm;
     // Aba oculta vira `state="hidden"` (o modelo só tem bool: `veryHidden`
     // lido volta como `hidden`). O Excel exige ao menos uma aba visível e a
     // aba ativa nunca pode ser oculta: se todas estiverem ocultas, a primeira
@@ -2904,5 +2927,49 @@ mod testes_sem_dados_pessoais {
         let livro = partes.iter().find(|(n, _)| n == "xl/workbook.xml").map(|(_, b)| String::from_utf8_lossy(b).into_owned()).unwrap();
         assert_eq!(livro.matches("<workbookPr").count(), 1, "{livro}");
         assert!(livro.contains("<workbookPr codeName=\"EstaPasta\" removePersonalInformation=\"1\"/>"), "{livro}");
+    }
+
+    /// Achados da auditoria de 08/12/2026: célula derramada com estilo, `cm` sem `metadata.xml`,
+    /// `<col>` repetida na coluna A e U+FFFE no texto.
+    #[test]
+    fn auditoria_do_gravador_de_08_12() {
+        let mut negrito = EstiloParcial::new();
+        negrito.insert("bold".into(), Campo::Logico(true));
+        // 1. Derramada com negrito não apaga o negrito das outras células com o mesmo estilo.
+        let mut pasta = Workbook::new();
+        pasta.escrever_celula(0, 0, 0, "=SEQUÊNCIA(3)".into());
+        pasta.escrever_celula(0, 2, 2, "x".into());
+        pasta.editar(0, |s| { use feathersheet_core::celulas::refs::Rect; s.set_style(&Rect::new(1, 0, 2, 0), &negrito); s.set_style(&Rect::cell(2, 2), &negrito); });
+        let (lida, _) = crate::xlsx_read::ler_xlsx_workbook(gerar_xlsx(&pasta).unwrap()).unwrap();
+        let s = &lida.aba(0).unwrap().sheet;
+        assert!(s.estilo_resolvido(2, 2).is_some_and(|e| e.bold), "C3 continua em negrito");
+        let xml = String::from_utf8(montar_partes(&pasta).into_iter().find(|(k, _)| k == "xl/worksheets/sheet1.xml").unwrap().1).unwrap();
+        assert!(s.estilo_resolvido(1, 0).is_some_and(|e| e.bold), "A2 derramada continua em negrito: {xml}");
+        // 2. Fórmula de matriz antiga sozinha leva `cm`: o `metadata.xml` precisa ir junto.
+        let mut pasta = Workbook::new();
+        for (r, v) in ["1", "2"].iter().enumerate() { pasta.escrever_celula(0, r as u32, 0, (*v).into()); pasta.escrever_celula(0, r as u32, 1, (*v).into()); }
+        pasta.escrever_celula(0, 2, 2, "=SOMA(A1:A2*B1:B2)".into());
+        let partes = montar_partes(&pasta);
+        let aba = String::from_utf8(partes.iter().find(|(k, _)| k == "xl/worksheets/sheet1.xml").unwrap().1.clone()).unwrap();
+        assert!(aba.contains("cm=\"1\""), "{aba}");
+        assert!(partes.iter().any(|(k, _)| k == "xl/metadata.xml"));
+        // 3. Estilo da aba e largura na coluna A: uma `<col>` só para A.
+        let mut pasta = Workbook::new();
+        pasta.escrever_celula(0, 0, 0, "x".into());
+        pasta.editar(0, |s| { s.sheet_style = Some(negrito.clone()); s.col_widths.insert(0, 200); });
+        let partes = montar_partes(&pasta);
+        let aba = String::from_utf8(partes.iter().find(|(k, _)| k == "xl/worksheets/sheet1.xml").unwrap().1.clone()).unwrap();
+        assert_eq!(aba.matches("<col min=\"1\" ").count(), 1, "{aba}");
+        // 6. U+FFFE não é XML válido: vai como `_xFFFE_`.
+        let mut pasta = Workbook::new();
+        pasta.escrever_celula(0, 0, 0, "a\u{FFFE}b".into());
+        let partes = montar_partes(&pasta);
+        let textos = String::from_utf8(partes.iter().find(|(k, _)| k == "xl/sharedStrings.xml").unwrap().1.clone()).unwrap();
+        assert!(textos.contains("a_xFFFE_b") && !textos.contains('\u{FFFE}'), "{textos}");
+        // 4. Lista de validação: até 255 caracteres e sem vírgula no item, senão o Excel apaga a regra.
+        assert_eq!(lista_excel(&["Sim", "Não"], "A").as_deref(), Some("\"Sim,Não\""));
+        assert_eq!(lista_excel(&["1,5", "2"], "A"), None);
+        let longa: Vec<String> = (0..60).map(|i| format!("item{i}")).collect();
+        assert_eq!(lista_excel(&longa.iter().map(String::as_str).collect::<Vec<_>>(), "A"), None);
     }
 }

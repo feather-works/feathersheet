@@ -4,6 +4,17 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Auditoria do gravador de `.xlsx` (08/12/2026, item do ciclo de robustez)**: (1) célula derramada (SEQUÊNCIA etc.)
+  com estilo passava `None` ao `xf`, que guarda por índice: todas as células com aquele estilo saíam sem ele; e o leitor
+  pulava a célula derramada inteira, formatação junto (agora lê só o estilo). (2) Fórmula de matriz antiga levava
+  `cm="1"` sem `xl/metadata.xml` (o `ha_metadata` só olhava derrames): agora vale `TextosCompartilhados::usou_cm`.
+  (3) Estilo da aba + largura na coluna A gravava `<col min="1" max="1">` duas vezes. (4) U+FFFE/U+FFFF iam crus ao
+  XML (inválido): no texto da célula viram `_xFFFE_`. (5) Lista de validação escrita com mais de 255 caracteres ou item
+  com vírgula: o Excel apagava a regra ao reparar; agora fica de fora do `.xlsx` e vai para o diário (`lista_excel`,
+  `shortcut:` para gravar numa área oculta). Teste `auditoria_do_gravador_de_08_12`. Renomear tabela usa o
+  `nomes_ui::validar_nome` (recusa `ABC1`, `R1C1`, `C`, que o Excel recusa ao abrir). Ficaram anotados: fórmula com mais
+  de 8.192 caracteres e nome de aba fora das regras vindo de `.fshz` antigo (o gravador não confere).
+
 - **Nome de coluna com `[`, `]`, `#` ou `'` na referência estruturada (08/12/2026, sobra da bateria de 30/11)**: o Excel
   protege esses caracteres com `'` (`Vendas[Preço'[R$']]`, `T[O''Brien '#1]`). O `achar_fechamento_colchete` do
   tokenizador e o laço de colchetes do leitor de `.xlsx` (`xlsx_read/formula.rs`) pulam o caractere protegido, e o

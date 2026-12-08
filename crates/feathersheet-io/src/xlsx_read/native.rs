@@ -491,6 +491,17 @@ fn ler_aba(
                         continue;
                     }
                     if !derramadas.is_empty() && derramadas.iter().any(|&(r0, c0, r1, c1)| (r0..=r1).contains(&at.row) && (c0..=c1).contains(&at.col)) {
+                        // O valor derramado não vira literal (bloquearia o derrame), mas a formatação fica.
+                        let xf_index = celula.attr("s").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+                        let xf_estilo = if estilo_linha.is_some() && xf_index < xfs.len() { xf_index + xfs.len() } else { xf_index };
+                        if estilos.get(xf_estilo).is_some_and(Option::is_some) {
+                            celulas += 1;
+                            lote.push(at.row as u32, at.col as u32, "", xf_estilo, None);
+                            if lote.len() >= LOTE_CARGA {
+                                let cheio = std::mem::replace(&mut lote, LoteBruto::com_capacidade(LOTE_CARGA));
+                                para_preparar.send(cheio).map_err(|_| feathersheet_core::tr!("XLSX: a gravação parou no meio"))?;
+                            }
+                        }
                         continue;
                     }
                     if celula.attr("cm").is_some() {
