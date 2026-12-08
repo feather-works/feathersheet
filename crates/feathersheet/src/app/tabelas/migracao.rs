@@ -97,15 +97,10 @@ fn mudar_estilo_com_historico(
     Ok(())
 }
 
-fn grafia(nome: &str) -> bool {
-    nome.len() <= 64
-        && nome.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_')
-        && nome.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.')
-}
-
 pub(in crate::app) fn renomear(w: &mut Workbook, aba: usize, id: &str, novo: &str) -> Result<(), String> {
     let nome = novo.trim();
-    if !grafia(nome) { return Err(tr!("Nome inválido (letra, número, _ ou ponto).").into()); }
+    // As regras do nome definido: `ABC1`, `R1C1` ou `C` como nome de tabela o Excel recusa ao abrir.
+    crate::app::nomes_ui::validar_nome(nome)?;
     let atual = sob_id(w, aba, id)?;
     let antigo = atual["nome"].as_str().ok_or(tr!("Tabela sem nome."))?.to_string();
     if antigo.eq_ignore_ascii_case(nome) { return Ok(()); }
@@ -916,6 +911,8 @@ mod tests {
         w.escrever_celula(0,0,0,"Produto".into());
         w.escrever_celula(0,1,0,"Caneta".into());
         super::super::criar(&mut w,0,Rect::new(0,0,1,0),"Tabela1",true,false).unwrap();
+        // Endereço de célula (A1 ou R1C1) como nome o Excel recusa ao abrir o arquivo.
+        for ruim in ["ABC1","R1C1","C","Minha tabela"] { assert!(renomear(&mut w,0,"tab_Tabela1",ruim).is_err(),"{ruim}"); }
         renomear(&mut w,0,"tab_Tabela1","Estoque").unwrap();
         estilo(&mut w,0,"tab_Tabela1",Estilo::Tema("verde".into())).unwrap();
         estilo(&mut w,0,"tab_Tabela1",Estilo::FaixasColuna(true)).unwrap();
