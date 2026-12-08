@@ -75,7 +75,7 @@ pub fn todas() -> Vec<Value> {
                 "casas": { "type": "integer", "description": "casas decimais, 0 a 30" },
                 "bordas": { "type": "string", "enum": ["todas", "externas", "nenhuma", "superior", "inferior", "esquerda", "direita"] }, "cor_borda": { "type": "string" },
                 "limpar": { "type": "boolean" } }), &["intervalo"]),
-        f("sheet_estrutura", "Linhas e colunas. acao: inserir/excluir (antes da primeira do intervalo, quantas ele tiver; as fórmulas da pasta se ajustam e a referência ao excluído vira #REF!; NÃO tem Ctrl+Z), ocultar/reexibir, tamanho (pixels: largura da coluna ou altura da linha) e autoajustar ao conteúdo (esses três com Ctrl+Z).",
+        f("sheet_estrutura", "Linhas e colunas. acao: inserir/excluir (antes da primeira do intervalo, quantas ele tiver; as fórmulas da pasta se ajustam e a referência ao excluído vira #REF!; com o app aberto, um Ctrl+Z desfaz; no MCP avulso, não), ocultar/reexibir, tamanho (pixels: largura da coluna ou altura da linha) e autoajustar ao conteúdo (esses três com Ctrl+Z).",
             json!({ "acao": { "type": "string", "enum": ["inserir", "excluir", "ocultar", "reexibir", "tamanho", "autoajustar"] },
                 "eixo": { "type": "string", "enum": ["linhas", "colunas"] }, "intervalo": { "type": "string", "description": "3:5, B:D ou A1:C4 (usa as linhas ou as colunas dele, pelo eixo)" },
                 "pixels": { "type": "integer", "description": "para tamanho: 1 a 2000 (padrão da grade: coluna 122, linha 28)" }, "aba": { "type": ["string", "integer"], "description": ABA } }), &["acao", "eixo", "intervalo"]),

@@ -249,6 +249,7 @@ pub fn estrutura(h: &mut dyn Hospede, args: &Json) -> Saida {
                     return Err("Não cabe: os dados empurrados passariam do fim da planilha.".into());
                 }
             }
+            h.antes_da_estrutura();
             let pasta = h.pasta_mut();
             let feito = match (coluna, removendo) {
                 (true, true) => pasta.excluir_colunas(aba, a, quantas),
@@ -256,12 +257,13 @@ pub fn estrutura(h: &mut dyn Hospede, args: &Json) -> Saida {
                 (false, true) => pasta.excluir_linhas(aba, a, quantas),
                 (false, false) => pasta.inserir_linhas(aba, a, quantas),
             };
-            if feito.is_none() { return Err(format!("Não consegui {acao} {nome}.")); }
+            if feito.is_none() { h.depois_da_estrutura(false); return Err(format!("Não consegui {acao} {nome}.")); }
             let aviso = h.refluir_estrutura(aba, coluna, a, quantas, removendo).err()
                 .map(|e| format!(" Atenção: {e}")).unwrap_or_default();
+            h.depois_da_estrutura(true);
             h.marcar_alterado();
             format!("{} {quantas} {} em {nome}; as fórmulas foram ajustadas (o que apontava para o excluído vira #REF!). \
-                Isto não tem Ctrl+Z: para voltar, faça a operação contrária.{aviso}",
+                Com o app aberto, um Ctrl+Z desfaz (pasta muito grande, não).{aviso}",
                 if removendo { "Excluídas" } else { "Inseridas" }, if coluna { "coluna(s)" } else { "linha(s)" })
         }
         "ocultar" | "reexibir" => {

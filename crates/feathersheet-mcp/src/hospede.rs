@@ -47,6 +47,10 @@ pub trait Hospede {
     /// Sabe acertar tabelas ao inserir/excluir (só o aplicativo, por enquanto:
     /// essa regra ainda mora na interface).
     fn reflui_tabelas(&self) -> bool { false }
+    /// Antes e depois de inserir/excluir linhas ou colunas: no aplicativo, a foto da pasta que o Ctrl+Z
+    /// devolve (o histórico da aba é esquecido na operação). Avulso não tem desfazer.
+    fn antes_da_estrutura(&mut self) {}
+    fn depois_da_estrutura(&mut self, _feito: bool) {}
     /// AutoFiltro do intervalo `area` (a regra de tabelas e filtros mora no
     /// aplicativo): `acao` aplicar (critério na `coluna`, absoluta), limpar
     /// (critérios; só da `coluna`, se vier), remover (o AutoFiltro) ou listar.

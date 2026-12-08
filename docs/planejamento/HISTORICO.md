@@ -10,8 +10,9 @@
   ignorava a recusa da última aba visível e dizia "Ctrl+Z desfaz" (aba excluída não volta). (4) `sheet_limpar` sem teto:
   `MAX_ESCREVER`. (5) Prévia do `sheet_consulta` sem limite de largura: 40 colunas, cabeçalho encurtado. (6) Fonte
   `{"arquivo"}` ao vivo roda na thread da janela: acima de 20 MB recusa (`shortcut:`). Teste
-  `escrever_alem_de_xfd_e_recusado_sem_tocar_em_a2`. **Pendente**: `sheet_estrutura` (inserir/excluir) ao vivo esquece o
-  histórico da aba e não tem Ctrl+Z; pede um gancho no `Hospede` com `foto_antes_da_estrutura`/`guardar_foto_da_estrutura`.
+  `escrever_alem_de_xfd_e_recusado_sem_tocar_em_a2`. (7) `sheet_estrutura` (inserir/excluir) ao vivo só esquecia o
+  histórico: agora `Hospede::antes_da_estrutura`/`depois_da_estrutura` (padrão vazio; no app, `foto_antes_da_estrutura`/
+  `guardar_foto_da_estrutura`, como o botão da faixa) e um Ctrl+Z desfaz. Teste `estrutura_pelo_mcp_se_desfaz_com_ctrl_z`.
 
 - **Auditoria do gravador de `.xlsx` (08/12/2026, item do ciclo de robustez)**: (1) célula derramada (SEQUÊNCIA etc.)
   com estilo passava `None` ao `xf`, que guarda por índice: todas as células com aquele estilo saíam sem ele; e o leitor

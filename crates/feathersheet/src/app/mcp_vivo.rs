@@ -245,6 +245,8 @@ const AUXILIARES: [(Auxiliar, &str); 13] = [
 pub(super) struct HospedeApp<'a> {
     app: &'a mut App,
     tarefas: Vec<Task<Msg>>,
+    /// A foto de antes do inserir/excluir (`sheet_estrutura`), como no botão da faixa.
+    foto: Option<super::desfazer_estrutura::FotoAntes>,
 }
 
 impl HospedeApp<'_> {
@@ -368,6 +370,10 @@ impl Hospede for HospedeApp<'_> {
         }
     }
     fn reflui_tabelas(&self) -> bool { true }
+    fn antes_da_estrutura(&mut self) { self.foto = Some(self.app.foto_antes_da_estrutura()); }
+    fn depois_da_estrutura(&mut self, feito: bool) {
+        if let Some(foto) = self.foto.take() { self.app.guardar_foto_da_estrutura(foto, feito); }
+    }
 
     /// O mesmo caminho das setas do cabeçalho (`tabelas::filtrar`): o
     /// AutoFiltro guardado na aba, linhas escondidas e um Ctrl+Z.
@@ -678,7 +684,7 @@ impl App {
             && params["name"] == "sheet_macro" && params["arguments"]["acao"] == "executar")
             .then(|| (std::time::Instant::now(), self.alterado));
         let abrir = msg.get("method").and_then(Json::as_str) == Some("tools/call") && params["name"] == "sheet_abrir";
-        let mut h = HospedeApp { app: self, tarefas: Vec::new() };
+        let mut h = HospedeApp { app: self, tarefas: Vec::new(), foto: None };
         let resposta = rpc::atender(&mut h, &msg);
         let tarefas = std::mem::take(&mut h.tarefas);
         // Abrindo de verdade: a resposta espera o arquivo terminar (`responder_abertura`), para a IA não ler a pasta velha.
@@ -744,7 +750,7 @@ mod testes {
     use super::*;
 
     fn chamar(app: &mut App, nome: &str, args: Json) -> (bool, String) {
-        let mut h = HospedeApp { app, tarefas: Vec::new() };
+        let mut h = HospedeApp { app, tarefas: Vec::new(), foto: None };
         let r = rpc::chamar_ferramenta(&mut h, &json!({ "name": nome, "arguments": args }));
         (r["isError"] == true, r["content"][0]["text"].as_str().unwrap_or("").to_string())
     }
@@ -772,6 +778,19 @@ mod testes {
         assert!(m.control() && m.shift());
         assert_eq!(tecla("Ctrl+/").unwrap().0, keyboard::Key::Character("/".into()));
         assert!(tecla("Hiper+X").is_none());
+    }
+
+    /// Inserir/excluir pela IA entra no Ctrl+Z como o botão da faixa (foto da pasta), em vez de só esquecer o histórico.
+    #[test]
+    fn estrutura_pelo_mcp_se_desfaz_com_ctrl_z() {
+        let mut app = App::default();
+        app.janelas.principal = Some(window::novo_id());
+        let _ = chamar(&mut app, "sheet_escrever", json!({ "celula": "A1", "valores": [["a"], ["b"], ["c"]] }));
+        let (erro, t) = chamar(&mut app, "sheet_estrutura", json!({ "acao": "excluir", "eixo": "linhas", "intervalo": "2:2" }));
+        assert!(!erro, "{t}");
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(1, 0), "c");
+        let _ = app.update(Msg::Desfazer);
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(1, 0), "b", "o Ctrl+Z devolve a linha");
     }
 
     #[test]
