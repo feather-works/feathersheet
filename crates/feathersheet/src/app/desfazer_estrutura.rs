@@ -57,6 +57,26 @@ impl App {
         Some((bytes, self.tirar_historicos()))
     }
 
+    /// Macro que pode inserir, excluir ou renomear (o motor esquece o histórico nisso, e a transação da macro some):
+    /// pelo texto, largo de propósito (falso positivo só custa a foto).
+    pub(super) fn macro_mexe_na_estrutura(codigo: &str) -> bool {
+        let c = codigo.to_ascii_lowercase();
+        c.contains("insert") || c.contains("delete") || c.contains("rename")
+    }
+
+    /// Volta a pasta para a foto (macro com erro ou parada na pergunta Sim/Não, que roda de novo depois).
+    pub(super) fn devolver_foto_da_estrutura(&mut self, foto: FotoAntes) {
+        let Some((bytes, historicos)) = foto else { return };
+        match feathersheet_io::fshz_read::ler_fshz(&bytes) {
+            Ok(lida) => if self.workbook.restaurar_foto(feathersheet_io::para_workbook::para_workbook_soltando(lida)) {
+                self.invalidar_cache_objetos();
+                self.recarregar_grafico_aberto();
+            },
+            Err(e) => self.status = trf!("Não deu para desfazer: {e}"),
+        }
+        self.por_historicos(historicos);
+    }
+
     /// Chamar depois, com o que a operação devolveu (`feito`). Sem foto, avisa no status.
     pub(super) fn guardar_foto_da_estrutura(&mut self, foto: FotoAntes, feito: bool) {
         let Some((bytes, historicos)) = foto else {

@@ -828,6 +828,9 @@ pub struct App {
     macro_pergunta: Option<macro_dialogo::PerguntaMacro>,
     /// A macro rodando noutra thread (botão, forma, Executar macro).
     macro_rodando: Option<macro_dialogo::em_fundo::MacroRodando>,
+    /// A foto da pasta antes de uma macro que insere/exclui/renomeia (`foto_antes_da_estrutura`): volta no erro
+    /// e na pergunta Sim/Não, e vira o Ctrl+Z da execução no sucesso.
+    foto_macro: Option<desfazer_estrutura::FotoAntes>,
     calculo_rodando: Option<calculo_em_fundo::CalculoRodando>,
     /// O formulário aberto por `sheet.showComponent`.
     formulario_macro: Option<formulario_macro::FormularioAberto>,
@@ -1283,7 +1286,7 @@ impl Default for App {
             consolidar: None,
             filtro_avancado: None,
             inspecao_documento: None,
-            vba_pendente: None, macro_pergunta: None, macro_rodando: None, calculo_rodando: None, formulario_macro: None, macro_valores: None, historico_macros: Default::default(), macro_mensagens: Vec::new(), macro_programas: None, eventos_vba: Vec::new(), macros_do_vba: Default::default(), macros_vba_originais: Default::default(), resumo_vba: None, ao_abrir_pendente: false, salvar_sem_evento: false, salvar_apos_pergunta: None, fechar_sem_evento: false, fechar_apos_pergunta: None, selecao_evento: (0, 0, 0, (0, 0)), macros_bloqueadas: false, aviso_macros: false, macro_rodou: false, profundidade_update: 0,
+            vba_pendente: None, macro_pergunta: None, macro_rodando: None, foto_macro: None, calculo_rodando: None, formulario_macro: None, macro_valores: None, historico_macros: Default::default(), macro_mensagens: Vec::new(), macro_programas: None, eventos_vba: Vec::new(), macros_do_vba: Default::default(), macros_vba_originais: Default::default(), resumo_vba: None, ao_abrir_pendente: false, salvar_sem_evento: false, salvar_apos_pergunta: None, fechar_sem_evento: false, fechar_apos_pergunta: None, selecao_evento: (0, 0, 0, (0, 0)), macros_bloqueadas: false, aviso_macros: false, macro_rodou: false, profundidade_update: 0,
             protecao_modal: None,
             senha_arquivo: None,
             senha_documento: None,

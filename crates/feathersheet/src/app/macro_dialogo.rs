@@ -61,6 +61,7 @@ impl App {
     {
         let inicio_execucao = std::time::Instant::now();
         let contexto = feathersheet_macros::Contexto { textos: textos.clone(), ..self.contexto_da_macro(respostas.clone(), escolhas.clone()) };
+        self.foto_macro = Self::macro_mexe_na_estrutura(codigo).then(|| self.foto_antes_da_estrutura());
         let (folha, pasta) = (self.folha, &mut self.workbook);
         let r = sem_derrubar(|| feathersheet_macros::executar_com(pasta, folha, codigo, contexto));
         self.concluir_macro(gatilho, nome, codigo, respostas, escolhas, textos, continua, inicio_execucao, r)
@@ -89,6 +90,12 @@ impl App {
         self.macro_rodou = true;
         let (id_anterior, ms_anterior) = continua.unzip();
         let ms_anterior = ms_anterior.unwrap_or(0);
+        // Inserir/excluir/renomear esvazia a transação da macro: a foto de antes desfaz no erro e na pergunta
+        // (senão a reexecução depois da resposta excluía duas vezes) e é o Ctrl+Z da execução inteira.
+        if let Some(foto) = self.foto_macro.take() {
+            if r.erro.is_some() || r.pergunta.is_some() { self.devolver_foto_da_estrutura(foto); }
+            else { self.guardar_foto_da_estrutura(foto, r.alterou); }
+        }
         // Uma linha por execução; a continuação do Sim/Não atualiza a mesma.
         let anotar = |app: &mut App, resultado: ResultadoExecucao, alterou: bool, arquivos: Vec<String>| {
             let ms = ms_anterior + inicio_execucao.elapsed().as_millis();
@@ -311,6 +318,23 @@ mod testes {
         assert_eq!(app.macro_mensagens, vec!["oi".to_string()]);
         app.update(Msg::MacroMensagemOk);
         assert!(app.macro_mensagens.is_empty());
+    }
+
+    /// Excluir linha esvaziava a transação da macro: na pergunta nada voltava, e a reexecução depois da resposta
+    /// excluía de novo. Com a foto de antes, exclui uma vez só, e um Ctrl+Z desfaz a macro.
+    #[test]
+    fn macro_que_exclui_linha_e_pergunta_exclui_uma_vez_e_se_desfaz() {
+        let mut app = App::default();
+        for (r, v) in ["a", "b", "c", "d"].iter().enumerate() { app.workbook.escrever_celula(0, r as u32, 0, (*v).into()); }
+        let cheias = |app: &App| (0..4).filter(|&r| !app.workbook.aba(0).unwrap().sheet.get_raw(r, 0).is_empty()).count();
+        let codigo = "sheet.deleteRow(2); if (confirm('Ok?')) sheet.set('C1', 1);";
+        assert!(app.rodar_macro(GatilhoMacro::manual("teste"), "M", codigo, vec![]).is_none());
+        assert_eq!(cheias(&app), 4, "na pergunta a pasta volta como estava");
+        app.update(Msg::MacroResponder(true));
+        assert_eq!(cheias(&app), 3, "uma linha só");
+        let _ = app.update(Msg::Desfazer);
+        let _ = app.update(Msg::Desfazer);
+        assert_eq!(cheias(&app), 4, "o Ctrl+Z volta a linha");
     }
 
     #[test]
