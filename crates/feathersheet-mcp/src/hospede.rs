@@ -51,6 +51,8 @@ pub trait Hospede {
     /// devolve (o histórico da aba é esquecido na operação). Avulso não tem desfazer.
     fn antes_da_estrutura(&mut self) {}
     fn depois_da_estrutura(&mut self, _feito: bool) {}
+    /// Erro no meio (macro): a pasta volta à foto do `antes_da_estrutura`.
+    fn voltar_da_estrutura(&mut self) {}
     /// AutoFiltro do intervalo `area` (a regra de tabelas e filtros mora no
     /// aplicativo): `acao` aplicar (critério na `coluna`, absoluta), limpar
     /// (critérios; só da `coluna`, se vier), remover (o AutoFiltro) ou listar.

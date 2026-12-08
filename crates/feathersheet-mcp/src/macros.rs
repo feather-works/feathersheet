@@ -75,7 +75,11 @@ pub fn macro_(h: &mut dyn Hospede, args: &Json) -> Saida {
                 _ => return Err("Informe `nome` (macro guardada) ou `codigo`.".into()),
             };
             let aba = aba_do_arg(h, args)?;
+            // Inserir/excluir no meio esvazia a transação da macro: sem a foto, o erro não desfazia isso.
+            let foto = feathersheet_macros::pede_foto_da_pasta(&codigo);
+            if foto { h.antes_da_estrutura(); }
             let r = feathersheet_macros::executar(h.pasta_mut(), aba, &codigo);
+            if foto { if r.erro.is_some() { h.voltar_da_estrutura() } else { h.depois_da_estrutura(r.alterou) } }
             if r.alterou { h.marcar_alterado(); }
             let mut s = r.saida.join("\n");
             match r.erro {

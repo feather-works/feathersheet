@@ -33,10 +33,14 @@
   **Estrutura dentro da macro**: inserir/excluir linhas, colunas e renomear aba chamam `esquecer_historico`, que
   esvaziava a transação da macro: com pergunta Sim/Não (`confirm`) a macro rodava de novo e excluía duas vezes, erro
   depois disso não desfazia e a execução não tinha Ctrl+Z. Agora a macro cujo código tem `insert`, `delete` ou `rename`
-  (`App::macro_mexe_na_estrutura`) tira foto da pasta antes (`foto_macro`, nos dois executores: `macro_dialogo.rs` e
+  (`feathersheet_macros::pede_foto_da_pasta`) tira foto da pasta antes (`foto_macro`, nos dois executores: `macro_dialogo.rs` e
   `em_fundo.rs`); no erro ou na pergunta a foto é devolvida (`devolver_foto_da_estrutura`), no sucesso vira o Ctrl+Z.
-  Teste `macro_que_exclui_linha_e_pergunta_exclui_uma_vez_e_se_desfaz`. Fica: o Ctrl+Z da macro sem estrutura é por
-  aba (macro em duas abas = dois Ctrl+Z).
+  A foto vale também para a macro que usa `wb.sheet`/`addSheet` (mexe em outra aba): o que entrou nos históricos
+  depois da foto sai ao guardá-la, então a execução inteira, em todas as abas, é um Ctrl+Z. Testes
+  `macro_que_exclui_linha_e_pergunta_exclui_uma_vez_e_se_desfaz` e `macro_em_duas_abas_se_desfaz_com_um_ctrl_z`.
+  O `sheet_macro` (executar) do MCP usa a mesma foto (`voltar_da_estrutura` no `Hospede`): "as escritas desta
+  execução foram revertidas" agora vale também para a linha excluída antes do erro. Teste
+  `macro_do_mcp_que_exclui_e_falha_devolve_a_linha`.
 
 - **Auditoria das ferramentas do MCP (08/12/2026, ciclo de robustez)**: (1) `sheet_escrever`/`sheet_dividir` além de XFD
   gravavam na linha de baixo (a chave é linha*16384+coluna; "b" em XFE1 caía em A2): agora recusam, como o `copiar`.

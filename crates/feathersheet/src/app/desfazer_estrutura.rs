@@ -57,13 +57,6 @@ impl App {
         Some((bytes, self.tirar_historicos()))
     }
 
-    /// Macro que pode inserir, excluir ou renomear (o motor esquece o histórico nisso, e a transação da macro some):
-    /// pelo texto, largo de propósito (falso positivo só custa a foto).
-    pub(super) fn macro_mexe_na_estrutura(codigo: &str) -> bool {
-        let c = codigo.to_ascii_lowercase();
-        c.contains("insert") || c.contains("delete") || c.contains("rename")
-    }
-
     /// Volta a pasta para a foto (macro com erro ou parada na pergunta Sim/Não, que roda de novo depois).
     pub(super) fn devolver_foto_da_estrutura(&mut self, foto: FotoAntes) {
         let Some((bytes, historicos)) = foto else { return };
@@ -84,6 +77,9 @@ impl App {
             return;
         };
         if !feito { self.por_historicos(historicos); return; }
+        // O que entrou no histórico entre a foto e aqui (a macro mexe em várias abas) já está na foto:
+        // sem isto, cada aba pedia o seu Ctrl+Z antes de a foto voltar.
+        drop(self.tirar_historicos());
         self.refazer_estrutura.clear();
         let novas = self.edicoes_novas_da_aba();
         self.desfazer_estrutura.push(FotoEstrutura { folha: self.folha, bytes, historicos, versoes: self.versoes_das_abas(), novas });

@@ -61,7 +61,7 @@ impl App {
     {
         let inicio_execucao = std::time::Instant::now();
         let contexto = feathersheet_macros::Contexto { textos: textos.clone(), ..self.contexto_da_macro(respostas.clone(), escolhas.clone()) };
-        self.foto_macro = Self::macro_mexe_na_estrutura(codigo).then(|| self.foto_antes_da_estrutura());
+        self.foto_macro = feathersheet_macros::pede_foto_da_pasta(codigo).then(|| self.foto_antes_da_estrutura());
         let (folha, pasta) = (self.folha, &mut self.workbook);
         let r = sem_derrubar(|| feathersheet_macros::executar_com(pasta, folha, codigo, contexto));
         self.concluir_macro(gatilho, nome, codigo, respostas, escolhas, textos, continua, inicio_execucao, r)
@@ -333,8 +333,25 @@ mod testes {
         app.update(Msg::MacroResponder(true));
         assert_eq!(cheias(&app), 3, "uma linha só");
         let _ = app.update(Msg::Desfazer);
+        assert_eq!(cheias(&app), 4, "um Ctrl+Z volta a linha e o C1");
+        assert!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 2).is_empty());
+    }
+
+    #[test]
+    fn macro_em_duas_abas_se_desfaz_com_um_ctrl_z() {
+        let mut app = App::default();
+        app.workbook.criar_aba("Outra");
+        app.folha = 0;
+        let codigo = "sheet.set('A1', 1); wb.sheet('Outra').set('A1', 2);";
+        let r = app.rodar_macro(GatilhoMacro::manual("teste"), "M", codigo, vec![]);
+        assert!(r.as_ref().is_some_and(|r| r.erro.is_none()), "{:?}", r.and_then(|r| r.erro));
+        assert_eq!((app.workbook.aba(0).unwrap().sheet.get_raw(0, 0), app.workbook.aba(1).unwrap().sheet.get_raw(0, 0)),
+            ("1".into(), "2".into()));
         let _ = app.update(Msg::Desfazer);
-        assert_eq!(cheias(&app), 4, "o Ctrl+Z volta a linha");
+        assert!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 0).is_empty());
+        assert!(app.workbook.aba(1).unwrap().sheet.get_raw(0, 0).is_empty(), "a outra aba volta no mesmo Ctrl+Z");
+        let _ = app.update(Msg::Refazer);
+        assert_eq!(app.workbook.aba(1).unwrap().sheet.get_raw(0, 0), "2");
     }
 
     #[test]

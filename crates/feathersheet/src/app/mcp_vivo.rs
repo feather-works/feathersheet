@@ -374,6 +374,9 @@ impl Hospede for HospedeApp<'_> {
     fn depois_da_estrutura(&mut self, feito: bool) {
         if let Some(foto) = self.foto.take() { self.app.guardar_foto_da_estrutura(foto, feito); }
     }
+    fn voltar_da_estrutura(&mut self) {
+        if let Some(foto) = self.foto.take() { self.app.devolver_foto_da_estrutura(foto); }
+    }
 
     /// O mesmo caminho das setas do cabeçalho (`tabelas::filtrar`): o
     /// AutoFiltro guardado na aba, linhas escondidas e um Ctrl+Z.
@@ -1011,6 +1014,21 @@ mod testes {
             "{:?}", linhas[0].resultado);
         assert_eq!(linhas[1].resultado, historico_macros::ResultadoExecucao::Ok);
         assert!(linhas[1].alterou);
+    }
+
+    #[test]
+    fn macro_do_mcp_que_exclui_e_falha_devolve_a_linha() {
+        let mut app = App::default();
+        for r in 0..3 { app.workbook.escrever_celula(0, r, 0, format!("{r}")); }
+        let (_, t) = chamar(&mut app, "sheet_macro", json!({ "acao": "executar",
+            "codigo": "sheet.deleteRow(1); throw new Error('parou');" }));
+        assert!(t.contains("revertidas"), "{t}");
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(1, 0), "1", "a linha excluída volta");
+        let (_, t) = chamar(&mut app, "sheet_macro", json!({ "acao": "executar", "codigo": "sheet.deleteRow(1); sheet.set('C1', 9);" }));
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(1, 0), "2", "{t}");
+        let _ = app.update(Msg::Desfazer);
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(1, 0), "1", "um Ctrl+Z desfaz a macro inteira");
+        assert!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 2).is_empty());
     }
 
     #[test]

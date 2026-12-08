@@ -118,7 +118,8 @@ O que mais se pede depois de dados e fórmulas.
 - [x] **`sheet_ver` sem o app** (02/12/2026, `ver.rs`): o intervalo (ou o canto da área usada, até 40 × 15) pelo
       `impressao_pdf::svg_da_area` e `resvg`, em PNG. Conferido por foto.
 - [ ] **Desfazer entre abas**: uma chamada que escreve em duas abas gera dois Ctrl+Z (o histórico
-      é por aba). Agrupar quando o motor tiver histórico da pasta.
+      é por aba). Agrupar quando o motor tiver histórico da pasta. (08/12/2026: o `sheet_macro` que usa
+      `wb.sheet`/`addSheet` ou mexe na estrutura já é um Ctrl+Z só, pela foto da pasta.)
 - [x] **`sheet_abrir` ao vivo esperando a carga** (01/12/2026): o pedido fica em `App::mcp_abrindo` e é
       respondido no `Msg::Aberto` (ou na senha pedida, que é da pessoa). Teste `abrir_ao_vivo_responde_quando_o_arquivo_termina_de_abrir`.
 - [ ] **Confirmação para ações destrutivas ao vivo** (excluir aba, limpar área grande): perguntar

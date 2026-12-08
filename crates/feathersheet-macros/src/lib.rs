@@ -895,6 +895,14 @@ impl HospedeiroMacros for HospedeiroSheet {
 
 /// Executa só por comando explícito. Nenhum filesystem, rede ou DOM é exposto.
 /// Escritas são agrupadas por aba e revertidas se a execução lançar erro.
+/// Macro que pode inserir, excluir ou renomear (o motor esquece o histórico nisso, e a transação da macro some)
+/// ou mexer em outra aba (o histórico é por aba: seriam vários Ctrl+Z). Pelo texto, largo de propósito: quem
+/// executa tira uma foto da pasta antes, e o falso positivo só custa a foto.
+pub fn pede_foto_da_pasta(codigo: &str) -> bool {
+    let c = codigo.to_ascii_lowercase();
+    ["insert", "delete", "rename", "wb.sheet", "addsheet"].iter().any(|p| c.contains(p))
+}
+
 pub fn executar(pasta: &mut Workbook, aba: usize, codigo: &str) -> Resultado {
     executar_com(pasta, aba, codigo, Contexto::default())
 }

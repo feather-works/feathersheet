@@ -38,7 +38,7 @@ impl App {
         let parar = Arc::new(AtomicBool::new(false));
         let mut contexto = self.contexto_da_macro(Vec::new(), Vec::new());
         contexto.limites = feather_macros::Limites { prazo: PRAZO_EM_FUNDO, parar: Some(parar.clone()) };
-        self.foto_macro = Self::macro_mexe_na_estrutura(codigo).then(|| self.foto_antes_da_estrutura());
+        self.foto_macro = feathersheet_macros::pede_foto_da_pasta(codigo).then(|| self.foto_antes_da_estrutura());
         let espelho = espelho_da_pasta(&self.workbook);
         let mut pasta = std::mem::replace(&mut self.workbook, espelho);
         let (folha, codigo_thread) = (self.folha, codigo.to_owned());
