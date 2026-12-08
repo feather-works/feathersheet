@@ -53,7 +53,8 @@ impl BancoSqlite {
             return Err(feathersheet_core::tr!("O arquivo não é um banco SQLite.").into());
         }
         let pagina = match u16_em(&bytes, 16).ok_or_else(erro)? { 1 => 65536, p => p };
-        let util = pagina - usize::from(bytes[20]);
+        // Tamanho de página 0 (arquivo corrompido) fazia a conta abaixo passar de zero.
+        let util = pagina.checked_sub(usize::from(bytes[20])).ok_or_else(erro)?;
         let utf16 = match u32_em(&bytes, 56).ok_or_else(erro)? { 2 => Some(false), 3 => Some(true), _ => None };
         if !(512..=65536).contains(&pagina) || !pagina.is_power_of_two() || util < 480 { return Err(erro()); }
         Ok(Self { bytes, pagina, util, utf16 })
@@ -306,6 +307,10 @@ mod testes {
 
     #[test]
     fn recusa_o_que_nao_e_sqlite_e_arquivo_cortado() {
+        let mut zerada = b"SQLite format 3\0".to_vec();
+        zerada.resize(100, 0);
+        zerada[20] = 8;
+        assert!(BancoSqlite::de_bytes(zerada).is_err(), "página de tamanho 0 não estoura a conta");
         assert!(BancoSqlite::de_bytes(b"PK\x03\x04 nada".to_vec()).is_err());
         let cortado = BancoSqlite::de_bytes(ARQUIVO[..3000].to_vec()).unwrap();
         assert!(cortado.tabelas().is_err() || cortado.tabelas().unwrap().iter().any(|t| cortado.linhas(t, None).is_err()));
