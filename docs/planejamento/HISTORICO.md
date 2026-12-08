@@ -7,8 +7,8 @@
 ## v0.5.1 (08/12/2026): barra lateral completa e arquivos mais seguros
 
 Lançada a pedido ("pode criar um release novo"). Notas em `docs/planejamento/NOTAS-v0.5.1.md`; `VERSOES` com as
-novidades nas quatro línguas. O `pacote/gerar.sh` passou a compilar o Linux no contêiner com 6 GB sem swap e 4
-núcleos (`MEMORIA`/`NUCLEOS` mudam). O que entrou:
+novidades nas quatro línguas. O `pacote/gerar.sh` passou a compilar o Linux no contêiner com 8 GB sem swap e 4
+núcleos (`MEMORIA`/`NUCLEOS` mudam; com 6 GB o link com LTO foi morto). O que entrou:
 
 - **Auditoria do FeatherQuery (08/12/2026, último item do ciclo de robustez)**: (1) o SQL "só leitura" escrito pela pessoa
   podia gravar no banco: o `um_comando` não conhece `/* */`, `#` do MySQL nem barra invertida, e `SELECT 1 /* ' */;

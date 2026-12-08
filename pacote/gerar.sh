@@ -53,8 +53,8 @@ RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
 ENV PATH=/root/.cargo/bin:$PATH
 IMG
   fi
-  # Teto de memória sem swap e 4 núcleos: com 8 GB e 8 núcleos o build travava a máquina (MEMORIA/NUCLEOS mudam).
-  "$motor" run --rm --memory "${MEMORIA:-6g}" --memory-swap "${MEMORIA:-6g}" --cpus "${NUCLEOS:-4}" -v "$raiz":/src:z -v feathernotes-registro:/root/.cargo/registry \
+  # Teto de memória sem swap e 4 núcleos (MEMORIA/NUCLEOS mudam). Com 6 GB o link com LTO é morto (08/12/2026).
+  "$motor" run --rm --memory "${MEMORIA:-8g}" --memory-swap "${MEMORIA:-8g}" --cpus "${NUCLEOS:-4}" -v "$raiz":/src:z -v feathernotes-registro:/root/.cargo/registry \
     -e CARGO_TARGET_DIR=/src/crates/feathersheet/target/debian12 -e CARGO_BUILD_JOBS="${NUCLEOS:-4}" -w /src \
     feathernotes-debian12 cargo build --profile "$perfil" --manifest-path crates/feathersheet/Cargo.toml
   bin="$gui/target/debian12/$perfil/$bin_nome"
