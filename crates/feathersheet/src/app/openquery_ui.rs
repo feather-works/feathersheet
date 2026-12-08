@@ -116,6 +116,8 @@ pub enum Evento {
     BancoLembrar(bool),
     ConectarBanco,
     ReimportarBanco,
+    /// A senha do cofre, lida em segundo plano (o cofre trancado abre um pedido e prenderia a janela).
+    SenhaGuardada(Option<String>),
     /// Uma resposta HTML pode conter diversas tabelas.
     TabelasWebLidas(u64, Result<(Vec<Tabela>, String), String>),
     /// Navegador: as planilhas e tabelas do arquivo escolhido.
@@ -894,6 +896,7 @@ impl App {
 
     /// Guarda arquivo ou URL nas Fontes recentes da aba Dados.
     pub(super) fn lembrar_fonte(&mut self, fonte: String) {
+        let fonte = importador::sem_senha(&fonte);
         let lista = &mut self.config.fontes_recentes;
         lista.retain(|f| *f != fonte);
         lista.insert(0, fonte);
@@ -1018,14 +1021,19 @@ impl App {
                 let Some(e) = &mut self.openquery else { return Task::none() };
                 let Some((conexao, item)) = banco::Conexao::da_origem(&e.origem_aba) else { return Task::none() };
                 let sql = item.as_deref().and_then(|i| i.strip_prefix("SQL: ")).unwrap_or("").to_owned();
-                let senha = banco::senha_guardada(&conexao);
-                let tem_senha = senha.is_some();
                 e.importacao_preservar = true;
-                e.banco = Some(banco::Formulario {
-                    conexao, sql, senha: senha.unwrap_or_default(), lembrar: true,
-                    aviso: if tem_senha { String::new() } else { tr!("Digite a senha para reler o banco.").into() },
-                });
-                if tem_senha { return self.evento_openquery(Evento::ConectarBanco); }
+                let no_cofre = conexao.clone();
+                e.banco = Some(banco::Formulario { conexao, sql, senha: String::new(), lembrar: true, aviso: String::new() });
+                return Task::perform(async move {
+                    tokio::task::spawn_blocking(move || banco::senha_guardada(&no_cofre)).await.ok().flatten()
+                }, |senha| Msg::OpenQuery(Evento::SenhaGuardada(senha)));
+            }
+            Evento::SenhaGuardada(senha) => {
+                let Some(f) = self.openquery.as_mut().and_then(|e| e.banco.as_mut()) else { return Task::none() };
+                match senha {
+                    Some(s) => { f.senha = s; return self.evento_openquery(Evento::ConectarBanco); }
+                    None => f.aviso = tr!("Digite a senha para reler o banco.").into(),
+                }
             }
             Evento::UrlWeb(v) => if let Some(e) = &mut self.openquery {
                 if e.url_web != v {

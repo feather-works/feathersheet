@@ -2,6 +2,8 @@
  "Banco de dados (PostgreSQL, MySQL, SQL Server)…": "Base de données (PostgreSQL, MySQL, SQL Server)…",
  "O servidor não respondeu.": "Le serveur n'a pas répondu.",
  "Sem COMMIT nem IMPLICIT_TRANSACTIONS: a consulta só lê.": "Pas de COMMIT ni d'IMPLICIT_TRANSACTIONS : la requête ne fait que lire.",
+ "O JSON tem {} registros com {} campos diferentes: grande demais para uma tabela.": "Le JSON contient {} enregistrements avec {} champs différents : trop grand pour un tableau.",
+ "Sem COMMIT, IMPLICIT_TRANSACTIONS nem EXEC (nem em comentário ou nome): a consulta só lê.": "Ni COMMIT, ni IMPLICIT_TRANSACTIONS, ni EXEC (même en commentaire ou dans un nom) : la requête ne fait que lire.",
  "Conectando…": "Connexion…",
  "Banco de dados (PostgreSQL, MySQL)…": "Base de données (PostgreSQL, MySQL)…",
  "Escreva um comando SQL só (sem ; no meio).": "Écrivez une seule commande SQL (sans ; au milieu).",

@@ -4,6 +4,21 @@
 
 ## Depois da v0.5.0 (para a 0.5.1)
 
+- **Auditoria do FeatherQuery (08/12/2026, último item do ciclo de robustez)**: (1) o SQL "só leitura" escrito pela pessoa
+  podia gravar no banco: o `um_comando` não conhece `/* */`, `#` do MySQL nem barra invertida, e `SELECT 1 /* ' */;
+  COMMIT; DROP TABLE t` passava. PostgreSQL: o `prepare` (que recusa mais de um comando) virou obrigatório, antes o erro
+  era jogado fora e o `simple_query` rodava os três. MySQL: `prep` antes do `query_iter`, pelo mesmo motivo. SQL Server
+  (que nem precisa de `;`): COMMIT, IMPLICIT_TRANSACTIONS, EXEC e sp_executesql recusados em qualquer lugar do texto,
+  até em comentário ou nome de coluna (conservador). (2) JSON com chave diferente em cada registro (2,5 MB) montava 200 mil
+  × 200 mil células: teto de 16.384 campos e 50 milhões de células. (3) Senha em `https://usuario:senha@…` ia para a origem
+  da aba e para as Fontes recentes: `importador::sem_senha` (token na consulta continua, `shortcut:`). (4) O cofre de
+  senhas era lido na thread da janela ao reler o banco (cofre trancado abre pedido): `Evento::SenhaGuardada`, em fundo.
+  Testes `sql_escrito_e_um_comando_so` e `json_de_chaves_espalhadas_e_senha_na_url`. **Pendente**: a leitura inteira da
+  fonte externa (banco com mais de 1000 linhas) para "Aba atual"/"Apenas conexão" ainda roda na thread da janela
+  (`fonte_inteira_openquery`, já com `shortcut:`); PostgreSQL e SQL Server trazem o resultado inteiro antes de contar o
+  teto de linhas; "SSL" não confere o certificado (de propósito, como o `sslmode=require`; comentário em `banco.rs`) e o redirecionamento https→http
+  da Web passa sem aviso.
+
 - **Auditoria do motor das macros (08/12/2026, ciclo de robustez)**: (1) o aviso de riscos não via `openUrl` (o endereço
   pode levar dados da planilha para fora) nem `deleteSheet` (não volta com Ctrl+Z): dois avisos novos (`Riscos::rede`,
   `Riscos::apaga`), e `__ft` (a chamada de baixo nível das de arquivo) entra em "grava". (2) `resolver_caminho` deixava a

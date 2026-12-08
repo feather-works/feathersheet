@@ -147,19 +147,13 @@ enum Cliente {
 fn sql_da_pessoa(tipo: Tipo, sql: &str) -> Result<&str, String> {
     let sql = um_comando(sql)?;
     if tipo == Tipo::SqlServer {
-        let mut fora = String::new();
-        let mut aspas = None::<char>;
-        for c in sql.chars() {
-            match (aspas, c) {
-                (Some(q), _) if c == q || (q == '[' && c == ']') => aspas = None,
-                (Some(_), _) => {}
-                (None, '\'' | '"' | '[') => aspas = Some(c),
-                (None, c) => fora.push(c.to_ascii_uppercase()),
-            }
-        }
+        // O texto inteiro, com aspas e comentários: pular `'…'` deixava `-- '` esconder o resto da linha.
+        // No T-SQL nem precisa de `;` entre comandos; quem segura é a transação desfeita no fim, e só
+        // COMMIT, IMPLICIT_TRANSACTIONS ou SQL montado no EXEC saem dela.
+        let fora = sql.to_ascii_uppercase();
         let palavras: Vec<&str> = fora.split(|c: char| !c.is_alphanumeric() && c != '_').collect();
-        if palavras.iter().any(|p| matches!(*p, "COMMIT" | "IMPLICIT_TRANSACTIONS")) {
-            return Err(tr!("Sem COMMIT nem IMPLICIT_TRANSACTIONS: a consulta só lê.").into());
+        if palavras.iter().any(|p| matches!(*p, "COMMIT" | "IMPLICIT_TRANSACTIONS" | "EXEC" | "EXECUTE" | "SP_EXECUTESQL")) {
+            return Err(tr!("Sem COMMIT, IMPLICIT_TRANSACTIONS nem EXEC (nem em comentário ou nome): a consulta só lê.").into());
         }
     }
     Ok(sql)
@@ -284,6 +278,9 @@ async fn consultar_ms(c: &mut tiberius::Client<tokio_util::compat::Compat<tokio:
 
 fn consultar_my(cliente: &mut mysql::Conn, sql: &str) -> Result<Tabela, String> {
     use mysql::prelude::Queryable;
+    // O comando preparado aceita um só (o `query_iter` rodaria `SELECT 1 # '…; DELETE …` inteiro).
+    let um = cliente.prep(sql).map_err(|e| e.to_string())?;
+    let _ = cliente.close(um);
     let mut lido = cliente.query_iter(sql).map_err(|e| e.to_string())?;
     let mut t = Tabela { cabecalho: Vec::new(), linhas: Vec::new() };
     if let Some(conjunto) = lido.iter() {
@@ -313,8 +310,12 @@ fn consultar_my(cliente: &mut mysql::Conn, sql: &str) -> Result<Tabela, String> 
 
 fn consultar_pg(cliente: &mut postgres::Client, sql: &str) -> Result<Tabela, String> {
     cliente.batch_execute("BEGIN TRANSACTION READ ONLY").map_err(|e| erro(&e))?;
-    let tipos: Vec<String> = cliente.prepare(sql)
-        .map(|st| st.columns().iter().map(|c| c.type_().name().to_owned()).collect()).unwrap_or_default();
+    // O `prepare` recusa mais de um comando (`SELECT 1 /* ' */; COMMIT; DROP …` passava pelo `um_comando`):
+    // sem ele, o `simple_query` rodaria todos, e o COMMIT sai da transação só de leitura.
+    let tipos: Vec<String> = match cliente.prepare(sql) {
+        Ok(st) => st.columns().iter().map(|c| c.type_().name().to_owned()).collect(),
+        Err(e) => { let _ = cliente.batch_execute("ROLLBACK"); return Err(erro(&e)); }
+    };
     let lido = cliente.simple_query(sql);
     let _ = cliente.batch_execute("ROLLBACK");
     let mut t = Tabela { cabecalho: Vec::new(), linhas: Vec::new() };
@@ -560,7 +561,11 @@ mod testes {
         assert!(um_comando("select 1; select 2").is_err());
         assert!(sql_da_pessoa(Tipo::SqlServer, "select 1 commit drop table x").is_err());
         assert!(sql_da_pessoa(Tipo::SqlServer, "set implicit_transactions off drop table x").is_err());
-        assert!(sql_da_pessoa(Tipo::SqlServer, "select [commit], 'commit' from t").is_ok());
+        // Conservador: a palavra em qualquer lugar recusa (`-- '` escondia o resto da linha do antigo).
+        assert!(sql_da_pessoa(Tipo::SqlServer, "select 1 -- '\n set implicit_transactions off delete from t").is_err());
+        assert!(sql_da_pessoa(Tipo::SqlServer, "select 1 /* ' */ exec('del'+'ete from t')").is_err());
+        assert!(sql_da_pessoa(Tipo::SqlServer, "select [commit] from t").is_err());
+        assert!(sql_da_pessoa(Tipo::SqlServer, "select nome, total from vendas where total > 10").is_ok());
         assert_eq!(citar(Tipo::SqlServer, "a]b"), "[a]]b]");
         assert_eq!(previa(Tipo::SqlServer, "[dbo].[t]"), "SELECT TOP 8 * FROM [dbo].[t]");
     }

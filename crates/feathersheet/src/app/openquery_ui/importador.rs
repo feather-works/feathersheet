@@ -76,6 +76,10 @@ fn json_tabela_caminho(bytes: &[u8], caminho: &str) -> Result<Tabela, String> {
             _ => {}
         }
     }
+    // Cada registro com chaves próprias (`[{"k0":1},{"k1":1},…]`, 2,5 MB) dava 200 mil × 200 mil células.
+    if cabecalho.len() > 16_384 || linhas.len() as u64 * cabecalho.len().max(1) as u64 > 50_000_000 {
+        return Err(trf!("O JSON tem {} registros com {} campos diferentes: grande demais para uma tabela.", linhas.len(), cabecalho.len()));
+    }
     // Listas de números/textos/booleanos viram coluna única (Valor).
     if cabecalho.is_empty() {
         cabecalho.push(tr!("Valor").into());
@@ -686,12 +690,31 @@ pub(super) fn ler_web(url: &str) -> Result<(Vec<Tabela>, String), String> {
     if tabelas.is_empty() || tabelas.iter().any(|t| t.cabecalho.is_empty()) {
         return Err(tr!("A resposta Web não contém colunas").into());
     }
-    Ok((tabelas, format!("Web: {}", url.trim())))
+    Ok((tabelas, format!("Web: {}", sem_senha(url.trim()))))
+}
+
+/// O endereço sem a senha de `https://usuario:senha@…`: a origem da aba e as Fontes recentes ficam gravadas.
+// shortcut: token na consulta (`?api_key=…`) continua no texto; pedir para o cofre se alguém usar.
+pub(in crate::app) fn sem_senha(url: &str) -> String {
+    match reqwest::Url::parse(url) {
+        Ok(mut u) if u.password().is_some() => { let _ = u.set_password(None); u.to_string() }
+        _ => url.to_owned(),
+    }
 }
 
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    /// Auditoria de 08/12/2026: chave diferente em cada registro não monta a matriz gigante, e a senha da URL não fica.
+    #[test]
+    fn json_de_chaves_espalhadas_e_senha_na_url() {
+        let registros: Vec<String> = (0..20_000).map(|i| format!("{{\"k{i}\":1}}")).collect();
+        let texto = format!("[{}]", registros.join(","));
+        assert!(json_tabela_caminho(texto.as_bytes(), "").is_err());
+        assert_eq!(sem_senha("https://ana:segredo@x.example/dados.json"), "https://ana@x.example/dados.json");
+        assert_eq!(sem_senha("/home/ana/dados.csv"), "/home/ana/dados.csv");
+    }
 
     #[test]
     fn resposta_da_web_acima_do_teto_vira_erro() {
