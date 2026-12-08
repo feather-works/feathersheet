@@ -54,7 +54,7 @@ Conferências com dados reais (eu mesmo, até 1 milhão de linhas, com o teto de
 
 - [x] Abrir um lote de `.xlsx` públicos grandes e comparar valores com o LibreOffice (bateria de 30/11, 954/956).
 - [x] Medir o `=SQL` (100 mil e 1 milhão de linhas) (30/11, `medir_sql_join.rs`). Falta o vínculo ao vivo com área grande.
-- [ ] Auditar o que as rodadas de 30/11 não leram (08/12: gravador de `.xlsx`, Parquet e SQLite feitos): FeatherQuery (web e bancos),
+- [x] Auditar o que as rodadas de 30/11 não leram (08/12: tudo feito; pendências no topo do HISTORICO): FeatherQuery (web e bancos),
       motor das macros, ferramentas do MCP uma a uma.
 
 ## Ideias guardadas (sem prazo)
