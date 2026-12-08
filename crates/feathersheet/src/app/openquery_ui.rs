@@ -126,6 +126,8 @@ pub enum Evento {
     ItemLido(u64, Result<(Tabela, Formatos, Option<importador::FonteGrande>), String>, String),
     /// A consulta rodada em fundo sobre a fonte grande terminou (#172).
     CargaPronta(u64, CargaPronta),
+    /// A fonte externa lida inteira em segundo plano, antes de concluir na aba atual ou ao atualizar.
+    FonteLida(u64, Result<Tabela, String>),
     SelecionarTabelaWeb(usize),
     ConfirmarTabelaWeb,
     CancelarSelecaoWeb,
@@ -1833,6 +1835,7 @@ impl App {
             // Fonte grande: atualiza em segundo plano (o editor mostra o andamento).
             Evento::AtualizarSalva(id) => if self.abrir_consulta_salva(&id) {
                 if let Some(tarefa) = self.carga_em_fundo_openquery() { return tarefa; }
+                if let Some(tarefa) = self.ler_fonte_em_fundo() { return tarefa; }
                 self.concluir_openquery();
             },
             Evento::AoAbrir(id) => {
@@ -1988,8 +1991,11 @@ impl App {
                 self.salvar_conexao_openquery();
             } else if let Some(tarefa) = self.carga_em_fundo_openquery() {
                 return tarefa;
+            } else if let Some(tarefa) = self.ler_fonte_em_fundo() {
+                return tarefa;
             } else { self.concluir_openquery(); },
             Evento::CargaPronta(ticket, carga) => self.carga_pronta_openquery(ticket, carga),
+            Evento::FonteLida(ticket, lida) => self.fonte_lida_openquery(ticket, lida),
         }
         Task::none()
     }

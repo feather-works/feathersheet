@@ -998,3 +998,30 @@ fn atualizar_tudo_atualiza_as_consultas_salvas() {
     let _ = app.update(Msg::OpenQuery(Evento::AtualizarTudo));
     assert_eq!(app.workbook.valor(saida, 2, 0), Value::Number(5.0), "{}", app.status);
 }
+
+/// Auditoria de 08/12/2026: fonte externa só com a prévia, carregada na aba atual, não é lida na thread da janela:
+/// o Carregar só põe a leitura em fundo; a tabela chega pelo `FonteLida` e aí o resultado vai para a aba.
+#[test]
+fn fonte_externa_na_aba_atual_e_lida_em_fundo() {
+    let mut app = App::default();
+    let mut fora = Workbook::new();
+    fora.escrever_celula(0, 0, 0, "Valor".into());
+    for r in 1..=5u32 { fora.escrever_celula(0, r, 0, r.to_string()); }
+    app.workbook.escrever_celula(0, 0, 0, "Valor".into());
+    app.workbook.escrever_celula(0, 1, 0, "1".into());
+    abrir_aba_para_teste(&mut app);
+    let grande = importador::FonteGrande::aberta(std::sync::Arc::new(std::sync::Mutex::new(fora)), 0, Rect::new(0, 0, 5, 0), 5);
+    let e = app.openquery.as_mut().unwrap();
+    e.fonte_externa = Some(grande.clone());
+    e.previa_de = Some(5);
+    e.destino_modo = DestinoModo::AbaAtual;
+    // "Aba atual" só grava em aba vazia.
+    app.folha = app.workbook.criar_aba("Vazia");
+    app.evento_openquery(Evento::Carregar);
+    let ticket = app.openquery.as_ref().and_then(|e| e.processando.as_ref()).map(|p| p.ticket).expect("leitura em fundo");
+    app.fonte_lida_openquery(ticket, grande.ler());
+    assert!(app.openquery.as_ref().is_none_or(|e| e.processando.is_none()));
+    let aba = &app.workbook.aba(app.folha).unwrap().sheet;
+    assert!((0..20).flat_map(|r| (0..10).map(move |c| (r, c))).any(|(r, c)| aba.get_raw(r, c) == "5"),
+        "o resultado inteiro chegou: {} / {:?}", app.status, app.openquery.as_ref().map(|e| e.erro.clone()));
+}

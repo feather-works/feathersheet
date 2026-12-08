@@ -310,31 +310,32 @@ fn consultar_my(cliente: &mut mysql::Conn, sql: &str) -> Result<Tabela, String> 
 
 fn consultar_pg(cliente: &mut postgres::Client, sql: &str) -> Result<Tabela, String> {
     cliente.batch_execute("BEGIN TRANSACTION READ ONLY").map_err(|e| erro(&e))?;
-    // O `prepare` recusa mais de um comando (`SELECT 1 /* ' */; COMMIT; DROP …` passava pelo `um_comando`):
-    // sem ele, o `simple_query` rodaria todos, e o COMMIT sai da transação só de leitura.
-    let tipos: Vec<String> = match cliente.prepare(sql) {
-        Ok(st) => st.columns().iter().map(|c| c.type_().name().to_owned()).collect(),
-        Err(e) => { let _ = cliente.batch_execute("ROLLBACK"); return Err(erro(&e)); }
-    };
-    let lido = cliente.simple_query(sql);
+    let lido = ler_pg(cliente, sql);
     let _ = cliente.batch_execute("ROLLBACK");
-    let mut t = Tabela { cabecalho: Vec::new(), linhas: Vec::new() };
-    for m in lido.map_err(|e| erro(&e))? {
-        match m {
-            postgres::SimpleQueryMessage::RowDescription(cols) => {
-                t = Tabela { cabecalho: cols.iter().map(|c| c.name().to_owned()).collect(), linhas: Vec::new() };
-            }
-            postgres::SimpleQueryMessage::Row(linha) => {
+    lido
+}
+
+/// Dentro da transação só de leitura. O `prepare` recusa mais de um comando (`SELECT 1 /* ' */; COMMIT; DROP …`
+/// passava pelo `um_comando`) e dá os nomes e tipos; as linhas vêm por um cursor, 10 mil por vez, para o teto
+/// de linhas valer antes de tudo estar na memória (o `simple_query` trazia o resultado inteiro).
+fn ler_pg(cliente: &mut postgres::Client, sql: &str) -> Result<Tabela, String> {
+    let st = cliente.prepare(sql).map_err(|e| erro(&e))?;
+    if st.columns().is_empty() { return Err(tr!("O SQL não devolveu linhas (use um SELECT).").into()); }
+    let tipos: Vec<String> = st.columns().iter().map(|c| c.type_().name().to_owned()).collect();
+    let mut t = Tabela { cabecalho: st.columns().iter().map(|c| c.name().to_owned()).collect(), linhas: Vec::new() };
+    cliente.batch_execute(&format!("DECLARE featherquery_cursor NO SCROLL CURSOR FOR {sql}")).map_err(|e| erro(&e))?;
+    loop {
+        let antes = t.linhas.len();
+        for m in cliente.simple_query("FETCH FORWARD 10000 FROM featherquery_cursor").map_err(|e| erro(&e))? {
+            if let postgres::SimpleQueryMessage::Row(linha) = m {
                 if t.linhas.len() >= LIMITE_LINHAS {
                     return Err(trf!("A consulta passa de {LIMITE_LINHAS} linhas: escreva um SQL com filtro."));
                 }
                 t.linhas.push((0..linha.len()).map(|i| valor(linha.get(i), tipos.get(i).map_or("", String::as_str))).collect());
             }
-            _ => {}
         }
+        if t.linhas.len() == antes { return Ok(t); }
     }
-    if t.cabecalho.is_empty() { return Err(tr!("O SQL não devolveu linhas (use um SELECT).").into()); }
-    Ok(t)
 }
 
 fn citar(tipo: Tipo, nome: &str) -> String {

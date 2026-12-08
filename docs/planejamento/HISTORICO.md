@@ -13,10 +13,13 @@
   × 200 mil células: teto de 16.384 campos e 50 milhões de células. (3) Senha em `https://usuario:senha@…` ia para a origem
   da aba e para as Fontes recentes: `importador::sem_senha` (token na consulta continua, `shortcut:`). (4) O cofre de
   senhas era lido na thread da janela ao reler o banco (cofre trancado abre pedido): `Evento::SenhaGuardada`, em fundo.
-  Testes `sql_escrito_e_um_comando_so` e `json_de_chaves_espalhadas_e_senha_na_url`. **Pendente**: a leitura inteira da
-  fonte externa (banco com mais de 1000 linhas) para "Aba atual"/"Apenas conexão" ainda roda na thread da janela
-  (`fonte_inteira_openquery`, já com `shortcut:`); PostgreSQL e SQL Server trazem o resultado inteiro antes de contar o
-  teto de linhas; "SSL" não confere o certificado (de propósito, como o `sslmode=require`; comentário em `banco.rs`) e o redirecionamento https→http
+  Testes `sql_escrito_e_um_comando_so` e `json_de_chaves_espalhadas_e_senha_na_url`. Depois, no mesmo dia: a leitura
+  inteira da fonte externa (banco com mais de 1000 linhas, arquivo grande) para "Aba atual" ou ao atualizar uma salva
+  rodava na thread da janela; agora `ler_fonte_em_fundo` lê em fundo e o `Evento::FonteLida` conclui (teste
+  `fonte_externa_na_aba_atual_e_lida_em_fundo`). PostgreSQL lê por cursor (`DECLARE … CURSOR` + `FETCH` de 10 mil, na
+  mesma transação só de leitura), e o teto de linhas vale antes de tudo estar na memória: conferido só pela compilação
+  (sem PostgreSQL nesta máquina). **Pendente**: SQL Server ainda traz o resultado inteiro (ler em fluxo pede o
+  `futures` como dependência direta); "SSL" não confere o certificado (de propósito, como o `sslmode=require`; comentário em `banco.rs`) e o redirecionamento https→http
   da Web passa sem aviso.
 
 - **Auditoria do motor das macros (08/12/2026, ciclo de robustez)**: (1) o aviso de riscos não via `openUrl` (o endereço

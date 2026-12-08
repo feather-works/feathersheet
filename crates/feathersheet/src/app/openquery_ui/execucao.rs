@@ -247,7 +247,8 @@ impl App {
 
     /// Salva e carrega: retorna erro no editor sem descartar o rascunho.
     /// Antes de gravar o resultado: a aba de origem que o editor via só na prévia é lida inteira.
-    // shortcut: a leitura inteira roda na thread da janela (o Workbook não sai dela); a vigia de memória a interrompe.
+    // shortcut: a leitura inteira da aba desta pasta roda na thread da janela (o Workbook não sai dela); a vigia de
+    // memória a interrompe. A fonte externa já chega lida pelo `ler_fonte_em_fundo`.
     pub(super) fn fonte_inteira_openquery(&mut self) -> Result<(), String> {
         let Some(e) = &self.openquery else { return Ok(()) };
         if e.previa_de.is_none() { return Ok(()); }
@@ -445,6 +446,43 @@ impl App {
     }
 
     /// O resultado da carga em fundo chegou: grava a aba nova como o caminho rápido.
+    /// Banco ou arquivo grande com só a prévia, quando a carga em fundo não serve (aba atual, atualizar
+    /// uma salva): a fonte inteira é lida fora da janela e o `concluir_openquery` vem depois, já com ela.
+    pub(super) fn ler_fonte_em_fundo(&mut self) -> Option<Task<Msg>> {
+        let e = self.openquery.as_mut()?;
+        if e.processando.is_some() { return Some(Task::none()); }
+        if e.linhas_fora { return None; }
+        let total = e.previa_de?;
+        let fonte = e.fonte_externa.clone()?;
+        let ticket = IMPORTACAO_SEQ.fetch_add(1, Ordering::Relaxed);
+        e.erro.clear();
+        e.processando = Some(Processando { ticket, lidas: std::sync::Arc::new(AtomicU64::new(0)), total,
+            parar: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)) });
+        self.status = tr!("FeatherQuery: processando a consulta em segundo plano…").into();
+        Some(Task::perform(async move {
+            tokio::task::spawn_blocking(move || fonte.ler()).await.unwrap_or_else(|e| Err(trf!("Falha no importador: {e}")))
+        }, move |lida| Msg::OpenQuery(Evento::FonteLida(ticket, lida))))
+    }
+
+    pub(super) fn fonte_lida_openquery(&mut self, ticket: u64, lida: Result<Tabela, String>) {
+        let Some(e) = &mut self.openquery else { return };
+        if e.processando.as_ref().map(|p| p.ticket) != Some(ticket) { return; }
+        // Cancelado no meio: a leitura não para sozinha, o resultado só é deixado de lado.
+        if e.processando.take().is_some_and(|p| p.parar.load(Ordering::Relaxed)) { return; }
+        match lida {
+            Err(erro) => {
+                e.erro = erro.clone();
+                self.status = trf!("FeatherQuery: {erro}");
+            }
+            Ok(tabela) => {
+                e.fonte = tabela;
+                e.previa_de = None;
+                e.fonte_externa = None;
+                self.concluir_openquery();
+            }
+        }
+    }
+
     pub(super) fn carga_pronta_openquery(&mut self, ticket: u64, carga: CargaPronta) {
         let Some(e) = &mut self.openquery else { return };
         if e.processando.as_ref().map(|p| p.ticket) != Some(ticket) { return; }
