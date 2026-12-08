@@ -663,6 +663,8 @@ fn no_limite_do_excel(t: &str) -> &str {
 /// Quantos textos a última geração do Excel cortou no limite (a pessoa precisa saber).
 /// shortcut: contador global, certo enquanto o app gera um Excel por vez (`salvando` trava); se gerar em paralelo, devolver no resultado.
 static TEXTOS_CORTADOS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Fórmulas acima de 8.192 caracteres gravadas só com o valor na última gravação.
+static FORMULAS_LONGAS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Textos cortados em 32.767 caracteres pela última [`gerar_excel_com_funcoes`].
 pub fn textos_cortados() -> usize {
@@ -1215,6 +1217,13 @@ fn escrever_c(
     valor: &Value,
     textos: &mut TextosCompartilhados,
 ) {
+    // O Excel apaga ("conteúdo ilegível") fórmula com mais de 8.192 caracteres: vai só o valor, como ele deixaria.
+    // shortcut: a fórmula empacotada (`Formula::Padrao`) não é medida; a primeira célula do padrão passa por aqui como texto.
+    let longa = matches!(formula, Formula::Texto(t) if t.len() > 8192 && t.encode_utf16().count() > 8192);
+    if longa && FORMULAS_LONGAS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0 {
+        feathersheet_core::diario::anotar(format!("{}: fórmula com mais de 8.192 caracteres foi para o .xlsx só com o valor (limite do Excel).", cell_name(row, col)));
+    }
+    let formula = if longa { &Formula::Nenhuma } else { formula };
     out.push_str("<c r=\"");
     escrever_ref(out, row, col);
     out.push('"');
@@ -2386,6 +2395,7 @@ pub fn gerar_xlsx_com_funcoes(pasta: &Workbook) -> Result<(Vec<u8>, std::collect
 pub fn gerar_excel_com_funcoes(pasta: &Workbook, macros: bool) -> Result<(Vec<u8>, std::collections::BTreeSet<String>), String> {
     cabe_no_excel(pasta)?;
     TEXTOS_CORTADOS.store(0, std::sync::atomic::Ordering::Relaxed);
+    FORMULAS_LONGAS.store(0, std::sync::atomic::Ordering::Relaxed);
     FUNCOES_USADAS.with(|f| *f.borrow_mut() = Some(Default::default()));
     let partes = montar_partes_formato(pasta, macros);
     let usadas = FUNCOES_USADAS.with(|f| f.borrow_mut().take()).unwrap_or_default();
@@ -2971,5 +2981,12 @@ mod testes_sem_dados_pessoais {
         assert_eq!(lista_excel(&["1,5", "2"], "A"), None);
         let longa: Vec<String> = (0..60).map(|i| format!("item{i}")).collect();
         assert_eq!(lista_excel(&longa.iter().map(String::as_str).collect::<Vec<_>>(), "A"), None);
+        // 7. Fórmula acima de 8.192 caracteres: só o valor.
+        let mut pasta = Workbook::new();
+        let soma = format!("={}", vec!["1"; 5000].join("+"));
+        pasta.escrever_celula(0, 0, 0, soma.into());
+        let partes = montar_partes(&pasta);
+        let aba = String::from_utf8(partes.iter().find(|(k, _)| k == "xl/worksheets/sheet1.xml").unwrap().1.clone()).unwrap();
+        assert!(aba.contains("<c r=\"A1\"") && !aba.contains("<f>"), "{aba}");
     }
 }

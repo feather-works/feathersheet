@@ -54,8 +54,9 @@
   XML (inválido): no texto da célula viram `_xFFFE_`. (5) Lista de validação escrita com mais de 255 caracteres ou item
   com vírgula: o Excel apagava a regra ao reparar; agora fica de fora do `.xlsx` e vai para o diário (`lista_excel`,
   `shortcut:` para gravar numa área oculta). Teste `auditoria_do_gravador_de_08_12`. Renomear tabela usa o
-  `nomes_ui::validar_nome` (recusa `ABC1`, `R1C1`, `C`, que o Excel recusa ao abrir). Ficaram anotados: fórmula com mais
-  de 8.192 caracteres e nome de aba fora das regras vindo de `.fshz` antigo (o gravador não confere).
+  `nomes_ui::validar_nome` (recusa `ABC1`, `R1C1`, `C`, que o Excel recusa ao abrir). Fórmula com mais de 8.192
+  caracteres (o Excel a apaga ao abrir) vai só com o valor e uma nota no diário (`FORMULAS_LONGAS`; a empacotada não é
+  medida, `shortcut:`). Ficou anotado: nome de aba fora das regras vindo de `.fshz` antigo (o gravador não confere).
 
 - **Nome de coluna com `[`, `]`, `#` ou `'` na referência estruturada (08/12/2026, sobra da bateria de 30/11)**: o Excel
   protege esses caracteres com `'` (`Vendas[Preço'[R$']]`, `T[O''Brien '#1]`). O `achar_fechamento_colchete` do
