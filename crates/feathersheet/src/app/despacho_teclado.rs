@@ -499,7 +499,7 @@ impl App {
                         keyboard::Key::Named(keyboard::key::Named::ArrowUp) => return self.update(Msg::Mover(-1,0)),
                         keyboard::Key::Named(keyboard::key::Named::ArrowRight) => return self.update(Msg::Mover(0,1)),
                         keyboard::Key::Named(keyboard::key::Named::ArrowLeft) => return self.update(Msg::Mover(0,-1)),
-                        keyboard::Key::Named(keyboard::key::Named::Enter) => return self.update(Msg::Mover(if mods.shift() {-1} else {1},0)),
+                        keyboard::Key::Named(keyboard::key::Named::Enter) => { let (dr, dc) = self.passo_enter(mods.shift()); return self.update(Msg::Mover(dr, dc)) }
                         keyboard::Key::Named(keyboard::key::Named::Tab) => return self.update(Msg::Mover(0,if mods.shift() {-1} else {1})),
                         keyboard::Key::Named(keyboard::key::Named::PageDown) => return self.update(if mods.alt() { Msg::ColunaPagina(1) } else { Msg::LinhaPagina(1) }),
                         keyboard::Key::Named(keyboard::key::Named::PageUp) => return self.update(if mods.alt() { Msg::ColunaPagina(-1) } else { Msg::LinhaPagina(-1) }),

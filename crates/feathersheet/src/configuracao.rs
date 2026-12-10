@@ -72,6 +72,8 @@ pub struct Configuracao {
     pub salvar_xlsx: bool,
     /// Listas próprias que a alça continua (`P; M; G | baixa; média; alta`): itens com `;`, listas com `|`.
     pub listas_alca: String,
+    /// Para onde a seleção anda depois do Enter, como no Excel (#196): 0 baixo, 1 direita, 2 cima, 3 esquerda.
+    pub direcao_enter: u8,
     /// Cálculo iterativo: fórmula que depende dela mesma repete a conta em vez de dar #CIRCULAR!.
     pub calculo_iterativo: bool,
     /// Máximo de iterações e a diferença abaixo da qual o ciclo para (padrões do Excel).
@@ -185,7 +187,7 @@ impl Default for Configuracao {
             atalhos: std::collections::BTreeMap::new(),
             caneta_pressao: true,
             salvar_xlsx: false,
-            listas_alca: String::new(),
+            listas_alca: String::new(), direcao_enter: 0,
             calculo_iterativo: false, iteracoes_maximo: 100, iteracoes_diferenca: 0.001,
             janela_linux: "auto".into(),
             fuso_minutos: None,

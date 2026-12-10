@@ -2094,6 +2094,11 @@ impl App {
                 if *alvo != texto { *alvo = texto; self.alterado = true; }
                 Task::none()
             }
+            Msg::DirecaoEnter(d) => {
+                self.config.direcao_enter = d.min(3);
+                self.config.gravar();
+                Task::none()
+            }
             Msg::ListasAlca(texto) => {
                 self.config.listas_alca = texto;
                 self.config.aplicar_listas_alca();

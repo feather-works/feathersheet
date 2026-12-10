@@ -27,6 +27,12 @@ impl App {
             + if self.mostrar_fx { 54.0 } else { 0.0 })
     }
 
+    /// O passo da seleção depois do Enter (Configurações ▸ Planilha, #196); `contrario` é o Shift+Enter.
+    pub(super) fn passo_enter(&self, contrario: bool) -> (i32, i32) {
+        let (dr, dc) = match self.config.direcao_enter { 1 => (0, 1), 2 => (-1, 0), 3 => (0, -1), _ => (1, 0) };
+        if contrario { (-dr, -dc) } else { (dr, dc) }
+    }
+
     /// Onde o diálogo começa: logo abaixo da faixa (ou das abas, se recolhida).
     pub(super) fn topo_dialogo(&self) -> f32 {
         self.topo_abaixo_abas()

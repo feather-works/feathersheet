@@ -6552,6 +6552,8 @@
  "A fonte desta consulta é grande e fica fora da pasta (arquivo ou banco de dados): abra a consulta e use Reimportar arquivo ou Reler o banco para ler de novo.": "La fuente de esta consulta es grande y está fuera del libro (archivo o base de datos): abre la consulta y usa Reimportar archivo o Volver a leer la base para leerla de nuevo.",
  "Referências fixas ($), como o F4: clique para trocar o modo": "Referencias fijas ($), como F4: haga clic para cambiar el modo",
  "Puxar até": "Arrastrar hasta",
+ "Como no Excel: quem digita uma linha por vez escolhe Para a direita. Shift+Enter vai para o lado oposto.": "Como en Excel: si escribe una fila a la vez, elija A la derecha. Mayús+Enter va al lado opuesto.",
+ "Mover a seleção após Enter": "Mover la selección después de Enter",
  "Expansão da tabela desfeita.": "Expansión de la tabla deshecha.",
  "Puxar tabela até": "Arrastrar tabla hasta",
  "Até a célula": "Hasta la celda",

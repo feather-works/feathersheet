@@ -6552,6 +6552,8 @@
  "A fonte desta consulta é grande e fica fora da pasta (arquivo ou banco de dados): abra a consulta e use Reimportar arquivo ou Reler o banco para ler de novo.": "This query's source is large and lives outside the workbook (a file or a database): open the query and use Reimport file or Reload the database to read it again.",
  "Referências fixas ($), como o F4: clique para trocar o modo": "Fixed references ($), like F4: click to change the mode",
  "Puxar até": "Pull to",
+ "Como no Excel: quem digita uma linha por vez escolhe Para a direita. Shift+Enter vai para o lado oposto.": "As in Excel: if you type one row at a time, choose Right. Shift+Enter goes the opposite way.",
+ "Mover a seleção após Enter": "Move selection after Enter",
  "Expansão da tabela desfeita.": "Table expansion undone.",
  "Puxar tabela até": "Pull table to",
  "Até a célula": "To cell",

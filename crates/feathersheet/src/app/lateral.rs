@@ -603,14 +603,15 @@ impl App {
             seta("arrow-right", tr!("Confirmar e ir para a direita"), Msg::PainelFxConfirmar(0, 1)),
             seta("x", tr!("Cancelar (Esc)"), Msg::Cancelar),
         ].spacing(2).align(pelicano::Align::Center);
+        let (dr, dc) = self.passo_enter(false);
         let editor = container(pelicano::text_editor(&self.painel_fx)
             .on_change(Msg::PainelFxMudou)
-            .on_key(|tecla, mods| {
+            .on_key(move |tecla, mods| {
                 use crate::compat::keyboard::key::Named; use crate::compat::keyboard::Key;
                 use crate::compat::keyboard::Modificadores as _;
                 match tecla {
                     // Alt+Enter: o editor quebra a linha sozinho.
-                    Key::Named(Named::Enter) if !mods.alt() => Some(Msg::PainelFxConfirmar(1, 0)),
+                    Key::Named(Named::Enter) if !mods.alt() => Some(Msg::PainelFxConfirmar(dr, dc)),
                     Key::Named(Named::Escape) => Some(Msg::Cancelar),
                     _ => None,
                 }

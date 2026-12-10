@@ -4,6 +4,12 @@
 
 ## Depois da v0.5.1 (para a 0.5.2)
 
+- **Direção após Enter (#196, 10/12/2026, fadi123go)**: Configurações ▸ Planilha ▸ "Mover a seleção após Enter" (Para
+  baixo, direita, cima, esquerda; `config.direcao_enter`), como a opção do Excel. `App::passo_enter(contrario)` vale para
+  o Enter na grade (Shift+Enter ao contrário), o `EnviarEditor` e o painel Fórmula da barra lateral. A outra parte da
+  #196 (Enter abre/quebra linha e Alt+Enter confirma) ficou de fora pelo filtro de pedidos de fora (muda o que quem vem
+  do Excel sabe). Teste `enter_anda_para_a_direcao_escolhida`; foto `_JANELA=config:4`.
+
 - **Filtro com a barra lateral e AutoFiltro que acompanha os dados (#194, 10/12/2026, fadi123go)**: (1) o menu da seta do
   filtro (tabela e AutoFiltro), o dos totais e a lista do funil da dinâmica abriam pela conta da faixa (abaixo dela, x da
   grade como x da janela): com a barra lateral caíam por cima dela. `App::origem_da_grade` dá o canto da grade na janela

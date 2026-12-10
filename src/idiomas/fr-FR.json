@@ -40,7 +40,7 @@
       "comecar": {
         "titulo": "Premiers pas",
         "corpo": [
-          "Cliquez sur une cellule et tapez. Entrée valide et descend ; Tab valide et va à droite ; Échap annule.",
+          "Cliquez sur une cellule et tapez. Entrée valide et descend ; Tab valide et va à droite ; Échap annule. Pour qu’Entrée aille à droite (ou ailleurs) : Paramètres ▸ Feuille ▸ Déplacer la sélection après Entrée.",
           "• F2 ou un double-clic modifie la cellule sans l'effacer.",
           "• Quand vous tapez un texte par lequel commence une seule cellule de la même colonne (\"Sup\" → \"Supermarché\"), la valeur complète s'affiche en dessous : Entrée, Tab ou un clic ailleurs l'accepte ; effacer une lettre abandonne la suggestion.",
           "• Ctrl + flèche saute à la fin des données ; avec Maj, sélectionne jusque-là.",

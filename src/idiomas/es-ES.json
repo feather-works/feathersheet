@@ -40,7 +40,7 @@
    "comecar": {
     "titulo": "Primeros pasos",
     "corpo": [
-     "Haga clic en una celda y escriba. Enter confirma y baja; Tab confirma y va a la derecha; Esc cancela.",
+     "Haga clic en una celda y escriba. Enter confirma y baja; Tab confirma y va a la derecha; Esc cancela. Para que Enter vaya a la derecha (u otro lado): Configuración ▸ Hoja ▸ Mover la selección después de Enter.",
      "• F2 o doble clic edita la celda sin borrar su contenido.",
      "• Al escribir un texto con el que solo empieza una celda de la misma columna (\"Sup\" → \"Supermercado\"), el valor completo aparece debajo: Enter, Tab o hacer clic fuera lo acepta; borrar una letra quita la sugerencia.",
      "• Ctrl + flecha salta hasta el final de los datos; con Mayús, selecciona hasta allí.",

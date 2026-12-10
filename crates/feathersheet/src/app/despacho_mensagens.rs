@@ -1315,7 +1315,8 @@ impl App {
                     }
                     if !self.confirmar() { return Task::none(); }
                     if estava_editando {
-                        let navegacao=self.update(Msg::Mover(1,0));
+                        let (dr, dc) = self.passo_enter(false);
+                        let navegacao=self.update(Msg::Mover(dr, dc));
                         Task::batch([navegacao,crate::campo_fx::desfocar()])
                     } else {
                         crate::campo_fx::desfocar()

@@ -6552,6 +6552,8 @@
  "A fonte desta consulta é grande e fica fora da pasta (arquivo ou banco de dados): abra a consulta e use Reimportar arquivo ou Reler o banco para ler de novo.": "La source de cette requête est volumineuse et se trouve hors du classeur (fichier ou base de données) : ouvrez la requête et utilisez Réimporter le fichier ou Relire la base pour la relire.",
  "Referências fixas ($), como o F4: clique para trocar o modo": "Références absolues ($), comme F4 : cliquez pour changer le mode",
  "Puxar até": "Tirer jusqu’à",
+ "Como no Excel: quem digita uma linha por vez escolhe Para a direita. Shift+Enter vai para o lado oposto.": "Comme dans Excel : si vous saisissez une ligne à la fois, choisissez Vers la droite. Maj+Entrée va dans le sens opposé.",
+ "Mover a seleção após Enter": "Déplacer la sélection après Entrée",
  "Expansão da tabela desfeita.": "Extension du tableau annulée.",
  "Puxar tabela até": "Tirer le tableau jusqu’à",
  "Até a célula": "Jusqu’à la cellule",

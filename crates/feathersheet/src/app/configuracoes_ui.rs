@@ -279,6 +279,13 @@ pub(super) fn visualizar(app: &App) -> Element<'_, Msg> {
                 text(if app.config.idioma == "en-US" { tr!("Vírgula (,)") } else { tr!("Ponto e vírgula (;)") }).size(12)),
             linha(tr!("Detectar separador do arquivo CSV"), tr!("Desligado: usa o idioma (; em português, , em inglês). Ligado: detecta um único separador; os demais ficam no texto."),
                 toggler("", app.config.csv_detectar_separador).on_toggle(Msg::CsvDetectarSeparador).color(COR_AZUL_ACENTO())),
+            linha(tr!("Mover a seleção após Enter"), tr!("Como no Excel: quem digita uma linha por vez escolhe Para a direita. Shift+Enter vai para o lado oposto."),
+                row![
+                    opcao(tr!("Para baixo"), "chevron-down", app.config.direcao_enter == 0, Msg::DirecaoEnter(0)),
+                    opcao(tr!("Para a direita"), "chevron-right", app.config.direcao_enter == 1, Msg::DirecaoEnter(1)),
+                    opcao(tr!("Para cima"), "chevron-up", app.config.direcao_enter == 2, Msg::DirecaoEnter(2)),
+                    opcao(tr!("Para a esquerda"), "chevron-left", app.config.direcao_enter == 3, Msg::DirecaoEnter(3)),
+                ].spacing(3)),
             linha(tr!("Listas personalizadas da alça"), tr!("Escreva P; M; G; GG, digite P numa célula e arraste a alça: sai M, G, GG. Itens separados por ; e uma lista da outra por |."),
                 pelicano::text_input(tr!("Ex.: P; M; G; GG | baixa; média; alta"), &app.config.listas_alca).on_input(Msg::ListasAlca)
                     .padding([6, 9]).size(13).width(Length::Fixed(300.0))),

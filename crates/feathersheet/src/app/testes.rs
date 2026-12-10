@@ -277,6 +277,20 @@ fn modelo_orcamento_domestico_preenche_pasta_pelo_motor_real() {
     }
 
     #[test]
+    fn enter_anda_para_a_direcao_escolhida() {
+        let mut app = App::default();
+        app.config.direcao_enter = 1;
+        app.update(Msg::Selecionar(0, 0));
+        app.update(Msg::Editar("a".into()));
+        app.update(Msg::EnviarEditor);
+        assert_eq!((app.linha, app.coluna), (0, 1));
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 0), "a");
+        assert_eq!(app.passo_enter(true), (0, -1), "Shift+Enter volta");
+        app.config.direcao_enter = 0;
+        assert_eq!(app.passo_enter(false), (1, 0));
+    }
+
+    #[test]
     fn nome_da_tabela_eh_editado_somente_ao_renomear() {
         let mut app = App::default();
         app.update(Msg::TabelaAbrir);

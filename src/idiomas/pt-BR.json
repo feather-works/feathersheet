@@ -40,7 +40,7 @@
       "comecar": {
         "titulo": "Primeiros passos",
         "corpo": [
-          "Clique numa célula e digite. Enter confirma e desce; Tab confirma e vai para a direita; Esc desiste.",
+          "Clique numa célula e digite. Enter confirma e desce; Tab confirma e vai para a direita; Esc desiste. Para o Enter ir para a direita (ou outro lado): Configurações ▸ Planilha ▸ Mover a seleção após Enter.",
           "• F2 ou duplo clique edita a célula sem apagar o que já tem.",
           "• Ao digitar um texto que só uma célula da mesma coluna começa assim (\"Sup\" → \"Supermercado\"), o valor completo aparece embaixo: Enter, Tab ou clicar fora aceita; apagar uma letra tira a sugestão.",
           "• Ctrl + seta vai até o fim dos dados; com Shift, seleciona até lá.",

@@ -40,7 +40,7 @@
       "comecar": {
         "titulo": "Getting started",
         "corpo": [
-          "Click a cell and type. Enter confirms and moves down; Tab confirms and moves right; Esc cancels.",
+          "Click a cell and type. Enter confirms and moves down; Tab confirms and moves right; Esc cancels. To make Enter move right (or another way): Settings ▸ Sheet ▸ Move selection after Enter.",
           "• F2 or double-click edits the cell without erasing it.",
           "• When you type text that only one cell in the same column starts with (\"Sup\" → \"Supermarket\"), the full value shows below: Enter, Tab or clicking away accepts it; deleting a letter drops the suggestion.",
           "• Ctrl + arrow jumps to the end of the data; with Shift, it selects up to there.",
