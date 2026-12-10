@@ -331,6 +331,7 @@ impl App {
             congelar_linhas: self.congelamento_atual().0,
             congelar_colunas: self.congelamento_atual().1,
             banda_tipos: self.banda_tipos(),
+            expansao: self.tabela_expansao.as_ref().filter(|(f, _, _)| *f == self.folha).map(|(_, rc, _)| *rc),
             selecionada: (self.linha,self.coluna),
             area: self.area_selecionada(),
             // As células ficam claras no tema escuro, como no Excel: só a interface escurece.

@@ -6552,6 +6552,8 @@
  "A fonte desta consulta é grande e fica fora da pasta (arquivo ou banco de dados): abra a consulta e use Reimportar arquivo ou Reler o banco para ler de novo.": "La source de cette requête est volumineuse et se trouve hors du classeur (fichier ou base de données) : ouvrez la requête et utilisez Réimporter le fichier ou Relire la base pour la relire.",
  "Referências fixas ($), como o F4: clique para trocar o modo": "Références absolues ($), comme F4 : cliquez pour changer le mode",
  "Puxar até": "Tirer jusqu’à",
+ "Expansão da tabela desfeita.": "Extension du tableau annulée.",
+ "Puxar tabela até": "Tirer le tableau jusqu’à",
  "Até a célula": "Jusqu’à la cellule",
  "Digite uma célula, como A100.": "Saisissez une cellule, comme A100.",
  "Botão A1 ao lado de fx: o F4 para quem usa o mouse ($A$1, A$1, $A1).": "Bouton A1 à côté de fx : le F4 pour la souris ($A$1, A$1, $A1).",

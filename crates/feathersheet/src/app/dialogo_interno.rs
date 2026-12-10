@@ -49,6 +49,26 @@ impl App {
             }
             "nomes_novo" => self.update(Msg::NomesAbrir(true)),
             "criar_tabela" => self.update(Msg::TabelaAbrir),
+            // #195: tabela em A1:B3, "x" digitado em C2 (ela cresce e mostra o raio); ou o
+            // "Puxar tabela até" aberto no canto dela.
+            "tabela_expandida" | "puxar_tabela" => {
+                for (r, (a, b)) in [("Produto", "Valor"), ("Café", "12"), ("Pão", "8")].iter().enumerate() {
+                    self.workbook.escrever_celula(self.folha, r as u32, 0, (*a).into());
+                    self.workbook.escrever_celula(self.folha, r as u32, 1, (*b).into());
+                }
+                let _ = self.update(Msg::Selecionar(0, 0));
+                let _ = self.update(Msg::TabelaAbrir);
+                let _ = self.update(Msg::TabelaConfirmar);
+                if nome == "puxar_tabela" {
+                    let _ = self.update(Msg::Selecionar(2, 1));
+                    self.update(Msg::InserirVarias(inserir_varias::Evento::PuxarAte))
+                } else {
+                    let _ = self.update(Msg::Selecionar(1, 2));
+                    let _ = self.update(Msg::Editar("x".into()));
+                    let _ = self.update(Msg::Confirmar);
+                    self.update(Msg::Selecionar(2, 2))
+                }
+            }
             // Três nomes de exemplo, o segundo escolhido.
             "nomes_exemplo" => {
                 let aba = self.nome_aba.clone();

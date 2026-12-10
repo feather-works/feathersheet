@@ -57,6 +57,18 @@ impl App {
                     match feathersheet_core::celulas::refs::parse_cell_ref(e.valor.trim()) {
                         Some((r, c)) => {
                             self.inserir_varias = None;
+                            // No canto da tabela, puxa a tabela (como a alça dela no Excel, #195).
+                            if let Some((id, area)) = self.tabela_no_canto() {
+                                let nova = Rect::new(area.r0, area.c0, r.max(area.r0), c.max(area.c0));
+                                match tabelas::redimensionar(&mut self.workbook, self.folha, &id, nova) {
+                                    Ok(()) => {
+                                        self.alterado = true;
+                                        self.status = tr!("Intervalo alterado sem apagar células.").into();
+                                    }
+                                    Err(erro) => self.status = erro,
+                                }
+                                return Task::none();
+                            }
                             let destino = feathersheet_core::operacoes::fill::fill_target(&self.area_selecionada(), r, c);
                             return self.update(Msg::PreencherAlca(destino));
                         }
@@ -160,6 +172,15 @@ impl App {
         if (r, c) != (self.linha, self.coluna) { self.trocar_selecao(r, c); }
     }
 
+    /// A seleção termina no canto de baixo à direita de uma tabela: o "Puxar até" vira
+    /// "Puxar tabela até" e redimensiona a tabela em vez de preencher (#195).
+    fn tabela_no_canto(&self) -> Option<(String, Rect)> {
+        let a = self.area_selecionada();
+        let t = tabelas::sob_celula(&self.workbook, self.folha, a.r1, a.c1)?;
+        let area = tabelas::area_de(&t)?;
+        (area.r1 == a.r1 && area.c1 == a.c1).then(|| (t["id"].as_str().unwrap_or("").to_owned(), area))
+    }
+
     fn sobrepor_puxar_ate<'a>(&'a self, s: &'a Estado, base: Element<'a, Msg>) -> Element<'a, Msg> {
         let campo = text_input("A100", &s.valor).id(ID_CAMPO)
             .on_input(|v| Msg::InserirVarias(Evento::Valor(v)))
@@ -171,7 +192,8 @@ impl App {
         if s.erro {
             painel = painel.push(text(tr!("Digite uma célula, como A100.")).size(12).color(COR_ERRO()));
         }
-        self.dialogo(tr!("Puxar até"), painel)
+        let titulo = if self.tabela_no_canto().is_some() { tr!("Puxar tabela até") } else { tr!("Puxar até") };
+        self.dialogo(titulo, painel)
             .icone("arrows-vertical")
             .largura(380.0)
             .ao_fechar(Msg::InserirVarias(Evento::Fechar))

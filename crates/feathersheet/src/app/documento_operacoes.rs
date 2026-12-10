@@ -471,8 +471,9 @@ impl App {
             return true;
         }
         if antes != canonica {
-            // Digitar numa célula tira a marca do Ctrl+C, como no Excel.
+            // Digitar numa célula tira a marca do Ctrl+C, como no Excel, e o botão de desfazer expansão.
             self.marca_copia = None;
+            self.tabela_expansao = None;
             // Dimensionamento explícito: textos Alt+Enter não podem ocupar a
             // linha seguinte. Respeita altura personalizada se já for maior.
             let linhas = canonica.split('\n').count();
@@ -489,8 +490,9 @@ impl App {
                 }
             }
             if !self.edicao.is_empty() {
-                if let Err(e) = tabelas::crescer(&mut self.workbook, folha, linha, coluna) {
-                    self.status = e;
+                match tabelas::crescer(&mut self.workbook, folha, linha, coluna) {
+                    Ok(e) => self.tabela_expansao = e.map(|e| (folha, (linha, coluna), e)),
+                    Err(e) => self.status = e,
                 }
             }
             self.alterado = true;

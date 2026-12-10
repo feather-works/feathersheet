@@ -152,6 +152,25 @@ impl App {
             }
             Msg::TabelaNome(nome) => { self.tabela_nome = nome; Task::none() }
             Msg::TabelaIntervaloCriar(texto) => { self.tabela_area_texto = texto; Task::none() }
+            // O botão de raio ao lado da célula: a tabela volta ao tamanho de antes (#195).
+            Msg::TabelaDesfazerExpansao => {
+                if let Some((folha, _, e)) = self.tabela_expansao.take() {
+                    match tabelas::redimensionar(&mut self.workbook, folha, &e.id, e.anterior) {
+                        Ok(()) => {
+                            // O "ColunaN" escrito pela expansão sai junto, se ninguém o mudou.
+                            if let Some((r, c, texto)) = e.cabecalho {
+                                if self.workbook.aba(folha).is_some_and(|a| a.sheet.get_raw(r, c) == texto) {
+                                    self.workbook.escrever_celula(folha, r, c, String::new());
+                                }
+                            }
+                            self.alterado = true;
+                            self.status = tr!("Expansão da tabela desfeita.").into();
+                        }
+                        Err(erro) => self.status = erro,
+                    }
+                }
+                Task::none()
+            }
             Msg::TabelaCabecalho(v) => { self.tabela_cabecalho = v; Task::none() }
             Msg::TabelaCancelar => {
                 self.tabela_area = None;

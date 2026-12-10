@@ -557,26 +557,43 @@ fn total(w: &Workbook, aba: usize, t: &Json, col: u32) -> Option<f64> {
         |r,c|w.valor(aba,r,c))
 }
 
-pub(in crate::app) fn crescer(w: &mut Workbook, aba: usize, r: u32, c: u32) -> Result<bool,String> {
+/// O que a expansão automática mudou, para o botão "Desfazer expansão" (#195).
+#[derive(Debug, Clone)]
+pub(in crate::app) struct Expansao { pub id: String, pub anterior: Rect, pub cabecalho: Option<(u32, u32, String)> }
+
+/// Digitou logo abaixo ou à direita da tabela: ela cresce até a célula. À direita, com
+/// cabeçalho vazio, ganha "ColunaN" como no Excel.
+pub(in crate::app) fn crescer(w: &mut Workbook, aba: usize, r: u32, c: u32) -> Result<Option<Expansao>,String> {
     let mut lista = listar(&w.aba(aba).ok_or(tr!("Aba ausente."))?.sheet)?;
     let areas: Vec<AreaDaTabela> = lista.iter().map(|t| AreaDaTabela {
         area: area_de(t).unwrap_or(Rect::cell(r,c)),
         mostrar_totais: t["mostrarTotais"]==true,
         so_filtro: t["soFiltro"]==true || area_de(t).is_none(),
     }).collect();
-    let Some((i,nova)) = tabela::crescer_tabela(&areas, r,c) else { return Ok(false); };
+    let Some((i,nova)) = tabela::crescer_tabela(&areas, r,c) else { return Ok(None); };
     // Não expandir sobre outra tabela.
     if lista.iter().enumerate().any(|(j,t)| i!=j && area_de(t).is_some_and(|a| {
         a.r0<=nova.r1 && nova.r0<=a.r1 && a.c0<=nova.c1 && nova.c0<=a.c1
-    })) { return Ok(false); }
+    })) { return Ok(None); }
+    let anterior = areas[i].area.clone();
     lista[i]["area"] = json!({"r0":nova.r0,"c0":nova.c0,"r1":nova.r1,"c1":nova.c1});
     let nome = lista[i]["nome"].as_str().unwrap_or("").to_string();
+    let id = lista[i]["id"].as_str().unwrap_or("").to_string();
+    let com_cabecalho = lista[i]["temCabecalho"] == true;
     salvar(w,aba,&lista)?;
+    let mut cabecalho = None;
+    if com_cabecalho && nova.c1 > anterior.c1
+        && w.aba(aba).is_some_and(|a| a.sheet.get_raw(nova.r0, nova.c1).is_empty())
+    {
+        let texto = format!("{}{}", tr!("Coluna"), nova.c1 - nova.c0 + 1);
+        w.escrever_celula(aba, nova.r0, nova.c1, texto.clone());
+        cabecalho = Some((nova.r0, nova.c1, texto));
+    }
     if !nome.is_empty() {
         let sheet = w.aba(aba).ok_or(tr!("Aba ausente."))?.sheet.name.clone();
         w.definir_nome(&nome,Rect::na_aba(nova.r0,nova.c0,nova.r1,nova.c1,sheet));
     }
-    Ok(true)
+    Ok(Some(Expansao { id, anterior, cabecalho }))
 }
 
 
@@ -1046,7 +1063,7 @@ mod tests {
         assert_eq!(total(&w,0,&sob_id(&w,0,"tab_Tabela1").unwrap(),0),Some(6.0));
         ordenar(&mut w,0,"tab_Tabela1",0,true).unwrap();
         assert_eq!(w.aba(0).unwrap().sheet.get_raw(1,0),"1");
-        assert!(crescer(&mut w,0,4,0).unwrap());
+        assert!(crescer(&mut w,0,4,0).unwrap().is_some());
         assert_eq!(sob_id(&w,0,"tab_Tabela1").unwrap()["area"]["r1"],4);
     }
     #[test]

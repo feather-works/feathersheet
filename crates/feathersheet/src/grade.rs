@@ -1118,6 +1118,23 @@ impl canvas::Program<Msg> for Grade<'_> {
                 f.fill(&seta, acento);
             }
         }
+        // O raio de "Desfazer expansão da tabela" ao lado da célula digitada (#195).
+        if let Some((bx, by, lado)) = self.botao_expansao(bounds.size()) {
+            let (borda, fundo) = if self.escuro { (Color::rgb8(86, 96, 112), Color::rgb8(44, 50, 60)) }
+                else { (Color::rgb8(160, 170, 184), Color::WHITE) };
+            f.fill_rectangle(Point::new(bx - 1.0, by - 1.0), Size::new(lado + 2.0, lado + 2.0), borda);
+            f.fill_rectangle(Point::new(bx, by), Size::new(lado, lado), fundo);
+            let raio = canvas::Path::new(|p| {
+                p.move_to(Point::new(bx + 10.5, by + 2.5));
+                p.line_to(Point::new(bx + 5.0, by + 10.0));
+                p.line_to(Point::new(bx + 8.5, by + 10.0));
+                p.line_to(Point::new(bx + 7.0, by + 15.5));
+                p.line_to(Point::new(bx + 13.0, by + 7.5));
+                p.line_to(Point::new(bx + 9.5, by + 7.5));
+                p.close();
+            });
+            f.fill(&raio, Color::rgb8(232, 160, 24));
+        }
         // Prévia visual apenas no viewport. Não altera a fórmula nem o Workbook.
         if let Some(arraste) = &state.referencia {
             if let Some(caixa) = self.refs_formula.iter().find(|c| c.start == arraste.start) {
@@ -1387,6 +1404,11 @@ impl Grade<'_> {
                     if let Some((r, c)) = self.caixa_no_ponto(p, Size::new(bounds.width / self.zoom, bounds.height / self.zoom)) {
                         state.celulas = false;
                         return (Captured::Yes, Some(Msg::CaixaAlternar(r, c)));
+                    }
+                    if let Some((bx, by, lado)) = self.botao_expansao(Size::new(bounds.width / self.zoom, bounds.height / self.zoom)) {
+                        if p.x >= bx && p.x <= bx + lado && p.y >= by && p.y <= by + lado {
+                            return (Captured::Yes, Some(Msg::TabelaDesfazerExpansao));
+                        }
                     }
                     // Prioridade ao dropdown antes de selecionar a célula
                     // que aparece geometricamente por baixo do menu.

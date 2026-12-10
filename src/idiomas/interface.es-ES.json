@@ -6552,6 +6552,8 @@
  "A fonte desta consulta é grande e fica fora da pasta (arquivo ou banco de dados): abra a consulta e use Reimportar arquivo ou Reler o banco para ler de novo.": "La fuente de esta consulta es grande y está fuera del libro (archivo o base de datos): abre la consulta y usa Reimportar archivo o Volver a leer la base para leerla de nuevo.",
  "Referências fixas ($), como o F4: clique para trocar o modo": "Referencias fijas ($), como F4: haga clic para cambiar el modo",
  "Puxar até": "Arrastrar hasta",
+ "Expansão da tabela desfeita.": "Expansión de la tabla deshecha.",
+ "Puxar tabela até": "Arrastrar tabla hasta",
  "Até a célula": "Hasta la celda",
  "Digite uma célula, como A100.": "Escriba una celda, como A100.",
  "Botão A1 ao lado de fx: o F4 para quem usa o mouse ($A$1, A$1, $A1).": "Botón A1 junto a fx: el F4 para quien usa el ratón ($A$1, A$1, $A1).",

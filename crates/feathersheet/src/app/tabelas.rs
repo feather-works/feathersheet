@@ -9,7 +9,7 @@ pub(in crate::app) mod filtro_popup;
 pub(in crate::app) mod filtro_extra;
 mod mcp;
 pub(crate) use painel::Acao;
-pub(super) use migracao::{definir_tipo_coluna, alternar_pseudo, sob_celula, sob_qualquer, sob_id, renomear, redimensionar, estilo, Estilo, converter, filtrar, limpar_todos_filtros, ordenar, ordenar_por, reaplicar, crescer, crescer_colagem, distintos_lote, refluir, alternar_auto_filtro};
+pub(super) use migracao::{definir_tipo_coluna, alternar_pseudo, sob_celula, sob_qualquer, sob_id, renomear, redimensionar, estilo, Estilo, converter, filtrar, limpar_todos_filtros, ordenar, ordenar_por, reaplicar, crescer, Expansao, crescer_colagem, distintos_lote, refluir, alternar_auto_filtro};
 
 use feathersheet_core::{
     celulas::refs::{Rect, MAX_COLS, MAX_ROWS},
@@ -185,7 +185,7 @@ pub(super) fn criar(
     // nunca sobre dados importados, fórmulas ou estilos existentes.
     if vazia && cabecalho {
         for (coluna, c) in (area.c0..=area.c1).enumerate() {
-            w.escrever_celula(indice, area.r0, c, format!("Coluna{}", coluna + 1));
+            w.escrever_celula(indice, area.r0, c, format!("{}{}", tr!("Coluna"), coluna + 1));
         }
     }
     w.aba_mut(indice).ok_or(tr!("A aba selecionada não existe."))?

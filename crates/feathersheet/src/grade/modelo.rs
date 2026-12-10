@@ -65,6 +65,8 @@ pub struct Grade<'a> {
     pub congelar_colunas: u32,
     /// A faixa de tipos sob o cabeçalho congelado de uma tabela (#182).
     pub banda_tipos: Option<crate::app::tipos_coluna::Banda>,
+    /// Célula onde a tabela acabou de crescer sozinha: o botão de raio desfaz (#195).
+    pub expansao: Option<(u32, u32)>,
     pub selecionada: (u32, u32),
     pub area: Rect,
     pub escuro: bool,

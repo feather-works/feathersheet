@@ -245,6 +245,38 @@ fn modelo_orcamento_domestico_preenche_pasta_pelo_motor_real() {
     }
 
     #[test]
+    fn tabela_cresce_a_direita_desfaz_pelo_raio_e_puxa_pela_alca() {
+        let mut app = App::default();
+        for (r, (a, b)) in [("Produto", "Valor"), ("Café", "12"), ("Pão", "8")].iter().enumerate() {
+            app.workbook.escrever_celula(0, r as u32, 0, (*a).into());
+            app.workbook.escrever_celula(0, r as u32, 1, (*b).into());
+        }
+        app.update(Msg::Selecionar(0, 0));
+        app.update(Msg::TabelaAbrir);
+        app.update(Msg::TabelaConfirmar);
+        let area = |app: &App| tabelas::area_de(&tabelas::sob_celula(&app.workbook, 0, 0, 0).unwrap()).unwrap();
+        // Digitar em C2 leva a tabela até C, com o cabeçalho "Coluna3".
+        app.update(Msg::Selecionar(1, 2));
+        app.update(Msg::Editar("x".into()));
+        app.update(Msg::Confirmar);
+        assert_eq!(area(&app).c1, 2);
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 2), "Coluna3");
+        assert!(app.tabela_expansao.is_some());
+        // O raio volta a tabela e tira o cabeçalho gerado; o digitado fica.
+        app.update(Msg::TabelaDesfazerExpansao);
+        assert_eq!(area(&app).c1, 1);
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 2), "");
+        assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(1, 2), "x");
+        assert!(app.tabela_expansao.is_none());
+        // Botão direito na alça, no canto da tabela: Puxar tabela até B6.
+        app.update(Msg::Selecionar(2, 1));
+        app.update(Msg::InserirVarias(inserir_varias::Evento::PuxarAte));
+        app.update(Msg::InserirVarias(inserir_varias::Evento::Valor("B6".into())));
+        app.update(Msg::InserirVarias(inserir_varias::Evento::Aplicar));
+        assert_eq!((area(&app).r1, area(&app).c1), (5, 1));
+    }
+
+    #[test]
     fn nome_da_tabela_eh_editado_somente_ao_renomear() {
         let mut app = App::default();
         app.update(Msg::TabelaAbrir);

@@ -4,6 +4,16 @@
 
 ## Depois da v0.5.1 (para a 0.5.2)
 
+- **Expansão da tabela à moda do Excel (#195, 10/12/2026, fadi123go)**: a tabela já crescia ao digitar logo abaixo ou à
+  direita (`tabelas::crescer`); agora (1) à direita, com cabeçalho vazio, escreve `tr!("Coluna")`+N (o `criar` também passou
+  a usar a língua do app: "Column1" em inglês); (2) `crescer` devolve `Expansao` (id, área anterior, cabeçalho escrito), o
+  `confirmar` guarda em `App::tabela_expansao` e a grade desenha um raio 18×18 à direita da célula digitada
+  (`Grade::expansao`, `botao_expansao`); o clique (`Msg::TabelaDesfazerExpansao`) volta a área por `redimensionar` e apaga o
+  "ColunaN" se ninguém o mudou. Some na próxima gravação de célula. (3) Botão direito na alça com a seleção no canto de
+  baixo à direita da tabela: o "Puxar até" (#181) vira "Puxar tabela até" e redimensiona (`tabela_no_canto`). Fotos:
+  `_DIALOGO=tabela_expandida|puxar_tabela`. Teste `tabela_cresce_a_direita_desfaz_pelo_raio_e_puxa_pela_alca`.
+  Limite: o raio desfaz direto, sem o menu de uma linha do Excel; Ctrl+Z da digitação não encolhe a tabela.
+
 - **Intervalo editável ao criar tabela e nome à vista (#198, 10/12/2026, fadi123go)**: o diálogo Criar tabela troca o texto
   "Intervalo: A1:C6" por um campo (`tabela_area_texto`, `Msg::TabelaIntervaloCriar`); o `TabelaConfirmar` lê o campo com
   `parse_range_ref` e, inválido, avisa e deixa o diálogo aberto. Design da Tabela ▸ Propriedades mostra o nome acima de

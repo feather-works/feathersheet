@@ -6552,6 +6552,8 @@
  "A fonte desta consulta é grande e fica fora da pasta (arquivo ou banco de dados): abra a consulta e use Reimportar arquivo ou Reler o banco para ler de novo.": "This query's source is large and lives outside the workbook (a file or a database): open the query and use Reimport file or Reload the database to read it again.",
  "Referências fixas ($), como o F4: clique para trocar o modo": "Fixed references ($), like F4: click to change the mode",
  "Puxar até": "Pull to",
+ "Expansão da tabela desfeita.": "Table expansion undone.",
+ "Puxar tabela até": "Pull table to",
  "Até a célula": "To cell",
  "Digite uma célula, como A100.": "Type a cell, such as A100.",
  "Botão A1 ao lado de fx: o F4 para quem usa o mouse ($A$1, A$1, $A1).": "A1 button next to fx: F4 for mouse users ($A$1, A$1, $A1).",

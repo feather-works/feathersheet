@@ -177,7 +177,7 @@ impl App {
             coluna_inicio: p.coluna_inicio,
             congelar_linhas,
             congelar_colunas,
-            banda_tipos: None,
+            banda_tipos: None, expansao: None,
             selecionada: (p.linha, p.coluna),
             area: Rect::new(p.linha, p.coluna, p.linha, p.coluna),
             linhas_grade: self.linhas_grade && !self.grade_oculta.contains(&p.aba_id),

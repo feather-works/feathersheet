@@ -41,6 +41,15 @@ impl Grade<'_> {
 
     /// Retorna a posição lógica da célula selecionada, limitada ao viewport
     /// visível. Usa larguras/alturas reais, inclusive linhas e colunas ocultas.
+    /// O botão de raio da expansão automática de tabela (#195): canto (x, y) e lado, logo à
+    /// direita da célula digitada, como o do Excel.
+    pub(super) fn botao_expansao(&self, viewport: Size) -> Option<(f32, f32, f32)> {
+        let (r, c) = self.expansao?;
+        let (x, y, w, h) = self.posicao_da_celula(r, c, viewport)?;
+        let lado = 18.0;
+        Some((x + w + 2.0, y + (h - lado) / 2.0, lado))
+    }
+
     pub(super) fn retangulo_celula_ativa(&self, viewport: Size) -> Option<(f32, f32, f32, f32)> {
         let (r,c) = self.selecionada;
         // Célula mesclada: o retângulo é o da área inteira, para a seta da lista
