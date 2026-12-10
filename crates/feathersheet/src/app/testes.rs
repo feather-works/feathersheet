@@ -229,6 +229,22 @@ fn modelo_orcamento_domestico_preenche_pasta_pelo_motor_real() {
     }
 
     #[test]
+    fn criar_tabela_usa_o_intervalo_escrito_no_dialogo() {
+        let mut app = App::default();
+        app.update(Msg::TabelaAbrir);
+        assert_eq!(app.tabela_area_texto, "A1:C6");
+        app.update(Msg::TabelaIntervaloCriar("B2:Z".into()));
+        app.update(Msg::TabelaConfirmar);
+        assert!(app.tabela_area.is_some(), "inválido mantém o diálogo aberto");
+        assert!(app.workbook.aba(0).unwrap().sheet.tb.is_none());
+        app.update(Msg::TabelaIntervaloCriar("B2:D9".into()));
+        app.update(Msg::TabelaConfirmar);
+        assert!(app.tabela_area.is_none());
+        let t = tabelas::sob_celula(&app.workbook, 0, 8, 3).expect("tabela em B2:D9");
+        assert_eq!((t["area"]["r0"].clone(), t["area"]["c1"].clone()), (1.into(), 3.into()));
+    }
+
+    #[test]
     fn nome_da_tabela_eh_editado_somente_ao_renomear() {
         let mut app = App::default();
         app.update(Msg::TabelaAbrir);

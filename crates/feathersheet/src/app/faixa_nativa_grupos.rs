@@ -576,8 +576,10 @@ impl App {
                                 Some(Msg::TabelaAcao(tabelas::Acao::Converter)),false),
                         ])
                     };
+                    // O nome sempre à vista acima do Renomear, como no Excel (#198).
+                    let nome = text(t["nome"].as_str().unwrap_or("").to_owned()).size(12).into();
                     grupos.push(self.faixa_grupo(tr!("Propriedades"), self.faixa_pilha(vec![
-                        acao_nome, acao_intervalo,
+                        nome, acao_nome, acao_intervalo,
                     ])));
                     grupos.push(self.faixa_grupo(tr!("Opções de estilo"),self.faixa_pilha(vec![
                         self.faixa_linha(vec![

@@ -358,7 +358,7 @@ pub enum Msg {
     ValidacaoListaAlternar, ValidacaoListaEscolher(String), ValidacaoListaPagina(i32),
     Grafico(graficos::Evento),
     Dinamica(dinamica_ui::Evento),
-    TabelaAbrir, TabelaNome(String), TabelaCabecalho(bool),
+    TabelaAbrir, TabelaNome(String), TabelaIntervaloCriar(String), TabelaCabecalho(bool),
     TabelaConfirmar, TabelaCancelar, TabelaAcao(tabelas::Acao),
     /// Arquivo escolhido no diálogo Abrir (a leitura começa depois).
     ArquivoEscolhido(Option<PathBuf>),
@@ -741,6 +741,8 @@ pub struct App {
     dinamica: Option<dinamica_ui::Estado>,
     /// Opções e área da tabela ainda não criada.
     tabela_area: Option<Rect>,
+    /// O intervalo escrito no diálogo Criar tabela (#198), começa com o sugerido.
+    tabela_area_texto: String,
     tabela_nome: String,
     tabela_cabecalho: bool,
     tabela_branca: bool,
@@ -1229,7 +1231,7 @@ impl Default for App {
             evento_livre: Default::default(),
             graficos: graficos::Estado::default(),
             dinamica: None,
-            tabela_area: None,
+            tabela_area: None, tabela_area_texto: String::new(),
             tabela_nome: String::new(),
             tabela_cabecalho: false,
             tabela_branca: false,

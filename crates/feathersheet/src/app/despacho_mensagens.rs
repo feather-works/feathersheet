@@ -116,6 +116,7 @@ impl App {
                         self.monitor.registrar(Nivel::Info, tr!("Tabela"), &trf!(
                             "área sugerida {}:{} · {:.1} ms", cell_name(area.r0, area.c0),
                             cell_name(area.r1, area.c1), inicio.elapsed().as_secs_f64() * 1000.0));
+                        self.tabela_area_texto = super::endereco_area(&area);
                         self.tabela_area = Some(area);
                         self.tabela_cabecalho = cab;
                         self.tabela_branca = branca;
@@ -150,6 +151,7 @@ impl App {
                 Task::write_clipboard(texto)
             }
             Msg::TabelaNome(nome) => { self.tabela_nome = nome; Task::none() }
+            Msg::TabelaIntervaloCriar(texto) => { self.tabela_area_texto = texto; Task::none() }
             Msg::TabelaCabecalho(v) => { self.tabela_cabecalho = v; Task::none() }
             Msg::TabelaCancelar => {
                 self.tabela_area = None;
@@ -157,6 +159,16 @@ impl App {
                 Task::none()
             }
             Msg::TabelaConfirmar => {
+                if self.tabela_area.is_some() {
+                    // O intervalo escrito no diálogo vale sobre o sugerido (#198).
+                    match feathersheet_core::celulas::refs::parse_range_ref(&self.tabela_area_texto) {
+                        Some(a) => self.tabela_area = Some(a),
+                        None => {
+                            self.status = tr!("Intervalo inválido. Use A1:C20, por exemplo.").into();
+                            return Task::none();
+                        }
+                    }
+                }
                 if let Some(area) = self.tabela_area.clone() {
                     let inicio = std::time::Instant::now();
                     match tabelas::criar(&mut self.workbook, self.folha,

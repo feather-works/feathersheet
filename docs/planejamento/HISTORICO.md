@@ -4,6 +4,12 @@
 
 ## Depois da v0.5.1 (para a 0.5.2)
 
+- **Intervalo editável ao criar tabela e nome à vista (#198, 10/12/2026, fadi123go)**: o diálogo Criar tabela troca o texto
+  "Intervalo: A1:C6" por um campo (`tabela_area_texto`, `Msg::TabelaIntervaloCriar`); o `TabelaConfirmar` lê o campo com
+  `parse_range_ref` e, inválido, avisa e deixa o diálogo aberto. Design da Tabela ▸ Propriedades mostra o nome acima de
+  Renomear (faixa e barra lateral, que usa os mesmos grupos). Redimensionar já existia. Foto:
+  `FEATHERSHEET_CAPTURAR_DIALOGO=criar_tabela`. Teste `criar_tabela_usa_o_intervalo_escrito_no_dialogo`. F1 (dados, 4 línguas).
+
 - **Congelava depois de minimizada um tempo (#197, 10/12/2026)**, conserto no pelicano (`app.rs`): (1) `redraw` não
   desenha com a janela minimizada (`is_minimized`) ou de tamanho zero, e o quadro volta inteiro ao restaurar; o pulso de
   1 s (`MonitorPulso`) pedia quadro a uma janela escondida, e no FIFO (X11/EGL) o pedido pode esperar a tela para

@@ -533,11 +533,12 @@ impl App {
             ].height(Length::FILL).into()
         } else { base };
 
-        let base: Element<'_, Msg> = if let Some(area) = &self.tabela_area {
-            let local = endereco_area(area);
+        let base: Element<'_, Msg> = if self.tabela_area.is_some() {
             let proposta = column![
                 text(tr!("Criar tabela")).size(18),
-                text(trf!("Intervalo: {local}")).size(12),
+                text(tr!("Intervalo da tabela")).size(12),
+                text_input("A1:C20", &self.tabela_area_texto)
+                    .on_input(Msg::TabelaIntervaloCriar).on_submit(Msg::TabelaConfirmar).padding(8),
                 text(tr!("Nome da tabela")).size(12),
                 text_input("Tabela1", &self.tabela_nome)
                     .on_input(Msg::TabelaNome).padding(8),

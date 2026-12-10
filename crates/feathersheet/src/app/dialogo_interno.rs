@@ -48,6 +48,7 @@ impl App {
                 Task::none()
             }
             "nomes_novo" => self.update(Msg::NomesAbrir(true)),
+            "criar_tabela" => self.update(Msg::TabelaAbrir),
             // Três nomes de exemplo, o segundo escolhido.
             "nomes_exemplo" => {
                 let aba = self.nome_aba.clone();
