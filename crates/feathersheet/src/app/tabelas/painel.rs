@@ -1,6 +1,6 @@
 //! Ferramentas de Tabela Iced: as mesmas ações de ui/barras/ribbon-tabela.ts
 //! e ui/app/tabelas.ts, sem WebView nem estado duplicado de células.
-use super::{area_de, alternar_auto_filtro, converter, reaplicar, distintos_lote, estilo, filtrar, limpar_todos_filtros, ordenar, ordenar_por, renomear, redimensionar, sob_celula, sob_qualquer, sob_id, Estilo};
+use super::{area_de, alternar_auto_filtro, estender_auto_filtro, converter, reaplicar, distintos_lote, estilo, filtrar, limpar_todos_filtros, ordenar, ordenar_por, renomear, redimensionar, sob_celula, sob_qualquer, sob_id, Estilo};
 use super::filtro_extra::{PAG_NUMERO, PAG_PERIODO, PAG_DATA, PAG_TOP10};
 use feathersheet_core::operacoes::ordenacao_ext::CriterioOrdem;
 use crate::app::{App, Msg};
@@ -253,6 +253,14 @@ impl App {
             self.tabela_col_filtro=c;
             self.tabela_editando=sob_qualquer(&self.workbook,self.folha,r,c)
                 .and_then(|t|t["id"].as_str().map(str::to_owned));
+            // Linhas novas logo abaixo do AutoFiltro entram nele ao abrir a seta (#194).
+            if let Some(id) = &self.tabela_editando {
+                match estender_auto_filtro(&mut self.workbook, self.folha, id) {
+                    Ok(true) => self.alterado = true,
+                    Ok(false) => {}
+                    Err(e) => self.status = e,
+                }
+            }
             self.tabela_nome_novo=self.tabela_editando.as_ref()
                 .and_then(|id|sob_id(&self.workbook,self.folha,id).ok())
                 .and_then(|t|t["nome"].as_str().map(str::to_owned)).unwrap_or_default();

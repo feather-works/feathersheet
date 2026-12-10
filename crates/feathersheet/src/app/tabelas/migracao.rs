@@ -790,6 +790,31 @@ pub(in crate::app) fn refluir(
 /// Ctrl+Shift+L: AutoFiltro sobre região atual. Se já existir um AutoFiltro
 /// sem critérios, desativa-o; com critérios, remove critérios e alturas.
 /// Uma tabela verdadeira mantém seu objeto e usa o painel de filtros.
+/// O AutoFiltro acompanha os dados, como no Excel (#194): as linhas preenchidas logo abaixo dele
+/// (até a primeira toda vazia nas colunas dele) entram na área, e os critérios valem para elas.
+/// Só estende; encolher continua pelo "Intervalo do filtro".
+pub(in crate::app) fn estender_auto_filtro(w: &mut Workbook, aba: usize, id: &str) -> Result<bool, String> {
+    let mut lista = listar(&w.aba(aba).ok_or(tr!("Aba ausente."))?.sheet)?;
+    let Some(i) = indice(&lista, id).filter(|&i| lista[i]["soFiltro"] == true) else { return Ok(false) };
+    let Some(area) = area_de(&lista[i]) else { return Ok(false) };
+    let sheet = &w.aba(aba).ok_or(tr!("Aba ausente."))?.sheet;
+    let preenchida = |r: u32| (area.c0..=area.c1).any(|c| !sheet.get_raw(r, c).is_empty());
+    let mut r1 = area.r1;
+    while r1 + 1 < feathersheet_core::celulas::refs::MAX_ROWS && preenchida(r1 + 1) { r1 += 1; }
+    if r1 == area.r1 { return Ok(false); }
+    let nova = Rect::new(area.r0, area.c0, r1, area.c1);
+    if lista.iter().enumerate().any(|(j, t)| j != i && area_de(t).is_some_and(|b| super::intersecta(&nova, &b))) {
+        return Ok(false);
+    }
+    lista[i]["area"] = json!({"r0": nova.r0, "c0": nova.c0, "r1": nova.r1, "c1": nova.c1});
+    let primeiro = lista[i]["filtros"].as_array().and_then(|f| f.first()).cloned();
+    salvar(w, aba, &lista)?;
+    if let Some(f) = primeiro {
+        filtrar(w, aba, id, f["col"].as_u64().unwrap_or(0) as u32, Some(f["criterio"].clone()))?;
+    }
+    Ok(true)
+}
+
 pub(in crate::app) fn alternar_auto_filtro(w: &mut Workbook, aba: usize, selecao: Rect, r:u32, c:u32) -> Result<String,String> {
     let mut lista=listar(&w.aba(aba).ok_or(tr!("Aba ausente."))?.sheet)?;
     let encontrado=lista.iter().position(|t|area_de(t).is_some_and(|a|a.contains(r,c)));
@@ -834,6 +859,21 @@ pub(in crate::app) fn alternar_auto_filtro(w: &mut Workbook, aba: usize, selecao
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn autofiltro_estende_ate_a_primeira_linha_vazia() {
+        let mut w=Workbook::new();
+        for (r,v) in ["Nome","Ana","Bia"].iter().enumerate() { w.escrever_celula(0,r as u32,0,(*v).into()); }
+        alternar_auto_filtro(&mut w,0,Rect::cell(0,0),0,0).unwrap();
+        let id="flt_0_0_0".to_string();
+        assert_eq!(area_de(&sob_id(&w,0,&id).unwrap()).unwrap().r1,2);
+        // Duas linhas novas logo abaixo, uma vazia e outra depois dela.
+        w.escrever_celula(0,3,0,"Caio".into());
+        w.escrever_celula(0,4,0,"Duda".into());
+        w.escrever_celula(0,6,0,"Longe".into());
+        assert!(estender_auto_filtro(&mut w,0,&id).unwrap());
+        assert_eq!(area_de(&sob_id(&w,0,&id).unwrap()).unwrap().r1,4);
+        assert!(!estender_auto_filtro(&mut w,0,&id).unwrap());
+    }
     #[test]
     fn autofiltro_sem_criterios_usa_historico_compacto() {
         let mut w=Workbook::new();

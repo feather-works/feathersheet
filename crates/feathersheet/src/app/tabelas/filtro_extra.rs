@@ -8,7 +8,7 @@
 //! Os submenus usam o mesmo flyout de "Filtrar por condição"
 //! (`tabela_filtro_pagina`), ancorado ao lado do item que os abriu.
 use super::{area_de, sob_id, Acao};
-use crate::app::{faixa_nativa, App, Msg};
+use crate::app::{App, Msg};
 use feather_ui::icones::icone;
 use feather_ui::tema::{
     estilo_botao_primario, estilo_botao_secundario, estilo_entrada_suspensa, estilo_item_menu,
@@ -385,9 +385,7 @@ impl App {
     /// Topo do menu principal na janela: a mesma conta da camada que o
     /// desenha (`interface_editor.rs`).
     pub(in crate::app) fn topo_menu_principal(&self) -> f32 {
-        let topo_grade = self.topo_abaixo_abas()
-            + if self.config.faixa_recolhida { 0.0 } else { faixa_nativa::ALTURA_FAIXA_NATIVA }
-            + if self.mostrar_fx { 54.0 } else { 0.0 };
+        let topo_grade = self.origem_da_grade().1;
         (topo_grade + self.tabela_popup_y + 4.0).min((self.tamanho_principal.height - 490.0 - 8.0).max(8.0))
     }
 

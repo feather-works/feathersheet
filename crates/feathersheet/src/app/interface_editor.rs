@@ -571,13 +571,10 @@ impl App {
             ).on_press(Msg::TabelaAcao(tabelas::Acao::Fechar));
             let largura = tabelas::filtro_popup::LARGURA
                 .min((self.tamanho_principal.width - 16.0).max(1.0));
-            let x = self.tabela_popup_x.clamp(
+            let (esquerda_grade, topo_grade) = self.origem_da_grade();
+            let x = (esquerda_grade + self.tabela_popup_x).clamp(
                 8.0, (self.tamanho_principal.width - largura - 8.0).max(8.0)
             );
-            let topo_grade = self.topo_abaixo_abas()
-                + if self.config.faixa_recolhida { 0.0 }
-                  else { faixa_nativa::ALTURA_FAIXA_NATIVA }
-                + if self.mostrar_fx { 54.0 } else { 0.0 };
             let desejado = topo_grade + self.tabela_popup_y + 4.0;
             // O tamanho do painel principal não muda ao entrar no submenu.
             let y = desejado.min(
@@ -618,12 +615,9 @@ impl App {
             let fora = pelicano::mouse_area(
                 Space::new(Length::FILL, Length::FILL)
             ).on_press(Msg::TabelaAcao(tabelas::Acao::Fechar));
-            let x = self.tabela_popup_x.clamp(8.0,
+            let (esquerda_grade, topo_grade) = self.origem_da_grade();
+            let x = (esquerda_grade + self.tabela_popup_x).clamp(8.0,
                 (self.tamanho_principal.width - tabelas::totais_popup::LARGURA - 8.0).max(8.0));
-            let topo_grade = self.topo_abaixo_abas()
-                + if self.config.faixa_recolhida { 0.0 }
-                  else { faixa_nativa::ALTURA_FAIXA_NATIVA }
-                + if self.mostrar_fx { 54.0 } else { 0.0 };
             // A linha de totais costuma ficar no pé da tela: se não couber
             // abaixo da célula, a lista abre para cima.
             let abaixo = topo_grade + self.tabela_popup_y + 4.0;

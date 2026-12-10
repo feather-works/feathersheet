@@ -443,9 +443,9 @@ impl App {
             // Pelo painel: ao lado do painel.
             let (fx, fy) = match e.ui.filtro_ancora {
                 Some((ax, ay)) => {
-                    let topo_grade = topo + if self.mostrar_fx { 54.0 } else { 0.0 };
+                    let (esquerda_grade, topo_grade) = self.origem_da_grade();
                     let largura = 260.0;
-                    (ax.clamp(8.0, (self.tamanho_principal.width - largura - 8.0).max(8.0)),
+                    ((esquerda_grade + ax).clamp(8.0, (self.tamanho_principal.width - largura - 8.0).max(8.0)),
                         (topo_grade + ay + 2.0).min((self.tamanho_principal.height - 420.0).max(8.0)))
                 }
                 None => ((x - 268.0).max(0.0), topo + 60.0),

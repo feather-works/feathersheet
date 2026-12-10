@@ -14,6 +14,19 @@ impl App {
         43.0 + if self.faixa_micro() { 0.0 } else { 52.0 }
     }
 
+    /// Canto de cima à esquerda da grade na janela, para o que abre sobre ela a partir de um
+    /// clique nela (que chega em coordenadas da grade). Com a barra lateral (#194) a grade começa
+    /// depois dela e logo abaixo da barra fx, que ali fica na linha do alto, sem as guias.
+    pub(super) fn origem_da_grade(&self) -> (f32, f32) {
+        let (lateral, a_esquerda) = self.largura_da_lateral();
+        if lateral > 0.0 {
+            return (if a_esquerda { lateral } else { 0.0 }, self.topo_abaixo_abas() - 52.0 + 54.0);
+        }
+        (0.0, self.topo_abaixo_abas()
+            + if self.config.faixa_recolhida { 0.0 } else { faixa_nativa::ALTURA_FAIXA_NATIVA }
+            + if self.mostrar_fx { 54.0 } else { 0.0 })
+    }
+
     /// Onde o diálogo começa: logo abaixo da faixa (ou das abas, se recolhida).
     pub(super) fn topo_dialogo(&self) -> f32 {
         self.topo_abaixo_abas()

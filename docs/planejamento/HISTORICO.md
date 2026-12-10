@@ -4,6 +4,15 @@
 
 ## Depois da v0.5.1 (para a 0.5.2)
 
+- **Filtro com a barra lateral e AutoFiltro que acompanha os dados (#194, 10/12/2026, fadi123go)**: (1) o menu da seta do
+  filtro (tabela e AutoFiltro), o dos totais e a lista do funil da dinâmica abriam pela conta da faixa (abaixo dela, x da
+  grade como x da janela): com a barra lateral caíam por cima dela. `App::origem_da_grade` dá o canto da grade na janela
+  nos dois layouts e as quatro contas usam ela. (2) `tabelas::estender_auto_filtro`: ao abrir a seta de um AutoFiltro
+  (`soFiltro`), as linhas preenchidas logo abaixo, até a primeira toda vazia, entram na área (sem histórico) e o
+  `filtrar` reaplica os critérios. Só estende. Teste `autofiltro_estende_ate_a_primeira_linha_vazia`; foto
+  `_FILTRO=menu _LATERAL=formula`. Ficou para o fadi responder: o que é "tabbed filter window" e se o "Intervalo do
+  filtro" (#175) sai de vez.
+
 - **Expansão da tabela à moda do Excel (#195, 10/12/2026, fadi123go)**: a tabela já crescia ao digitar logo abaixo ou à
   direita (`tabelas::crescer`); agora (1) à direita, com cabeçalho vazio, escreve `tr!("Coluna")`+N (o `criar` também passou
   a usar a língua do app: "Column1" em inglês); (2) `crescer` devolve `Expansao` (id, área anterior, cabeçalho escrito), o

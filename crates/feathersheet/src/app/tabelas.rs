@@ -9,7 +9,7 @@ pub(in crate::app) mod filtro_popup;
 pub(in crate::app) mod filtro_extra;
 mod mcp;
 pub(crate) use painel::Acao;
-pub(super) use migracao::{definir_tipo_coluna, alternar_pseudo, sob_celula, sob_qualquer, sob_id, renomear, redimensionar, estilo, Estilo, converter, filtrar, limpar_todos_filtros, ordenar, ordenar_por, reaplicar, crescer, Expansao, crescer_colagem, distintos_lote, refluir, alternar_auto_filtro};
+pub(super) use migracao::{definir_tipo_coluna, alternar_pseudo, sob_celula, sob_qualquer, sob_id, renomear, redimensionar, estilo, Estilo, converter, filtrar, limpar_todos_filtros, ordenar, ordenar_por, reaplicar, crescer, Expansao, estender_auto_filtro, crescer_colagem, distintos_lote, refluir, alternar_auto_filtro};
 
 use feathersheet_core::{
     celulas::refs::{Rect, MAX_COLS, MAX_ROWS},
