@@ -4,6 +4,13 @@
 
 ## Depois da v0.5.1 (para a 0.5.2)
 
+- **Congelava depois de minimizada um tempo (#197, 10/12/2026)**, conserto no pelicano (`app.rs`): (1) `redraw` não
+  desenha com a janela minimizada (`is_minimized`) ou de tamanho zero, e o quadro volta inteiro ao restaurar; o pulso de
+  1 s (`MonitorPulso`) pedia quadro a uma janela escondida, e no FIFO (X11/EGL) o pedido pode esperar a tela para
+  sempre; (2) `Tela::present` pede o quadro da tela antes do `write_texture`: quando falhava (minimizada), a imagem
+  inteira ficava na fila do wgpu sem `submit`, ~4 MB por pulso. Wayland não diz se está minimizada (`shortcut:`).
+  Provisório: `[patch]` do pelicano local no `crates/feathersheet/Cargo.toml`, trocar pela tag antes de lançar.
+
 ## v0.5.1 (08/12/2026): barra lateral completa e arquivos mais seguros
 
 Lançada a pedido ("pode criar um release novo"). Notas em `docs/planejamento/NOTAS-v0.5.1.md`; `VERSOES` com as

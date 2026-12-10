@@ -103,3 +103,7 @@ opt-level = 3
 [build-dependencies]
 # Ícone e nome do .exe do Windows (build.rs).
 embed-resource = "3"
+
+# Provisório (#197): pelicano local até sair a tag com o conserto da janela minimizada.
+[patch.crates-io]
+pelicano = { path = "../../../pelicano" }
