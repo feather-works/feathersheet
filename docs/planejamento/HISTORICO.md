@@ -4,6 +4,21 @@
 
 ## Depois da v0.5.1 (para a 0.5.2)
 
+- **Linha do tempo no `.xlsx` (#145, 11/12/2026)**: a linha do tempo da dinâmica vai e volta (a segmentação já ia desde
+  24/11). Grava (`xlsx_write_segmentacao.rs`): `xl/timelineCaches/timelineCacheK.xml` (`state` com `pivotCacheId` = o
+  `x14` da segmentação, `selection` com o período e `filterType="dateBetween"`, ou `unknown` sem período), `xl/timelines/`
+  da aba (nível 0–3), o `tsle:timeslicer` no desenho com forma reserva em `mc:Fallback`, o nome `NativeTimeline_<campo>`,
+  o `x15:timelineCacheRefs` do livro e o `x15:timelineRefs` da aba; o período vai também como filtro `dateBetween` da
+  dinâmica (`<filters>`, `x15:pivotFilter useWholeDay`). Campo de datas no cache: em eixo, itens `<d>`; só na linha do
+  tempo, só `minDate`/`maxDate` (uma passada, sem copiar a coluna). Campo que não é data fica sem linha do tempo no
+  `.xlsx`. Lê (`segmentacoes::ler_tempo`): vira `linhasTempo` da primeira dinâmica citada. Item `<d>` do cache passa a
+  ser lido como serial (antes virava texto ISO e não casava com filtro/itens ocultos de campo de datas). Sai do aviso de
+  "não convertido". Arquivo sem linha do tempo não paga nada. Testes `linha_do_tempo_vai_e_volta` e
+  `linha_do_tempo_sem_periodo_e_em_campo_que_nao_e_data` (`tests/dinamica_xlsx.rs`); LibreOffice abre e refaz a
+  dinâmica (não entende linha do tempo). **Sem Excel para conferir**: o caminho com período (`selection` + `<filters>`
+  da dinâmica) é o de maior risco de reparo; se reparar, tirar o `<filters>`. `filterId`/`filterTabId` não vão (fora do
+  XSD x15). Novidade para o `VERSOES`: "Linha do tempo da tabela dinâmica vai e volta no .xlsx".
+
 - **Direção após Enter (#196, 10/12/2026, fadi123go)**: Configurações ▸ Planilha ▸ "Mover a seleção após Enter" (Para
   baixo, direita, cima, esquerda; `config.direcao_enter`), como a opção do Excel. `App::passo_enter(contrario)` vale para
   o Enter na grade (Shift+Enter ao contrário), o `EnviarEditor` e o painel Fórmula da barra lateral. A outra parte da
