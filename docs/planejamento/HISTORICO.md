@@ -4,6 +4,15 @@
 
 ## Depois da v0.5.1 (para a 0.5.2)
 
+- **Laço `Cells` das macros 6× mais rápido (11/12/2026)**: `Cells(i, 2) = Cells(i, 1) * 2` em 100 mil linhas caiu de
+  1,78 s para 0,30 s (pela matriz `Range.Value`: 0,19 s). O `perf` mostrou o tempo no motor JS, não na pasta, no desfazer
+  nem no recálculo: cada `sheet.value(a)`/`sheet.set(a, v)` passava por `range(a)`, que ia à ponte uma vez a mais (`area`)
+  e montava um objeto de umas 60 funções para chamar uma. Os atalhos da aba (`value`, `set`, `getRaw`, `read`/`write`,
+  `setFormula`, formatos, `copy`, `sort`, `clear*`…) chamam a ponte direto, com o mesmo efeito e o mesmo erro
+  (`feathersheet-macros/src/lib.rs`, objeto `sheet` de `__sheet`; só `select` segue por `range`). Medida: teste ignorado
+  `tempo_do_laco_em_cells_e_da_matriz` (`feathersheet-vba/tests/bateria.rs`). Limite: `sheet.range(a).value` escrito à
+  mão segue com o custo antigo.
+
 - **Recálculo (#142, 11/12/2026)**: exemplo novo `feathersheet-core/examples/medir_recalculo_excel.rs` (1000 produtos;
   PROCV, PROCX, ÍNDICE+CORRESP, soma acumulada e coluna encadeada em cada linha; 1000 SOMASE por produto e
   CONT.SE/SOMASE por região sobre colunas inteiras; CONT.SE e SOMASE por linha). Dois gargalos achados no perf: (1) o
