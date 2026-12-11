@@ -49,8 +49,8 @@ fn date_arg(node: &Node, ev: &Evaluator<'_>) -> Result<f64, CellError> {
 /// A regra do [`date_arg`] para um valor já lido (item de matriz).
 fn serial_do_valor(val: &Value) -> Result<f64, CellError> {
     // Como o Excel: vazio é 0, e a data escrita como texto ("2024-01-15", "15/01/2024") vale.
-    // Depois de 31/12/9999 é #NÚM! (`=DIA(1E308)` estourava a conta do calendário).
-    serial_de(val).and_then(|s| if s > SERIAL_MAX as f64 { Err(CellError::new(ErrorCode::Num)) } else { Ok(s) })
+    // Depois de 31/12/9999 (com hora, até 23:59:59) é #NÚM! (`=DIA(1E308)` estourava a conta do calendário).
+    serial_de(val).and_then(|s| if s >= (SERIAL_MAX + 1) as f64 { Err(CellError::new(ErrorCode::Num)) } else { Ok(s) })
 }
 
 /// Ano, mês ou dia de cada data: `MÊS(A2:A9)` dá a matriz dos meses
