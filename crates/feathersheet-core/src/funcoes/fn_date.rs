@@ -122,7 +122,13 @@ pub fn fn_date(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         Ok(v) => v as i32,
         Err(e) => return Computed::Scalar(Value::Error(e)),
     };
-    // Antes de 1900 ou depois de 31/12/9999 é #NÚM!, como no Excel (`=DATA(1e9;1;1)` dava um número).
+    // Como no Excel: ano 0..1899 ganha 1900 (`DATA(24;1;1)` = 01/01/1924); ano negativo ou de 10000
+    // para cima, ou data que cai antes de 1900 ou depois de 31/12/9999, é #NÚM!.
+    let y = match y {
+        0..=1899 => y + 1900,
+        1900..=9999 => y,
+        _ => return Computed::Scalar(Value::Error(CellError::new(ErrorCode::Num))),
+    };
     let serial = ymd_to_serial(y, m, d);
     if !(0.0..=SERIAL_MAX as f64).contains(&serial) {
         return Computed::Scalar(Value::Error(CellError::new(ErrorCode::Num)));

@@ -388,3 +388,16 @@ fn buscas_paralelo_igual_preguicoso() {
     assert_eq!(preguicoso.valor(0, 101, 3), Value::Number(98.5));
 }
 
+
+#[test]
+fn data_com_ano_abaixo_de_1900_soma_1900_como_no_excel() {
+    let mut w = Workbook::new();
+    w.escrever_celula(0, 0, 0, "=DATA(24;1;1)-DATA(1924;1;1)".into());
+    w.escrever_celula(0, 1, 0, "=DATA(-1;1;1)".into());
+    w.escrever_celula(0, 2, 0, "=DATA(10000;1;1)".into());
+    w.escrever_celula(0, 3, 0, "=ANO(DATA(1899;12;31))".into());
+    assert_eq!(num(w.valor(0, 0, 0)), 0.0);
+    assert!(matches!(w.valor(0, 1, 0), Value::Error(e) if e.code == ErrorCode::Num));
+    assert!(matches!(w.valor(0, 2, 0), Value::Error(e) if e.code == ErrorCode::Num));
+    assert_eq!(num(w.valor(0, 3, 0)), 3799.0);
+}
