@@ -714,7 +714,7 @@ impl Gerador<'_> {
                 "caller" => Err(Motivo::novo(feathersheet_core::tr!("Application.Caller (quem chamou a macro)"))),
                 // `Application.Sum(…)`, `Application.Transpose(…)`: as mesmas de `WorksheetFunction`.
                 "transpose" | "sum" | "average" | "count" | "counta" | "max" | "min" | "median" | "countif" | "sumif"
-                | "averageif" | "vlookup" | "hlookup" | "match" | "index" | "round" | "roundup" | "rounddown" => self.funcao_da_planilha(&n, args),
+                | "averageif" | "vlookup" | "hlookup" | "match" | "index" | "round" | "roundup" | "rounddown" => self.funcao_da_planilha(&n, args, false),
                 // shortcut: a macro não desliga a tela nem os eventos, então ler devolve sempre True; guardar o estado
                 // de verdade só se aparecer macro que decide algo por ele.
                 "screenupdating" | "enableevents" | "displayalerts" => Ok(V::novo("true", T::Bool)),
@@ -723,7 +723,7 @@ impl Gerador<'_> {
                     self.valor_do_objeto(o)
                 }
             },
-            Obj::FuncoesDaPlanilha => self.funcao_da_planilha(&n, args),
+            Obj::FuncoesDaPlanilha => self.funcao_da_planilha(&n, args, true),
             _ => Err(Motivo::novo(format!("propriedade {nome}"))),
         }
     }
@@ -738,14 +738,24 @@ impl Gerador<'_> {
             "row" => fixa.map_or_else(|| V::novo(format!("vba.{}({end})", self.ajuda("linha")), T::Num), |(l, _)| V::novo(l.to_string(), T::Num)),
             "column" => fixa.map_or_else(|| V::novo(format!("vba.{}({end})", self.ajuda("coluna")), T::Num), |(_, c)| V::novo(c.to_string(), T::Num)),
             "address" => {
-                // `Address(False, False)` → "A1"; só o `False` escrito conta (variável fica absoluta).
-                let solto = |p: usize, k: &str| Self::arg_de(args, &[k], p) == Some(Expr::Bool(false));
+                // `Address(False, False)`/`Address(0, 0)` → "A1"; o que não é literal decide ao rodar (`vba.endRel`).
+                let abs = |p: usize, k: &str| match Self::arg_de(args, &[k], p) {
+                    None => Ok(true),
+                    Some(Expr::Bool(b)) => Ok(b),
+                    Some(Expr::Num(n)) => Ok(n != 0.0),
+                    Some(e) => Err(e),
+                };
                 let js = format!("vba.{}({end})", self.ajuda("endAbs"));
-                match (solto(0, "rowabsolute"), solto(1, "columnabsolute")) {
-                    (true, true) => V::novo(format!("{js}.split('$').join('')"), T::Texto),
-                    (true, false) => V::novo(format!("{js}.replace(/\\$(?=\\d)/g, '')"), T::Texto),
-                    (false, true) => V::novo(format!("{js}.replace(/\\$(?=[A-Z])/g, '')"), T::Texto),
-                    (false, false) => V::novo(js, T::Texto),
+                match (abs(0, "rowabsolute"), abs(1, "columnabsolute")) {
+                    (Ok(false), Ok(false)) => V::novo(format!("{js}.split('$').join('')"), T::Texto),
+                    (Ok(false), Ok(true)) => V::novo(format!("{js}.replace(/\\$(?=\\d)/g, '')"), T::Texto),
+                    (Ok(true), Ok(false)) => V::novo(format!("{js}.replace(/\\$(?=[A-Z])/g, '')"), T::Texto),
+                    (Ok(true), Ok(true)) => V::novo(js, T::Texto),
+                    (l, c) => {
+                        let mut lado = |x: Result<bool, Expr>| x.map_or_else(|e| self.valor(&e).map(|v| v.js), |b| Ok(b.to_string()));
+                        let (l, c) = (lado(l)?, lado(c)?);
+                        V::novo(format!("vba.{}({end}, {l}, {c})", self.ajuda("endRel")), T::Texto)
+                    }
                 }
             }
             "count" | "countlarge" => V::novo(format!("vba.{}({end})", self.ajuda("contar")), T::Num),
@@ -770,8 +780,9 @@ impl Gerador<'_> {
         })
     }
 
-    /// `WorksheetFunction.Sum(Range("A1:A9"))` → `app.fn.sum(...)`.
-    fn funcao_da_planilha(&mut self, n: &str, args: &[Arg]) -> R<V> {
+    /// `WorksheetFunction.Sum(Range("A1:A9"))` → `app.fn.sum(...)`. `lanca`: o `WorksheetFunction` para com o erro
+    /// 1004 quando a função dá erro (#N/D do Match); o `Application.Match` devolve o valor de erro.
+    fn funcao_da_planilha(&mut self, n: &str, args: &[Arg], lanca: bool) -> R<V> {
         let mut vs = Vec::new();
         for a in args.iter().filter_map(|a| a.valor.as_ref()) {
             vs.push(match self.objeto(a) {
@@ -818,11 +829,13 @@ impl Gerador<'_> {
             "index" => "index",
             "rounddown" => return Ok(V::novo(format!("vba.{}({})", self.ajuda("arredBaixo"), vs.join(", ")), T::Num)),
             "roundup" => return Ok(V::novo(format!("vba.{}({})", self.ajuda("arredCima"), vs.join(", ")), T::Num)),
-            "round" => return Ok(V::novo(format!("vba.{}({})", self.ajuda("round"), vs.join(", ")), T::Num)),
+            // O ARRED da planilha (2,5 → 3), não o `Round` do VBA (2,5 → 2).
+            "round" => return Ok(V::novo(format!("vba.{}({})", self.ajuda("arred"), vs.join(", ")), T::Num)),
             "transpose" => return Ok(V::novo(format!("vba.{}({})", self.ajuda("transpor"), vs.join(", ")), T::Var)),
             _ => return Err(Motivo::novo(feathersheet_core::trf!("WorksheetFunction.{n} (sem equivalente em app.fn)"))),
         };
-        Ok(V::novo(format!("app.fn.{api}({})", vs.join(", ")), T::Var))
+        let js = format!("app.fn.{api}({})", vs.join(", "));
+        Ok(V::novo(if lanca { format!("vba.{}({js})", self.ajuda("wf")) } else { js }, T::Var))
     }
 }
 

@@ -217,8 +217,12 @@ pub struct Gerador<'a> {
     pub retomar: Option<bool>,
     /// Escrevendo o corpo do `$trata`: `Resume` vira `return` com o código da retomada.
     pub em_tratador: bool,
-    /// Rótulos de `Resume rotulo`: abrem bloco como um `GoTo`.
+    /// Rótulos de `Resume rotulo` no topo do trecho protegido: abrem bloco (para a frente) e laço (para trás).
     pub rotulos_retomar: Vec<String>,
+    /// Rótulos com laço aberto (`rotulo_x_volta: for (;;) { … }`): `Resume x`/`GoTo x` vira `continue rotulo_x_volta;`.
+    pub rotulos_volta: Vec<String>,
+    /// O trecho protegido tem `On Error GoTo 0`: o tratador liga e desliga ao rodar (`let $ativo`).
+    pub desligavel: bool,
     /// Rótulos que viraram sub-rotina local (`GoSub x` … `Return`): `GoSub x` chama `gosub_x()`.
     pub gosubs: Vec<String>,
     /// Escrevendo o corpo de uma sub-rotina do `GoSub`: o `Return` vira `return;`.
