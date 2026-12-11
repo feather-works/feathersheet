@@ -14,6 +14,21 @@
 - **Abrir `.xlsx` grande mais leve** (11/12/2026): número conferido contra o próprio texto no preparo paralelo,
   fórmula sem `:` pula a busca de interseção legada, mapas de texto com `HasherTexto` barato (`celulas/mapa_chave.rs`,
   limite anotado como `shortcut:`). 1 milhão de linhas: 3,86→3,76 s; auditoria comparou 18 arquivos célula a célula.
+- **Coluna inteira em conta de matriz (11/12/2026)**: `FILTRO(A:A;A:A>=x)`, `CLASSIFICAR(A:C)`, `ÚNICO(A:A)`,
+  `SOMARPRODUTO((A:A=0)*LIN(A:A))` param na última linha com conteúdo **nas colunas lidas** em vez de dar #NÚM! no teto
+  de 5 milhões (`Evaluator::cortar_na_area_usada`, `Sheet::ultima_linha_das_colunas`). Contam literal, fórmula e a área
+  derramada de outras fórmulas nessas colunas (as âncoras sujas delas são calculadas antes); a área da própria fórmula
+  não conta (senão `CLASSIFICAR(A:A)` crescia a cada recálculo). Todas as faixas grandes da fórmula, inclusive de outra
+  aba e de nomes, levam o mesmo corte (o maior; `Evaluator::com_raiz`), e o paralelo corta igual ao preguiçoso
+  (`Contexto::ultima_linha_das_colunas` sobre a `Vista`). Diferente do Excel: as vazias depois do fim não entram
+  (`LINS(ÚNICO(A:A))` não conta o 0). `shortcut:` faixa de INDIRETO/DESLOC leva só o corte das próprias colunas; mais de
+  256 colunas usam a última linha da aba inteira. `avaliar_em` (formatação condicional, validação) vê o derramamento da
+  âncora; a janela Avaliar Fórmula usa `avaliar_na_formula_da_celula`. Junto: LINS/COLS de matriz calculada dão o
+  tamanho dela; CLASSIFICAR lê a ordem como 1/-1 (o -1 ficava crescente); FILTRO de uma célula filtra (`FILTRO(B1;
+  ÉNÚM(B1))` dava #VALOR!). Classificar pelo menu e pela janela: ordem total como no Excel, números < textos < lógicos <
+  erros, a vazia sempre no fim (crescente ou decrescente; antes subia no decrescente) — a coluna com número, vazia, `=""`
+  e FALSO entrava em pânico no `sort_by` (`ops::comparar_menu`); o ORDER BY do SQL também. Testes:
+  `tests/auditoria_coluna_inteira.rs`, `auditoria_coluna_inteira2.rs` (sorteio paralelo × preguiçoso × faixa fixa).
 
 - **Auditoria do lote de 11/12/2026** (pedido do usuário: "não adianta ter um negócio rápido que não funciona"): revisores
   independentes, cada achado provado por teste. Recálculo (`tests/auditoria_recalculo.rs`): PROCV/PROCH/CORRESP

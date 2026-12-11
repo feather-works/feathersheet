@@ -3,7 +3,7 @@
 //! interno à esquerda que já pode ser calculado) vira o seu valor.
 //!
 //! O valor de um pedaço vem sempre da árvore **original** dele, avaliada na
-//! célula ([`Workbook::avaliar_em`]): o texto mostrado é só a apresentação.
+//! célula ([`Workbook::avaliar_na_formula_da_celula`]): o texto mostrado é só a apresentação.
 //! Assim uma referência vazia aparece como 0 (igual ao Excel) sem estragar a
 //! conta de quem a usa (`"a"&A1` continua dando "a").
 //!
@@ -121,7 +121,7 @@ impl Avaliacao {
     }
 
     fn valor_de(&self, n: &Node, c: &Caminho, pasta: &Workbook) -> Value {
-        self.calculados.get(c).cloned().unwrap_or_else(|| pasta.avaliar_em(self.aba, self.linha, self.coluna, n))
+        self.calculados.get(c).cloned().unwrap_or_else(|| pasta.avaliar_na_formula_da_celula(self.aba, self.linha, self.coluna, n))
     }
 
     /// Calcula o próximo pedaço. Devolve `false` quando já acabou.
@@ -144,7 +144,7 @@ impl Avaliacao {
                     // Ramo que já é um valor: o SE termina neste mesmo passo.
                     let ramo = [c.clone(), vec![i]].concat();
                     if self.proximo(&args[i], &ramo, false, pasta).is_none() {
-                        let valor = pasta.avaliar_em(self.aba, self.linha, self.coluna, &n);
+                        let valor = pasta.avaliar_na_formula_da_celula(self.aba, self.linha, self.coluna, &n);
                         self.calculados.insert(c, valor);
                     }
                     return true;
@@ -152,7 +152,7 @@ impl Avaliacao {
             }
         }
         let antes = self.texto_do(&n, &c, pasta);
-        let valor = pasta.avaliar_em(self.aba, self.linha, self.coluna, &n);
+        let valor = pasta.avaliar_na_formula_da_celula(self.aba, self.linha, self.coluna, &n);
         self.historico.push(format!("{antes} → {}", literal(&valor)));
         self.calculados.insert(c, valor);
         true

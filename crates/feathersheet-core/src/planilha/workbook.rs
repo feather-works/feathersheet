@@ -735,6 +735,14 @@ impl Workbook {
         }
     }
 
+    /// Um pedaço da fórmula da própria célula ([`Sheet::avaliar_na_formula_da_celula`]).
+    pub fn avaliar_na_formula_da_celula(&self, indice: usize, row: u32, col: u32, node: &crate::formula::ast::Node) -> Value {
+        match self.abas.get(indice) {
+            Some(a) => a.sheet.avaliar_na_formula_da_celula(row, col, node, Some(self)),
+            None => Value::Empty,
+        }
+    }
+
     /// Roda uma mudança qualquer na aba e cuida da versão e das fórmulas que
     /// leem de fora. Para os comandos que ainda não têm método próprio.
     pub fn editar<F>(&mut self, indice: usize, acao: F) -> Option<Mudanca>

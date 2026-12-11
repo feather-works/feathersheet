@@ -209,22 +209,26 @@ pub struct Evaluator<'a> {
     /// mesmo corte. `corte` guarda esse corte depois da primeira conta.
     raiz: Option<&'a Node>,
     corte: std::cell::OnceCell<Option<u32>>,
+    /// A raiz é a fórmula guardada em `here`: a área derramada dela não entra no corte. Falso numa árvore
+    /// avulsa avaliada na célula (formatação condicional, validação), que vê o derramamento da âncora.
+    propria: bool,
 }
 
 impl<'a> Evaluator<'a> {
     pub fn new(ctx: &'a dyn EvalContext) -> Evaluator<'a> {
-        Evaluator { ctx, env: HashMap::new(), here: None, raiz: None, corte: Default::default() }
+        Evaluator { ctx, env: HashMap::new(), here: None, raiz: None, corte: Default::default(), propria: false }
     }
 
-    /// A fórmula inteira que este avaliador calcula: ver o campo `raiz`.
-    pub fn com_raiz(mut self, raiz: &'a Node) -> Self {
+    /// A fórmula inteira que este avaliador calcula: ver os campos `raiz` e `propria`.
+    pub fn com_raiz(mut self, raiz: &'a Node, propria: bool) -> Self {
         self.raiz = Some(raiz);
+        self.propria = propria;
         self
     }
 
     /// Outro avaliador da mesma fórmula (LET, LAMBDA, nome): mesma célula, mesmo corte.
     fn filho(&self, env: HashMap<String, Computed>) -> Evaluator<'a> {
-        Evaluator { ctx: self.ctx, env, here: self.here, raiz: self.raiz, corte: self.corte.clone() }
+        Evaluator { ctx: self.ctx, env, here: self.here, raiz: self.raiz, corte: self.corte.clone(), propria: self.propria }
     }
 
     /// Intervalo do nome. `Tabela1[@Preço]` / `[@Preço]` (Excel: "esta linha") é a célula da coluna
@@ -712,7 +716,7 @@ impl<'a> Evaluator<'a> {
         if !grande(rect) {
             return rect.clone();
         }
-        let ultima = |r: &Rect| self.ctx.ultima_linha_das_colunas(r.sheet.as_deref(), r.c0, r.c1, self.here);
+        let ultima = |r: &Rect| self.ctx.ultima_linha_das_colunas(r.sheet.as_deref(), r.c0, r.c1, self.here.filter(|_| self.propria));
         let Some(u) = ultima(rect) else { return rect.clone() };
         // shortcut: só as faixas escritas na fórmula e os nomes entram no corte comum; a que nasce de
         // INDIRETO/DESLOC leva o corte das próprias colunas (tamanho pode não bater com as outras).

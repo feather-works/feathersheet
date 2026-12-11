@@ -743,7 +743,7 @@ fn executar(
         let Some(arvore) = arvore(vista.formulas, no.aba, row, no.col, modelos) else { continue };
         ctx.falhou.set(false);
         let valor = match arvore {
-            Ok(node) => crate::planilha::sheet::vazio_vira_zero(Evaluator::na_celula(&ctx, row, no.col).com_raiz(&node).eval(&node)),
+            Ok(node) => crate::planilha::sheet::vazio_vira_zero(Evaluator::na_celula(&ctx, row, no.col).com_raiz(&node, true).eval(&node)),
             Err(e) => Value::Error(CellError::com_motivo(ErrorCode::Name, e)),
         };
         if ctx.falhou.get() {

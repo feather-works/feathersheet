@@ -168,26 +168,8 @@ fn ordenar_pelo_menu_com_vazias_misturadas_nao_entra_em_panico() {
     }
 }
 
-/// Coluna empacotada lendo `A:A`: o paralelo dá o mesmo que o preguiçoso.
-#[test]
-fn paralelo_e_preguicoso_dao_o_mesmo() {
-    let montar = || {
-        let mut w = w10();
-        w.definir_calculo_manual(true);
-        w.escrever_celula(0, 0, 7, "=SEQUÊNCIA(30)".into());
-        for r in 0..20u32 {
-            w.escrever_celula(0, r, 1, format!("=SOMARPRODUTO((A:A>=A{})*LIN(A:A))+LINS(FILTRO(A:A;A:A<>\"x\"))", r + 1));
-        }
-        w.definir_calculo_manual(false);
-        w
-    };
-    let preguicoso = montar();
-    let mut paralelo = montar();
-    paralelo.calcular_em_paralelo();
-    for r in 0..20u32 {
-        assert_eq!(paralelo.valor(0, r, 1), preguicoso.valor(0, r, 1), "B{}", r + 1);
-    }
-}
+// O paralelo contra o preguiçoso: `coluna_inteira_entra_no_paralelo` e o sorteio em `auditoria_coluna_inteira2.rs`
+// (aqui o FILTRO virava âncora avulsa e o paralelo não calculava nada).
 
 /// A coluna alimentada por derramamento de outra fórmula entra no corte; a área da própria fórmula não.
 #[test]

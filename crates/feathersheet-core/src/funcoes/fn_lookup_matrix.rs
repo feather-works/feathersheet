@@ -218,7 +218,8 @@ pub fn fn_filter(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     let height = source.len();
     let width = if height > 0 { source[0].len() } else { 0 };
 
-    let by_row = include.len() == height && include.len() > 1;
+    // Uma célula só (`FILTRO(B1;ÉNÚM(B1))`, `B:B` cortada numa linha) filtra por linha, como no Excel.
+    let by_row = include.len() == height && (include.len() > 1 || width == 1);
     let by_col = !by_row && include.first().map_or(0, |r| r.len()) == width && width > 1;
 
     if !by_row && !by_col {

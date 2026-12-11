@@ -795,8 +795,18 @@ impl Sheet {
     /// formatação condicional enxergar `LIN()` e as referências relativas do
     /// lugar certo. Fica fora do grafo de dependências: regra não é célula.
     pub fn avaliar_em(&self, row: u32, col: u32, node: &crate::formula::ast::Node, host: Option<&dyn Hospedeiro>) -> Value {
+        self.avaliar_em_com(row, col, node, host, false)
+    }
+
+    /// [`Self::avaliar_em`] de um pedaço da fórmula da própria célula (janela Avaliar Fórmula): como no
+    /// cálculo dela, a área derramada da célula não entra no corte de `A:A`.
+    pub fn avaliar_na_formula_da_celula(&self, row: u32, col: u32, node: &crate::formula::ast::Node, host: Option<&dyn Hospedeiro>) -> Value {
+        self.avaliar_em_com(row, col, node, host, true)
+    }
+
+    fn avaliar_em_com(&self, row: u32, col: u32, node: &crate::formula::ast::Node, host: Option<&dyn Hospedeiro>, propria: bool) -> Value {
         let ctx = SheetCtx { sheet: self, host, ultima: Default::default() };
-        Evaluator::na_celula(&ctx, row, col).com_raiz(node).eval(node)
+        Evaluator::na_celula(&ctx, row, col).com_raiz(node, propria).eval(node)
     }
 
     fn recalc_formula_table_if_needed(&self, row: u32, col: u32, host: Option<&dyn Hospedeiro>) -> Value {
@@ -839,7 +849,7 @@ impl Sheet {
                 Some(erro) => erro,
                 None => {
                     let ctx = SheetCtx { sheet: self, host, ultima: Default::default() };
-                    let ev = Evaluator::na_celula(&ctx, row, col).com_raiz(node);
+                    let ev = Evaluator::na_celula(&ctx, row, col).com_raiz(node, true);
                     ev.eval(node)
                 }
             },
@@ -1417,7 +1427,7 @@ impl Sheet {
             calc.evaluating.insert(k);
         }
         let ctx = SheetCtx { sheet: self, host, ultima: Default::default() };
-        let ev = Evaluator::na_celula(&ctx, row, col).com_raiz(node);
+        let ev = Evaluator::na_celula(&ctx, row, col).com_raiz(node, true);
         let avaliar = || if let Some(erro) = externa.then(|| self.intervalo_externo_sem_valores(node, host)).flatten() {
             erro
         } else if !self.deps.array_cells.is_empty() && self.deps.array_cells.contains(&k) {
