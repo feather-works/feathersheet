@@ -3,6 +3,7 @@
 use crate::funcoes::fn_helpers::node_rect;
 use crate::formula::ast::Node;
 use crate::formula::evaluator::{broadcast_all, Evaluator};
+use crate::celulas::refs::Rect;
 use crate::funcoes::fn_extra::posicao_xmatch;
 use crate::funcoes::fn_helpers::{arity, err_na, err_value, has, linhas_com_conteudo, LeitorFaixa};
 use crate::celulas::values::{to_boolean, CellError, Computed, ErrorCode, Matrix, Value};
@@ -141,7 +142,10 @@ pub fn fn_vlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     let target_col = rect.c0 + col_idx - 1;
     let n = linhas_para_procurar(ev, &rect, &lookup_val, rect.r1 - rect.r0 + 1);
     let aba = rect.sheet.as_deref();
-    match posicao_xmatch(n, |i| ev.ctx.get_value(rect.r0 + i as u32, rect.c0, aba), &lookup_val, modo, 1) {
+    // A coluna de busca lida de uma vez (como no PROCX): sem isto cada uma de 1 milhão de linhas
+    // perguntava célula a célula à tabela de produtos (#142).
+    let busca = LeitorFaixa::novo(ev, &Rect { c1: rect.c0, ..rect.clone() });
+    match posicao_xmatch(n, |i| busca.valor(ev, rect.r0 + i as u32, rect.c0), &lookup_val, modo, 1) {
         Ok(i) => Computed::Scalar(ev.ctx.get_value(rect.r0 + i as u32, target_col, aba)),
         Err(e) => Computed::Scalar(Value::Error(e)),
     }
@@ -198,7 +202,8 @@ pub fn fn_hlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     let target_row = rect.r0 + row_idx - 1;
     let n = (rect.c1 - rect.c0 + 1) as usize;
     let aba = rect.sheet.as_deref();
-    match posicao_xmatch(n, |i| ev.ctx.get_value(rect.r0, rect.c0 + i as u32, aba), &lookup_val, modo, 1) {
+    let busca = LeitorFaixa::novo(ev, &Rect { r1: rect.r0, ..rect.clone() });
+    match posicao_xmatch(n, |i| busca.valor(ev, rect.r0, rect.c0 + i as u32), &lookup_val, modo, 1) {
         Ok(i) => Computed::Scalar(ev.ctx.get_value(target_row, rect.c0 + i as u32, aba)),
         Err(e) => Computed::Scalar(Value::Error(e)),
     }
@@ -226,21 +231,22 @@ pub fn fn_match(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 
     // Intervalo: lê célula a célula, sem copiar; matriz (`{1;2;3}`) vem inteira.
     let achado = if let Some(rect) = node_rect(&args[1], ev) {
-        let (linha, aba) = (rect.r0 == rect.r1, rect.sheet.as_deref());
+        let linha = rect.r0 == rect.r1;
         if !linha && rect.c0 != rect.c1 {
             return err_na();
         }
         let n = if linha { (rect.c1 - rect.c0 + 1) as usize } else { linhas_para_procurar(ev, &rect, &lookup_val, rect.r1 - rect.r0 + 1) };
+        let busca = LeitorFaixa::novo(ev, &rect);
         posicao_xmatch(n, |i| {
             let i = i as u32;
-            if linha { ev.ctx.get_value(rect.r0, rect.c0 + i, aba) } else { ev.ctx.get_value(rect.r0 + i, rect.c0, aba) }
+            if linha { busca.valor(ev, rect.r0, rect.c0 + i) } else { busca.valor(ev, rect.r0 + i, rect.c0) }
         }, &lookup_val, modo, 1)
     } else {
         match ev.matrix_arg(&args[1]) {
             Ok(m) if m.rows().len() > 1 && m.rows().first().map_or(0, Vec::len) > 1 => return err_na(),
             Ok(m) => {
                 let itens: Vec<Value> = m.rows().iter().flatten().cloned().collect();
-                posicao_xmatch(itens.len(), |i| itens[i].clone(), &lookup_val, modo, 1)
+                posicao_xmatch(itens.len(), |i| std::borrow::Cow::Borrowed(&itens[i]), &lookup_val, modo, 1)
             }
             Err(e) => Err(e),
         }
@@ -402,7 +408,7 @@ pub fn fn_xlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
 
     // O mesmo miolo do CORRESPX: curinga (modo 2), aproximado (-1/1) e do fim (-1/-2).
-    match posicao_xmatch(count as usize, |i| from_cell(i as u32).into_owned(), &lookup_val, mode, pesquisa) {
+    match posicao_xmatch(count as usize, |i| from_cell(i as u32), &lookup_val, mode, pesquisa) {
         Ok(idx) => to_cell(idx as u32),
         Err(_) if has(args, 3) => ev.eval_array(&args[3]),
         Err(e) => Computed::Scalar(Value::Error(e)),

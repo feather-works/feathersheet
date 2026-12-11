@@ -460,15 +460,16 @@ pub fn fn_xmatch(args: &[Node], ev: &Evaluator<'_>) -> Computed {
             if !(-1..=2).contains(&modo) || !matches!(pesquisa, -2 | -1 | 1 | 2) {
                 return Err(e_valor());
             }
-            numero((posicao_xmatch(itens.len(), |i| itens[i].clone(), &alvo, modo, pesquisa)? + 1) as f64)
+            numero((posicao_xmatch(itens.len(), |i| std::borrow::Cow::Borrowed(&itens[i]), &alvo, modo, pesquisa)? + 1) as f64)
     })
 }
 
 /// O miolo do `CORRESPX`: a posição (a partir de 0) de `alvo` em `itens`.
 /// Também usado por CORRESP, PROCV e PROCH (`fn_lookup.rs`), que só traduzem
 /// o tipo de correspondência para o `modo` daqui. `item(i)` lê o i-ésimo
-/// valor, para o PROCV não montar a coluna inteira num vetor a cada chamada.
-pub(crate) fn posicao_xmatch(n: usize, item: impl Fn(usize) -> Value, alvo: &Value, modo: i64, pesquisa: i64) -> Res<usize> {
+/// valor, para o PROCV não montar a coluna inteira num vetor a cada chamada; emprestado
+/// quando vem de uma faixa lida (sem clonar texto a cada comparação).
+pub(crate) fn posicao_xmatch<'a>(n: usize, item: impl Fn(usize) -> std::borrow::Cow<'a, Value>, alvo: &Value, modo: i64, pesquisa: i64) -> Res<usize> {
     let ordem: Box<dyn Iterator<Item = usize>> = if pesquisa < 0 { Box::new((0..n).rev()) } else { Box::new(0..n) };
     let curinga = match (alvo, modo) {
         (Value::Text(t), 2) if t.contains('*') || t.contains('?') => Some(make_predicate(alvo)),
@@ -476,7 +477,7 @@ pub(crate) fn posicao_xmatch(n: usize, item: impl Fn(usize) -> Value, alvo: &Val
     };
     let mut melhor: Option<usize> = None;
     for i in ordem {
-        let v = &item(i);
+        let v = &*item(i);
         if !mesmo_tipo(v, alvo) {
             continue;
         }
@@ -496,7 +497,7 @@ pub(crate) fn posicao_xmatch(n: usize, item: impl Fn(usize) -> Value, alvo: &Val
             let troca = match melhor.map(&item) {
                 None => true,
                 Some(m) => {
-                    let o = compare(v, &m).unwrap_or(std::cmp::Ordering::Equal);
+                    let o = compare(v, &*m).unwrap_or(std::cmp::Ordering::Equal);
                     if modo == -1 { o.is_gt() } else { o.is_lt() }
                 }
             };

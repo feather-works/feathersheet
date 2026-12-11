@@ -67,3 +67,39 @@ fn mudar_a_origem_recalcula_sem_valor_guardado_velho() {
     assert!(desfez);
     assert_eq!(num(w.valor(0, 2, 0)), leste);
 }
+
+/// Coluna inteira (`A:A`, 100 milhões de linhas) no cálculo paralelo: o agregado para na
+/// última linha usada (#142) e as linhas de fora contam como vazias; PROCV/CORRESP leem a
+/// coluna de busca de uma vez. Tudo igual ao cálculo célula por célula.
+#[test]
+fn coluna_inteira_no_paralelo_igual_ao_preguicoso() {
+    let montar = || {
+        let mut w = Workbook::new();
+        w.definir_calculo_manual(true);
+        for r in 0..3_000u32 {
+            let l = r + 1;
+            if r % 11 != 0 {
+                w.escrever_celula(0, r, 0, (r % 7).to_string());
+            }
+            w.escrever_celula(0, r, 3, (r * 3).to_string());
+            w.escrever_celula(0, r, 1, format!("=CONT.SE(A:A;A{l})+CONT.SE(A:A;\"\")"));
+            w.escrever_celula(0, r, 2, format!("=SOMASE(A:A;A{l};D:D)"));
+            w.escrever_celula(0, r, 4, format!("=PROCV({};$H$1:$I$200;2;0)+CORRESP({};$H$1:$H$200;0)", r % 250, r % 250));
+        }
+        for r in 0..200u32 {
+            w.escrever_celula(0, r, 7, (199 - r).to_string());
+            w.escrever_celula(0, r, 8, format!("=H{}*10", r + 1));
+        }
+        w.definir_calculo_manual(false);
+        w
+    };
+    let preguicoso = montar();
+    let mut paralelo = montar();
+    assert!(paralelo.calcular_em_paralelo() > 0);
+    for r in 0..3_000u32 {
+        for c in [1, 2, 4] {
+            assert_eq!(paralelo.valor(0, r, c), preguicoso.valor(0, r, c), "linha {r}, coluna {c}");
+        }
+    }
+    assert_eq!(preguicoso.valor(0, 249, 4), Value::erro(feathersheet_core::celulas::values::ErrorCode::Na));
+}
