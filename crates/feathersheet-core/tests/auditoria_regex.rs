@@ -188,7 +188,7 @@ fn casos_limite_como_o_javascript() {
     assert!(erradas.is_empty(), "\n{}", erradas.join("\n"));
 }
 
-/// BUG (já existia antes de df6ef90, as duas versões erram igual): no JavaScript, cada volta de
+/// Era bug (já existia antes de df6ef90, as duas versões erram igual): no JavaScript, cada volta de
 /// uma repetição zera os grupos que estão dentro dela (RepeatMatcher, passo 4 da especificação).
 /// Aqui o grupo da volta anterior fica, e o `\1` dentro da repetição enxerga a volta anterior.
 #[test]
@@ -211,7 +211,7 @@ fn grupo_dentro_de_repeticao_zera_a_cada_volta() {
     assert!(erradas.is_empty(), "\n{}", erradas.join("\n"));
 }
 
-/// BUG menor (já existia): o Anexo B do JavaScript aceita quantificar um lookahead
+/// Era bug menor (já existia): o Anexo B do JavaScript aceita quantificar um lookahead
 /// (`/(?=(a))?b/.exec("b")` dá `["b", undefined]`); aqui é erro de sintaxe e a função dá `#VALUE!`.
 #[test]
 fn lookahead_quantificado_como_no_anexo_b() {
@@ -219,7 +219,7 @@ fn lookahead_quantificado_como_no_anexo_b() {
     assert_eq!(novo("(?=a)*b", "b"), Ok(Some((0, 1, vec![]))));
 }
 
-/// BUG (limite do teto de passos, a versão anterior errava antes ainda): o passo é contado no
+/// Era bug (limite do teto de passos, a versão anterior errava antes ainda): o passo é contado no
 /// casamento inteiro, somando todos os inícios, então `.*x` sem `x` é quadrático e passa do teto
 /// com ~2.300 caracteres. O JavaScript diz "não casa"; aqui vira `Demorada` (`#VALUE!`).
 #[test]

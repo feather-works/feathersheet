@@ -13,7 +13,7 @@ fn w10() -> Workbook {
     w
 }
 
-/// BUG (exposto pelo corte por coluna): coluna com conteúdo só na linha 1 (ou vazia) vira faixa de uma
+/// Era bug (exposto pelo corte por coluna): coluna com conteúdo só na linha 1 (ou vazia) vira faixa de uma
 /// célula, e `FILTRO` de uma linha dá #VALOR! (`fn_filter` exige `include.len() > 1` para filtrar por
 /// linha). Antes o corte era a última linha da aba, e B:B tinha as 10 linhas de A.
 #[test]
@@ -39,7 +39,7 @@ fn filtro_de_uma_celula() {
     assert_eq!(w.valor(0, 1, 3), Value::Number(7.0));
 }
 
-/// BUG: `Workbook::avaliar_em` (formatação condicional, validação de dados) passa a célula avaliada como
+/// Era bug: `Workbook::avaliar_em` (formatação condicional, validação de dados) passa a célula avaliada como
 /// `here`, e o corte tira a área derramada da âncora `here` como se fosse a da própria fórmula. A regra
 /// `=SOMA(A:A*1)` sobre A1:A10 (A1 = SEQUÊNCIA(10)) dá 1 em A1 e 55 nas outras.
 #[test]

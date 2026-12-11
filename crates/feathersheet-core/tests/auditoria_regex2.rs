@@ -213,7 +213,7 @@ fn casos_citados_batem_com_o_node() {
     }
 }
 
-/// BUG (regressão do `new_sem_caixa`): `İ` (I com ponto) tem minúscula de dois caracteres ("i̇"),
+/// Era bug (regressão do `new_sem_caixa`): `İ` (I com ponto) tem minúscula de dois caracteres ("i̇"),
 /// então `minusculas` deixa o `Char('İ')` como está, mas o texto vai para "i̇" e o `İ` some dele.
 /// O `exige` responde "não casa" sem procurar. Node: `/İ/i.test("İ")` é `true`; antes do conserto
 /// (expressão baixada como texto) também dava VERDADEIRO.
@@ -226,7 +226,7 @@ fn regexteste_ignorando_maiusculas_com_i_pontuado() {
     assert_eq!(s.get_value(0, 0), Value::Bool(true));
 }
 
-/// BUG (anterior ao conserto, mas a bandeira `i` promete o JavaScript): baixar o TEXTO para
+/// Era bug (anterior ao conserto, mas a bandeira `i` promete o JavaScript): baixar o TEXTO para
 /// minúsculas não é a comparação do JS (que sobe os dois lados para maiúscula, caractere a
 /// caractere). `str::to_lowercase` troca o Σ do fim de palavra por ς; o K do Kelvin (U+212A)
 /// vira k ASCII, coisa que o JS sem a bandeira `u` recusa; o ẞ vira ß.
@@ -237,7 +237,7 @@ fn ignorar_maiusculas_como_o_javascript() {
     }
 }
 
-/// BUG (regressão do teto da pilha): dez grupos aninhados em volta de um caractere empilham uns
+/// Era bug (regressão do teto da pilha): dez grupos aninhados em volta de um caractere empilham uns
 /// 33 registros por volta (zerar, abrir e fechar cada grupo); em 32.767 caracteres passa de 1
 /// milhão e vira `Demorada`, com só ~400 mil passos (antes respondia). Node casa o texto todo.
 #[test]

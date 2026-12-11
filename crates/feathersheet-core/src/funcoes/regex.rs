@@ -920,9 +920,10 @@ impl Regex {
 
     /// Quantas entradas a pilha de retrocesso pode ter. Numa volta, cada instrução empilha no
     /// máximo uma entrada, e a entrada numa repetição mais uma por grupo que zera; o dobro disso
-    /// por caractere de um texto de célula nunca é cortado. Texto gerado por fórmula pode ter
-    /// milhões de caracteres: o teto não cresce com ele, e a expressão vira
-    /// [`ErroRegex::Demorada`] antes de pesar (16 bytes por entrada).
+    /// por caractere de um texto de célula nunca é cortado (até o [`TETO_DA_PILHA`], que só uma
+    /// expressão enorme alcança). Texto gerado por fórmula pode ter milhões de caracteres: o teto
+    /// não cresce com ele, e a expressão vira [`ErroRegex::Demorada`] antes de pesar (16 bytes por
+    /// entrada).
     fn teto_da_pilha(&self) -> usize {
         let por_caractere = self.prog.len() + self.reps * self.grupos;
         PISO_DA_PILHA.max(2 * TEXTO_DE_CELULA * por_caractere).min(TETO_DA_PILHA)

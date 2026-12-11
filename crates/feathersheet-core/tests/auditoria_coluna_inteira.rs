@@ -25,7 +25,7 @@ fn calc(f: &str) -> Value {
     w.valor(0, 40, 5)
 }
 
-/// BUG: a área derramada conta na "última linha usada", e a fórmula de coluna inteira lê a
+/// Era bug: a área derramada conta na "última linha usada", e a fórmula de coluna inteira lê a
 /// própria área derramada: cada recálculo cresce 50 mil linhas até virar #NÚM!.
 #[test]
 fn classificar_coluna_inteira_abaixo_dos_dados_nao_cresce_a_cada_recalculo() {
@@ -41,7 +41,7 @@ fn classificar_coluna_inteira_abaixo_dos_dados_nao_cresce_a_cada_recalculo() {
     assert_eq!(ultima(&w), antes, "o derramamento cresceu sozinho");
 }
 
-/// BUG: o mesmo com FILTRO que aceita a vazia: cada edição em A soma uma linha ao resultado.
+/// Era bug: o mesmo com FILTRO que aceita a vazia: cada edição em A soma uma linha ao resultado.
 #[test]
 fn filtro_coluna_inteira_que_aceita_vazia_fica_do_mesmo_tamanho() {
     let mut w = w10();
@@ -69,7 +69,7 @@ fn filtro_que_nao_aceita_vazia_fica_estavel_e_propria_coluna_e_circular() {
     assert!(matches!(w.valor(0, 20, 0), Value::Error(e) if e.code == ErrorCode::Circular));
 }
 
-/// BUG: cada aba tem o seu corte; `A:A` (10 linhas) contra `Plan2!A:A` (5) não batem.
+/// Era bug: cada aba tem o seu corte; `A:A` (10 linhas) contra `Plan2!A:A` (5) não batem.
 /// No Excel as duas têm 1.048.576 linhas: dá as 5 linhas.
 #[test]
 fn filtro_com_coluna_inteira_de_outra_aba_nao_da_valor() {
@@ -147,7 +147,7 @@ fn comparar_para_ordenar_e_ordem_total() {
     assert_eq!(w.valor(0, 1, 3), Value::Number(10.0));
 }
 
-/// BUG (anterior ao commit, mesma família): a ordenação pelo menu usa `compare_exato`, em que a vazia vira
+/// Era bug (anterior ao commit, mesma família): a ordenação pelo menu usa `compare_exato`, em que a vazia vira
 /// 0, "" ou FALSO conforme o outro lado — não é transitiva (vazia = 0, vazia = "", 0 < "") e o `sort_by`
 /// do Rust entra em pânico. Coluna com número, vazia e `=""` (ou FALSO) basta.
 #[test]

@@ -278,7 +278,7 @@ fn pico_mb() -> u64 {
 }
 
 /// Texto de 2 milhões de caracteres: a pilha tem de parar antes de pesar (o teto prometido é
-/// 16 bytes por entrada, piso de 16 MB, e cresce com a expressão). Em processo próprio para o
+/// 16 bytes por entrada, piso de 16 MB, e cresce com a expressão até 64 MB). Em processo próprio para o
 /// pico não misturar com os outros testes: `cargo test --release --test auditoria_regex3 memoria
 /// -- --ignored --nocapture --test-threads 1`.
 #[test]
@@ -319,7 +319,7 @@ fn filho_pico_da_expressao_grande() {
     println!("PICO {} {r:?}", pico_mb() - base);
 }
 
-/// BUG (teto da pilha): o teto é `2 x 32.768 x (prog.len() + reps x grupos)`; numa expressão
+/// Era bug (teto da pilha): o teto é `2 x 32.768 x (prog.len() + reps x grupos)`; numa expressão
 /// grande ele passa de 100 milhões de entradas (1,6 GB), e quem para a busca é o teto de PASSOS,
 /// depois de uns 15 milhões de entradas: ~220 MB numa célula só (medido em release), contra o
 /// "vira Demorada antes de pesar (16 MB de piso)" prometido. Várias células assim em paralelo
