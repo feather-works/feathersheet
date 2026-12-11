@@ -4,6 +4,17 @@
 
 ## Depois da v0.5.1 (para a 0.5.2)
 
+- **Regex sem limite de pilha** (11/12/2026): `funcoes/regex.rs` compila a árvore em instruções e retrocede por uma
+  pilha `Vec<Volta>` no heap (guarda ponto de retorno e o valor antigo de grupo/contador), sem recursão por caractere.
+  Texto de célula inteira (32.767) casa; `LIMITE_DE_PILHA` saiu, `LIMITE_DE_PASSOS` (5 milhões) fica. Repetição
+  gulosa de um caractere anda em laço. 100 mil células: e-mail 326→116 ms, CPF 287→81 ms. Auditoria
+  (`tests/auditoria_regex.rs`): 120 mil expressões sorteadas iguais ao motor antigo; 3 falhas antigas em conserto
+  (grupo dentro de repetição não zera a cada volta, lookahead quantificado, `.*x` sem casamento em texto longo vira
+  "demorada").
+- **Abrir `.xlsx` grande mais leve** (11/12/2026): número conferido contra o próprio texto no preparo paralelo,
+  fórmula sem `:` pula a busca de interseção legada, mapas de texto com `HasherTexto` barato (`celulas/mapa_chave.rs`,
+  limite anotado como `shortcut:`). 1 milhão de linhas: 3,86→3,76 s; auditoria comparou 18 arquivos célula a célula.
+
 - **Auditoria do lote de 11/12/2026** (pedido do usuário: "não adianta ter um negócio rápido que não funciona"): revisores
   independentes, cada achado provado por teste. Recálculo (`tests/auditoria_recalculo.rs`): PROCV/PROCH/CORRESP
   aproximados com iguais repetidos devolviam o primeiro (o Excel devolve o último: `ultimo_igual` em `fn_lookup.rs`);
