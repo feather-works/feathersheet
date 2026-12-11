@@ -70,6 +70,8 @@ struct Vista<'a> {
     usado: Option<Rect>,
     /// Áreas derramadas por matriz dinâmica: o valor mora no `RefCell` da aba.
     derramadas: Vec<Rect>,
+    /// `Sheet::max_row` (`None`: aba vazia), sem as áreas derramadas.
+    max_row: Option<u32>,
 }
 
 impl<'a> Vista<'a> {
@@ -92,6 +94,7 @@ impl<'a> Vista<'a> {
             prontas,
             derramadas: sheet.areas_derramadas(),
             usado: (!sheet.is_empty()).then(|| sheet.used_rect()),
+            max_row: (!sheet.is_empty()).then_some(sheet.max_row),
         }
     }
 }
@@ -343,6 +346,22 @@ impl EvalContext for Contexto<'_, '_> {
     /// só acharia vazio. Aba que não existe: `None` (a leitura marca a falha).
     fn ultima_linha_usada(&self, sheet: Option<&str>) -> Option<u32> {
         Some(self.abas[self.indice(sheet)?].usado.as_ref().map_or(0, |u| u.r1))
+    }
+
+    /// O [`Sheet::ultima_linha_das_colunas`] da vista (as áreas derramadas de antes do cálculo).
+    fn ultima_linha_das_colunas(&self, sheet: Option<&str>, c0: u32, c1: u32, propria: Option<(u32, u32)>) -> Option<u32> {
+        let i = self.indice(sheet)?;
+        let v = &self.abas[i];
+        let propria = propria.filter(|_| i == self.atual);
+        let gravada = if c1 - c0 >= 256 {
+            v.max_row.unwrap_or(0)
+        } else {
+            let avulsas = v.avulsas.iter().filter(|(&c, _)| c >= c0 && c <= c1).filter_map(|(_, rs)| rs.last().copied());
+            (c0..=c1).flat_map(|c| [v.data.ultima_linha_coluna(c), v.formulas.ultima_linha_coluna(c)])
+                .flatten().chain(avulsas).max().unwrap_or(0)
+        };
+        Some(v.derramadas.iter().filter(|a| a.c0 <= c1 && a.c1 >= c0 && Some((a.r0, a.c0)) != propria)
+            .fold(gravada, |u, a| u.max(a.r1)))
     }
 
     /// O agregado por critério também no cálculo paralelo: montado das
@@ -724,7 +743,7 @@ fn executar(
         let Some(arvore) = arvore(vista.formulas, no.aba, row, no.col, modelos) else { continue };
         ctx.falhou.set(false);
         let valor = match arvore {
-            Ok(node) => crate::planilha::sheet::vazio_vira_zero(Evaluator::na_celula(&ctx, row, no.col).eval(&node)),
+            Ok(node) => crate::planilha::sheet::vazio_vira_zero(Evaluator::na_celula(&ctx, row, no.col).com_raiz(&node).eval(&node)),
             Err(e) => Value::Error(CellError::com_motivo(ErrorCode::Name, e)),
         };
         if ctx.falhou.get() {

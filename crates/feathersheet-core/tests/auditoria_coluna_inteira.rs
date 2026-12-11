@@ -188,3 +188,38 @@ fn paralelo_e_preguicoso_dao_o_mesmo() {
         assert_eq!(paralelo.valor(0, r, 1), preguicoso.valor(0, r, 1), "B{}", r + 1);
     }
 }
+
+/// A coluna alimentada por derramamento de outra fórmula entra no corte; a área da própria fórmula não.
+#[test]
+fn coluna_derramada_por_outra_formula_entra_no_corte() {
+    let mut w = Workbook::new();
+    w.escrever_celula(0, 0, 0, "=SEQUÊNCIA(10)".into());
+    w.escrever_celula(0, 0, 2, "=SOMA(A:A)".into());
+    w.escrever_celula(0, 1, 2, "=LINS(FILTRO(A:A;A:A>5))".into());
+    w.escrever_celula(0, 2, 2, "=SOMARPRODUTO((A:A>8)*LIN(A:A))".into());
+    assert_eq!(w.valor(0, 0, 2), Value::Number(55.0));
+    assert_eq!(w.valor(0, 1, 2), Value::Number(5.0));
+    assert_eq!(w.valor(0, 2, 2), Value::Number(19.0));
+    // A célula da fórmula fora das colunas lidas não alonga o resultado.
+    let mut w = w10();
+    w.escrever_celula(0, 50_000, 2, "=LINS(CLASSIFICAR(A:A))".into());
+    assert_eq!(w.valor(0, 50_000, 2), Value::Number(10.0));
+    // Derrama em B:C lendo C:C (a própria área): não cresce a cada recálculo.
+    let mut w = w10();
+    w.escrever_celula(0, 0, 1, "=FILTRO(A:C;A:A<>\"x\")".into());
+    let _ = w.valor(0, 0, 1);
+    let antes = ultima(&w);
+    w.calcular_tudo();
+    let _ = w.valor(0, 0, 1);
+    assert_eq!(ultima(&w), antes);
+}
+
+/// Classificar pelo menu como o Excel: números, textos, lógicos, erros; a vazia no fim nos dois sentidos.
+#[test]
+fn ordenar_pelo_menu_vazia_no_fim_nos_dois_sentidos() {
+    let col = [Value::Empty, Value::Bool(true), Value::Text("b".into()), Value::Number(2.0), Value::Empty, Value::Number(1.0)];
+    let plano = |asc| planejar_ordenacao(Rect::new(0, 0, 5, 0), &[SortKey { col: 0, ascending: asc }], false, 5,
+        |r, _| col[r as usize].clone()).unwrap().ordem;
+    assert_eq!(plano(true), vec![5, 3, 2, 1, 0, 4]);
+    assert_eq!(plano(false), vec![1, 2, 3, 5, 0, 4]);
+}

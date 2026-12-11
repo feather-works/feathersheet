@@ -796,7 +796,7 @@ impl Sheet {
     /// lugar certo. Fica fora do grafo de dependências: regra não é célula.
     pub fn avaliar_em(&self, row: u32, col: u32, node: &crate::formula::ast::Node, host: Option<&dyn Hospedeiro>) -> Value {
         let ctx = SheetCtx { sheet: self, host, ultima: Default::default() };
-        Evaluator::na_celula(&ctx, row, col).eval(node)
+        Evaluator::na_celula(&ctx, row, col).com_raiz(node).eval(node)
     }
 
     fn recalc_formula_table_if_needed(&self, row: u32, col: u32, host: Option<&dyn Hospedeiro>) -> Value {
@@ -839,7 +839,7 @@ impl Sheet {
                 Some(erro) => erro,
                 None => {
                     let ctx = SheetCtx { sheet: self, host, ultima: Default::default() };
-                    let ev = Evaluator::na_celula(&ctx, row, col);
+                    let ev = Evaluator::na_celula(&ctx, row, col).com_raiz(node);
                     ev.eval(node)
                 }
             },
@@ -1417,7 +1417,7 @@ impl Sheet {
             calc.evaluating.insert(k);
         }
         let ctx = SheetCtx { sheet: self, host, ultima: Default::default() };
-        let ev = Evaluator::na_celula(&ctx, row, col);
+        let ev = Evaluator::na_celula(&ctx, row, col).com_raiz(node);
         let avaliar = || if let Some(erro) = externa.then(|| self.intervalo_externo_sem_valores(node, host)).flatten() {
             erro
         } else if !self.deps.array_cells.is_empty() && self.deps.array_cells.contains(&k) {
@@ -1850,6 +1850,26 @@ impl Sheet {
                 usado.r1.max(area.r1), usado.c1.max(area.c1));
         }
         usado
+    }
+
+    /// A última linha com conteúdo gravado nas colunas `c0..=c1` (literal, fórmula) ou derramado nelas
+    /// por uma fórmula que não seja a de âncora `propria`. 0 se não há nada. É o corte de `A:A` numa conta
+    /// de matriz ([`crate::formula::evaluator::Evaluator::cortar_na_area_usada`]).
+    pub fn ultima_linha_das_colunas(&self, c0: u32, c1: u32, propria: Option<(u32, u32)>) -> u32 {
+        // shortcut: faixa larga (mais de 256 colunas) usa a última linha gravada da aba inteira.
+        let gravada = if c1 - c0 >= 256 {
+            if self.is_empty() { 0 } else { self.max_row }
+        } else {
+            let avulsas = self.cells.keys().map(|&k| Self::key_to_coord(k)).filter(|&(_, c)| c >= c0 && c <= c1).map(|(r, _)| r);
+            (c0..=c1).flat_map(|c| [self.data.ultima_linha_coluna(c), self.formulas.ultima_linha_coluna(c)])
+                .flatten().chain(avulsas).max().unwrap_or(0)
+        };
+        if self.derrame.borrow().vazio() {
+            return gravada;
+        }
+        self.areas_derramadas().into_iter()
+            .filter(|a| a.c0 <= c1 && a.c1 >= c0 && Some((a.r0, a.c0)) != propria)
+            .fold(gravada, |u, a| u.max(a.r1))
     }
 
     pub fn len(&self) -> usize {
@@ -2441,6 +2461,25 @@ impl<'a> EvalContext for SheetCtx<'a> {
 
     fn ultima_linha_usada(&self, sheet: Option<&str>) -> Option<u32> {
         Some(self.alvo_derramado(sheet)?.used_rect().r1)
+    }
+
+    fn ultima_linha_das_colunas(&self, sheet: Option<&str>, c0: u32, c1: u32, propria: Option<(u32, u32)>) -> Option<u32> {
+        let aba = self.alvo_derramado(sheet)?;
+        let propria = propria.filter(|_| std::ptr::eq(aba, self.sheet));
+        // As âncoras sujas das colunas lidas antes: a área delas entra no corte (`A1=SEQUÊNCIA(10)` e
+        // `FILTRO(A:A;…)`), senão a primeira faixa sairia curta e a segunda, já com a área, não bateria.
+        // shortcut: a âncora de outra coluna que derrama para dentro das lidas não é calculada antes.
+        if propria.is_some() && !aba.deps.array_cells.is_empty() {
+            let pendentes: Vec<(u32, u32)> = aba.deps.array_cells.iter()
+                .filter(|&&k| aba.ancora_pendente(k))
+                .map(|&k| Sheet::key_to_coord(k))
+                .filter(|&(r, c)| c >= c0 && c <= c1 && Some((r, c)) != propria)
+                .collect();
+            for (r, c) in pendentes {
+                let _ = aba.get_value_em(r, c, self.host);
+            }
+        }
+        Some(aba.ultima_linha_das_colunas(c0, c1, propria))
     }
 
     /// Intervalo nomeado: mora na `Workbook` de verdade (etapa 2, ainda não

@@ -49,6 +49,13 @@ pub trait EvalContext {
         None
     }
 
+    /// A última linha com conteúdo nas colunas `c0..=c1` da aba, para o corte de `A:A` (ver
+    /// [`Evaluator::cortar_na_area_usada`]). Conta as áreas derramadas de outras fórmulas nessas colunas,
+    /// mas não a da âncora `propria` (a fórmula que calcula agora), senão ela se realimenta. `None`: não sabe.
+    fn ultima_linha_das_colunas(&self, sheet: Option<&str>, _c0: u32, _c1: u32, _propria: Option<(u32, u32)>) -> Option<u32> {
+        self.ultima_linha_usada(sheet)
+    }
+
     /// O retângulo lido de uma vez (e guardado até a aba mudar), para quem
     /// percorre um intervalo grande célula por célula. `None`: ler com
     /// [`Self::get_value`], como sempre.
@@ -183,7 +190,7 @@ fn avaliar_nome_formula(ev: &Evaluator<'_>, name: &str, no: &Node) -> Computed {
         Computed::Scalar(Value::Error(CellError::com_motivo(ErrorCode::Name,
             crate::trf!("o nome \"{name}\" depende dele mesmo"))))
     } else {
-        Evaluator { ctx: ev.ctx, env: HashMap::new(), here: ev.here }.eval_array(no)
+        ev.filho(HashMap::new()).eval_array(no)
     };
     NOMES_ABERTOS.with(|n| n.set(n.get() - 1));
     r
@@ -198,11 +205,26 @@ pub struct Evaluator<'a> {
     /// argumento devolvem; a planilha marca antes de avaliar e desmarca
     /// depois.
     pub here: Option<(u32, u32)>,
+    /// A fórmula inteira (quando quem avalia é uma célula): todas as faixas de coluna inteira dela levam o
+    /// mesmo corte. `corte` guarda esse corte depois da primeira conta.
+    raiz: Option<&'a Node>,
+    corte: std::cell::OnceCell<Option<u32>>,
 }
 
 impl<'a> Evaluator<'a> {
     pub fn new(ctx: &'a dyn EvalContext) -> Evaluator<'a> {
-        Evaluator { ctx, env: HashMap::new(), here: None }
+        Evaluator { ctx, env: HashMap::new(), here: None, raiz: None, corte: Default::default() }
+    }
+
+    /// A fórmula inteira que este avaliador calcula: ver o campo `raiz`.
+    pub fn com_raiz(mut self, raiz: &'a Node) -> Self {
+        self.raiz = Some(raiz);
+        self
+    }
+
+    /// Outro avaliador da mesma fórmula (LET, LAMBDA, nome): mesma célula, mesmo corte.
+    fn filho(&self, env: HashMap<String, Computed>) -> Evaluator<'a> {
+        Evaluator { ctx: self.ctx, env, here: self.here, raiz: self.raiz, corte: self.corte.clone() }
     }
 
     /// Intervalo do nome. `Tabela1[@Preço]` / `[@Preço]` (Excel: "esta linha") é a célula da coluna
@@ -218,7 +240,7 @@ impl<'a> Evaluator<'a> {
     }
 
     pub fn na_celula(ctx: &'a dyn EvalContext, row: u32, col: u32) -> Evaluator<'a> {
-        Evaluator { ctx, env: HashMap::new(), here: Some((row, col)) }
+        Evaluator { here: Some((row, col)), ..Evaluator::new(ctx) }
     }
 
     /// Um avaliador igual a este, com nomes a mais.
@@ -231,7 +253,7 @@ impl<'a> Evaluator<'a> {
         for (k, v) in bindings {
             env.insert(k.as_ref().to_uppercase(), v);
         }
-        Evaluator { ctx: self.ctx, env, here: self.here }
+        self.filho(env)
     }
 
     /// Chama uma função da planilha. Os argumentos podem vir como árvore
@@ -265,7 +287,7 @@ impl<'a> Evaluator<'a> {
             env.remove(&marca_omitido(p));
             env.insert(p.to_uppercase(), val);
         }
-        let filho = Evaluator { ctx: self.ctx, env, here: self.here };
+        let filho = self.filho(env);
         filho.eval_array(&lambda.body)
     }
 
@@ -460,11 +482,7 @@ impl<'a> Evaluator<'a> {
             )));
         }
         let expr_idx = args.len() - 1;
-        let mut cur_ev = Evaluator {
-            ctx: self.ctx,
-            env: self.env.clone(),
-            here: self.here,
-        };
+        let mut cur_ev = self.filho(self.env.clone());
         for i in (0..expr_idx).step_by(2) {
             let var_name = match &args[i] {
                 Node::Name(n) => n.clone(),
@@ -679,16 +697,41 @@ impl<'a> Evaluator<'a> {
         Some(Computed::Matrix(Matrix::new(linhas)))
     }
 
-    /// A faixa acima do [`MATRIX_LIMIT`] (`A:A`, 100 milhões de linhas) para na última linha usada da aba:
-    /// depois dela tudo é vazio. O corte é o da aba, não o da coluna, para que `FILTRO(A:A;B:B>0)` e
-    /// `(A:A=0)*LIN(A:A)` tenham o mesmo tamanho. Diferente do Excel, que traz as 1.048.576 linhas (as
-    /// vazias no fim também). Faixa normal não muda; a de fato preenchida acima do teto continua grande.
+    /// A faixa acima do [`MATRIX_LIMIT`] (`A:A`, 100 milhões de linhas) para na última linha com conteúdo:
+    /// depois dela tudo é vazio. Diferente do Excel, que traz as 1.048.576 linhas (as vazias no fim também).
+    /// Faixa normal não muda; a de fato preenchida acima do teto continua grande.
+    ///
+    /// O corte é a última linha com conteúdo **nas colunas lidas** (as gravadas e as derramadas por outras
+    /// fórmulas), o maior entre todas as faixas grandes da fórmula, mesmo de abas diferentes: assim
+    /// `FILTRO(A:A;Plan2!A:A>0)` e `(A:A=0)*LIN(A:A)` têm o mesmo tamanho. A área derramada da própria
+    /// fórmula não conta, nem o resto da aba: senão `=CLASSIFICAR(A:A)` em C50001 se lia a si mesma e
+    /// crescia a cada recálculo. A célula da própria fórmula conta só se estiver nas colunas lidas (e aí
+    /// é circular, como no Excel).
     pub(crate) fn cortar_na_area_usada(&self, rect: &Rect) -> Rect {
-        let celulas = u64::from(rect.r1 - rect.r0 + 1) * u64::from(rect.c1 - rect.c0 + 1);
-        match self.ctx.ultima_linha_usada(rect.sheet.as_deref()) {
-            Some(u) if celulas > MATRIX_LIMIT => Rect { r1: rect.r1.min(u.max(rect.r0)), ..rect.clone() },
-            _ => rect.clone(),
+        let grande = |r: &Rect| u64::from(r.r1 - r.r0 + 1) * u64::from(r.c1 - r.c0 + 1) > MATRIX_LIMIT;
+        if !grande(rect) {
+            return rect.clone();
         }
+        let ultima = |r: &Rect| self.ctx.ultima_linha_das_colunas(r.sheet.as_deref(), r.c0, r.c1, self.here);
+        let Some(u) = ultima(rect) else { return rect.clone() };
+        // shortcut: só as faixas escritas na fórmula e os nomes entram no corte comum; a que nasce de
+        // INDIRETO/DESLOC leva o corte das próprias colunas (tamanho pode não bater com as outras).
+        let da_formula = *self.corte.get_or_init(|| {
+            let mut maior = None;
+            self.raiz?.walk(&mut |n| {
+                let r = match n {
+                    Node::Range { r0, c0, r1, c1, sheet } if !sheet.as_deref().is_some_and(|s| s.contains(':')) =>
+                        Rect { r0: *r0, c0: *c0, r1: *r1, c1: *c1, sheet: sheet.clone() },
+                    Node::Name(nome) => match self.resolver_nome(nome) { Some(r) => r, None => return },
+                    _ => return,
+                };
+                if grande(&r) {
+                    maior = maior.max(ultima(&r));
+                }
+            });
+            maior
+        });
+        Rect { r1: rect.r1.min(u.max(da_formula.unwrap_or(0)).max(rect.r0)), ..rect.clone() }
     }
 
     /// Um intervalo vira matriz — é isso que faz `B2:B9>10` produzir uma

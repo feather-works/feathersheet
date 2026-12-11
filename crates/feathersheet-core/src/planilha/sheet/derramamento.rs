@@ -196,7 +196,7 @@ impl Sheet {
 
     /// A âncora precisa ser calculada (suja, nunca calculada, ou volátil),
     /// e não está sendo calculada agora.
-    fn ancora_pendente(&self, k: CellKey) -> bool {
+    pub(super) fn ancora_pendente(&self, k: CellKey) -> bool {
         if !self.cells.get(&k).is_some_and(|c| c.formula.is_some()) {
             return false;
         }
