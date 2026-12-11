@@ -4,6 +4,23 @@
 
 ## Depois da v0.5.1 (para a 0.5.2)
 
+- **Bateria de macros VBA do dia a dia (#143, 11/12/2026)**: 46 macros escritas à mão no estilo de fórum e de escritório
+  (`crates/feathersheet-vba/tests/bateria/*.bas`) rodam no motor das macros numa pasta montada pelo cabeçalho do próprio
+  arquivo (`'@abas`, `'@dados`, `'@texto`) e as células são conferidas contra o que o Excel daria (`'@espera`);
+  `'@pendente` marca falha conhecida e o teste avisa quando ela passa a funcionar. Teste
+  `bateria_de_macros_vba_do_dia_a_dia`, filtro `BATERIA=nome`. 26 → 44 de 46. O que ela pegou: `Application.Sum/Min/
+  CountA/Match/VLookup…` sem `WorksheetFunction`; o 4º argumento do `VLookup` ia invertido (`False` virava busca
+  aproximada, valor errado sem erro); `For Each ws In ThisWorkbook.Worksheets` quebrava (`vba.abas` usa
+  `wb.sheetNames()`); `Find` em coluna inteira e `Range(…).Find(…) Is Nothing`; `Address(False, False)`;
+  `rg.Rows(i)`/`Columns(j)` e `For Each r In rg.Rows` (`vba.fatias`); ler `Rows(n).Hidden` (`getFormat` ganhou
+  `rowHidden`/`columnHidden`); `FillDown`/`FillRight` (`vba.preencher`, cópias dobrando o bloco); `Sum(Range("B:B"))`
+  passava do teto de 500 mil células (`vba.recorte`, até o fim da área usada); `Dim s As <Enum do projeto>`; `Static`
+  (`shortcut:` volta ao inicial a cada execução); `ParamArray`; `CLng("abc")` dá o erro 13; `range("Taxa")` aceita nome
+  definido (F1 de `range`); `NumberFormat = "0.00"` vai como código (sem milhar, lido de volta "0.00"; antes virava o
+  formato Número `#,##0.00`). Medido em release: 100 mil linhas de `Cells(i, 2) = Cells(i, 1) * 2` levam 1,79 s; pela
+  matriz (`Range.Value`), 0,20 s (`tempo_do_laco_em_cells_e_da_matriz`, ignorado). Ficam: divisão por zero sem erro 11
+  (#199) e `Resume Next` dentro do tratador do `On Error GoTo` (#200).
+
 - **Linha do tempo no `.xlsx` (#145, 11/12/2026)**: a linha do tempo da dinâmica vai e volta (a segmentação já ia desde
   24/11). Grava (`xlsx_write_segmentacao.rs`): `xl/timelineCaches/timelineCacheK.xml` (`state` com `pivotCacheId` = o
   `x14` da segmentação, `selection` com o período e `filterType="dateBetween"`, ou `unknown` sem período), `xl/timelines/`
