@@ -178,7 +178,7 @@ pub fn fn_minverse(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 }
 
 fn extract_value_matrix(node: &Node, ev: &Evaluator<'_>) -> Result<Vec<Vec<Value>>, Computed> {
-    if let Some(rect) = node_rect(node, ev) {
+    if let Some(rect) = node_rect(node, ev).map(|r| ev.cortar_na_area_usada(&r)) {
         let rows = (rect.r1 - rect.r0 + 1) as usize;
         let cols = (rect.c1 - rect.c0 + 1) as usize;
         // O teto do avaliador (`#NÚM!` com o motivo): `=CLASSIFICAR(A1:XFD1048576)` montava a planilha inteira.
@@ -332,9 +332,13 @@ pub fn fn_sort(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     } else {
         1
     };
+    // A ordem é 1 ou -1, como no Excel (lida como lógico, o -1 virava VERDADEIRO e ficava crescente).
+    // O FALSO (0) que a nossa ajuda antiga ensinava continua decrescente; o Excel daria #VALOR!.
     let ascending = if crate::funcoes::fn_helpers::has(args, 2) {
-        match ev.boolean(&args[2]) {
-            Ok(b) => b,
+        match ev.number(&args[2]) {
+            Ok(n) if n.trunc() == 1.0 => true,
+            Ok(n) if n.trunc() == -1.0 || n == 0.0 => false,
+            Ok(_) => return err_value(),
             Err(e) => return Computed::Scalar(Value::Error(e)),
         }
     } else {
@@ -350,7 +354,7 @@ pub fn fn_sort(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     source.sort_by(|row_a, row_b| {
         let val_a = &row_a[idx];
         let val_b = &row_b[idx];
-        let cmp = crate::celulas::values::compare_exato(val_a, val_b).unwrap_or(std::cmp::Ordering::Equal);
+        let cmp = crate::celulas::values::comparar_para_ordenar(val_a, val_b);
         if ascending { cmp } else { cmp.reverse() }
     });
 

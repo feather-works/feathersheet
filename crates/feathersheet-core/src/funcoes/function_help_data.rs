@@ -1855,8 +1855,8 @@ pub static HELP: &[(&str, FunctionHelp)] = &[
     (
         "SORT",
         FunctionHelp {
-            args: &["intervalo", "[coluna]", "[crescente]"],
-            doc: "Ordena as linhas do intervalo por uma coluna.",
+            args: &["intervalo", "[coluna]", "[ordem]"],
+            doc: "Ordena as linhas do intervalo por uma coluna (ordem 1 crescente, -1 decrescente).",
         },
     ),
     (

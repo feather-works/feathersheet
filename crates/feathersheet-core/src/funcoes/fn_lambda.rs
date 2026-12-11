@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::celulas::values::{compare_exato, to_boolean, to_text, Computed, Lambda, Matrix, Value};
+use crate::celulas::values::{to_boolean, to_text, Computed, Lambda, Matrix, Value};
 use crate::formula::ast::Node;
 use crate::formula::evaluator::{marca_omitido, ArgOrValue, Evaluator};
 use crate::funcoes::fn_helpers::*;
@@ -182,7 +182,7 @@ fn chave(vals: &[Value]) -> String {
 }
 
 fn comparar(a: &Value, b: &Value) -> std::cmp::Ordering {
-    compare_exato(a, b).unwrap_or(std::cmp::Ordering::Equal)
+    crate::celulas::values::comparar_para_ordenar(a, b)
 }
 
 /// Os cabeçalhos: 0 não tem, 1 tem e não mostra, 2 não tem e gera, 3 tem e

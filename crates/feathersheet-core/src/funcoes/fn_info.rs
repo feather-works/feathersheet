@@ -203,7 +203,12 @@ pub fn fn_rows(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     if let Some(rect) = node_rect(&args[0], ev) {
         Computed::Scalar(Value::Number((rect.r1 - rect.r0 + 1) as f64))
     } else {
-        Computed::Scalar(Value::Number(1.0))
+        // Matriz calculada (`FILTRO(…)`): o tamanho dela; erro passa adiante.
+        match ev.eval_array(&args[0]) {
+            Computed::Matrix(m) => Computed::Scalar(Value::Number(m.height() as f64)),
+            Computed::Scalar(Value::Error(e)) => Computed::Scalar(Value::Error(e)),
+            _ => Computed::Scalar(Value::Number(1.0)),
+        }
     }
 }
 
@@ -215,7 +220,12 @@ pub fn fn_columns(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     if let Some(rect) = node_rect(&args[0], ev) {
         Computed::Scalar(Value::Number((rect.c1 - rect.c0 + 1) as f64))
     } else {
-        Computed::Scalar(Value::Number(1.0))
+        // Matriz calculada (`FILTRO(…)`): o tamanho dela; erro passa adiante.
+        match ev.eval_array(&args[0]) {
+            Computed::Matrix(m) => Computed::Scalar(Value::Number(m.width() as f64)),
+            Computed::Scalar(Value::Error(e)) => Computed::Scalar(Value::Error(e)),
+            _ => Computed::Scalar(Value::Number(1.0)),
+        }
     }
 }
 
@@ -228,6 +238,11 @@ pub fn fn_row(args: &[Node], ev: &Evaluator<'_>) -> Computed {
             err_value()
         }
     } else if let Some(rect) = node_rect(&args[0], ev) {
+        if rect.r0 == rect.r1 {
+            return Computed::Scalar(Value::Number((rect.r0 + 1) as f64));
+        }
+        // `(A:A=0)*LIN(A:A)`: o mesmo corte que a matriz de `A:A` recebe, senão os tamanhos não batem.
+        let rect = ev.cortar_na_area_usada(&rect);
         if rect.r0 == rect.r1 {
             Computed::Scalar(Value::Number((rect.r0 + 1) as f64))
         } else if u64::from(rect.r1 - rect.r0) >= crate::formula::evaluator::MATRIX_LIMIT {

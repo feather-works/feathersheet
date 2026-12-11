@@ -498,6 +498,16 @@ pub fn compare_exato(a: &Value, b: &Value) -> Result<Ordering, CellError> {
     comparar_com(a, b, false)
 }
 
+/// Ordem total para o `sort` (CLASSIFICAR, CLASSIFICARPOR, AGRUPARPOR): a vazia vale 0 (como o Excel lê a
+/// faixa numa matriz) e os erros vão para o fim. Com a vazia igual a 0, a "" e a FALSO ao mesmo tempo a
+/// ordem não era transitiva e o `sort` do Rust entrava em pânico (`CLASSIFICAR(A1:XFD1048576)`).
+pub fn comparar_para_ordenar(a: &Value, b: &Value) -> Ordering {
+    let zero = Value::Number(0.0);
+    let (a, b) = (if a.is_empty() { &zero } else { a }, if b.is_empty() { &zero } else { b });
+    let erro = |v: &Value| matches!(v, Value::Error(_));
+    erro(a).cmp(&erro(b)).then_with(|| compare_exato(a, b).unwrap_or(Ordering::Equal))
+}
+
 fn comparar_com(a: &Value, b: &Value, tolerante: bool) -> Result<Ordering, CellError> {
     if let Value::Error(e) = a {
         return Err(e.clone());

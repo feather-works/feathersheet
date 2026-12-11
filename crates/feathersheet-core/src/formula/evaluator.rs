@@ -630,7 +630,7 @@ impl<'a> Evaluator<'a> {
         };
         let fontes: Vec<Fonte> = args.iter().map(|a| match a {
             Node::Range { r0, c0, r1, c1, sheet } if (r1 > r0 || c1 > c0) && !sheet.as_deref().is_some_and(|s| s.contains(':')) =>
-                Fonte::Faixa(Rect { r0: *r0, c0: *c0, r1: *r1, c1: *c1, sheet: sheet.clone() }),
+                Fonte::Faixa(self.cortar_na_area_usada(&Rect { r0: *r0, c0: *c0, r1: *r1, c1: *c1, sheet: sheet.clone() })),
             Node::Name(_) | Node::Array { .. } => matriz_ou_fixo(a),
             Node::Call { .. } | Node::Binary { .. } | Node::Unary { .. } if crate::planilha::sheet_spill::maybe_matrix(a) => matriz_ou_fixo(a),
             _ => Fonte::Fixo,
@@ -679,10 +679,23 @@ impl<'a> Evaluator<'a> {
         Some(Computed::Matrix(Matrix::new(linhas)))
     }
 
+    /// A faixa acima do [`MATRIX_LIMIT`] (`A:A`, 100 milhões de linhas) para na última linha usada da aba:
+    /// depois dela tudo é vazio. O corte é o da aba, não o da coluna, para que `FILTRO(A:A;B:B>0)` e
+    /// `(A:A=0)*LIN(A:A)` tenham o mesmo tamanho. Diferente do Excel, que traz as 1.048.576 linhas (as
+    /// vazias no fim também). Faixa normal não muda; a de fato preenchida acima do teto continua grande.
+    pub(crate) fn cortar_na_area_usada(&self, rect: &Rect) -> Rect {
+        let celulas = u64::from(rect.r1 - rect.r0 + 1) * u64::from(rect.c1 - rect.c0 + 1);
+        match self.ctx.ultima_linha_usada(rect.sheet.as_deref()) {
+            Some(u) if celulas > MATRIX_LIMIT => Rect { r1: rect.r1.min(u.max(rect.r0)), ..rect.clone() },
+            _ => rect.clone(),
+        }
+    }
+
     /// Um intervalo vira matriz — é isso que faz `B2:B9>10` produzir uma
     /// coluna de verdadeiro/falso, como no Excel. Intervalo acima do
     /// [`MATRIX_LIMIT`] dá `#NÚM!`: nunca um valor errado calado.
     pub fn matrix_of(&self, rect: &Rect) -> Computed {
+        let rect = &self.cortar_na_area_usada(rect);
         let altura = (rect.r1 - rect.r0 + 1) as u64;
         let largura = (rect.c1 - rect.c0 + 1) as u64;
         if altura == 1 && largura == 1 {

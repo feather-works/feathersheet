@@ -343,7 +343,8 @@ fn fuzz_casos_de_borda() {
         ("=SQL(\"ção 日本語 🦀\";A0;C1:A3)".into(), Erro),
         ("=SQL(\"SELECT * FROM ção\";A1:B2)".into(), Erro),
         ("=SQL(\"sum ção where ã > 1\";A1:B2)".into(), Nada),
-        ("=LIN(A:A)".into(), Codigo(Num)),
+        // A coluna inteira para na última linha usada (aqui a pasta quase vazia): não é mais #NÚM!.
+        ("=LIN(A:A)".into(), Nada),
         ("=LIN(A1:A10)".into(), Nada),
         ("=COL(A:XFD)".into(), Nada),
         ("=CLASSIFICAR(A1:XFD1048576;#N/D;(A:A))".into(), Nada),
