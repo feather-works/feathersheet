@@ -10,9 +10,9 @@ fn exec(r: &Regex, t: &str) -> Result<Res, ErroRegex> {
     Ok(r.procura(t)?.map(|c| (c.inicio, c.fim, c.grupos[1..].to_vec())))
 }
 
-/// O que o REGEXTESTE faz com a bandeira de ignorar maiúsculas.
+/// O que o REGEXTESTE faz com a bandeira de ignorar maiúsculas (o texto vai como está).
 fn teste_i(p: &str, t: &str) -> Result<bool, ErroRegex> {
-    Regex::new_sem_caixa(p)?.casa(&t.to_lowercase())
+    Regex::new_sem_caixa(p)?.casa(t)
 }
 
 struct Sorteio(u64);
@@ -182,8 +182,7 @@ fn diferencial_contra_o_node() {
 /// Os casos que o pedido citou, com a resposta do Node (`exec` com a bandeira `d`). Passam.
 #[test]
 fn casos_citados_batem_com_o_node() {
-    type G = Vec<Option<(usize, usize)>>;
-    let casos: [(&str, &str, Option<(usize, usize, G)>); 21] = [
+    let casos: [(&str, &str, Res); 21] = [
         (r"(abc)?\1d", "d", Some((0, 1, vec![None]))),
         (r"(a)\1", "xaa", Some((1, 3, vec![Some((1, 2))]))),
         ("a{0}b", "b", Some((0, 1, vec![]))),

@@ -840,9 +840,9 @@ pub fn fn_regextest(args: &[Node], ev: &Evaluator<'_>) -> Computed {
             return Err(e_valor());
         }
         use crate::funcoes::regex::Regex;
-        // Ignorar maiúsculas: o texto vai para minúsculas e o motor ajusta a expressão já lida
-        // (assim `\D`, `\x41` e `[Z-a]` continuam valendo o que valem).
-        let (t, re) = if modo == 1 { (t.to_lowercase(), Regex::new_sem_caixa(&padrao)) } else { (t, Regex::new(&padrao)) };
+        // Ignorar maiúsculas: o motor compara como a bandeira `i` do JavaScript; nem o texto nem a
+        // expressão são baixados (baixar estragava `\x41`, `[Z-a]`, "İ" e o "Σ" do fim de palavra).
+        let re = if modo == 1 { Regex::new_sem_caixa(&padrao) } else { Regex::new(&padrao) };
         let re = re.map_err(|_| e_valor())?;
         Ok(Value::Bool(re.casa(&t).map_err(|_| e_valor())?))
     })

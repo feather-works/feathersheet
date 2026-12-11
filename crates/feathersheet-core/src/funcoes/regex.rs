@@ -28,10 +28,12 @@
 /// aqui a função devolve erro.
 const LIMITE_DE_PASSOS: u64 = 5_000_000;
 
-/// Quantas entradas a pilha de retrocesso pode ter (cerca de 40 bytes cada, uns 40 MB). Texto de
-/// célula não chega perto (`(.)*` em 32.767 caracteres usa uns 200 mil); texto gerado por fórmula
-/// pode ter milhões de caracteres, e aí a expressão vira [`ErroRegex::Demorada`] antes de pesar.
-const LIMITE_DA_PILHA: usize = 1_000_000;
+/// Piso do teto da pilha de retrocesso, em entradas de 16 bytes (16 MB). O teto de verdade cresce
+/// com a expressão, não com o texto: ver [`Regex::teto_da_pilha`].
+const PISO_DA_PILHA: usize = 1 << 20;
+
+/// O maior texto de célula (o do Excel): o teto da pilha é feito para nunca cortar um deles.
+const TEXTO_DE_CELULA: usize = 32_768;
 
 #[derive(Clone, Debug)]
 enum Item {
@@ -40,8 +42,8 @@ enum Item {
     Digito(bool),
     Palavra(bool),
     Espaco(bool),
-    /// Sem distinção de maiúsculas: o texto chega em minúsculas, então serve o caractere ou a
-    /// maiúscula dele (`[A-Z]` casa "a").
+    /// Sem distinção de maiúsculas (bandeira `i` do JavaScript): o caractere serve se algum
+    /// membro da classe tem a mesma forma canônica ([`canonico`]) que ele.
     SemCaixa(Vec<Item>),
 }
 
@@ -69,8 +71,10 @@ pub struct Regex {
     grupos: usize,
     /// Quantas repetições gerais (com contador próprio) o programa tem.
     reps: usize,
-    /// Caracteres que todo casamento contém: se um falta no texto, não casa, sem procurar.
+    /// Caracteres que todo casamento contém: se um falta no texto, não casa, sem procurar. Com
+    /// a bandeira `i`, na forma canônica.
     exige: Vec<char>,
+    sem_caixa: bool,
 }
 
 /// Um casamento: o trecho inteiro e os grupos, em posições de CARACTERE.
@@ -404,6 +408,32 @@ fn eh_espaco(c: char) -> bool {
     c.is_whitespace() || c == '\u{feff}'
 }
 
+/// O `Canonicalize` do JavaScript com a bandeira `i` e sem `u`: a maiúscula do caractere, se for
+/// um só caractere de 16 bits e não levar um não-ASCII para o ASCII (assim o K do Kelvin não casa
+/// "k", e o "ß", cuja maiúscula é "SS", fica como está).
+fn canonico(c: char) -> char {
+    if c.is_ascii() {
+        return c.to_ascii_uppercase();
+    }
+    let mut u = c.to_uppercase();
+    match (u.next(), u.next()) {
+        (Some(x), None) if !x.is_ascii() && (x as u32) < 0x1_0000 && (c as u32) < 0x1_0000 => x,
+        _ => c,
+    }
+}
+
+/// `(canônico, caractere)` de todo caractere de 16 bits cuja forma canônica é outra, por canônico:
+/// o inverso do [`canonico`], para as classes (`[σ]` casa "Σ" e "ς"). Feita no primeiro uso.
+fn tabela_canonica() -> &'static [(char, char)] {
+    static T: std::sync::OnceLock<Vec<(char, char)>> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let mut t: Vec<(char, char)> =
+            (0..0x1_0000u32).filter_map(char::from_u32).filter_map(|m| Some((canonico(m), m)).filter(|&(k, m)| k != m)).collect();
+        t.sort_unstable();
+        t
+    })
+}
+
 fn quebra_de_linha(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
@@ -417,12 +447,13 @@ impl Item {
             Item::Palavra(sim) => eh_palavra(c) == sim,
             Item::Espaco(sim) => eh_espaco(c) == sim,
             Item::SemCaixa(ref itens) => {
-                let mut m = c.to_uppercase();
-                let maiuscula = match (m.next(), m.next()) {
-                    (Some(u), None) if u != c => Some(u),
-                    _ => None,
-                };
-                itens.iter().any(|it| it.casa(c) || maiuscula.is_some_and(|u| it.casa(u)))
+                // Os membros possíveis: todo caractere cuja forma canônica é a de `c`.
+                let cc = canonico(c);
+                let t = tabela_canonica();
+                let i = t.partition_point(|&(k, _)| k < cc);
+                let mesmos = t[i..].iter().take_while(|&&(k, _)| k == cc).map(|&(_, m)| m);
+                let mut candidatos = (canonico(cc) == cc).then_some(cc).into_iter().chain(mesmos);
+                candidatos.any(|m| itens.iter().any(|it| it.casa(m)))
             }
         }
     }
@@ -477,6 +508,8 @@ impl Instr {
 struct Compilador {
     prog: Vec<Instr>,
     reps: usize,
+    /// Bandeira `i`: caractere e classe viram classe com [`Item::SemCaixa`].
+    sem_caixa: bool,
 }
 
 impl Compilador {
@@ -488,6 +521,8 @@ impl Compilador {
     fn emite(&mut self, no: &No) {
         match no {
             No::Vazio => {}
+            No::Char(c) if self.sem_caixa => _ = self.poe(Instr::Classe { itens: vec![Item::SemCaixa(vec![Item::Char(*c)])], negada: false }),
+            No::Classe { itens, negada } if self.sem_caixa => _ = self.poe(Instr::Classe { itens: vec![Item::SemCaixa(itens.clone())], negada: *negada }),
             No::Char(c) => _ = self.poe(Instr::Char(*c)),
             No::Qualquer => _ = self.poe(Instr::Qualquer),
             No::Classe { itens, negada } => _ = self.poe(Instr::Classe { itens: itens.clone(), negada: *negada }),
@@ -557,14 +592,30 @@ impl Compilador {
 
 /// O que fica na pilha de retrocesso: um ponto de retorno, ou o valor antigo de um registro, a
 /// restaurar quando o retrocesso passar por ele.
+///
+/// Tudo em `u32` (16 bytes por entrada, em vez de 40): texto de mais de 4 bilhões de caracteres
+/// não cabe na memória mesmo. O grupo vazio é `NENHUM` no começo.
 enum Volta {
-    Tenta { pc: usize, pos: usize },
+    Tenta { pc: u32, pos: u32 },
     /// De `Instr::Simples`: tenta de novo em `pos - 1`, sem descer de `minimo`.
-    Recua { pc: usize, minimo: usize, pos: usize },
-    Grupo(usize, Option<(usize, usize)>),
-    Abre(usize, usize),
-    Conta(usize, usize),
-    Entrou(usize, usize),
+    Recua { pc: u32, minimo: u32, pos: u32 },
+    Grupo(u32, u32, u32),
+    Abre(u32, u32),
+    Conta(u32, u32),
+    Entrou(u32, u32),
+}
+
+const NENHUM: u32 = u32::MAX;
+
+impl Volta {
+    fn grupo(n: usize, g: Option<(usize, usize)>) -> Volta {
+        let (a, b) = g.map_or((NENHUM, 0), |(a, b)| (a as u32, b as u32));
+        Volta::Grupo(n as u32, a, b)
+    }
+
+    fn tenta(pc: usize, pos: usize) -> Volta {
+        Volta::Tenta { pc: pc as u32, pos: pos as u32 }
+    }
 }
 
 /// Retrocesso com a pilha no heap: o texto longo não gasta a pilha do sistema (só um lookahead
@@ -573,6 +624,12 @@ struct Maquina<'a> {
     prog: &'a [Instr],
     texto: &'a [char],
     passos: u64,
+    /// Teto da pilha ([`Regex::teto_da_pilha`]).
+    teto: usize,
+    /// Bandeira `i`: o `\1` compara pela forma canônica.
+    sem_caixa: bool,
+    /// Até onde foi o `Instr::Simples` do começo do programa na última vez (o pulo de inícios).
+    corrida_fim: usize,
     g: Grupos,
     /// Onde começou o grupo que está aberto.
     abre: Vec<usize>,
@@ -598,7 +655,7 @@ impl Maquina<'_> {
                 Instr::RepCabeca { .. } | Instr::RepEntra { .. } | Instr::Salta(_) | Instr::FechaGrupo(_) | Instr::Casou
             ) {
                 self.passos += 1;
-                if self.passos > LIMITE_DE_PASSOS || self.pilha.len() > LIMITE_DA_PILHA {
+                if self.passos > LIMITE_DE_PASSOS {
                     return Err(ErroRegex::Demorada);
                 }
             }
@@ -627,13 +684,13 @@ impl Maquina<'_> {
                     (antes != depois) == *sim
                 }
                 Instr::AbreGrupo(n) => {
-                    self.pilha.push(Volta::Abre(*n, self.abre[*n]));
+                    self.pilha.push(Volta::Abre(*n as u32, self.abre[*n] as u32));
                     self.abre[*n] = pos;
                     pc += 1;
                     true
                 }
                 Instr::FechaGrupo(n) => {
-                    self.pilha.push(Volta::Grupo(*n, self.g[*n]));
+                    self.pilha.push(Volta::grupo(*n, self.g[*n]));
                     self.g[*n] = Some((self.abre[*n], pos));
                     pc += 1;
                     true
@@ -645,14 +702,19 @@ impl Maquina<'_> {
                         None => true,
                         Some((a, b)) => {
                             let len = b - a;
-                            let ok = pos + len <= t.len() && t[a..b] == t[pos..pos + len];
+                            let ok = pos + len <= t.len()
+                                && if self.sem_caixa {
+                                    t[a..b].iter().zip(&t[pos..pos + len]).all(|(&x, &y)| canonico(x) == canonico(y))
+                                } else {
+                                    t[a..b] == t[pos..pos + len]
+                                };
                             pos += len;
                             ok
                         }
                     }
                 }
                 Instr::Ramo(alvo) => {
-                    self.pilha.push(Volta::Tenta { pc: *alvo, pos });
+                    self.pilha.push(Volta::tenta(*alvo, pos));
                     pc += 1;
                     true
                 }
@@ -661,7 +723,7 @@ impl Maquina<'_> {
                     true
                 }
                 Instr::RepZera(r) => {
-                    self.pilha.push(Volta::Conta(*r, self.conta[*r]));
+                    self.pilha.push(Volta::Conta(*r as u32, self.conta[*r] as u32));
                     self.conta[*r] = 0;
                     pc += 1;
                     true
@@ -675,7 +737,7 @@ impl Maquina<'_> {
                     let (pc_primeiro, pc_reserva) = if guloso { (pc + 1, saida) } else { (saida, pc + 1) };
                     if primeiro {
                         if reserva {
-                            self.pilha.push(Volta::Tenta { pc: pc_reserva, pos });
+                            self.pilha.push(Volta::tenta(pc_reserva, pos));
                         }
                         pc = pc_primeiro;
                         true
@@ -685,11 +747,11 @@ impl Maquina<'_> {
                     }
                 }
                 &Instr::RepEntra { r, grupos: (de, ate) } => {
-                    self.pilha.push(Volta::Entrou(r, self.entrou[r]));
+                    self.pilha.push(Volta::Entrou(r as u32, self.entrou[r] as u32));
                     self.entrou[r] = pos;
                     for n in de..ate {
                         if let Some(antes) = self.g[n].take() {
-                            self.pilha.push(Volta::Grupo(n, Some(antes)));
+                            self.pilha.push(Volta::grupo(n, Some(antes)));
                         }
                     }
                     pc += 1;
@@ -700,8 +762,11 @@ impl Maquina<'_> {
                     // (a mesma regra do JavaScript).
                     if pos == self.entrou[r] && self.conta[r] >= min {
                         false
+                    } else if self.pilha.len() > self.teto {
+                        // Só a repetição faz a pilha crescer sem limite: o teto é conferido aqui.
+                        return Err(ErroRegex::Demorada);
                     } else {
-                        self.pilha.push(Volta::Conta(r, self.conta[r]));
+                        self.pilha.push(Volta::Conta(r as u32, self.conta[r] as u32));
                         self.conta[r] += 1;
                         pc = cabeca;
                         true
@@ -718,12 +783,15 @@ impl Maquina<'_> {
                         return Err(ErroRegex::Demorada);
                     }
                     let minimo = pos + min;
+                    if pc == 0 {
+                        self.corrida_fim = fim;
+                    }
                     pc += 1;
                     if fim < minimo {
                         false
                     } else {
                         if fim > minimo {
-                            self.pilha.push(Volta::Recua { pc, minimo, pos: fim });
+                            self.pilha.push(Volta::Recua { pc: pc as u32, minimo: minimo as u32, pos: fim as u32 });
                         }
                         pos = fim;
                         true
@@ -761,8 +829,8 @@ impl Maquina<'_> {
                 }
                 match self.pilha.pop().unwrap() {
                     Volta::Tenta { pc: p, pos: q } => {
-                        pc = p;
-                        pos = q;
+                        pc = p as usize;
+                        pos = q as usize;
                         break;
                     }
                     Volta::Recua { pc: p, minimo, pos: q } => {
@@ -770,8 +838,8 @@ impl Maquina<'_> {
                         if q > minimo {
                             self.pilha.push(Volta::Recua { pc: p, minimo, pos: q });
                         }
-                        pc = p;
-                        pos = q;
+                        pc = p as usize;
+                        pos = q as usize;
                         break;
                     }
                     v => self.desfaz(v),
@@ -782,10 +850,10 @@ impl Maquina<'_> {
 
     fn desfaz(&mut self, v: Volta) {
         match v {
-            Volta::Grupo(n, antes) => self.g[n] = antes,
-            Volta::Abre(n, antes) => self.abre[n] = antes,
-            Volta::Conta(r, antes) => self.conta[r] = antes,
-            Volta::Entrou(r, antes) => self.entrou[r] = antes,
+            Volta::Grupo(n, a, b) => self.g[n as usize] = (a != NENHUM).then_some((a as usize, b as usize)),
+            Volta::Abre(n, antes) => self.abre[n as usize] = antes as usize,
+            Volta::Conta(r, antes) => self.conta[r as usize] = antes as usize,
+            Volta::Entrou(r, antes) => self.entrou[r as usize] = antes as usize,
             Volta::Tenta { .. } | Volta::Recua { .. } => {}
         }
     }
@@ -810,22 +878,6 @@ fn exigidos(no: &No, out: &mut Vec<char>) {
     }
 }
 
-/// Passa a expressão para "sem distinção de maiúsculas" (ver [`Regex::new_sem_caixa`]).
-fn minusculas(no: &mut No) {
-    match no {
-        No::Char(c) => {
-            let mut m = c.to_lowercase();
-            if let (Some(l), None) = (m.next(), m.next()) {
-                *c = l;
-            }
-        }
-        No::Classe { itens, .. } => *itens = vec![Item::SemCaixa(std::mem::take(itens))],
-        No::Grupo { dentro, .. } | No::Repete { dentro, .. } | No::Adiante { dentro, .. } => minusculas(dentro),
-        No::Seq(v) | No::Alt(v) => v.iter_mut().for_each(minusculas),
-        No::Vazio | No::Qualquer | No::Inicio | No::Fim | No::Borda(_) | No::Retorno(_) => {}
-    }
-}
-
 // ---------------------------------------------------------------- público
 
 impl Regex {
@@ -834,27 +886,37 @@ impl Regex {
         Self::compila(padrao, false)
     }
 
-    /// Como a bandeira `i` do JavaScript, para um texto que o chamador JÁ passou para minúsculas:
-    /// os caracteres da expressão vão para minúsculas e as classes aceitam também a maiúscula.
+    /// Como a bandeira `i` do JavaScript: compara pela forma canônica ([`canonico`]), caractere a
+    /// caractere. O texto vai como está (baixá-lo não é o mesmo: "Σ" no fim de palavra vira "ς").
     pub fn new_sem_caixa(padrao: &str) -> Result<Regex, ErroRegex> {
         Self::compila(padrao, true)
     }
 
     fn compila(padrao: &str, sem_caixa: bool) -> Result<Regex, ErroRegex> {
         let mut a = Analisador { c: padrao.chars().collect(), i: 0, grupos: 0 };
-        let mut raiz = a.alternativa()?;
+        let raiz = a.alternativa()?;
         if a.i < a.c.len() {
             return erro("parêntese fechado sem abrir");
         }
-        if sem_caixa {
-            minusculas(&mut raiz);
-        }
         let mut exige = Vec::new();
         exigidos(&raiz, &mut exige);
-        let mut c = Compilador { prog: Vec::new(), reps: 0 };
+        if sem_caixa {
+            exige.iter_mut().for_each(|c| *c = canonico(*c));
+        }
+        let mut c = Compilador { prog: Vec::new(), reps: 0, sem_caixa };
         c.emite(&raiz);
         c.prog.push(Instr::Casou);
-        Ok(Regex { prog: c.prog, grupos: a.grupos, reps: c.reps, exige })
+        Ok(Regex { prog: c.prog, grupos: a.grupos, reps: c.reps, exige, sem_caixa })
+    }
+
+    /// Quantas entradas a pilha de retrocesso pode ter. Numa volta, cada instrução empilha no
+    /// máximo uma entrada, e a entrada numa repetição mais uma por grupo que zera; o dobro disso
+    /// por caractere de um texto de célula nunca é cortado. Texto gerado por fórmula pode ter
+    /// milhões de caracteres: o teto não cresce com ele, e a expressão vira
+    /// [`ErroRegex::Demorada`] antes de pesar (16 bytes por entrada).
+    fn teto_da_pilha(&self) -> usize {
+        let por_caractere = self.prog.len() + self.reps * self.grupos;
+        PISO_DA_PILHA.max(2 * TEXTO_DE_CELULA * por_caractere)
     }
 
     /// Quantos grupos de captura a expressão tem.
@@ -868,6 +930,9 @@ impl Regex {
             prog: &self.prog,
             texto,
             passos: 0,
+            teto: self.teto_da_pilha(),
+            sem_caixa: self.sem_caixa,
+            corrida_fim: 0,
             g: vec![None; self.grupos + 1],
             abre: vec![0; self.grupos + 1],
             conta: vec![0; self.reps],
@@ -877,7 +942,8 @@ impl Regex {
         // O casamento a partir de `desde` contém cada exigido, então a busca para no máximo no fim
         // dele: na troca global, o texto é varrido uma vez só.
         let resto = texto.get(desde..).unwrap_or_default();
-        if self.exige.iter().any(|c| !resto.contains(c)) {
+        let falta = |c: &char| if self.sem_caixa { !resto.iter().any(|&t| canonico(t) == *c) } else { !resto.contains(c) };
+        if self.exige.iter().any(falta) {
             return Ok(None);
         }
         // Começa com `x*`/`x+` guloso sem teto: se falhou em `inicio`, falha em todo início
@@ -885,20 +951,16 @@ impl Regex {
         // resto da expressão não depende de onde começou). O JavaScript daria o mesmo "não casa".
         // shortcut: sem literal exigido e sem `x*` no começo (`.*?\d`, `(.*)\d`, `a.*\d`), a busca segue
         // quadrática e vira `Demorada` a partir de uns 2.300 caracteres sem casamento; melhorar se doer.
-        let corrida = match &self.prog[0] {
-            Instr::Simples { um, max: None, .. } => Some(&**um),
-            _ => None,
-        };
+        let corrida = matches!(self.prog[0], Instr::Simples { max: None, .. });
         let mut inicio = desde;
         while inicio <= texto.len() {
             // Quem falha desfaz o que fez: `g` volta vazio para o próximo início.
             if let Some(fim) = m.executa(0, inicio)? {
                 return Ok(Some(Casamento { inicio, fim, grupos: m.g }));
             }
-            if let Some(um) = corrida {
-                while inicio < texto.len() && um.casa_um(texto[inicio]) {
-                    inicio += 1;
-                }
+            if corrida {
+                // O `Simples` andou de `inicio` até o fim da corrida.
+                inicio = inicio.max(m.corrida_fim);
             }
             inicio += 1;
         }
@@ -1222,6 +1284,12 @@ mod tests {
         assert_eq!(Regex::new(r"\s+").unwrap().troca_todos("  a  b ", " ").unwrap(), " a b ");
         // `$12` com um grupo só é o grupo 1 seguido de "2".
         assert_eq!(r.troca_todos("x5", "$12").unwrap(), "x52");
+    }
+
+    #[test]
+    fn entrada_da_pilha_tem_16_bytes() {
+        // O teto da pilha conta com isso (16 MB no piso).
+        assert_eq!(std::mem::size_of::<Volta>(), 16);
     }
 
     #[test]
