@@ -104,7 +104,8 @@ pub struct CelulaPreparada {
     pub guardado: Option<Value>,
     /// O `round_trips` do literal já feito por quem preparou (em paralelo);
     /// `None`: quem grava faz. Era 30% da gravação de 13 milhões de células,
-    /// que roda numa thread só (28/10/2026).
+    /// que roda numa thread só (28/10/2026). Em número, vale também a
+    /// conferência do `get_raw` da gravação (o texto do número guardado).
     pub ida_e_volta: Option<bool>,
 }
 
@@ -114,7 +115,13 @@ impl CelulaPreparada {
     /// vai receber).
     pub fn com_ida_e_volta(mut self, raw: &str, estilo: Option<&EstiloParcial>) -> Self {
         if let Preparo::Literal(valor) = &self.preparo {
-            self.ida_e_volta = Some(round_trips(raw, valor, estilo));
+            // Número: o `get_raw` que a gravação conferiria é o `to_js_string` do valor guardado, o
+            // mesmo `n`; comparado aqui, em paralelo. Data e moeda (o texto é o formatado) nem chegam
+            // ao `format_number` (11/12/2026: 4% da abertura do `.xlsx` de 1 M linhas).
+            self.ida_e_volta = Some(match valor {
+                Value::Number(n) => crate::celulas::number::to_js_string(*n) == raw && round_trips(raw, valor, estilo),
+                _ => round_trips(raw, valor, estilo),
+            });
         }
         self
     }
@@ -230,8 +237,13 @@ impl Sheet {
                 }
                 // Mesma regra do `apply`: guarda o texto quando a leitura
                 // não o reconstruiria.
-                if !ida_e_volta.unwrap_or_else(|| round_trips(raw, &valor, estilo))
-                    || self.data.get_raw(row, col, &self.pool) != raw {
+                let guardar_texto = match ida_e_volta {
+                    // Número: quem preparou já comparou com o texto dele (`com_ida_e_volta`).
+                    Some(volta) if matches!(valor, Value::Number(_)) => !volta,
+                    _ => !ida_e_volta.unwrap_or_else(|| round_trips(raw, &valor, estilo))
+                        || self.data.get_raw(row, col, &self.pool) != raw,
+                };
+                if guardar_texto {
                     self.textos.insert(k, raw);
                 }
                 if matches!(valor, Value::Text(_)) {

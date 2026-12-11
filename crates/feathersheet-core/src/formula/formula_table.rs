@@ -225,7 +225,8 @@ impl<F: FnMut(&str) -> bool> PatternCheck for F {}
 #[derive(Default)]
 pub struct FormulaTable {
     patterns: Vec<String>,
-    pattern_ids: HashMap<String, i32>,
+    /// Hash barato: perguntado a cada célula gravada ao abrir um arquivo.
+    pattern_ids: crate::celulas::mapa_chave::MapaTexto<String, i32>,
     /// As referências de cada padrão, calculadas uma vez.
     /// Em `Arc`: o `columns_in_use` é montado a cada célula gravada numa aba com fórmulas, e copiar as
     /// listas de todos os padrões a cada escrita pesava (teste de CSV de 66 mil linhas, 02/12/2026).

@@ -42,3 +42,60 @@ pub type MapaColuna<V> = HashMap<u32, V, BuildHasherDefault<HasherChave>>;
 pub type MapaChave<V> = HashMap<u64, V, BuildHasherDefault<HasherChave>>;
 /// O conjunto com a mesma chave e o mesmo hash barato.
 pub type ConjuntoChave = std::collections::HashSet<u64, BuildHasherDefault<HasherChave>>;
+
+/// Hash barato para texto: palavras de 8 bytes misturadas como no FxHash e o
+/// finalizador do SplitMix64 no fim (os bits baixos, que escolhem o balde,
+/// ficam bons). Sem a defesa do SipHash contra chave escolhida a dedo, que
+/// aqui não vale (o texto é da própria planilha). O SipHash pesava a cada
+/// célula gravada ao abrir e a cada linha do agregado do `SOMASES` (11/12/2026).
+#[derive(Default, Clone, Copy)]
+pub struct HasherTexto(u64);
+
+impl HasherTexto {
+    fn juntar(&mut self, palavra: u64) {
+        self.0 = (self.0.rotate_left(5) ^ palavra).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+}
+
+impl Hasher for HasherTexto {
+    fn finish(&self) -> u64 {
+        HasherChave(self.0).finish()
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        let (palavras, resto) = bytes.as_chunks::<8>();
+        for p in palavras {
+            self.juntar(u64::from_le_bytes(*p));
+        }
+        if !resto.is_empty() {
+            let mut ultima = [0u8; 8];
+            ultima[..resto.len()].copy_from_slice(resto);
+            // O tamanho entra junto: "a" e "a\0" não dão a mesma palavra.
+            self.juntar(u64::from_le_bytes(ultima) ^ ((resto.len() as u64) << 59));
+        }
+    }
+    fn write_u8(&mut self, n: u8) {
+        self.juntar(u64::from(n));
+    }
+}
+
+/// Mapa com chave de texto e o hash barato.
+pub type MapaTexto<K, V> = HashMap<K, V, BuildHasherDefault<HasherTexto>>;
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn texto_parecido_nao_colide_no_mapa() {
+        // Chaves que só diferem num byte, em qualquer posição, e prefixos com zero no fim.
+        let mut m: MapaTexto<String, usize> = MapaTexto::default();
+        let mut chaves: Vec<String> = (0..2_000).map(|i| format!("Produto {i:05} da região")).collect();
+        chaves.extend(["a", "a\0", "", "\0", "ab", "ba"].map(String::from));
+        for (i, k) in chaves.iter().enumerate() {
+            assert!(m.insert(k.clone(), i).is_none(), "{k:?} repetida");
+        }
+        for (i, k) in chaves.iter().enumerate() {
+            assert_eq!(m.get(k.as_str()), Some(&i));
+        }
+    }
+}

@@ -74,7 +74,7 @@ pub(crate) struct LeitorChaves<'a> {
     por_id_literal: Vec<u32>,
     por_numero: HashMap<u64, u32, std::hash::BuildHasherDefault<crate::celulas::mapa_chave::HasherChave>>,
     /// Texto como está na célula (sem passar para minúscula) → código.
-    por_texto: HashMap<Box<str>, u32>,
+    por_texto: crate::celulas::mapa_chave::MapaTexto<Box<str>, u32>,
     codigos: HashMap<ChaveCriterio, u32>,
     /// A chave de cada código.
     pub chaves: Vec<ChaveCriterio>,
@@ -89,7 +89,7 @@ impl<'a> LeitorChaves<'a> {
     pub(crate) fn novo(texto_do_pool: &'a dyn Fn(i32) -> &'a str) -> Self {
         LeitorChaves {
             por_id: Vec::new(), por_id_literal: Vec::new(), por_numero: Default::default(),
-            por_texto: HashMap::new(), codigos: HashMap::new(), chaves: Vec::new(), texto_do_pool,
+            por_texto: Default::default(), codigos: HashMap::new(), chaves: Vec::new(), texto_do_pool,
             codigo_vazia: None,
         }
     }

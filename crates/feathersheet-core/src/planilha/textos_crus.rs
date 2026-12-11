@@ -9,18 +9,17 @@
 //! As formas não saem do dicionário quando a célula é apagada ou sobrescrita.
 //! É aceitável: o dicionário cresce só com textos distintos já digitados.
 
-use std::collections::HashMap;
-
 /// Mapa de célula (`CellKey`) para o texto digitado, com as formas
 /// deduplicadas. A API imita a de `HashMap<u64, String>` no que o `Sheet` usa.
 #[derive(Default, Clone, Debug)]
 pub struct TextosCrus {
-    /// Célula → id da forma em `formas`.
-    celulas: HashMap<u64, u32>,
+    /// Célula → id da forma em `formas`. Hash barato: o SipHash era 2% da
+    /// abertura do `.xlsx` de 1 M linhas (2 M datas e moedas guardam o texto).
+    celulas: crate::celulas::mapa_chave::MapaChave<u32>,
     /// Cada forma distinta, uma vez só. O id é o índice aqui.
     formas: Vec<Box<str>>,
     /// Forma → id, para achar a forma já existente ao inserir.
-    indice: HashMap<Box<str>, u32>,
+    indice: crate::celulas::mapa_chave::MapaTexto<Box<str>, u32>,
 }
 
 impl TextosCrus {

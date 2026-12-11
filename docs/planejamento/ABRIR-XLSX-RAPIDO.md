@@ -40,6 +40,36 @@ Medido pelo usuário no app (28/10, noite, depois do SOMARPRODUTO linha a linha)
 planilha pesada **4,9 s e 875 MB** (manhã: 7,6 s e 0,69 GB de pico). O pico no app
 ainda passa da manhã; a bancada mede 0,71–0,83 GB com 16 threads.
 
+### Medição de 11/12/2026 (antes → depois dos ajustes do dia)
+
+Bancada `medir_abrir_calcular`, mediana de 4–7 rodadas alternando os dois
+binários; máquina com outros agentes compilando (carga 7–15), por isso os 4
+núcleos foram físicos livres (`taskset -c 2,4,5,6`), não `0-3`. "Instruções"
+(`perf stat -e instructions:u`) não sofre com a carga e é o número firme.
+
+| | Abrir | Calcular | Pico | Instruções |
+|---|---|---|---|---|
+| `.xlsx`, 4 núcleos | 3,86 → **3,76 s** | 2,10 → 2,08 s | 557 → 580 MB (faixa 540–680 nos dois) | 179,8 → **170,1 G** (−5,4%) |
+| `.xlsx`, 16 threads | 4,26 → **4,12 s** | 1,84 → 1,71 s | 826 → 770 MB | 182,4 → 173,0 G |
+| `.fshz`, 4 núcleos | 0,47 → 0,48 s (ruído) | 1,04 → 1,07 s (ruído) | 424 → 424 MB | 15,8 → 15,2 G (−3,8%) |
+| `.fshz`, 16 threads | 0,45 → 0,45 s | 0,55 → 0,55 s | 424 → 424 MB | — |
+
+O que saiu (perf): o SipHash dos textos guardados (`TextosCrus`), dos padrões
+(`pattern_ids`) e do agregado do `SOMASES` (`por_texto`) virou hash barato; a
+`intersecao_legada` não varre fórmula sem `:`; e o `get_raw` + `format_number`
+de cada número lido saíram da thread que grava (o preparo, em paralelo,
+compara com o `to_js_string` e nem formata data e moeda).
+
+**Onde está o tempo agora (4 núcleos):** a thread que lê o XML é o caminho
+crítico — 14,6 G ciclos (~3,6 s) dos 3,8 s de abrir; o preparo (2 threads) e
+a gravação (~2 s) correm junto, e os 4 núcleos ficam a ~60%. Descompactar
+numa thread à parte com 4 núcleos foi medido de novo e não ganhou (3,87 →
+4,06 s, ruído). O próximo passo grande é o 4 (XML em blocos paralelos); o
+pequeno é levar a `intersecao_legada`/`trocar_numeros` para o preparo, uma vez
+por chave relativa (~6% da thread que lê). No `.fshz`, abrir é 0,45 s e o
+resto é o `SOMASES` da Resumo (um agregado de 1 M linhas, ~0,7 s numa thread
+só, preso na leitura dos textos da `FaixaLida`) e o `SOMARPRODUTO`.
+
 O piso é descompactar o XML da aba grande (~0,6 s aqui): um fluxo DEFLATE só
 não se divide entre núcleos.
 
