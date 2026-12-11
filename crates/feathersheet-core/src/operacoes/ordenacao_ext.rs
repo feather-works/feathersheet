@@ -12,7 +12,7 @@
 //! (outra cor, ou valor). Para ordenar por várias cores, um nível por cor.
 
 use crate::celulas::refs::Rect;
-use crate::celulas::values::{compare_exato, Value};
+use crate::celulas::values::Value;
 use crate::operacoes::filtro::{mesma_cor, AlvoCor, CoresDaCelula};
 use crate::planilha::sheet::edicao::Snap;
 use crate::planilha::sheet::Sheet;
@@ -138,26 +138,20 @@ fn ordenar_posicoes(
     ordem.sort_by(|&a, &b| {
         for (k, lido) in chaves.iter().zip(&lidos) {
             let o = match lido {
-                Lido::Valores(v) => match compare_exato(&v[a], &v[b]) {
-                    Ok(mut o) => {
-                        if o == Ordering::Equal && maiusculas {
-                            o = super::ops::desempate_por_caixa(&v[a], &v[b]);
-                        }
-                        if k.ascendente { o } else { o.reverse() }
-                    }
-                    Err(_) => Ordering::Equal,
-                },
+                Lido::Valores(v) => super::ops::comparar_menu(&v[a], &v[b], k.ascendente, maiusculas),
                 Lido::Cor(bate) => {
                     let em_cima = matches!(&k.criterio, CriterioOrdem::Cor { em_cima: true, .. });
                     // `false` < `true`: quem bate vai primeiro quando em cima.
                     if em_cima { bate[b].cmp(&bate[a]) } else { bate[a].cmp(&bate[b]) }
                 }
+                // A vazia fica no fim nos dois sentidos, como no Classificar por valor.
+                Lido::Lista(_, v) if v[a].is_empty() || v[b].is_empty() => v[a].is_empty().cmp(&v[b].is_empty()),
                 Lido::Lista(pos, v) => {
                     let o = match (pos[a], pos[b]) {
                         (Some(x), Some(y)) => x.cmp(&y),
                         (Some(_), None) => Ordering::Less,
                         (None, Some(_)) => Ordering::Greater,
-                        (None, None) => compare_exato(&v[a], &v[b]).unwrap_or(Ordering::Equal),
+                        (None, None) => super::ops::comparar_menu(&v[a], &v[b], true, false),
                     };
                     if k.ascendente { o } else { o.reverse() }
                 }

@@ -40,6 +40,21 @@ pub(crate) fn desempate_por_caixa(a: &Value, b: &Value) -> std::cmp::Ordering {
     chave(a).cmp(&chave(b))
 }
 
+/// A ordem do Classificar (menu e janela), como no Excel: números, textos, lógicos e erros (todos
+/// empatados); o decrescente inverte tudo menos a vazia, que fica sempre no fim. É ordem total: o
+/// `compare_exato` lia a vazia como 0, "" ou FALSO conforme o outro lado (vazia = 0, vazia = "", 0 < "")
+/// e o `sort_by` do Rust entrava em pânico numa coluna misturada.
+pub(crate) fn comparar_menu(a: &Value, b: &Value, crescente: bool, maiusculas: bool) -> std::cmp::Ordering {
+    match (a.is_empty(), b.is_empty()) {
+        (false, false) => {
+            let mut o = crate::celulas::values::comparar_para_ordenar(a, b);
+            if o == std::cmp::Ordering::Equal && maiusculas { o = desempate_por_caixa(a, b); }
+            if crescente { o } else { o.reverse() }
+        }
+        (x, y) => x.cmp(&y),
+    }
+}
+
 /// [`planejar_ordenacao`] com a opção de diferenciar maiúsculas (a janela
 /// Classificar). Sem ela, "abc" e "ABC" empatam e mantêm a ordem original.
 pub fn planejar_ordenacao_com(
@@ -63,13 +78,9 @@ pub fn planejar_ordenacao_com(
     ordem.sort_by(|&a, &b| {
         for (ki, k) in keys.iter().enumerate() {
             let (va, vb) = (&valores[ki][(a - first) as usize], &valores[ki][(b - first) as usize]);
-            // Com erro de um dos lados, a chave não decide (o `typeof res
-            // === 'number'` do TypeScript).
-            if let Ok(mut o) = crate::celulas::values::compare_exato(va, vb) {
-                if o == std::cmp::Ordering::Equal && maiusculas { o = desempate_por_caixa(va, vb); }
-                if o != std::cmp::Ordering::Equal {
-                    return if k.ascending { o } else { o.reverse() };
-                }
+            let o = comparar_menu(va, vb, k.ascending, maiusculas);
+            if o != std::cmp::Ordering::Equal {
+                return o;
             }
         }
         a.cmp(&b)

@@ -745,6 +745,7 @@ fn executar(q: &Consulta, t: &Tabela) -> Result<Vec<Vec<Value>>, String> {
             };
             chaves.push((i, *desc));
         }
+        let tipo = |v: &Value| match v { Value::Number(_) | Value::Bool(_) => 0, Value::Text(_) => 1, _ => 2 };
         saida.sort_by(|a, b| {
             for &(i, desc) in &chaves {
                 // Vazio por último, como no Excel.
@@ -752,7 +753,9 @@ fn executar(q: &Consulta, t: &Tabela) -> Result<Vec<Vec<Value>>, String> {
                     (Value::Empty, Value::Empty) => Ordering::Equal,
                     (Value::Empty, _) => return Ordering::Greater,
                     (_, Value::Empty) => return Ordering::Less,
-                    (x, y) => comparar(x, y).unwrap_or_else(|| to_text(x).cmp(&to_text(y))),
+                    // Sem comparação direta (número × texto, erro), o tipo decide antes do texto: só o texto
+                    // não é transitivo (10 < "5" < 9 < 10) e o `sort_by` entra em pânico.
+                    (x, y) => comparar(x, y).unwrap_or_else(|| tipo(x).cmp(&tipo(y)).then_with(|| to_text(x).cmp(&to_text(y)))),
                 };
                 if o != Ordering::Equal { return if desc { o.reverse() } else { o }; }
             }
