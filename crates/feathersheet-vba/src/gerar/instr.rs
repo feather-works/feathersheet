@@ -295,7 +295,8 @@ impl Gerador<'_> {
         self.tratador = None;
         self.nivel -= 1;
         self.linha("} catch ($erro) {");
-        // shortcut: erro na condição de um If/laço roda o tratador, mas o Resume não volta para dentro dele.
+        // shortcut: erro na condição de um If/laço roda o tratador, mas o Resume não volta para dentro dele;
+        // envolver a condição no seu próprio `try` se uma macro real depender disso.
         self.linha("  $trata($erro);");
         self.linha("}");
     }

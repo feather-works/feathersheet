@@ -719,7 +719,8 @@ impl<'a> Evaluator<'a> {
         let ultima = |r: &Rect| self.ctx.ultima_linha_das_colunas(r.sheet.as_deref(), r.c0, r.c1, self.here.filter(|_| self.propria));
         let Some(u) = ultima(rect) else { return rect.clone() };
         // shortcut: só as faixas escritas na fórmula e os nomes entram no corte comum; a que nasce de
-        // INDIRETO/DESLOC leva o corte das próprias colunas (tamanho pode não bater com as outras).
+        // INDIRETO/DESLOC leva o corte das próprias colunas (tamanho pode não bater com as outras);
+        // incluir as faixas calculadas no corte comum se alguém combinar INDIRETO("A:A") com outra coluna inteira.
         let da_formula = *self.corte.get_or_init(|| {
             let mut maior = None;
             self.raiz?.walk(&mut |n| {

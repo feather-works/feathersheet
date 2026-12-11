@@ -1866,7 +1866,8 @@ impl Sheet {
     /// por uma fórmula que não seja a de âncora `propria`. 0 se não há nada. É o corte de `A:A` numa conta
     /// de matriz ([`crate::formula::evaluator::Evaluator::cortar_na_area_usada`]).
     pub fn ultima_linha_das_colunas(&self, c0: u32, c1: u32, propria: Option<(u32, u32)>) -> u32 {
-        // shortcut: faixa larga (mais de 256 colunas) usa a última linha gravada da aba inteira.
+        // shortcut: faixa larga (mais de 256 colunas) usa a última linha gravada da aba inteira; olhar coluna a
+        // coluna só se uma conta sobre `A:XFD` ficar grande demais por causa de uma coluna fora dela.
         let gravada = if c1 - c0 >= 256 {
             if self.is_empty() { 0 } else { self.max_row }
         } else {
@@ -2478,7 +2479,8 @@ impl<'a> EvalContext for SheetCtx<'a> {
         let propria = propria.filter(|_| std::ptr::eq(aba, self.sheet));
         // As âncoras sujas das colunas lidas antes: a área delas entra no corte (`A1=SEQUÊNCIA(10)` e
         // `FILTRO(A:A;…)`), senão a primeira faixa sairia curta e a segunda, já com a área, não bateria.
-        // shortcut: a âncora de outra coluna que derrama para dentro das lidas não é calculada antes.
+        // shortcut: a âncora de outra coluna que derrama para dentro das lidas não é calculada antes; calcular
+        // as âncoras pendentes de qualquer coluna se aparecer `A:A` curto no primeiro cálculo.
         if propria.is_some() && !aba.deps.array_cells.is_empty() {
             let pendentes: Vec<(u32, u32)> = aba.deps.array_cells.iter()
                 .filter(|&&k| aba.ancora_pendente(k))

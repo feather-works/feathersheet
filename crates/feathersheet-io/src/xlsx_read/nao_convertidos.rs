@@ -134,7 +134,8 @@ fn tempos_descartados(z: &mut ZipArchive<Cursor<std::sync::Arc<[u8]>>>, livro: &
             let cache = xml::parse_xml(&entry_text(z, caminho_do_cache.get(&id_do_cache)?).ok()?).ok()?;
             let campo = cache.child("cacheFields")?.children_named("cacheField").find(|f| f.attr("name").is_some_and(|n| n.eq_ignore_ascii_case(&lida.campo)))?;
             let itens = campo.child("sharedItems");
-            // shortcut: "tem extensão" olha só se há `minDate` ou item `<d>`/`<n>`, não se o item é número válido.
+            // shortcut: "tem extensão" olha só se há `minDate` ou item `<d>`/`<n>`, não se o item é número válido;
+            // conferir o item se aparecer linha do tempo descartada sem aviso.
             (lida.limites.is_some() || itens.is_some_and(|i| i.attr("minDate").is_some() || i.children.iter().any(|x| x.name == "d" || x.name == "n")))
                 .then_some(())
         })().is_some();

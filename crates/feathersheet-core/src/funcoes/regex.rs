@@ -4,7 +4,9 @@
 //! O TypeScript usava o `RegExp` do navegador. O `sheet-core` não ganha
 //! dependência (regra 11), então o que se usa numa planilha veio para cá, com
 //! a semântica do JavaScript sem bandeira nenhuma (o TypeScript não passava
-//! `i` nem `m`):
+//! `i` nem `m`). A exceção é o `[i]` do `REGEXTESTE` sem diferenciar maiúsculas
+//! ([`Regex::new_sem_caixa`]), que compara como o `Canonicalize` do JS sem `u`.
+//! O que se aceita:
 //!
 //! - literais, `.` (tudo menos quebra de linha), `^` e `$` do texto inteiro;
 //! - classes `[a-z0-9_]`, `[^...]`, e os atalhos `\d \w \s \D \W \S`;
@@ -12,13 +14,15 @@
 //! - grupos `( )`, `(?: )` e `(?<nome> )` — o nome é aceito e ignorado;
 //! - alternativa `|`, quantificadores `* + ? {n} {n,} {n,m}` e as versões
 //!   preguiçosas com `?`;
-//! - referência a grupo `\1`…`\9` e lookahead `(?= )` e `(?! )`.
+//! - referência a grupo `\1`…`\9` e lookahead `(?= )` e `(?! )` (também
+//!   quantificado, como no Anexo B).
 //!
 //! **Não há lookbehind** (`(?<= )`, `(?<! )`): a expressão é recusada, e a
 //! função dá `#VALUE!` — onde o navegador aceitaria. É a única diferença
 //! conhecida, e está travada por teste.
 //!
-//! O casamento é por retrocesso, como o do JavaScript, então a resposta é a
+//! O casamento é por retrocesso (numa pilha no heap, com teto [`TETO_DA_PILHA`]),
+//! como o do JavaScript, então a resposta é a
 //! mesma (o casamento mais à esquerda, e entre as alternativas, a primeira que
 //! casa). Uma expressão patológica, que no navegador travaria a aba, aqui para
 //! num teto de passos e vira erro — ver [`LIMITE_DE_PASSOS`].
