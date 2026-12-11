@@ -10,6 +10,34 @@ pub use feather_ui::novidades::Versao;
 /// Da mais nova para a mais antiga. A primeira é a desta compilação.
 pub const VERSOES: &[Versao] = &[
     Versao {
+        numero: "0.5.2",
+        data: "11/12/2026",
+        resumo: "Mais rápido e mais fiel ao Excel",
+        ilustracao: Ilustracao::Atualizacao,
+        destaques: &[
+            ("bolt", "Recálculo mais rápido", "Em 1 milhão de linhas, recalcular tudo leva metade do tempo, e mudar um valor, um quarto."),
+            ("table", "Tabela como no Excel", "Cresce ao digitar ao lado, com um botão para desfazer; o intervalo é editável ao criar."),
+            ("list", "Coluna inteira em matriz", "FILTRO(A:A;…), CLASSIFICAR(A:C) e ÚNICO(A:A) funcionam, até a última linha usada."),
+            ("terminal", "Macros VBA mais fiéis", "Laço com Cells 6× mais rápido; divisão por zero, Resume e On Error como no Excel."),
+            ("code", "Regex em texto longo", "As funções REGEX aceitam a célula inteira e ficaram até 10× mais rápidas."),
+            ("lock", "Mais robusto", "A janela não congela depois de minimizada, e ordenar coluna misturada não fecha o app."),
+        ],
+        tambem: &[
+            "Configurações ▸ Planilha: escolha para onde a seleção anda depois do Enter.",
+            "Com a barra lateral, os menus de filtro, totais e dinâmica abrem embaixo da seta clicada.",
+            "O AutoFiltro inclui as linhas preenchidas logo abaixo dos dados.",
+            "O nome da tabela aparece em Propriedades.",
+            "A linha do tempo da tabela dinâmica vai e volta no .xlsx.",
+            "PROCV, PROCH e CORRESP aproximados devolvem o último de valores repetidos, como no Excel.",
+            "DATA(24;1;1) é 1924, como no Excel.",
+            "CLASSIFICAR com -1 ordena decrescente, e LINS e COLS contam também uma matriz calculada.",
+            "Menu Classificar: as vazias ficam sempre no fim, mesmo na ordem decrescente, como no Excel.",
+            "Percentual sem separador de milhar (12345%), como no Excel.",
+            "Fórmulas extremas não derrubam mais o app nem pedem gigabytes de memória.",
+            "Abrir um .xlsx grande ficou um pouco mais rápido.",
+        ],
+    },
+    Versao {
         numero: "0.5.1",
         data: "08/12/2026",
         resumo: "Barra lateral completa e arquivos mais seguros",

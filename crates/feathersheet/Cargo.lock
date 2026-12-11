@@ -2230,7 +2230,7 @@ dependencies = [
 
 [[package]]
 name = "feathersheet"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -4445,7 +4445,8 @@ checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
 
 [[package]]
 name = "pelicano"
-version = "0.1.36"
+version = "0.1.37"
+source = "git+https://github.com/feather-works/pelicano.git?tag=v0.1.37#97a64e867a380179bf048df91f10e0e81ac05f0c"
 dependencies = [
  "accesskit",
  "accesskit_winit",

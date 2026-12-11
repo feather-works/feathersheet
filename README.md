@@ -44,10 +44,22 @@ releases list on GitHub; nothing about you or your files is sent) and offers
 
 ## What's new
 
-![The "What's new" window for version 0.5.1: complete sidebar, icon sets, sort by color, move a sheet to another file, every font and more robust](docs/imagens/novidades-0.5.1.png)
+![The "What's new" window for version 0.5.2: faster recalculation, tables as in Excel, whole columns in arrays, more faithful VBA macros, regex on long text and more robust](docs/imagens/novidades-0.5.2.png)
 
 The same window opens by itself the first time after an update (and in the
 Help menu, under *What's new*).
+
+### New in v0.5.2
+
+Faster and closer to Excel.
+
+- **Faster recalculation:** on 1 million rows a full recalculation takes half the time and changing one value a quarter, with the same memory (#142).
+- **Tables as in Excel:** a table grows as you type next to it, with a button to undo the expansion; the Create table dialog has an editable range and the table name shows in Properties (#195, #198).
+- **Whole columns in array math:** `FILTER(A:A;…)`, `SORT(A:C)`, `UNIQUE(A:A)` and `SUMPRODUCT(…*ROW(A:A))` work, up to the last used row.
+- **VBA macros closer to Excel:** 63 everyday macros give Excel's results, `Cells` loops are 6× faster, and division by zero, `Resume` and `On Error` behave as in Excel (#143, #199, #200).
+- **Regex on long text:** the REGEX functions take a whole cell and are up to 10× faster.
+- **Works like Excel:** choose where Enter moves the selection (#196), approximate lookups return the last repeated value, `DATE(24;1;1)` is 1924, blanks sort last.
+- **More robust:** no freeze after the window stays minimized (#197), and a formula fuzzer found and fixed 12 formulas that crashed the app or asked for gigabytes.
 
 ### New in v0.5.1
 

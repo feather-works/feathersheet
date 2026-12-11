@@ -2,7 +2,11 @@
 
 > **Decisão atual (12/10/2026):** não desenvolver nem manter o frontend TypeScript/Tauri. A interface oficial é Rust/Iced; uma interface web futura utilizará os motores Rust via WebAssembly. A UI TS histórica está em `descarte/feathersheet/legacy-frontend/src/`. Entradas antigas neste documento servem como referência de migração, não como estado vigente.
 
-## Depois da v0.5.1 (para a 0.5.2)
+## Depois da v0.5.2 (para a 0.5.3)
+
+## v0.5.2 — 11/12/2026 (mais rápido e mais fiel ao Excel)
+
+Notas em `docs/planejamento/NOTAS-v0.5.2.md`; pelicano 0.1.37 por tag do GitHub (sem token do crates.io nesta máquina).
 
 - **Regex sem limite de pilha** (11/12/2026): `funcoes/regex.rs` compila a árvore em instruções e retrocede por uma
   pilha `Vec<Volta>` no heap (guarda ponto de retorno e o valor antigo de grupo/contador), sem recursão por caractere.
