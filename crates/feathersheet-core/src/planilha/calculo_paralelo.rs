@@ -383,6 +383,12 @@ impl EvalContext for Contexto<'_, '_> {
             a
         };
         celula.get_or_init(|| contar((|| {
+            // Além da última linha usada tudo é vazio: `A:A` tem 100 milhões de linhas e
+            // varrê-las levava ~0,75 s por agregado (#142). As de fora entram no `com_total`.
+            let ultima = self.abas[aba].usado.as_ref().map_or(0, |u| u.r1);
+            let r0 = criterios.iter().chain(soma).map(|r| r.r0).min().unwrap_or(primeiro.r0);
+            let linhas_lidas = if ultima < r0 { 0 } else { linhas.min(ultima - r0 + 1) };
+            let com_total = |a: Agregado| Arc::new(a.com_total(linhas as u64 * colunas as u64, linhas_lidas as u64 * colunas as u64));
             let sem_pool = |_: i32| "";
             let leitor = std::cell::RefCell::new(crate::planilha::agregado::LeitorChaves::novo(&sem_pool));
             let lidas: Option<Vec<Arc<FaixaLida>>> = criterios.iter().map(|r| self.faixa_lida(r)).collect();
@@ -392,20 +398,18 @@ impl EvalContext for Contexto<'_, '_> {
                 None => Some(None),
             };
             if let (Some(lidas), Some(somada)) = (lidas, somada) {
-                return Agregado::montar(criterios.len(), soma.is_some(), linhas, colunas,
+                return Agregado::montar(criterios.len(), soma.is_some(), linhas_lidas, colunas,
                     |i, r, c| leitor.borrow_mut().da_celula(lidas[i].valor(criterios[i].r0 + r, criterios[i].c0 + c)),
                     |r, c| match (soma, somada.as_ref()) {
                         (Some(rect), Some(f)) => match f.valor(rect.r0 + r, rect.c0 + c) { Value::Number(n) => Some(*n), Value::Error(_) => Some(f64::NAN), _ => None },
                         _ => None,
                     },
                     || std::mem::take(&mut leitor.borrow_mut().chaves),
-                ).map(Arc::new);
+                ).map(com_total);
             }
             // A faixa não coube na cópia (mais de 4 milhões de células): lê direto
             // das colunas, até a última linha usada. Sem isto o MÍNIMOSES de 13,7
             // milhões de linhas varria a coluna inteira por linha (28/10/2026).
-            let ultima = self.abas[aba].usado.as_ref().map_or(0, |u| u.r1);
-            let linhas_lidas = if ultima < primeiro.r0 { 0 } else { linhas.min(ultima - primeiro.r0 + 1) };
             let antes = self.falhou.replace(false);
             let agregado = Agregado::montar(criterios.len(), soma.is_some(), linhas_lidas, colunas,
                 |i, r, c| leitor.borrow_mut().da_celula(&self.ler(aba, criterios[i].r0 + r, criterios[i].c0 + c)),
@@ -418,7 +422,7 @@ impl EvalContext for Contexto<'_, '_> {
             );
             // Alguma célula ilegível daqui (avulsa, ainda suja): varre célula por célula.
             if self.falhou.replace(antes) { return None; }
-            agregado.map(|a| Arc::new(a.com_total(linhas as u64 * colunas as u64, linhas_lidas as u64 * colunas as u64)))
+            agregado.map(com_total)
         })())).clone()
     }
 
