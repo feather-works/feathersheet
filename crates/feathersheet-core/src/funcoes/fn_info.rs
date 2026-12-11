@@ -176,7 +176,7 @@ pub fn fn_iseven(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         return Computed::Scalar(Value::Error(err));
     }
     let n = match ev.number(&args[0]) {
-        Ok(v) => (v.trunc() as i64).abs(),
+        Ok(v) => v.trunc() as i64,
         Err(e) => return Computed::Scalar(Value::Error(e)),
     };
     Computed::Scalar(Value::Bool(n % 2 == 0))
@@ -188,10 +188,11 @@ pub fn fn_isodd(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         return Computed::Scalar(Value::Error(err));
     }
     let n = match ev.number(&args[0]) {
-        Ok(v) => (v.trunc() as i64).abs(),
+        Ok(v) => v.trunc() as i64,
         Err(e) => return Computed::Scalar(Value::Error(e)),
     };
-    Computed::Scalar(Value::Bool(n % 2 == 1))
+    // Sem `abs`: o de i64::MIN (o `-1E308` saturado) estoura.
+    Computed::Scalar(Value::Bool(n % 2 != 0))
 }
 
 /// `=LINS(matriz)` / `=ROWS(...)`
@@ -229,6 +230,9 @@ pub fn fn_row(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     } else if let Some(rect) = node_rect(&args[0], ev) {
         if rect.r0 == rect.r1 {
             Computed::Scalar(Value::Number((rect.r0 + 1) as f64))
+        } else if u64::from(rect.r1 - rect.r0) >= crate::formula::evaluator::MATRIX_LIMIT {
+            // O teto das matrizes (`#NÚM!` com o motivo): `=LIN(A:A)` montava 100 milhões de linhas (2,4 GB).
+            ev.matrix_of(&rect)
         } else {
             let rows: Vec<Vec<Value>> = (rect.r0..=rect.r1)
                 .map(|r| vec![Value::Number((r + 1) as f64)])

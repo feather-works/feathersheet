@@ -5,7 +5,7 @@
 use crate::formula::ast::Node;
 use crate::formula::evaluator::Evaluator;
 use crate::funcoes::fn_helpers::{
-    arity, e_nd, e_valor, has, matriz_de, numero, por_elemento, texto, Res,
+    arity, e_nd, e_valor, has, matriz_de, numero, por_elemento, texto, Res, Saida, MAX_TEXTO,
 };
 use crate::celulas::values::{to_text_formula as to_text, Computed, Value};
 
@@ -230,22 +230,21 @@ pub fn fn_substitute(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         if instance == 0 {
             return Computed::Scalar(Value::Error(crate::celulas::values::CellError::new(crate::celulas::values::ErrorCode::Value)));
         }
-        let mut count = 0;
-        let mut result = String::new();
-        let mut last_end = 0;
-
-        for (idx, _) in text.match_indices(&from) {
-            count += 1;
-            if count == instance {
-                result.push_str(&text[last_end..idx]);
-                result.push_str(&to);
-                result.push_str(&text[idx + from.len()..]);
-                return Computed::Scalar(Value::Text(result));
-            }
-            last_end = idx;
+        if let Some((idx, _)) = text.match_indices(&from).nth(instance - 1) {
+            // O texto antes da ocorrência vai inteiro (antes ia só desde a ocorrência anterior).
+            let result = format!("{}{}{}", &text[..idx], to, &text[idx + from.len()..]);
+            return Value::Text(result).em_computado();
         }
         Computed::Scalar(Value::Text(text))
     } else {
+        // Teto antes de montar, como o REPT: 30 mil "a" trocados por 30 mil "b" cada pediam 900 MB.
+        let cresce = to.chars().count().saturating_sub(from.chars().count());
+        if cresce > 0 {
+            let total = text.chars().count().saturating_add(text.matches(&from).count().saturating_mul(cresce));
+            if total > MAX_TEXTO {
+                return Computed::Scalar(Value::Error(crate::celulas::values::CellError::new(crate::celulas::values::ErrorCode::Value)));
+            }
+        }
         Computed::Scalar(Value::Text(text.replace(&from, &to)))
     }
 }
@@ -1115,6 +1114,21 @@ pub fn fn_join(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 mod tests {
     use super::*;
     use crate::planilha::sheet::Sheet;
+
+    /// A ocorrência pedida troca só ela, e o resultado que passaria de 32.767 caracteres é #VALOR!
+    /// antes de montar (30 mil "a" trocados por 30 mil "b" cada pediam 900 MB).
+    #[test]
+    fn substituir_ocorrencia_e_teto() {
+        let mut sheet = Sheet::new("Plan1");
+        sheet.set_cell_raw(0, 0, "=SUBSTITUIR(\"a-b-c\";\"-\";\"+\";2)".into(), None);
+        assert_eq!(sheet.get_value(0, 0), Value::Text("a-b+c".into()), "antes perdia o \"a\"");
+        sheet.set_cell_raw(0, 1, "=SUBSTITUIR(\"a-b-c\";\"-\";\"+\";3)".into(), None);
+        assert_eq!(sheet.get_value(0, 1), Value::Text("a-b-c".into()));
+        sheet.set_cell_raw(0, 2, "=SUBSTITUIR(REPT(\"a\";30000);\"a\";REPT(\"b\";30000))".into(), None);
+        assert_eq!(sheet.get_value(0, 2), Value::erro(crate::celulas::values::ErrorCode::Value));
+        sheet.set_cell_raw(0, 3, "=SUBSTITUIR(\"aaa\";\"a\";\"bb\")".into(), None);
+        assert_eq!(sheet.get_value(0, 3), Value::Text("bbbbbb".into()));
+    }
 
     #[test]
     fn test_text_g20() {

@@ -30,6 +30,15 @@ use std::cell::Cell;
 /// aqui a função devolve erro.
 const LIMITE_DE_PASSOS: u64 = 5_000_000;
 
+/// Quanto de pilha o casamento pode gastar. Ele é por continuação: cada caractere que uma repetição
+/// engole empilha uns quadros (~540 bytes em release, ~2,6 KB em debug), e `(a*)*b`
+/// contra 30 mil "a" estourava a pilha e derrubava o app. Passou disto, vira [`ErroRegex::Demorada`],
+/// como o teto de passos. Medir a pilha (e não contar níveis) vale para qualquer expressão.
+/// Metade da pilha de 2 MiB das threads de cálculo; o resto fica para o avaliador.
+/// shortcut: repetição que engole mais de ~1.900 caracteres (release; ~400 em debug) dá erro; trocar
+/// a máquina por uma de retrocesso com pilha no heap se alguém precisar de texto longo.
+const LIMITE_DE_PILHA: usize = 1 << 20;
+
 #[derive(Clone, Debug)]
 enum Item {
     Char(char),
@@ -414,6 +423,8 @@ type Grupos = Vec<Option<(usize, usize)>>;
 struct Maquina<'a> {
     texto: &'a [char],
     passos: Cell<u64>,
+    /// Endereço de uma variável no começo do casamento: a pilha gasta é a distância até ele.
+    topo: usize,
 }
 
 impl Maquina<'_> {
@@ -437,6 +448,10 @@ impl Maquina<'_> {
         g: &mut Grupos,
         k: &mut dyn FnMut(usize, &mut Grupos) -> Result<bool, ErroRegex>,
     ) -> Result<bool, ErroRegex> {
+        let aqui = 0u8;
+        if self.topo.abs_diff(&aqui as *const u8 as usize) > LIMITE_DE_PILHA {
+            return Err(ErroRegex::Demorada);
+        }
         self.passo()?;
         let t = self.texto;
         match no {
@@ -625,7 +640,8 @@ impl Regex {
 
     /// O primeiro casamento a partir da posição `desde` (em caracteres).
     pub fn procura_em(&self, texto: &[char], desde: usize) -> Result<Option<Casamento>, ErroRegex> {
-        let m = Maquina { texto, passos: Cell::new(0) };
+        let topo = 0u8;
+        let m = Maquina { texto, passos: Cell::new(0), topo: &topo as *const u8 as usize };
         for inicio in desde..=texto.len() {
             let mut g: Grupos = vec![None; self.grupos + 1];
             let mut fim = None;
@@ -899,6 +915,19 @@ mod tests {
     fn expressao_patologica_para_no_teto() {
         let r = Regex::new(r"(a+)+b").unwrap();
         assert_eq!(r.procura(&"a".repeat(40)), Err(ErroRegex::Demorada));
+    }
+
+    #[test]
+    fn texto_longo_nao_estoura_a_pilha() {
+        // Numa thread de 2 MiB (a pilha das threads de cálculo), em debug.
+        let r = std::thread::Builder::new().stack_size(2 << 20).spawn(|| {
+            let longo = "a".repeat(30_000);
+            (Regex::new("(a*)*b").unwrap().procura(&longo), Regex::new("a*").unwrap().procura(&longo),
+                Regex::new("a*").unwrap().procura(&"a".repeat(150)).map(|c| c.map(|c| c.fim)))
+        }).unwrap().join().expect("não pode estourar a pilha");
+        assert_eq!(r.0, Err(ErroRegex::Demorada));
+        assert_eq!(r.1, Err(ErroRegex::Demorada));
+        assert_eq!(r.2, Ok(Some(150)), "texto curto continua casando");
     }
 
     #[test]

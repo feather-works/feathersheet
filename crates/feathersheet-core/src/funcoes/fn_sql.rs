@@ -97,7 +97,7 @@ fn achar_palavra(t: &str, palavras: &[&str]) -> Option<usize> {
                     if inicio {
                         for p in palavras {
                             let fim = i + p.len();
-                            if minusc[i..].starts_with(p) && (fim == b.len() || !(b[fim].is_ascii_alphanumeric() || b[fim] == b'_')) {
+                            if b[i..].starts_with(p.as_bytes()) && (fim == b.len() || !(b[fim].is_ascii_alphanumeric() || b[fim] == b'_')) {
                                 return Some(i);
                             }
                         }
@@ -285,7 +285,8 @@ fn ler_fonte_simples(fonte: Option<&str>, dados: &[Node], ev: &Evaluator<'_>) ->
     let matriz = match fonte.map(str::trim).filter(|f| !f.is_empty()) {
         None => argumento(0)?,
         Some(f) if f == "?" => argumento(0)?,
-        Some(f) if f.len() > 1 && f[..1].eq_ignore_ascii_case("t") && f[1..].parse::<usize>().is_ok_and(|n| n >= 1) =>
+        // `starts_with` e não `f[..1]`: fonte que começa com acento (`ção`) partia o caractere e derrubava o app.
+        Some(f) if f.starts_with(['t', 'T']) && f[1..].parse::<usize>().is_ok_and(|n| n >= 1) =>
             argumento(f[1..].parse::<usize>().unwrap_or(1) - 1)?,
         Some(f) => {
             let invalida = || falha(crate::trf!("SQL: \"{f}\" não é um intervalo nem uma tabela"));

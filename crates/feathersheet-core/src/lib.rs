@@ -60,6 +60,8 @@ pub mod modelos;
 pub(crate) mod teste_memoria;
 #[cfg(test)]
 mod tetos_de_memoria;
+#[cfg(test)]
+mod fuzz_formulas;
 
 pub use formula::ast::{BinaryOp, Node, ParseError, UnaryOp};
 pub use planilha::data_table::DataTable;

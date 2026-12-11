@@ -181,6 +181,10 @@ fn extract_value_matrix(node: &Node, ev: &Evaluator<'_>) -> Result<Vec<Vec<Value
     if let Some(rect) = node_rect(node, ev) {
         let rows = (rect.r1 - rect.r0 + 1) as usize;
         let cols = (rect.c1 - rect.c0 + 1) as usize;
+        // O teto do avaliador (`#NÚM!` com o motivo): `=CLASSIFICAR(A1:XFD1048576)` montava a planilha inteira.
+        if rows as u64 * cols as u64 > crate::formula::evaluator::MATRIX_LIMIT {
+            return Err(ev.matrix_of(&rect));
+        }
         let mut mat = vec![vec![Value::Empty; cols]; rows];
         for r in 0..rows {
             for c in 0..cols {

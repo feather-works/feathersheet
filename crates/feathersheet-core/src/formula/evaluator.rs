@@ -143,7 +143,7 @@ pub trait EvalContext {
 /// motivo (#114). O Excel calcula até faltar memória; aqui 5 milhões de
 /// células (umas 4 colunas inteiras, ~200 MB de `Value`) é o teto seguro.
 /// Antes era 50 mil e o intervalo virava a primeira célula, calado.
-const MATRIX_LIMIT: u64 = 5_000_000;
+pub(crate) const MATRIX_LIMIT: u64 = 5_000_000;
 /// LAMBDAs uma dentro da outra (a recursão `f(f)`). Cada nível empilha várias
 /// chamadas do avaliador; isto cabe na pilha de 2 MB de uma thread de cálculo.
 const MAX_LAMBDA: u32 = 100;

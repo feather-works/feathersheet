@@ -9,7 +9,7 @@ use crate::formula::ast::Node;
 use crate::formula::evaluator::Evaluator;
 use crate::funcoes::fn_helpers::{
     arity, concluir, e_div0, e_num, e_valor, matriz_de, num, numero, numeros_de,
-    por_elemento, Entradas, Res,
+    por_elemento, Entradas, Res, MAX_VOLTAS,
 };
 
 // ---- contas básicas do valor do dinheiro no tempo ----
@@ -265,7 +265,7 @@ pub fn fn_db(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         if custo < 0.0 || resto < 0.0 || vida <= 0.0 || periodo <= 0.0 {
             return Err(e_num());
         }
-        if !(1.0..=12.0).contains(&meses) || periodo > vida + 1.0 || (periodo > vida && meses == 12.0) {
+        if !(1.0..=12.0).contains(&meses) || periodo > vida + 1.0 || (periodo > vida && meses == 12.0) || periodo > MAX_VOLTAS {
             return Err(e_num());
         }
         if custo == 0.0 {
@@ -355,7 +355,7 @@ pub fn fn_vdb(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         let (custo, resto, vida, ini, fim) = (e.num(0)?, e.num(1)?, e.num(2)?, e.num(3)?, e.num(4)?);
         let fator = e.num_ou(5, 2.0)?;
         let sem_troca = e.logico_ou(6, false)?;
-        if custo < 0.0 || resto < 0.0 || vida <= 0.0 || fator <= 0.0 || ini < 0.0 || fim < ini || fim > vida {
+        if custo < 0.0 || resto < 0.0 || vida <= 0.0 || fator <= 0.0 || ini < 0.0 || fim < ini || fim > vida || fim > MAX_VOLTAS {
             return Err(e_num());
         }
         let ate = fim.ceil() as usize;
@@ -538,7 +538,7 @@ fn acumulado(e: &Entradas<'_>, principal: bool) -> Res<Value> {
     if taxa <= 0.0 || nper <= 0.0 || vp_ <= 0.0 {
         return Err(e_num());
     }
-    if ini < 1.0 || fim < 1.0 || ini > fim || fim > nper || (tipo != 0.0 && tipo != 1.0) {
+    if ini < 1.0 || fim < 1.0 || ini > fim || fim > nper || (tipo != 0.0 && tipo != 1.0) || fim - ini > MAX_VOLTAS {
         return Err(e_num());
     }
     let pmt = pgto(taxa, nper, vp_, 0.0, tipo);

@@ -673,6 +673,10 @@ pub fn valor_de(ev: &Evaluator<'_>, args: &[Node], i: usize) -> Option<Value> {
 
 /// Maior matriz que uma função pode montar.
 pub const MAX_CELULAS: usize = 10_000_000;
+/// Mais voltas que uma conta pode dar por um argumento (períodos de depreciação, termos de uma soma de
+/// distribuição). Acima disto é `#NÚM!`: `=BDV(1;0;1e18;0;1e18)` pedia um vetor de 10^18 e derrubava o
+/// app, e um `while k <= 1e18` com `k += 1.0` nunca acaba (acima de 2^53 o `+1` não muda o número).
+pub const MAX_VOLTAS: f64 = 1_000_000.0;
 /// Maior texto de uma célula.
 pub const MAX_TEXTO: usize = 32_767;
 

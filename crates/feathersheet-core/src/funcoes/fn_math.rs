@@ -860,6 +860,10 @@ pub fn fn_combin(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     let mut res = 1.0;
     for i in 1..=k {
         res = res * (n - k + i) as f64 / i as f64;
+        // Passou do maior número: #NÚM! já, sem dar as 500 milhões de voltas de `=COMBIN(1e9;5e8)`.
+        if !res.is_finite() {
+            return err_num();
+        }
     }
     Computed::Scalar(Value::Number(res.round()))
 }
@@ -881,6 +885,10 @@ pub fn fn_permut(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     let mut res = 1.0;
     for i in 0..k {
         res *= (n - i) as f64;
+        // Infinito não volta: parar já (`=PERMUT(1e18;1e18)` dava 10^18 voltas).
+        if !res.is_finite() {
+            break;
+        }
     }
     if res.is_finite() {
         Computed::Scalar(Value::Number(res))

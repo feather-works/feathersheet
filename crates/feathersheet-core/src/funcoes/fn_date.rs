@@ -49,7 +49,8 @@ fn date_arg(node: &Node, ev: &Evaluator<'_>) -> Result<f64, CellError> {
 /// A regra do [`date_arg`] para um valor já lido (item de matriz).
 fn serial_do_valor(val: &Value) -> Result<f64, CellError> {
     // Como o Excel: vazio é 0, e a data escrita como texto ("2024-01-15", "15/01/2024") vale.
-    serial_de(val)
+    // Depois de 31/12/9999 é #NÚM! (`=DIA(1E308)` estourava a conta do calendário).
+    serial_de(val).and_then(|s| if s > SERIAL_MAX as f64 { Err(CellError::new(ErrorCode::Num)) } else { Ok(s) })
 }
 
 /// Ano, mês ou dia de cada data: `MÊS(A2:A9)` dá a matriz dos meses
@@ -68,7 +69,7 @@ fn parte_da_data(args: &[Node], ev: &Evaluator<'_>, max: usize, parte: fn(f64) -
 /// de 6 e errava dois dias: 1º/03/2026, um domingo, saía terça — e com ela
 /// `DIA.DA.SEMANA`, `NÚMSEMANA`, `DIATRABALHO` e `DIATRABALHOTOTAL`.
 fn dia_da_semana(serial: i64) -> i64 {
-    (serial + 6).rem_euclid(7)
+    (serial % 7 + 6).rem_euclid(7) // o resto antes: `serial + 6` estoura perto de i64::MAX
 }
 
 /// O fuso de quem usa, em minutos a leste de UTC (Brasília: -180). Quem
@@ -121,7 +122,12 @@ pub fn fn_date(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         Ok(v) => v as i32,
         Err(e) => return Computed::Scalar(Value::Error(e)),
     };
-    Computed::Scalar(Value::Number(ymd_to_serial(y, m, d)))
+    // Antes de 1900 ou depois de 31/12/9999 é #NÚM!, como no Excel (`=DATA(1e9;1;1)` dava um número).
+    let serial = ymd_to_serial(y, m, d);
+    if !(0.0..=SERIAL_MAX as f64).contains(&serial) {
+        return Computed::Scalar(Value::Error(CellError::new(ErrorCode::Num)));
+    }
+    Computed::Scalar(Value::Number(serial))
 }
 
 /// `=ANO(data)` / `=YEAR(date)`
@@ -324,11 +330,12 @@ pub fn fn_networkdays(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     if let Some(err) = arity(args, 2, 3) {
         return Computed::Scalar(Value::Error(err));
     }
-    let a = match date_arg(&args[0], ev) {
+    // Como o DIATRABALHOTOTAL.INTL: data fora de 1900..9999 é #NÚM! (`1e15` contava dia a dia sem fim).
+    let a = match date_arg(&args[0], ev).and_then(serial_valido) {
         Ok(s) => s,
         Err(e) => return Computed::Scalar(Value::Error(e)),
     };
-    let b = match date_arg(&args[1], ev) {
+    let b = match date_arg(&args[1], ev).and_then(serial_valido) {
         Ok(s) => s,
         Err(e) => return Computed::Scalar(Value::Error(e)),
     };
@@ -376,11 +383,15 @@ pub fn fn_workday(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
 
     let mut curr = start.floor() as i64;
-    let mut count = days.abs();
+    let mut count = days.unsigned_abs(); // `abs` de i64::MIN (o `-1e300` saturado) estoura
     let step = if days >= 0 { 1 } else { -1 };
 
     while count > 0 {
         curr += step;
+        // Como o DIATRABALHO.INTL: fora de 1900..9999 é #NÚM!. Sem isto, `=DIATRABALHO(1;1e18)` não acabava.
+        if !(0..=SERIAL_MAX).contains(&curr) {
+            return Computed::Scalar(Value::Error(CellError::new(ErrorCode::Num)));
+        }
         let dow = dia_da_semana(curr); // 0 = Domingo, 6 = Sábado
         if dow != 0 && dow != 6 && !holidays.contains(&curr) {
             count -= 1;
@@ -760,7 +771,7 @@ pub fn fn_workday_intl(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         let fds = fim_de_semana(e.valor(2), e.tem(2))?;
         let passo = if dias >= 0 { 1 } else { -1 };
         let mut atual = inicio as i64;
-        let mut falta = dias.abs();
+        let mut falta = dias.unsigned_abs();
         while falta > 0 {
             atual += passo;
             if atual < 0 || atual > SERIAL_MAX {

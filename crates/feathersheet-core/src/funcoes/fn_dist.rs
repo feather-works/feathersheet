@@ -22,7 +22,7 @@
 use crate::celulas::values::{Computed, Value};
 use crate::formula::ast::Node;
 use crate::formula::evaluator::Evaluator;
-use crate::funcoes::fn_helpers::{e_div0, e_num, numero, por_elemento, Entradas, Res};
+use crate::funcoes::fn_helpers::{e_div0, e_num, numero, por_elemento, Entradas, Res, MAX_VOLTAS};
 
 use std::f64::consts::{FRAC_2_SQRT_PI, PI, SQRT_2};
 
@@ -923,6 +923,11 @@ pub fn fn_binom_dist_range(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         if n < 0.0 || s < 0.0 || s > n || s2 < s || s2 > n {
             return Err(e_num());
         }
+        if s2 - s > MAX_VOLTAS {
+            // Faixa grande: pela acumulada (a soma termo a termo não acabaria).
+            let antes = if s > 0.0 { binom_cdf(s - 1.0, n, p) } else { 0.0 };
+            return numero((binom_cdf(s2, n, p) - antes).clamp(0.0, 1.0));
+        }
         let mut soma = 0.0;
         let mut k = s;
         while k <= s2 {
@@ -1021,6 +1026,10 @@ fn hipergeom(k: f64, n: f64, m: f64, pop: f64, acumulada: bool) -> Res<Value> {
     }
     if !acumulada {
         return numero(hipergeom_pmf(k, n, m, pop));
+    }
+    // shortcut: acumulada com mais de um milhão de termos dá #NÚM!; usar uma forma fechada se alguém precisar.
+    if k - minimo > MAX_VOLTAS {
+        return Err(e_num());
     }
     let mut soma = 0.0;
     let mut i = minimo;

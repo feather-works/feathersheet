@@ -41,7 +41,8 @@ pub fn serial_to_timestamp(serial: f64) -> f64 {
 /// A conta: a época é 30/12/1899, que é o dia juliano 2.415.018,5. O serial 1
 /// é o dia seguinte, então a parte inteira do dia juliano dele é 2.415.019.
 pub fn serial_to_ymd(serial: i64) -> (i32, u32, u32) {
-    let l = serial + 68569 + 2_415_019;
+    // Fora de qualquer data (o `1E308` saturado em i64) a conta abaixo estouraria: limita antes.
+    let l = serial.clamp(-1_000_000_000_000, 1_000_000_000_000) + 68569 + 2_415_019;
     let n = (4 * l) / 146097;
     let l = l - (146097 * n + 3) / 4;
     let i = (4000 * (l + 1)) / 1461001;

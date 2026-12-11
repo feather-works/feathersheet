@@ -156,7 +156,7 @@ fn indices(args: &[Node], ev: &Evaluator<'_>, total: usize) -> Res<Vec<usize>> {
             let t = total as i64;
             let pos = if n > 0 && n <= t {
                 n - 1
-            } else if n < 0 && -n <= t {
+            } else if n < 0 && n >= -t { // sem `-n`: o `-1e308` vira i64::MIN e a negação estoura
                 t + n
             } else {
                 return Err(e_valor());
