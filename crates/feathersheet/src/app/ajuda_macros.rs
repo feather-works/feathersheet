@@ -13,7 +13,7 @@ pub(crate) const GUIA: &[(&str, &[(&str, &str, &str)])] = &[
         ("style", "sheet.style(address, style)", "sheet.style(\"A1\", { bold: true, color: \"#c00000\" });"),
     ]),
     ("intervalos", &[
-        ("range", "sheet.range(address)", "sheet.range(\"A1:D1\").style({ bold: true }).set(\"Total\");"),
+        ("range", "sheet.range(address | name)", "sheet.range(\"A1:D1\").style({ bold: true }).set(\"Total\");\nwb.addName(\"Taxa\", \"A1\");\nsheet.log(sheet.value(\"Taxa\"));"),
         ("Range.values", "range.values() · range.value", "const linhas = sheet.range(\"A1:B5\").values();"),
         ("Range.formulas", "range.formulas() · range.text", "const f = sheet.range(\"C1:C5\").formulas();"),
         ("Range.set", "range.set(value | matrix)", "sheet.range(\"A1\").set([[\"Nome\", \"Total\"], [\"Ana\", 10]]);"),

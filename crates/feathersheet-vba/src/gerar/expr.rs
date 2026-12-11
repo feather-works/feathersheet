@@ -415,7 +415,11 @@ impl Gerador<'_> {
                     Some(v) if matches!(v.tipo, Tipo::Faixa(_) | Tipo::Aba) => Ok(V::novo(v.js, T::Obj)),
                     _ => self.valor(e),
                 },
-                _ => self.valor(e),
+                // `Range("A:A").Find(x) Is Nothing`: o intervalo (o endereço ou null), não o valor.
+                _ => match self.objeto(e) {
+                    Ok(Obj::Faixa(f)) => Ok(V::novo(f.end, T::Obj)),
+                    _ => self.valor(e),
+                },
             };
             let (va, vb) = (lado(a)?, lado(b)?);
             return Ok(V::op(format!("{} === {}", va.em(9, false), vb.em(9, true)), T::Bool, 9));

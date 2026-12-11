@@ -557,6 +557,7 @@ impl Gerador<'_> {
         Ok(match n {
             "select" | "activate" => format!("{aba}.select({end});"),
             "clearcontents" => format!("{aba}.clearContents({end});"),
+            "filldown" | "fillright" => format!("vba.{}({aba}, {end}, {});", self.ajuda("preencher"), n == "filldown"),
             "clear" => format!("{aba}.clear({end});"),
             "clearformats" => format!("{aba}.clearFormats({end});"),
             "merge" => format!("vba.{}({aba}, {end});", self.ajuda("mesclar")),

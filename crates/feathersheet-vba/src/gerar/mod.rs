@@ -151,14 +151,18 @@ fn escrever_proc(p: &Programa, m: &mut Macro, r: RefProc) -> Vec<String> {
         }
     }
     let n_params = g.escopo.ordem.len();
+    let nome = g.m.nomes.get(&r).cloned().unwrap_or_else(|| js_nome(&proc.nome));
+    g.escopo.prefixo_estatico.clone_from(&nome);
     g.coletar_declaracoes(&proc.corpo);
     g.inferir_abas(&proc.corpo);
     g.corpo_do_proc(&proc.corpo);
-    let nome = g.m.nomes.get(&r).cloned().unwrap_or_else(|| js_nome(&proc.nome));
     let mut saida = vec![format!("// {}.{} (linha {})", info.nome, proc.nome, proc.linha), format!("function {nome}({}) {{", params.join(", "))];
     saida.extend(proc.params.iter().zip(por_ref::caixas(proc)).filter(|(_, c)| *c).map(|(pr, _)| por_ref::embrulhar(&js_nome(&pr.nome))));
     saida.extend(conversoes_de_parametro(&mut g, proc));
-    let vars: Vec<Var> = g.escopo.ordem[n_params..].iter().filter_map(|k| g.escopo.vars.get(k)).cloned().collect();
+    let (estaticas, vars): (Vec<Var>, Vec<Var>) = g.escopo.ordem[n_params..].iter().filter_map(|k| g.escopo.vars.get(k)).cloned()
+        .partition(|v| g.escopo.estaticas.contains(&v.js));
+    // shortcut: a `Static` volta ao valor inicial a cada execução da macro, como as variáveis do módulo.
+    saida.extend(estaticas.iter().map(|v| format!("  if ({0} === undefined) {0} = {1};", v.js, if v.matriz { valor_inicial(&v.tipo).to_string() } else { g.inicial(&v.tipo) })));
     let locais: Vec<String> = vars.iter().map(|v| format!("{} = {}", v.js, if v.matriz { valor_inicial(&v.tipo).to_string() } else { g.inicial(&v.tipo) })).collect();
     if !locais.is_empty() {
         saida.push(format!("  let {};", locais.join(", ")));
@@ -198,6 +202,7 @@ fn parametros(g: &mut Gerador, proc: &Proc) -> Vec<String> {
                 g.escopo.inteiros.insert(no_corpo);
             }
             match (&pr.padrao, pr.opcional) {
+                _ if pr.varios => format!("...{js}"),
                 (Some(e), _) => g.valor(e).map_or(js.clone(), |v| format!("{js} = {}", v.js)),
                 (None, true) if !matches!(tipo, Tipo::Valor(T::Var)) => format!("{js} = {}", valor_inicial(&tipo)),
                 _ => js,

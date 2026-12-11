@@ -86,6 +86,8 @@ pub struct Decl {
     pub novo: bool,
     /// Valor de `Const`.
     pub valor: Option<Expr>,
+    /// `Static x As Long`: guarda o valor entre uma chamada e outra.
+    pub estatico: bool,
 }
 
 /// Um caso do `Select Case`.
@@ -153,6 +155,8 @@ pub struct Param {
     pub padrao: Option<Expr>,
     pub tipo: Option<String>,
     pub matriz: bool,
+    /// `ParamArray v()`: recebe o resto dos argumentos.
+    pub varios: bool,
 }
 
 /// Um procedimento (`Sub`, `Function`, `Property`).

@@ -172,6 +172,9 @@ pub struct Escopo {
     pub inteiros: BTreeSet<String>,
     /// Variáveis `As Date` pelo nome JS: guardam o serial, e o `IsDate` delas é `True`.
     pub datas: BTreeSet<String>,
+    /// `Static`: moram na própria função (`Proximo.n`), pelo nome JS; o prefixo é o nome da função.
+    pub estaticas: Vec<String>,
+    pub prefixo_estatico: String,
 }
 
 /// O tipo declarado é inteiro (`Long`, `Integer`, `Byte`)?

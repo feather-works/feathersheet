@@ -493,7 +493,18 @@ impl HospedeiroMacros for HospedeiroSheet {
                 )));
             }
             let endereco = dados[1].as_str().ok_or_else(|| feathersheet_core::tr!("Endereço precisa ser texto A1"))?;
-            let area = parse_range_ref(endereco).ok_or_else(|| feathersheet_core::trf!("Endereço inválido: {endereco}"))?.normalized();
+            // `range("Taxa")`: o nome definido (o desta macro ou o da pasta) que aponta para esta aba ou para nenhuma.
+            let nomeado = if parse_range_ref(endereco).is_none() {
+                let aqui = e.pasta.nomes().get(aba).cloned().unwrap_or_default();
+                e.extra.nomes.iter().rev().cloned().chain(e.pasta.nomeados().into_iter().map(|n| (n.nome, n.area)))
+                    .find(|(n, _)| n.eq_ignore_ascii_case(endereco)).map(|(_, a)| a)
+                    .filter(|a| a.sheet.as_deref().is_none_or(|s| s.eq_ignore_ascii_case(&aqui)))
+                    .map(|mut a| { a.sheet = None; a })
+            } else { None };
+            let area = match nomeado {
+                Some(a) => a.normalized(),
+                None => parse_range_ref(endereco).ok_or_else(|| feathersheet_core::trf!("Endereço inválido: {endereco}"))?.normalized(),
+            };
             if area.sheet.is_some() { return Err(feathersheet_core::tr!("Use wb.sheet(nome).range(endereço) para outra aba")); }
             // `Cells.Copy` / `Columns("A:C").Copy` / `Columns("A").TextToColumns` / `.SpecialCells`:
             // como o Excel, só o que tem dado (a área usada da aba).
@@ -804,6 +815,7 @@ impl HospedeiroMacros for HospedeiroSheet {
                         "fontColor": s.color, "background": s.bg, "fontSize": s.font_size, "fontFamily": s.font_family,
                         "alignHorizontal": match s.align { Align::Left => "left", Align::Center => "center", Align::Right => "right", Align::Auto => "general" },
                         "wrap": s.wrap, "numberFormat": enderecos::mascara_do_estilo(&s), "hasFormula": formula,
+                        "rowHidden": sheet.linha_oculta(area.r0), "columnHidden": sheet.coluna_oculta(area.c0),
                         "formulaR1C1": if formula { Some(enderecos::a1_para_r1c1(&sheet.get_raw(area.r0, area.c0), area.r0 + 1, area.c0 + 1)) } else { None } })
                 }
                 "getAddress" => json!(operacoes_valores::endereco_a1(&area)),

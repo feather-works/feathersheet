@@ -115,7 +115,9 @@ impl Analisador {
                 if self.l.aceita("const") {
                     return Ok(TipoInstr::Const(self.decls(true)?));
                 }
-                Ok(TipoInstr::Dim(self.decls(false)?))
+                let mut ds = self.decls(false)?;
+                ds.iter_mut().for_each(|d| d.estatico = palavra == "static");
+                Ok(TipoInstr::Dim(ds))
             }
             "const" => {
                 self.l.i += 1;
@@ -281,7 +283,7 @@ impl Analisador {
                 tipo = Some(self.tipo()?);
             }
             let valor = if constante && self.l.aceita_op("=") { Some(self.l.expr()?) } else { None };
-            v.push(Decl { nome, tipo, dims, novo, valor });
+            v.push(Decl { nome, tipo, dims, novo, valor, estatico: false });
             if !self.l.aceita_op(",") {
                 return Ok(v);
             }
@@ -498,12 +500,12 @@ impl Analisador {
             let opcional = self.l.aceita("optional");
             let por_valor = self.l.aceita("byval");
             self.l.aceita("byref");
-            self.l.aceita("paramarray");
+            let varios = self.l.aceita("paramarray");
             let nome = self.l.nome()?;
             let matriz = self.l.aceita_op("(") && self.l.aceita_op(")");
             let tipo = if self.l.aceita("as") { Some(self.tipo()?) } else { None };
             let padrao = if self.l.aceita_op("=") { Some(self.l.expr()?) } else { None };
-            v.push(Param { nome, por_valor, opcional, padrao, tipo, matriz });
+            v.push(Param { nome, por_valor, opcional, padrao, tipo, matriz, varios });
             if self.l.aceita_op(")") {
                 return Ok(v);
             }
@@ -557,7 +559,7 @@ impl Analisador {
             let valor = dobrar(&valor, &membros).map_or(valor, Expr::Num);
             if let Expr::Num(x) = valor { membros.push((membro.to_lowercase(), x)); }
             anterior = Some(valor.clone());
-            m.constantes.push(Decl { nome: membro, tipo: Some("long".into()), dims: None, novo: false, valor: Some(valor) });
+            m.constantes.push(Decl { nome: membro, tipo: Some("long".into()), dims: None, novo: false, valor: Some(valor), estatico: false });
             self.ate_o_fim();
         }
         m.enums.push(nome);

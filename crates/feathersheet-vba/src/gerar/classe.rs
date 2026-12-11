@@ -30,6 +30,8 @@ impl Gerador<'_> {
     pub fn tipo_de(&self, t: Option<&str>) -> Tipo {
         match t.and_then(|t| self.classe(t)) {
             Some(c) => Tipo::Objeto(c),
+            // `Dim s As Situacao` com `Enum Situacao` do projeto: é número.
+            None if t.is_some_and(|t| self.p.modulos.iter().any(|m| m.ast.enums.iter().any(|e| e.eq_ignore_ascii_case(t)))) => Tipo::Valor(T::Num),
             None => tipo_declarado(t),
         }
     }

@@ -3,7 +3,7 @@
 
 use super::contexto::{e_inteiro, Gerador, Laco, Pendencia, Var};
 use super::funcoes::num;
-use super::tipos::{Motivo, Obj, Tipo, R, T, V};
+use super::tipos::{Inteira, Motivo, Obj, Tipo, R, T, V};
 use crate::sintaxe::{Arg, Caso, Decl, Expr, Instr, Op, TipoInstr};
 
 /// O nome é atribuído em algum lugar do corpo (para saber se o fim do `For` pode ficar sem cópia).
@@ -861,6 +861,11 @@ impl Gerador<'_> {
                 (format!("vba.{h}({}, {})", f.aba, f.end), Some((Tipo::Faixa(None), Some(f.aba))))
             }
             Ok(Obj::Abas) => (format!("vba.{}()", self.ajuda("abas")), Some((Tipo::Aba, None))),
+            // `For Each linha In rg.Rows`: o endereço de cada linha (coluna) do intervalo.
+            Ok(Obj::Dimensao(f, eixo)) => {
+                let h = self.ajuda("fatias");
+                (format!("vba.{h}({}, {}, {})", f.aba, f.end, eixo == Inteira::Linhas), Some((Tipo::Faixa(None), Some(f.aba))))
+            }
             Ok(_) => return Err(Motivo::novo(feathersheet_core::tr!("For Each sobre coleção do Excel"))),
             Err(m) if matches!(em, Expr::Nome(n) if self.var(n).is_some() || self.global(n).is_some()) => {
                 let _ = m;
@@ -993,7 +998,12 @@ impl Gerador<'_> {
                 TipoInstr::Dim(ds) | TipoInstr::Const(ds) | TipoInstr::ReDim { decls: ds, .. } => {
                     for d in ds {
                         let tipo = self.tipo_de(d.tipo.as_deref());
-                        let js = self.declarar(&d.nome, tipo, d.dims.is_some());
+                        let mut js = self.declarar(&d.nome, tipo, d.dims.is_some());
+                        if d.estatico {
+                            js = format!("{}.{js}", self.escopo.prefixo_estatico);
+                            if let Some(v) = self.escopo.vars.get_mut(&d.nome.to_lowercase()) { v.js = js.clone(); }
+                            self.escopo.estaticas.push(js.clone());
+                        }
                         if d.dims.is_none() && d.tipo.as_deref() == Some("date") {
                             self.escopo.datas.insert(js.clone());
                         }

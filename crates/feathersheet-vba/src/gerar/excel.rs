@@ -525,6 +525,19 @@ impl Gerador<'_> {
             }
             "rows" if args.is_empty() => Obj::Dimensao(f, Inteira::Linhas),
             "columns" if args.is_empty() => Obj::Dimensao(f, Inteira::Colunas),
+            // `rg.Rows(2)`, `rg.Columns(3)`: a linha/coluna dentro do intervalo, com a largura/altura dele.
+            "rows" | "columns" if args.len() == 1 => {
+                let p = posicionais();
+                let v = self.valor(p[0])?;
+                let i = self.como_num(&v);
+                let end = &f.end;
+                let js = if n == "rows" {
+                    format!("{aba}.resize({aba}.offset({end}, {i} - 1, 0).address, 1, {aba}.columnCount({end})).address")
+                } else {
+                    format!("{aba}.resize({aba}.offset({end}, 0, {i} - 1).address, {aba}.rowCount({end}), 1).address")
+                };
+                Obj::Faixa(Faixa::dinamica(&aba, js))
+            }
             "entirerow" | "entirecolumn" => {
                 let (h, eixo) = if n == "entirerow" { (self.ajuda("linhas"), Inteira::Linhas) } else { (self.ajuda("colunas"), Inteira::Colunas) };
                 let mut g = Faixa::dinamica(&aba, format!("vba.{h}({})", f.end));
@@ -699,8 +712,12 @@ impl Gerador<'_> {
                 "path" => Ok(V::novo("wb.path", T::Texto)),
                 "fullname" => Ok(V::novo("wb.fullName", T::Texto)),
                 "caller" => Err(Motivo::novo(feathersheet_core::tr!("Application.Caller (quem chamou a macro)"))),
-                // `Application.Transpose(…)` é a mesma de `WorksheetFunction.Transpose`.
-                "transpose" => self.funcao_da_planilha(&n, args),
+                // `Application.Sum(…)`, `Application.Transpose(…)`: as mesmas de `WorksheetFunction`.
+                "transpose" | "sum" | "average" | "count" | "counta" | "max" | "min" | "median" | "countif" | "sumif"
+                | "averageif" | "vlookup" | "hlookup" | "match" | "index" | "round" | "roundup" | "rounddown" => self.funcao_da_planilha(&n, args),
+                // shortcut: a macro não desliga a tela nem os eventos, então ler devolve sempre True; guardar o estado
+                // de verdade só se aparecer macro que decide algo por ele.
+                "screenupdating" | "enableevents" | "displayalerts" => Ok(V::novo("true", T::Bool)),
                 _ => {
                     let o = self.membro_objeto(o, nome, args)?;
                     self.valor_do_objeto(o)
@@ -720,13 +737,28 @@ impl Gerador<'_> {
             "formula" | "formulalocal" => V::novo(format!("{aba}.formula({end})"), T::Texto),
             "row" => fixa.map_or_else(|| V::novo(format!("vba.{}({end})", self.ajuda("linha")), T::Num), |(l, _)| V::novo(l.to_string(), T::Num)),
             "column" => fixa.map_or_else(|| V::novo(format!("vba.{}({end})", self.ajuda("coluna")), T::Num), |(_, c)| V::novo(c.to_string(), T::Num)),
-            "address" => V::novo(format!("vba.{}({end})", self.ajuda("endAbs")), T::Texto),
+            "address" => {
+                // `Address(False, False)` → "A1"; só o `False` escrito conta (variável fica absoluta).
+                let solto = |p: usize, k: &str| Self::arg_de(args, &[k], p) == Some(Expr::Bool(false));
+                let js = format!("vba.{}({end})", self.ajuda("endAbs"));
+                match (solto(0, "rowabsolute"), solto(1, "columnabsolute")) {
+                    (true, true) => V::novo(format!("{js}.split('$').join('')"), T::Texto),
+                    (true, false) => V::novo(format!("{js}.replace(/\\$(?=\\d)/g, '')"), T::Texto),
+                    (false, true) => V::novo(format!("{js}.replace(/\\$(?=[A-Z])/g, '')"), T::Texto),
+                    (false, false) => V::novo(js, T::Texto),
+                }
+            }
             "count" | "countlarge" => V::novo(format!("vba.{}({end})", self.ajuda("contar")), T::Num),
             "mergecells" => V::novo(format!("{aba}.isMerged({end})"), T::Bool),
             "hasformula" => V::novo(format!("{aba}.range({end}).getFormat().hasFormula"), T::Bool),
             "formular1c1" => V::composto(format!("({aba}.range({end}).getFormat().formulaR1C1 ?? {aba}.range({end}).text)"), T::Texto),
             "numberformat" | "numberformatlocal" => V::novo(format!("{aba}.range({end}).getFormat().numberFormat"), T::Texto),
             "wraptext" => V::novo(format!("{aba}.range({end}).getFormat().wrap"), T::Bool),
+            "hidden" => match f.inteira {
+                Inteira::Linhas => V::novo(format!("{aba}.range({end}).getFormat().rowHidden"), T::Bool),
+                Inteira::Colunas => V::novo(format!("{aba}.range({end}).getFormat().columnHidden"), T::Bool),
+                Inteira::Nao => return Err(Motivo::novo(format!("ler Range.{n}"))),
+            },
             "horizontalalignment" => V::composto(format!("({{ general: 1, left: -4131, center: -4108, right: -4152 }})[{aba}.range({end}).getFormat().alignHorizontal]"), T::Num),
             _ => {
                 let o = self.membro_da_faixa(f, n, args)?;
@@ -743,6 +775,9 @@ impl Gerador<'_> {
         let mut vs = Vec::new();
         for a in args.iter().filter_map(|a| a.valor.as_ref()) {
             vs.push(match self.objeto(a) {
+                // `Sum(Range("B:B"))`: coluna/linha inteira vai só até o fim da área usada (a API lê até 500 mil células).
+                Ok(Obj::Faixa(f)) if f.literal.as_deref().is_some_and(|l| l.split(':').any(|p| !p.bytes().any(|b| b.is_ascii_digit()) || !p.bytes().any(|b| b.is_ascii_alphabetic()))) =>
+                    format!("{0}.range(vba.{1}({0}, {2})).values()", f.aba, self.ajuda("recorte"), f.end),
                 Ok(Obj::Faixa(f)) => format!("{}.range({}).values()", f.aba, f.end),
                 _ => self.valor(a)?.js,
             });
@@ -759,6 +794,12 @@ impl Gerador<'_> {
                 _ => format!("vba.{n}({})", vs.join(", ")),
             };
             return Ok(V::novo(js, T::Num));
+        }
+        // O 4º do VLookup/HLookup do Excel é "aproximado" (padrão True); o da API é "exato" (o contrário).
+        if matches!(n, "vlookup" | "hlookup") && vs.len() >= 3 {
+            let aprox = vs.get(3).map_or("true".to_string(), |a| format!("({a})"));
+            vs.truncate(3);
+            vs.push(format!("!vba.{}({aprox})", self.ajuda("bool")));
         }
         let api = match n {
             "sum" => "sum",
