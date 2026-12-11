@@ -150,8 +150,12 @@ pub fn nao_convertidos(bytes: Vec<u8>) -> Result<Vec<NaoConvertido>, String> {
             // Segmentação de dinâmica converte (#145); a de tabela comum (sem `tabular` no cache), não.
             let de_tabela = || z.file_names().filter(|n| n.starts_with("xl/slicerCaches/")).map(str::to_owned).collect::<Vec<_>>()
                 .into_iter().any(|n| !entry_text(&mut z.clone(), &n).unwrap_or_default().contains("tabular"));
+            // Linha do tempo de dinâmica também converte; sem `pivotTable` no cache (fonte OLAP), não.
+            let sem_dinamica = || z.file_names().filter(|n| n.starts_with("xl/timelineCaches/")).map(str::to_owned).collect::<Vec<_>>()
+                .into_iter().any(|n| !entry_text(&mut z.clone(), &n).unwrap_or_default().contains("pivotTable "));
             match pelo_alvo(alvo) {
                 Some("Segmentação de dados") if !de_tabela() => {}
+                Some("Linha do tempo (filtro de datas)") if !sem_dinamica() => {}
                 Some(o) => somar(Some(nome), o, 1),
                 None => {}
             }
@@ -161,9 +165,10 @@ pub fn nao_convertidos(bytes: Vec<u8>) -> Result<Vec<NaoConvertido>, String> {
             if a.contains("drawings/") && !a.contains("vmldrawing") && a.ends_with(".xml") {
                 let desenho = caminho_relativo(pasta, alvo);
                 let texto = entry_text(&mut z, &desenho).unwrap_or_default();
-                // A forma reserva de cada segmentação (`mc:Fallback`) não é forma do usuário.
+                // A forma reserva de cada segmentação e linha do tempo (`mc:Fallback`) não é forma do usuário.
                 let formas = texto.matches("<xdr:sp>").count() + texto.matches("<xdr:sp ").count();
-                somar(Some(nome), "Forma ou caixa de texto", formas.saturating_sub(texto.matches("<sle:slicer ").count()));
+                let reservas = texto.matches("<sle:slicer ").count() + texto.matches("<tsle:timeslicer ").count();
+                somar(Some(nome), "Forma ou caixa de texto", formas.saturating_sub(reservas));
             }
         }
     }

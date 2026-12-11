@@ -306,6 +306,8 @@ fn anexar_elementos(
         /// Os itens (`sharedItems`) de cada campo, como chave do filtro do
         /// painel: resolvem itens ocultos, recolhidos e o item base.
         itens: Vec<Vec<String>>,
+        /// O primeiro e o último dia de cada campo de datas (`minDate`/`maxDate`): a extensão da linha do tempo.
+        datas: Vec<Option<(f64, f64)>>,
     }
     let mut pivot_caches: std::collections::HashMap<String, CacheInfo> = std::collections::HashMap::new();
     // O `cacheId` da dinâmica é o do `<pivotCache cacheId r:id>` do
@@ -337,8 +339,11 @@ fn anexar_elementos(
                     let mut fields = Vec::new();
                     let mut grupos: Vec<Option<serde_json::Value>> = Vec::new();
                     let mut itens: Vec<Vec<String>> = Vec::new();
+                    let mut datas: Vec<Option<(f64, f64)>> = Vec::new();
                     if let Some(cf_node) = c_node.child("cacheFields") {
                         for cf in cf_node.children_named("cacheField") {
+                            let dia = |a: &str| cf.child("sharedItems")?.attr(a).and_then(crate::xlsx_write_segmentacao::serial_do_iso);
+                            datas.push(dia("minDate").zip(dia("maxDate")));
                             let fname = cf.attr("name").map(str::to_string).unwrap_or_else(|| format!("Campo{}", fields.len() + 1));
                             fields.push(fname);
                             grupos.push(agrupamento_do_campo(cf));
@@ -351,7 +356,7 @@ fn anexar_elementos(
                     }).unwrap_or(1);
                     let info = || CacheInfo {
                         aba: cache_sheet.clone(), area: cache_area, tabela: cache_tabela.clone(),
-                        _fields: fields.clone(), grupos: grupos.clone(), itens: itens.clone(),
+                        _fields: fields.clone(), grupos: grupos.clone(), itens: itens.clone(), datas: datas.clone(),
                     };
                     let ids: Vec<String> = caminho_do_cache.iter()
                         .filter(|(_, caminho)| caminho.as_str() == fname.as_str())
@@ -402,7 +407,7 @@ fn anexar_elementos(
                 let pvt_node = if root.name == "pivotTableDefinition" { Some(&root) } else { root.child("pivotTableDefinition") };
                 if let Some(p_node) = pvt_node {
                     let cache_id = p_node.attr("cacheId").unwrap_or("0");
-                    let default_info = CacheInfo { aba: None, area: (0, 0, 9, 1), tabela: None, _fields: Vec::new(), grupos: Vec::new(), itens: Vec::new() };
+                    let default_info = CacheInfo { aba: None, area: (0, 0, 9, 1), tabela: None, _fields: Vec::new(), grupos: Vec::new(), itens: Vec::new(), datas: Vec::new() };
                     let cache = pivot_caches.get(cache_id).or_else(|| pivot_caches.get("0")).unwrap_or(&default_info);
                     let (fonte_aba, fonte_area) = match cache.tabela.as_deref()
                         .map(str::to_lowercase)
@@ -618,6 +623,39 @@ fn anexar_elementos(
         match meta["segmentacoes"].as_array_mut() {
             Some(lista) => lista.push(s),
             None => meta["segmentacoes"] = serde_json::json!([s]),
+        }
+    }
+
+    // Linhas do tempo das dinâmicas (#145): o nível vem do `timeline` da aba, que cita o cache pelo nome.
+    let mut niveis: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
+    for fname in zip_names.iter().filter(|n| n.starts_with("xl/timelines/") && n.ends_with(".xml")) {
+        let Ok(raiz) = xml::parse_xml(&entry_text(archive, fname)?) else { continue };
+        for t in raiz.children_named("timeline") {
+            if let (Some(c), Some(v)) = (t.attr("cache"), t.attr("level").and_then(|v| v.parse().ok())) { niveis.insert(c.to_string(), v); }
+        }
+    }
+    for fname in zip_names.iter().filter(|n| n.starts_with("xl/timelineCaches/") && n.ends_with(".xml")) {
+        let Ok(raiz) = xml::parse_xml(&entry_text(archive, fname)?) else { continue };
+        let Some(lida) = segmentacoes::ler_tempo(&raiz) else { continue };
+        let Some(&aba) = aba_do_tab_id.get(&lida.dinamica.0) else { continue };
+        let Some(pos) = dinamicas_lidas.iter().filter(|(a, _, _)| *a == aba).position(|(_, n, _)| *n == lida.dinamica.1) else { continue };
+        let Some(cache) = dinamicas_lidas.iter().find(|(a, n, _)| *a == aba && *n == lida.dinamica.1).and_then(|d| pivot_caches.get(&d.2)) else { continue };
+        let Some(campo) = cache._fields.iter().position(|f| f.eq_ignore_ascii_case(&lida.campo)) else { continue };
+        // A extensão: `minDate`/`maxDate` do campo; sem elas, os itens; por último, o `bounds`.
+        let dos_itens = || {
+            let dias: Vec<f64> = cache.itens.get(campo)?.iter().filter_map(|c| c.parse::<f64>().ok()).collect();
+            (!dias.is_empty()).then(|| (dias.iter().copied().fold(f64::INFINITY, f64::min), dias.iter().copied().fold(f64::NEG_INFINITY, f64::max)))
+        };
+        let Some((min, max)) = cache.datas.get(campo).copied().flatten().or_else(dos_itens)
+            .or(lida.limites.map(|(de, ate)| (de, ate - 1.0))) else { continue };
+        let Some(meta) = sheets.get_mut(aba).and_then(|s| s.dinamicas.get_mut(pos)) else { continue };
+        let Some(c0) = meta["fonte"]["area"]["c0"].as_i64() else { continue };
+        let nivel = ["anos", "trimestres", "meses", "dias"].get(niveis.get(&lida.nome).copied().unwrap_or(2) as usize).copied().unwrap_or("meses");
+        let mut t = serde_json::json!({ "col": c0 + campo as i64, "nivel": nivel, "min": min.floor(), "max": max.floor() });
+        if let Some((de, ate)) = lida.escolha { t["de"] = serde_json::json!(de); t["ate"] = serde_json::json!(ate); }
+        match meta["linhasTempo"].as_array_mut() {
+            Some(lista) => lista.push(t),
+            None => meta["linhasTempo"] = serde_json::json!([t]),
         }
     }
 
@@ -936,6 +974,8 @@ fn chaves_dos_itens(cf: &xml::XmlNode) -> Vec<String> {
         let valor = match item.name.as_str() {
             "m" => Value::Empty,
             "n" => v.parse::<f64>().map(Value::Number).unwrap_or(Value::Empty),
+            // Data (campo de linha do tempo, ou o Excel com datas): o serial, como a célula da origem.
+            "d" => crate::xlsx_write_segmentacao::serial_do_iso(v).map_or(Value::Text(v.to_string()), Value::Number),
             "b" => Value::Bool(v == "1" || v.eq_ignore_ascii_case("true")),
             _ => Value::Text(v.to_string()),
         };

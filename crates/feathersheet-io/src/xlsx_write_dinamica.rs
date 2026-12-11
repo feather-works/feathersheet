@@ -83,10 +83,12 @@ const CAMPO_VALORES: u32 = 4_294_967_294;
 pub(crate) struct ParteDinamica {
     pub n: usize,
     cache: String,
-    tabela: String,
+    /// Mexida pelas linhas do tempo (`xlsx_write_segmentacao`): o filtro de datas vai no fim.
+    pub tabela: String,
     /// O nome da dinâmica no `.xlsx` (o `pivotTable name` que a segmentação cita).
     pub nome: String,
     pub segmentacoes: Vec<crate::xlsx_write_segmentacao::Segmentacao>,
+    pub linhas_tempo: Vec<crate::xlsx_write_segmentacao::LinhaTempo>,
     /// (r0, c0, r1, c1) do resultado: a segmentação fica à direita dele.
     pub area: (u32, u32, u32, u32),
 }
@@ -140,6 +142,8 @@ struct Plano {
     tema: String,
     /// Segmentações de dados: (campo, chaves escolhidas; vazia = todas).
     segmentacoes: Vec<(usize, Vec<String>)>,
+    /// Linhas do tempo: (campo, nível 0 anos…3 dias, primeiro e último dia da origem, período escolhido).
+    linhas_tempo: Vec<(usize, u8, f64, f64, Option<(f64, f64)>)>,
 }
 
 /// Tema da dinâmica ⇄ estilo embutido do Excel, nos dois sentidos (a leitura
@@ -287,6 +291,10 @@ fn plano(pasta: &Workbook, destino: usize, meta: &Json) -> Option<Plano> {
             let sel = s["sel"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)).collect();
             Some((campo(&s["col"])?, sel))
         }).collect(),
+        linhas_tempo: meta["linhasTempo"].as_array().into_iter().flatten().filter_map(|t| {
+            let nivel = ["anos", "trimestres", "meses", "dias"].iter().position(|n| t["nivel"] == *n).unwrap_or(2) as u8;
+            Some((campo(&t["col"])?, nivel, t["min"].as_f64()?, t["max"].as_f64()?, t["de"].as_f64().zip(t["ate"].as_f64())))
+        }).collect(),
     })
 }
 
@@ -297,6 +305,8 @@ enum Item {
     Vazio,
     Texto(String),
     Numero(f64),
+    /// Número de um campo de linha do tempo: vai como data (`<d>`), que é o que o Excel aceita nela.
+    Data(f64),
     Logico(bool),
     Erro(&'static str),
 }
@@ -361,6 +371,7 @@ fn itens_do_campo(pasta: &Workbook, folha: usize, origem: (u32, u32, u32, u32), 
 /// confere `containsNumber`, `containsString`... contra o conteúdo).
 fn itens_compartilhados(itens: &[Item]) -> String {
     let (mut texto, mut vazio, mut numero, mut logico, mut erro, mut longo) = (false, false, false, false, false, false);
+    let (mut data, mut de, mut ate) = (false, f64::INFINITY, f64::NEG_INFINITY);
     let mut inteiro = true;
     let (mut min, mut max) = (f64::INFINITY, f64::NEG_INFINITY);
     let mut corpo = String::new();
@@ -381,6 +392,12 @@ fn itens_compartilhados(itens: &[Item]) -> String {
                 min = min.min(*x);
                 max = max.max(*x);
                 let _ = write!(corpo, "<n v=\"{}\"/>", to_js_string(*x));
+            }
+            Item::Data(x) => {
+                data = true;
+                de = de.min(*x);
+                ate = ate.max(*x);
+                let _ = write!(corpo, "<d v=\"{}\"/>", crate::xlsx_write_segmentacao::iso(*x));
             }
             Item::Logico(b) => {
                 logico = true;
@@ -412,6 +429,10 @@ fn itens_compartilhados(itens: &[Item]) -> String {
         }
         let _ = write!(attrs, " minValue=\"{}\" maxValue=\"{}\"", to_js_string(min), to_js_string(max));
     }
+    if data {
+        let _ = write!(attrs, " containsNonDate=\"0\" containsDate=\"1\" minDate=\"{}\" maxDate=\"{}\"",
+            crate::xlsx_write_segmentacao::iso(de), crate::xlsx_write_segmentacao::iso(ate));
+    }
     if longo {
         attrs.push_str(" longText=\"1\"");
     }
@@ -438,7 +459,26 @@ fn nomes_dos_campos(pasta: &Workbook, folha: usize, origem: (u32, u32, u32, u32)
 
 // ------------------------------------------------------------ XML
 
-fn cache_xml(p: &Plano, nomes: &[String], itens: &[Option<Itens>], id_segmentacao: Option<usize>) -> String {
+/// O `sharedItems` sem itens de um campo de datas (só da linha do tempo): uma passada pela coluna, sem guardar
+/// os valores. `None` se houver algo que não é número (o Excel não aceita linha do tempo nele).
+fn datas_do_campo(pasta: &Workbook, folha: usize, origem: (u32, u32, u32, u32), campo: usize) -> Option<String> {
+    let col = origem.1 + campo as u32;
+    let (mut de, mut ate, mut vazio) = (f64::INFINITY, f64::NEG_INFINITY, false);
+    for r in origem.0 + 1..=origem.2 {
+        match pasta.valor(folha, r, col) {
+            Value::Empty => vazio = true,
+            Value::Number(x) if x.is_finite() => { de = de.min(x); ate = ate.max(x); }
+            _ => return None,
+        }
+    }
+    let iso = crate::xlsx_write_segmentacao::iso;
+    (de <= ate).then(|| format!(
+        "<sharedItems{} containsString=\"0\"{} containsNonDate=\"0\" containsDate=\"1\" minDate=\"{}\" maxDate=\"{}\"/>",
+        if vazio { "" } else { " containsSemiMixedTypes=\"0\"" }, if vazio { " containsBlank=\"1\"" } else { "" }, iso(de), iso(ate)
+    ))
+}
+
+fn cache_xml(p: &Plano, nomes: &[String], itens: &[Option<Itens>], soltas: &[(usize, String)], id_segmentacao: Option<usize>) -> String {
     let (r0, c0, r1, c1) = p.origem;
     let mut x = format!(
         "{XML_DECL}<pivotCacheDefinition xmlns=\"{NS}\" xmlns:r=\"{NS_REL}\" invalid=\"1\" saveData=\"0\" refreshOnLoad=\"1\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\">"
@@ -451,12 +491,12 @@ fn cache_xml(p: &Plano, nomes: &[String], itens: &[Option<Itens>], id_segmentaca
     for (i, nome) in nomes.iter().enumerate() {
         let compartilhados = match itens.get(i).and_then(Option::as_ref) {
             Some(it) => itens_compartilhados(&it.lista),
-            None => "<sharedItems/>".to_string(),
+            None => soltas.iter().find(|(f, _)| *f == i).map_or_else(|| "<sharedItems/>".to_string(), |(_, x)| x.clone()),
         };
         let _ = write!(x, "<cacheField name=\"{}\" numFmtId=\"0\">{compartilhados}</cacheField>", atributo(nome));
     }
     x.push_str("</cacheFields>");
-    // A segmentação acha o cache por este id (`tabular pivotCacheId`); é o mesmo `n` do `cacheId`.
+    // A segmentação e a linha do tempo acham o cache por este id (`tabular pivotCacheId`); é o mesmo `n` do `cacheId`.
     if let Some(id) = id_segmentacao {
         let _ = write!(x, "<extLst><ext uri=\"{EXT_CACHE_X14}\" xmlns:x14=\"{NS_X14}\"><x14:pivotCacheDefinition pivotCacheId=\"{id}\"/></ext></extLst>");
     }
@@ -809,12 +849,37 @@ pub(crate) fn da_aba(pasta: &Workbook, indice: usize, contador: &mut usize) -> V
             let escolhidos = lista.chaves.iter().map(|c| sel.is_empty() || sel.contains(c)).collect();
             Some(crate::xlsx_write_segmentacao::Segmentacao { campo: nomes.get(*campo)?.clone(), escolhidos })
         }).collect::<Vec<_>>();
+        // Linha do tempo só em campo de datas: com texto, lógico ou erro no meio o Excel não a aceita, e ela fica
+        // de fora (a dinâmica volta sem ela). Os números do campo passam a ir como datas.
+        // Campo só da linha do tempo: sem itens no cache (não guarda os valores da coluna), só a extensão.
+        let mut linhas_tempo = Vec::new();
+        let mut soltas: Vec<(usize, String)> = Vec::new();
+        for &(fld, nivel, min, max, escolha) in &p.linhas_tempo {
+            let Some(campo) = nomes.get(fld) else { continue };
+            match itens.get_mut(fld) {
+                Some(Some(it)) => {
+                    let so_datas = it.lista.iter().all(|i| matches!(i, Item::Numero(_) | Item::Data(_) | Item::Vazio));
+                    if !so_datas || !it.lista.iter().any(|i| !matches!(i, Item::Vazio)) { continue; }
+                    for i in &mut it.lista {
+                        if let Item::Numero(x) = *i { *i = Item::Data(x); }
+                    }
+                }
+                Some(None) => match datas_do_campo(pasta, p.folha, p.origem, fld) {
+                    Some(x) => soltas.push((fld, x)),
+                    None => continue,
+                },
+                None => continue,
+            }
+            linhas_tempo.push(crate::xlsx_write_segmentacao::LinhaTempo { fld, campo: campo.clone(), nivel, min, max, escolha });
+        }
+        let com_id = !segmentacoes.is_empty() || !linhas_tempo.is_empty();
         saida.push(ParteDinamica {
             n,
-            cache: cache_xml(&p, &nomes, &itens, (!segmentacoes.is_empty()).then_some(n)),
+            cache: cache_xml(&p, &nomes, &itens, &soltas, com_id.then_some(n)),
             tabela: tabela_xml(&p, n, &nome, &nomes, &itens),
             nome,
             segmentacoes,
+            linhas_tempo,
             area: p.area,
         });
     }

@@ -1960,8 +1960,8 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
         }
         let tn = pasta.aba(i).and_then(|a| a.sheet.tn.as_deref());
         let tinta = crate::tinta_aba::desenho_xlsx(tn);
-        let novas = crate::xlsx_write_dinamica::da_aba(pasta, i, &mut contador_dinamicas);
-        let segmentacoes_da_aba = segmentacoes.da_aba(&novas, i + 1);
+        let mut novas = crate::xlsx_write_dinamica::da_aba(pasta, i, &mut contador_dinamicas);
+        let segmentacoes_da_aba = segmentacoes.da_aba(&mut novas, i + 1);
         let desenho = crate::xlsx_write_graficos::desenho_da_aba(pasta, i, tinta, &mut contador_graficos, &mut nomes_graficos, &dinamicas_por_id);
         // O cartão da segmentação é uma âncora do desenho da aba; sem desenho, um só com ela.
         let desenho = match (desenho, &segmentacoes_da_aba) {
@@ -2032,8 +2032,8 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
         if !novas.is_empty() {
             let mut relacao: String = novas.iter().map(crate::xlsx_write_dinamica::relacao_da_aba).collect();
             if let Some(sg) = &segmentacoes_da_aba {
-                relacao.push_str(&crate::xlsx_write_segmentacao::Livro::relacao_da_aba(i + 1));
-                arquivos_segmentacoes.push((format!("xl/slicers/slicer{}.xml", i + 1), sg.xml.clone().into_bytes()));
+                relacao.push_str(&crate::xlsx_write_segmentacao::Livro::relacao_da_aba(sg, i + 1));
+                arquivos_segmentacoes.extend(crate::xlsx_write_segmentacao::Livro::arquivos_da_aba(sg, i + 1));
             }
             rels = Some(match rels {
                 Some(mut r) => {
@@ -2078,8 +2078,8 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
                 None => format!("<extLst>{cf}</extLst>"),
             };
         }
-        if segmentacoes_da_aba.is_some() {
-            let da_segmentacao = crate::xlsx_write_segmentacao::Livro::ext_da_aba();
+        if let Some(sg) = &segmentacoes_da_aba {
+            let da_segmentacao = crate::xlsx_write_segmentacao::Livro::ext_da_aba(sg);
             match ext.rfind("</extLst>") {
                 Some(fim) => ext.insert_str(fim, &da_segmentacao),
                 None => ext = format!("<extLst>{da_segmentacao}</extLst>"),

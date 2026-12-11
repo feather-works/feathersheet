@@ -12,7 +12,12 @@
 // shortcut: a segmentação cita só a dinâmica dela. As ligadas (Conexões de relatório, `liga`) vão com o filtro,
 // mas sem a corrente: no Excel, segmentação de várias dinâmicas exige que elas dividam o mesmo cache, e cada
 // dinâmica daqui grava o seu. Juntar os caches de mesma origem quando alguém pedir a corrente no Excel.
-// shortcut: a linha do tempo (`linhasTempo`, x15:timeline) ainda não vai para o `.xlsx`.
+//!
+//! A linha do tempo (Excel 2013, `x15`) tem as mesmas peças, com outros nomes: `xl/timelineCaches/timelineCacheK.xml`
+//! (campo, dinâmica, `state` com o período em `selection` e a extensão em `bounds`), `xl/timelines/timelineN.xml`
+//! da aba (nível), o `graphicFrame` `tsle:timeslicer`, o nome `NativeTimeline_<campo>`, o `x15:timelineCacheRefs`
+//! do livro e o `x15:timelineRefs` da aba. O período também vai como filtro `dateBetween` da dinâmica, que é o que
+//! o Excel aplica. O campo vai como datas no cache (`xlsx_write_dinamica`).
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
@@ -31,6 +36,16 @@ const TIPO_CACHE: &str = "application/vnd.ms-excel.slicerCache+xml";
 const TIPO_SEGMENTACAO: &str = "application/vnd.ms-excel.slicer+xml";
 const EXT_LIVRO: &str = "{BBE1A952-AA13-448e-AADC-164F8A28A991}";
 const EXT_ABA: &str = "{A8765BA9-456A-4dab-B4F3-ACF838C121DE}";
+const NS_X15: &str = "http://schemas.microsoft.com/office/spreadsheetml/2010/11/main";
+const NS_TSLE: &str = "http://schemas.microsoft.com/office/drawing/2012/timeslicer";
+const REL_CACHE_TEMPO: &str = "http://schemas.microsoft.com/office/2011/relationships/timelineCache";
+const REL_TEMPO: &str = "http://schemas.microsoft.com/office/2011/relationships/timeline";
+const TIPO_CACHE_TEMPO: &str = "application/vnd.ms-excel.timelineCache+xml";
+const TIPO_TEMPO: &str = "application/vnd.ms-excel.timeline+xml";
+const EXT_LIVRO_TEMPO: &str = "{D0CA8CA8-9F24-4464-BF8E-62219DCF47F9}";
+const EXT_ABA_TEMPO: &str = "{7E03D99C-DC04-49d9-9315-930204A7B6E9}";
+/// `x15:pivotFilter` (`useWholeDay`) no filtro da dinâmica.
+const EXT_FILTRO_X15: &str = "{0605FD5F-26C8-4aeb-8148-2DB25E43C511}";
 const XML_DECL: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 
 /// Uma segmentação de uma dinâmica: o nome do campo e, item a item do cache, se está escolhido.
@@ -39,10 +54,48 @@ pub(crate) struct Segmentacao {
     pub escolhidos: Vec<bool>,
 }
 
-/// As segmentações de uma aba, prontas para o pacote.
+/// Uma linha do tempo de uma dinâmica: o campo (índice e nome), o nível (0 anos, 1 trimestres, 2 meses, 3 dias),
+/// o primeiro e o último dia da origem e o período escolhido (dias inteiros, inclusive).
+pub(crate) struct LinhaTempo {
+    pub fld: usize,
+    pub campo: String,
+    pub nivel: u8,
+    pub min: f64,
+    pub max: f64,
+    pub escolha: Option<(f64, f64)>,
+}
+
+/// A data do Excel (serial) em `xsd:dateTime`, como o `.xlsx` a grava fora das células.
+pub(crate) fn iso(serial: f64) -> String {
+    let dia = serial.floor();
+    let (y, m, d) = feathersheet_core::celulas::date_serial::serial_to_ymd(dia as i64);
+    let s = (((serial - dia) * 86_400.0).round() as i64).min(86_399);
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+}
+
+/// O inverso de [`iso`]: `2024-03-01T12:00:00` (fuso e frações de segundo ignorados) → serial.
+pub(crate) fn serial_do_iso(t: &str) -> Option<f64> {
+    let (data, hora) = t.split_once('T').unwrap_or((t, ""));
+    let mut p = data.splitn(3, '-').map(|x| x.parse::<i32>().ok());
+    let (y, m, d) = (p.next()??, p.next()??, p.next()??);
+    let hora = hora.trim_end_matches('Z');
+    let segundos: f64 = hora.split(':').take(3).zip([3600.0, 60.0, 1.0])
+        .map(|(x, peso)| x.parse::<f64>().unwrap_or(0.0) * peso).sum();
+    Some(feathersheet_core::funcoes::fn_date::ymd_to_serial(y, m, d) + segundos / 86_400.0)
+}
+
+/// 1º de janeiro do ano do dia `serial` (+ `anos`).
+fn virada_do_ano(serial: f64, anos: i32) -> f64 {
+    let (y, _, _) = feathersheet_core::celulas::date_serial::serial_to_ymd(serial.floor() as i64);
+    feathersheet_core::funcoes::fn_date::ymd_to_serial(y + anos, 1, 1)
+}
+
+/// As segmentações e linhas do tempo de uma aba, prontas para o pacote.
 pub(crate) struct DaAba {
     /// O `xl/slicers/slicerN.xml`.
-    pub xml: String,
+    pub xml: Option<String>,
+    /// O `xl/timelines/timelineN.xml`.
+    pub tempo: Option<String>,
     /// As âncoras para o desenho da aba (vão antes de `</xdr:wsDr>`).
     pub ancoras: String,
 }
@@ -53,6 +106,10 @@ pub(crate) struct Livro {
     caches: Vec<(String, String)>,
     /// Números das abas com `slicerN.xml`.
     abas: Vec<usize>,
+    /// Os caches das linhas do tempo: (nome definido, XML).
+    caches_tempo: Vec<(String, String)>,
+    /// Números das abas com `timelineN.xml`.
+    abas_tempo: Vec<usize>,
     usados: HashSet<String>,
 }
 
@@ -75,11 +132,13 @@ fn nome_do_cache(campo: &str) -> String {
 
 impl Livro {
     /// As segmentações das dinâmicas desta aba (`aba` a partir de 1 = `sheetId`/número do arquivo).
-    pub(crate) fn da_aba(&mut self, partes: &[ParteDinamica], aba: usize) -> Option<DaAba> {
+    /// Põe o filtro de datas de cada linha do tempo no XML da dinâmica.
+    pub(crate) fn da_aba(&mut self, partes: &mut [ParteDinamica], aba: usize) -> Option<DaAba> {
         let mut cartoes = String::new();
         let mut ancoras = String::new();
+        let ponto = |c: u32, r: u32| format!("<xdr:col>{c}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{r}</xdr:row><xdr:rowOff>0</xdr:rowOff>");
         let mut k = 0;
-        for p in partes {
+        for p in partes.iter() {
             for s in &p.segmentacoes {
                 let nome = unico(&mut self.usados, &s.campo, " ");
                 let cache = unico(&mut self.usados, &nome_do_cache(&s.campo), "");
@@ -96,7 +155,6 @@ impl Livro {
                 // À direita do resultado, lado a lado: 3 colunas e 10 linhas cada, como o cartão do app.
                 let (r0, _, _, c1) = p.area;
                 let c = c1 + 2 + 4 * k;
-                let ponto = |c: u32, r: u32| format!("<xdr:col>{c}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{r}</xdr:row><xdr:rowOff>0</xdr:rowOff>");
                 let id = 200_000 + self.caches.len();
                 let n = escape_xml(&nome);
                 let _ = write!(ancoras,
@@ -106,40 +164,120 @@ impl Livro {
                 k += 1;
             }
         }
-        if k == 0 { return None; }
-        self.abas.push(aba);
+        let mut tempos = String::new();
+        let mut t = 0;
+        for p in partes.iter_mut() {
+            let mut filtros = String::new();
+            for (j, l) in p.linhas_tempo.iter().enumerate() {
+                let nome = unico(&mut self.usados, &l.campo, " ");
+                let cache = unico(&mut self.usados, &nome_do_cache(&l.campo).replacen("Slicer_", "NativeTimeline_", 1), "");
+                // `bounds` vai de 1º de janeiro do primeiro ano ao 1º de janeiro seguinte ao último, como o Excel.
+                let limites = format!("<bounds startDate=\"{}\" endDate=\"{}\"/>", iso(virada_do_ano(l.min, 0)), iso(virada_do_ano(l.max, 1)));
+                let (tipo, escolha) = match l.escolha {
+                    Some((de, ate)) => ("dateBetween", format!("<selection startDate=\"{}\" endDate=\"{}\"/>", iso(de.floor()), iso(ate.floor()))),
+                    None => ("unknown", String::new()),
+                };
+                self.caches_tempo.push((cache.clone(), format!(
+                    "{XML_DECL}<timelineCacheDefinition xmlns=\"{NS_X15}\" xmlns:mc=\"{NS_MC}\" mc:Ignorable=\"x\" xmlns:x=\"{NS}\" name=\"{c}\" sourceName=\"{campo}\"><pivotTables><pivotTable tabId=\"{aba}\" name=\"{dinamica}\"/></pivotTables><state minimalRefreshVersion=\"6\" lastRefreshVersion=\"6\" pivotCacheId=\"{id}\" filterType=\"{tipo}\">{escolha}{limites}</state></timelineCacheDefinition>",
+                    c = escape_xml(&cache), campo = escape_xml(&l.campo), dinamica = escape_xml(&p.nome), id = p.n,
+                )));
+                let rolagem = iso(l.escolha.map_or(l.min, |e| e.0).floor());
+                let _ = write!(tempos, "<timeline name=\"{n}\" cache=\"{c}\" caption=\"{t}\" level=\"{v}\" selectionLevel=\"{v}\" scrollPosition=\"{rolagem}\"/>",
+                    n = escape_xml(&nome), c = escape_xml(&cache), t = escape_xml(&l.campo), v = l.nivel);
+                if let Some((de, ate)) = l.escolha {
+                    let _ = write!(filtros,
+                        "<filter fld=\"{f}\" type=\"dateBetween\" evalOrder=\"-1\" id=\"{id}\" name=\"{c}\"><autoFilter ref=\"A1\"><filterColumn colId=\"0\"><customFilters and=\"1\"><customFilter operator=\"greaterThanOrEqual\" val=\"{de}\"/><customFilter operator=\"lessThanOrEqual\" val=\"{ate}\"/></customFilters></filterColumn></autoFilter><extLst><ext uri=\"{EXT_FILTRO_X15}\" xmlns:x15=\"{NS_X15}\"><x15:pivotFilter useWholeDay=\"1\"/></ext></extLst></filter>",
+                        f = l.fld, id = j + 1, c = escape_xml(&cache), de = de.floor(), ate = ate.floor());
+                }
+                // Abaixo das segmentações, 6 colunas por 7 linhas (o tamanho que o Excel dá), uma embaixo da outra.
+                let (r0, _, _, c1) = p.area;
+                let (c, r) = (c1 + 2, r0 + 11 + 8 * t);
+                let id = 300_000 + self.caches_tempo.len();
+                let n = escape_xml(&nome);
+                let _ = write!(ancoras,
+                    "<xdr:twoCellAnchor editAs=\"oneCell\"><xdr:from>{de}</xdr:from><xdr:to>{ate}</xdr:to><mc:AlternateContent xmlns:mc=\"{NS_MC}\"><mc:Choice xmlns:tsle=\"{NS_TSLE}\" Requires=\"tsle\"><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"{id}\" name=\"{n}\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{NS_TSLE}\"><tsle:timeslicer name=\"{n}\"/></a:graphicData></a:graphic></xdr:graphicFrame></mc:Choice><mc:Fallback><xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr><xdr:cNvPr id=\"{id}\" name=\"{n}\"/><xdr:cNvSpPr><a:spLocks noTextEdit=\"1\"/></xdr:cNvSpPr></xdr:nvSpPr><xdr:spPr><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr><xdr:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Timeline: {n}</a:t></a:r></a:p></xdr:txBody></xdr:sp></mc:Fallback></mc:AlternateContent><xdr:clientData/></xdr:twoCellAnchor>",
+                    de = ponto(c, r), ate = ponto(c + 6, r + 7),
+                );
+                t += 1;
+            }
+            // `filters` vem depois do `pivotTableStyleInfo`, no fim do CT_pivotTableDefinition.
+            if !filtros.is_empty() {
+                let quantos = filtros.matches("<filter ").count();
+                if let Some(fim) = p.tabela.rfind("</pivotTableDefinition>") {
+                    p.tabela.insert_str(fim, &format!("<filters count=\"{quantos}\">{filtros}</filters>"));
+                }
+            }
+        }
+        if k == 0 && t == 0 { return None; }
+        if k > 0 { self.abas.push(aba); }
+        if t > 0 { self.abas_tempo.push(aba); }
         Some(DaAba {
-            xml: format!("{XML_DECL}<slicers xmlns=\"{NS_X14}\" xmlns:mc=\"{NS_MC}\" mc:Ignorable=\"x\" xmlns:x=\"{NS}\">{cartoes}</slicers>"),
+            xml: (k > 0).then(|| format!("{XML_DECL}<slicers xmlns=\"{NS_X14}\" xmlns:mc=\"{NS_MC}\" mc:Ignorable=\"x\" xmlns:x=\"{NS}\">{cartoes}</slicers>")),
+            tempo: (t > 0).then(|| format!("{XML_DECL}<timelines xmlns=\"{NS_X15}\" xmlns:mc=\"{NS_MC}\" mc:Ignorable=\"x\" xmlns:x=\"{NS}\">{tempos}</timelines>")),
             ancoras,
         })
     }
 
-    /// A relação da aba para o `slicerN.xml`.
-    pub(crate) fn relacao_da_aba(aba: usize) -> String {
-        format!("<Relationship Id=\"rIdSegmentacoes\" Type=\"{REL_SEGMENTACAO}\" Target=\"../slicers/slicer{aba}.xml\"/>")
+    /// As relações da aba para o `slicerN.xml` e o `timelineN.xml` dela.
+    pub(crate) fn relacao_da_aba(d: &DaAba, aba: usize) -> String {
+        let mut r = String::new();
+        if d.xml.is_some() {
+            let _ = write!(r, "<Relationship Id=\"rIdSegmentacoes\" Type=\"{REL_SEGMENTACAO}\" Target=\"../slicers/slicer{aba}.xml\"/>");
+        }
+        if d.tempo.is_some() {
+            let _ = write!(r, "<Relationship Id=\"rIdLinhasTempo\" Type=\"{REL_TEMPO}\" Target=\"../timelines/timeline{aba}.xml\"/>");
+        }
+        r
     }
 
-    /// O `<ext>` do `extLst` da aba.
-    pub(crate) fn ext_da_aba() -> String {
-        format!("<ext uri=\"{EXT_ABA}\" xmlns:x14=\"{NS_X14}\"><x14:slicerList><x14:slicer r:id=\"rIdSegmentacoes\"/></x14:slicerList></ext>")
+    /// Os arquivos da aba: o `slicerN.xml` e o `timelineN.xml`.
+    pub(crate) fn arquivos_da_aba(d: &DaAba, aba: usize) -> Vec<(String, Vec<u8>)> {
+        let mut v = Vec::new();
+        if let Some(x) = &d.xml { v.push((format!("xl/slicers/slicer{aba}.xml"), x.clone().into_bytes())); }
+        if let Some(x) = &d.tempo { v.push((format!("xl/timelines/timeline{aba}.xml"), x.clone().into_bytes())); }
+        v
+    }
+
+    /// Os `<ext>` do `extLst` da aba (x14 antes do x15, como o Excel).
+    pub(crate) fn ext_da_aba(d: &DaAba) -> String {
+        let mut e = String::new();
+        if d.xml.is_some() {
+            let _ = write!(e, "<ext uri=\"{EXT_ABA}\" xmlns:x14=\"{NS_X14}\"><x14:slicerList><x14:slicer r:id=\"rIdSegmentacoes\"/></x14:slicerList></ext>");
+        }
+        if d.tempo.is_some() {
+            let _ = write!(e, "<ext uri=\"{EXT_ABA_TEMPO}\" xmlns:x15=\"{NS_X15}\"><x15:timelineRefs><x15:timelineRef r:id=\"rIdLinhasTempo\"/></x15:timelineRefs></ext>");
+        }
+        e
     }
 
     /// Os `definedName` dos caches (o Excel cria um `#N/A` para cada).
     pub(crate) fn nomes_definidos(&self) -> String {
-        self.caches.iter().map(|(nome, _)| format!("<definedName name=\"{}\">#N/A</definedName>", escape_xml(nome))).collect()
+        self.caches.iter().chain(&self.caches_tempo)
+            .map(|(nome, _)| format!("<definedName name=\"{}\">#N/A</definedName>", escape_xml(nome))).collect()
     }
 
-    /// O `extLst` do workbook.xml (último filho do CT_Workbook); vazio sem segmentação.
+    /// O `extLst` do workbook.xml (último filho do CT_Workbook); vazio sem segmentação nem linha do tempo.
     pub(crate) fn ext_do_livro(&self) -> String {
-        if self.caches.is_empty() { return String::new(); }
-        let itens: String = (1..=self.caches.len()).map(|k| format!("<x14:slicerCache r:id=\"rIdSegmentacao{k}\"/>")).collect();
-        format!("<extLst><ext uri=\"{EXT_LIVRO}\" xmlns:x14=\"{NS_X14}\"><x14:slicerCaches>{itens}</x14:slicerCaches></ext></extLst>")
+        let mut e = String::new();
+        if !self.caches.is_empty() {
+            let itens: String = (1..=self.caches.len()).map(|k| format!("<x14:slicerCache r:id=\"rIdSegmentacao{k}\"/>")).collect();
+            let _ = write!(e, "<ext uri=\"{EXT_LIVRO}\" xmlns:x14=\"{NS_X14}\"><x14:slicerCaches>{itens}</x14:slicerCaches></ext>");
+        }
+        if !self.caches_tempo.is_empty() {
+            let itens: String = (1..=self.caches_tempo.len()).map(|k| format!("<x15:timelineCacheRef r:id=\"rIdLinhaTempo{k}\"/>")).collect();
+            let _ = write!(e, "<ext uri=\"{EXT_LIVRO_TEMPO}\" xmlns:x15=\"{NS_X15}\"><x15:timelineCacheRefs>{itens}</x15:timelineCacheRefs></ext>");
+        }
+        if e.is_empty() { e } else { format!("<extLst>{e}</extLst>") }
     }
 
     pub(crate) fn relacoes_do_livro(&self) -> String {
-        (1..=self.caches.len()).map(|k| format!(
+        let fatias = (1..=self.caches.len()).map(|k| format!(
             "<Relationship Id=\"rIdSegmentacao{k}\" Type=\"{REL_CACHE}\" Target=\"slicerCaches/slicerCache{k}.xml\"/>"
-        )).collect()
+        ));
+        let tempos = (1..=self.caches_tempo.len()).map(|k| format!(
+            "<Relationship Id=\"rIdLinhaTempo{k}\" Type=\"{REL_CACHE_TEMPO}\" Target=\"timelineCaches/timelineCache{k}.xml\"/>"
+        ));
+        fatias.chain(tempos).collect()
     }
 
     pub(crate) fn tipos_de_conteudo(&self) -> String {
@@ -147,12 +285,18 @@ impl Livro {
             .map(|k| format!("<Override PartName=\"/xl/slicerCaches/slicerCache{k}.xml\" ContentType=\"{TIPO_CACHE}\"/>"));
         let abas = self.abas.iter()
             .map(|a| format!("<Override PartName=\"/xl/slicers/slicer{a}.xml\" ContentType=\"{TIPO_SEGMENTACAO}\"/>"));
-        caches.chain(abas).collect()
+        let caches_tempo = (1..=self.caches_tempo.len())
+            .map(|k| format!("<Override PartName=\"/xl/timelineCaches/timelineCache{k}.xml\" ContentType=\"{TIPO_CACHE_TEMPO}\"/>"));
+        let abas_tempo = self.abas_tempo.iter()
+            .map(|a| format!("<Override PartName=\"/xl/timelines/timeline{a}.xml\" ContentType=\"{TIPO_TEMPO}\"/>"));
+        caches.chain(abas).chain(caches_tempo).chain(abas_tempo).collect()
     }
 
     pub(crate) fn arquivos(self) -> Vec<(String, Vec<u8>)> {
-        self.caches.into_iter().enumerate()
-            .map(|(k, (_, xml))| (format!("xl/slicerCaches/slicerCache{}.xml", k + 1), xml.into_bytes()))
-            .collect()
+        let fatias = self.caches.into_iter().enumerate()
+            .map(|(k, (_, xml))| (format!("xl/slicerCaches/slicerCache{}.xml", k + 1), xml.into_bytes()));
+        let tempos = self.caches_tempo.into_iter().enumerate()
+            .map(|(k, (_, xml))| (format!("xl/timelineCaches/timelineCache{}.xml", k + 1), xml.into_bytes()));
+        fatias.chain(tempos).collect()
     }
 }

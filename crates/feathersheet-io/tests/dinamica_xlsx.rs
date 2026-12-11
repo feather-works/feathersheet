@@ -398,3 +398,75 @@ fn segmentacao_vai_e_volta() {
     let avisos = feathersheet_io::xlsx_read::nao_convertidos::nao_convertidos(gerar_xlsx(&w).unwrap()).unwrap();
     assert!(avisos.is_empty(), "{avisos:?}");
 }
+
+/// A coluna "Ano" vira datas (seriais de 2024 e 2025) para a linha do tempo.
+fn com_datas(m: &Json) -> Workbook {
+    let mut w = com_dinamica(m);
+    for (r, dia) in [45300, 45323, 45351, 45400, 45700, 45500].iter().enumerate() {
+        let _ = w.escrever_celula(0, r as u32 + 1, 2, dia.to_string());
+    }
+    w
+}
+
+#[test]
+fn linha_do_tempo_vai_e_volta() {
+    let tempo = json!([{"col": 2, "nivel": "meses", "min": 45300.0, "max": 45700.0, "de": 45323.0, "ate": 45351.0}]);
+    let m = meta(json!({"linhasTempo": tempo, "segmentacoes": [{"col": 0, "sel": []}]}));
+    let w = com_datas(&m);
+    let p = partes(&w);
+    todas_bem_formadas(&p);
+    let cache = &p["xl/timelineCaches/timelineCache1.xml"];
+    assert!(cache.contains("name=\"NativeTimeline_Ano\" sourceName=\"Ano\"") && cache.contains("<pivotTable tabId=\"2\""), "{cache}");
+    assert!(cache.contains("pivotCacheId=\"1\" filterType=\"dateBetween\"><selection startDate=\"2024-02-01T00:00:00\" endDate=\"2024-02-29T00:00:00\"/><bounds startDate=\"2024-01-01T00:00:00\" endDate=\"2026-01-01T00:00:00\"/>"), "{cache}");
+    assert!(p["xl/timelines/timeline2.xml"].contains("cache=\"NativeTimeline_Ano\" caption=\"Ano\" level=\"2\" selectionLevel=\"2\""));
+    let tabela = &p["xl/pivotTables/pivotTable1.xml"];
+    assert!(tabela.contains("<filters count=\"1\"><filter fld=\"2\" type=\"dateBetween\" evalOrder=\"-1\" id=\"1\" name=\"NativeTimeline_Ano\">"), "{tabela}");
+    assert!(tabela.contains("val=\"45323\"/><customFilter operator=\"lessThanOrEqual\" val=\"45351\""), "{tabela}");
+    // `filters` fecha a definição, depois do estilo.
+    assert!(tabela.ends_with("</filters></pivotTableDefinition>"), "{tabela}");
+    let cache_dinamica = &p["xl/pivotCache/pivotCacheDefinition1.xml"];
+    assert!(cache_dinamica.contains("containsDate=\"1\" minDate=\"2024-01-09T00:00:00\" maxDate=\"2025-02-12T00:00:00\""), "{cache_dinamica}");
+    // Campo só da linha do tempo: a extensão, sem os valores da coluna.
+    assert!(!cache_dinamica.contains("<d v="), "{cache_dinamica}");
+    assert!(p["xl/drawings/drawing2.xml"].contains("<tsle:timeslicer name=\"Ano\"/>"));
+    let aba = &p["xl/worksheets/sheet2.xml"];
+    assert!(aba.contains("<x14:slicerList>") && aba.contains("<x15:timelineRef r:id=\"rIdLinhasTempo\"/>"), "{aba}");
+    assert!(p["xl/worksheets/_rels/sheet2.xml.rels"].contains("Target=\"../timelines/timeline2.xml\""));
+    let livro = &p["xl/workbook.xml"];
+    assert!(livro.contains("<definedName name=\"NativeTimeline_Ano\">#N/A</definedName>"), "{livro}");
+    assert!(livro.contains("</x14:slicerCaches></ext><ext uri=\"{D0CA8CA8-9F24-4464-BF8E-62219DCF47F9}\""), "{livro}");
+    assert!(p["xl/_rels/workbook.xml.rels"].contains("Target=\"timelineCaches/timelineCache1.xml\""));
+    let tipos = &p["[Content_Types].xml"];
+    assert!(tipos.contains("/xl/timelineCaches/timelineCache1.xml\" ContentType=\"application/vnd.ms-excel.timelineCache+xml\""));
+    assert!(tipos.contains("/xl/timelines/timeline2.xml\" ContentType=\"application/vnd.ms-excel.timeline+xml\""));
+
+    let (_, d) = ida_e_volta(&w);
+    assert_eq!(d["linhasTempo"], tempo);
+    assert_eq!(d["segmentacoes"], json!([{"col": 0, "sel": []}]));
+    let avisos = feathersheet_io::xlsx_read::nao_convertidos::nao_convertidos(gerar_xlsx(&w).unwrap()).unwrap();
+    assert!(avisos.is_empty(), "{avisos:?}");
+}
+
+#[test]
+fn linha_do_tempo_sem_periodo_e_em_campo_que_nao_e_data() {
+    let tempo = json!([{"col": 2, "nivel": "anos", "min": 45300.0, "max": 45700.0}]);
+    let w = com_datas(&meta(json!({"linhasTempo": tempo})));
+    let p = partes(&w);
+    todas_bem_formadas(&p);
+    assert!(p["xl/timelineCaches/timelineCache1.xml"].contains("filterType=\"unknown\"><bounds "));
+    assert!(p["xl/timelines/timeline2.xml"].contains("level=\"0\""));
+    assert!(!p["xl/pivotTables/pivotTable1.xml"].contains("<filters"));
+    assert!(!p.contains_key("xl/slicers/slicer2.xml"));
+    assert_eq!(ida_e_volta(&w).1["linhasTempo"], tempo);
+
+    // O campo de datas também em Linhas: os itens vão como datas (`<d>`) e voltam como o serial da célula.
+    let w = com_datas(&meta(json!({"linhas": [2], "linhasTempo": tempo, "filtros": [{"col": 2, "valores": ["45300"], "excluir": true}]})));
+    let p = partes(&w);
+    assert!(p["xl/pivotCache/pivotCacheDefinition1.xml"].contains("<d v=\"2024-01-09T00:00:00\"/>"));
+    let d = ida_e_volta(&w).1;
+    assert_eq!((&d["linhasTempo"], &d["filtros"][0]["valores"]), (&tempo, &json!(["45300"])), "{d}");
+
+    // Texto no campo: o Excel não aceita linha do tempo nele, e ela fica de fora.
+    let p = partes(&com_dinamica(&meta(json!({"linhasTempo": [{"col": 1, "nivel": "meses", "min": 1.0, "max": 2.0}]}))));
+    assert!(!p.keys().any(|k| k.contains("timeline")), "{:?}", p.keys());
+}
