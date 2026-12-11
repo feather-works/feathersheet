@@ -49,7 +49,7 @@ fn vetor(g: &Grade) -> Res<Vec<Value>> {
     Ok(g.iter().flatten().cloned().collect())
 }
 
-fn mesmo_tipo(a: &Value, b: &Value) -> bool {
+pub(crate) fn mesmo_tipo(a: &Value, b: &Value) -> bool {
     std::mem::discriminant(a) == std::mem::discriminant(b)
 }
 

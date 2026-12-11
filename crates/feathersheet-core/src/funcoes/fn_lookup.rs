@@ -5,8 +5,8 @@ use crate::formula::ast::Node;
 use crate::formula::evaluator::{broadcast_all, Evaluator};
 use crate::celulas::refs::Rect;
 use crate::funcoes::fn_extra::posicao_xmatch;
-use crate::funcoes::fn_helpers::{arity, err_na, err_value, has, linhas_com_conteudo, LeitorFaixa};
-use crate::celulas::values::{to_boolean, CellError, Computed, ErrorCode, Matrix, Value};
+use crate::funcoes::fn_helpers::{arity, err_na, err_value, has, linhas_com_conteudo, LeitorFaixa, Res};
+use crate::celulas::values::{compare, to_boolean, CellError, Computed, ErrorCode, Matrix, Value};
 
 
 /// `=SE(teste; valor_se_verdadeiro; [valor_se_falso])` / `=IF(...)`
@@ -145,10 +145,24 @@ pub fn fn_vlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     // A coluna de busca lida de uma vez (como no PROCX): sem isto cada uma de 1 milhão de linhas
     // perguntava célula a célula à tabela de produtos (#142).
     let busca = LeitorFaixa::novo(ev, &Rect { c1: rect.c0, ..rect.clone() });
-    match posicao_xmatch(n, |i| busca.valor(ev, rect.r0 + i as u32, rect.c0), &lookup_val, modo, 1) {
+    let item = |i: usize| busca.valor(ev, rect.r0 + i as u32, rect.c0);
+    match ultimo_igual(posicao_xmatch(n, item, &lookup_val, modo, 1), n, item, &lookup_val, modo) {
         Ok(i) => Computed::Scalar(ev.ctx.get_value(rect.r0 + i as u32, target_col, aba)),
         Err(e) => Computed::Scalar(Value::Error(e)),
     }
+}
+
+/// Busca aproximada (CORRESP 1/-1, PROCV/PROCH aproximados): a binária do Excel para no
+/// último de uma sequência de iguais, a varredura daqui acha o primeiro. Anda até o último.
+fn ultimo_igual<'a>(achado: Res<usize>, n: usize, item: impl Fn(usize) -> std::borrow::Cow<'a, Value>, alvo: &Value, modo: i64) -> Res<usize> {
+    let mut i = achado?;
+    if modo == 1 || modo == -1 {
+        let igual = |v: &Value| crate::funcoes::fn_extra::mesmo_tipo(v, alvo) && compare(v, alvo).is_ok_and(|c| c.is_eq());
+        if igual(&item(i)) {
+            while i + 1 < n && igual(&item(i + 1)) { i += 1; }
+        }
+    }
+    Ok(i)
 }
 
 /// O `procurar_intervalo` de PROCV/PROCH (omitido = VERDADEIRO, aproximado,
@@ -161,7 +175,7 @@ fn modo_procurar(args: &[Node], i: usize, ev: &Evaluator<'_>, alvo: &Value) -> R
 /// Tipo de correspondência do CORRESP (1, 0, -1) no `modo` do CORRESPX: 1 é
 /// "igual ou o maior menor", -1 "igual ou o menor maior", e 0 exato, com
 /// curinga quando o texto tem `*` ou `?`. shortcut: varre tudo em vez da busca
-/// binária do Excel; com dados ordenados o resultado é o mesmo.
+/// binária do Excel; com dados ordenados o resultado é o mesmo (iguais repetidos: `ultimo_igual`).
 fn modo_corresp(tipo: i64, alvo: &Value) -> i64 {
     match tipo {
         t if t > 0 => -1,
@@ -203,7 +217,8 @@ pub fn fn_hlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     let n = (rect.c1 - rect.c0 + 1) as usize;
     let aba = rect.sheet.as_deref();
     let busca = LeitorFaixa::novo(ev, &Rect { r1: rect.r0, ..rect.clone() });
-    match posicao_xmatch(n, |i| busca.valor(ev, rect.r0, rect.c0 + i as u32), &lookup_val, modo, 1) {
+    let item = |i: usize| busca.valor(ev, rect.r0, rect.c0 + i as u32);
+    match ultimo_igual(posicao_xmatch(n, item, &lookup_val, modo, 1), n, item, &lookup_val, modo) {
         Ok(i) => Computed::Scalar(ev.ctx.get_value(target_row, rect.c0 + i as u32, aba)),
         Err(e) => Computed::Scalar(Value::Error(e)),
     }
@@ -237,16 +252,18 @@ pub fn fn_match(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         }
         let n = if linha { (rect.c1 - rect.c0 + 1) as usize } else { linhas_para_procurar(ev, &rect, &lookup_val, rect.r1 - rect.r0 + 1) };
         let busca = LeitorFaixa::novo(ev, &rect);
-        posicao_xmatch(n, |i| {
+        let item = |i: usize| {
             let i = i as u32;
             if linha { busca.valor(ev, rect.r0, rect.c0 + i) } else { busca.valor(ev, rect.r0 + i, rect.c0) }
-        }, &lookup_val, modo, 1)
+        };
+        ultimo_igual(posicao_xmatch(n, item, &lookup_val, modo, 1), n, item, &lookup_val, modo)
     } else {
         match ev.matrix_arg(&args[1]) {
             Ok(m) if m.rows().len() > 1 && m.rows().first().map_or(0, Vec::len) > 1 => return err_na(),
             Ok(m) => {
                 let itens: Vec<Value> = m.rows().iter().flatten().cloned().collect();
-                posicao_xmatch(itens.len(), |i| std::borrow::Cow::Borrowed(&itens[i]), &lookup_val, modo, 1)
+                let item = |i: usize| std::borrow::Cow::Borrowed(&itens[i]);
+                ultimo_igual(posicao_xmatch(itens.len(), item, &lookup_val, modo, 1), itens.len(), item, &lookup_val, modo)
             }
             Err(e) => Err(e),
         }

@@ -1662,15 +1662,18 @@ impl Sheet {
                 }
             }
         }
-        // Além da área usada tudo é vazio, e vazio não casa com critério
-        // indexável: só o trecho da primeira faixa dentro da área usada.
+        // Além da área usada tudo é vazio: lê só até onde a faixa que começa mais acima
+        // (critério ou soma) sai da área usada; o resto entra como vazio no `com_total`.
+        // Pela primeira faixa só, `SOMASE(A5:A3004;"";D1:D3000)` perdia as vazias de baixo.
         let usado = self.used_rect();
-        if self.is_empty() || primeiro.r0 > usado.r1 || primeiro.c0 > usado.c1 {
+        let r0 = criterios.iter().chain(soma).map(|r| r.r0).min().unwrap_or(primeiro.r0);
+        let c0 = criterios.iter().chain(soma).map(|r| r.c0).min().unwrap_or(primeiro.c0);
+        if self.is_empty() || r0 > usado.r1 || c0 > usado.c1 {
             return Some(std::sync::Arc::new(Agregado::so_vazias(linhas * colunas)));
         }
         let total = linhas * colunas;
-        let mut linhas = (linhas as u32).min(usado.r1 - primeiro.r0 + 1);
-        let colunas = (colunas as u32).min(usado.c1 - primeiro.c0 + 1);
+        let mut linhas = (linhas as u32).min(usado.r1 - r0 + 1);
+        let colunas = (colunas as u32).min(usado.c1 - c0 + 1);
         // A área usada pode vir de outra coluna (3 milhões de fórmulas em C lendo
         // A:A e B:B com uma linha): para na última linha das colunas lidas. Matriz
         // derramada não fica guardada na coluna, então com ela não se corta.
