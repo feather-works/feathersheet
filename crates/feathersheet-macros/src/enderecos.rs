@@ -372,8 +372,6 @@ pub fn mascara_para_estilo(valor: &str) -> Result<Mascara, String> {
             return Ok(Mascara { formato: F::Currency, casas: Some(digits), codigo: Some(mascara.to_string()) });
         }
         (F::Currency,Some(digits))
-    } else if mascara == "0" {
-        (F::Integer,None)
     } else if let Some(resto) = mascara.strip_prefix("#,##0") {
         (F::Number,Some(casas_decimais(resto)
             .ok_or_else(||feathersheet_core::trf!("Máscara não suportada: {valor}"))?))

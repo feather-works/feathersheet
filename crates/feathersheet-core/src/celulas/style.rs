@@ -366,7 +366,8 @@ pub fn format_number(n: f64, style: Option<&Style>) -> String {
             format_decimal(arredondado, 0, false)
         }
         NumberFormat::Currency => format_decimal(n, casas, true),
-        NumberFormat::Percent => format!("{}%", format_decimal(n * 100.0, casas, false)),
+        // Como o "0%" do Excel: sem separador de milhar (1234,5678 → 123457%).
+        NumberFormat::Percent => format!("{}%", format_decimal(n * 100.0, casas, false).replace(crate::celulas::locale::thousands_separator(), "")),
         NumberFormat::Scientific => {
             if n == 0.0 {
                 return format!("{}E+00", format_decimal(0.0, casas, false));
