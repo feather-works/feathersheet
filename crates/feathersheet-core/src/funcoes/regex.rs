@@ -23,21 +23,10 @@
 //! casa). Uma expressão patológica, que no navegador travaria a aba, aqui para
 //! num teto de passos e vira erro — ver [`LIMITE_DE_PASSOS`].
 
-use std::cell::Cell;
-
 /// Quantos passos o casamento pode dar antes de desistir. Uma expressão como
 /// `(a+)+b` contra trinta `a` levaria bilhões de passos: o navegador trava, e
 /// aqui a função devolve erro.
 const LIMITE_DE_PASSOS: u64 = 5_000_000;
-
-/// Quanto de pilha o casamento pode gastar. Ele é por continuação: cada caractere que uma repetição
-/// engole empilha uns quadros (~540 bytes em release, ~2,6 KB em debug), e `(a*)*b`
-/// contra 30 mil "a" estourava a pilha e derrubava o app. Passou disto, vira [`ErroRegex::Demorada`],
-/// como o teto de passos. Medir a pilha (e não contar níveis) vale para qualquer expressão.
-/// Metade da pilha de 2 MiB das threads de cálculo; o resto fica para o avaliador.
-/// shortcut: repetição que engole mais de ~1.900 caracteres (release; ~400 em debug) dá erro; trocar
-/// a máquina por uma de retrocesso com pilha no heap se alguém precisar de texto longo.
-const LIMITE_DE_PILHA: usize = 1 << 20;
 
 #[derive(Clone, Debug)]
 enum Item {
@@ -68,8 +57,10 @@ enum No {
 /// Uma expressão já compilada.
 #[derive(Clone, Debug)]
 pub struct Regex {
-    raiz: No,
+    prog: Vec<Instr>,
     grupos: usize,
+    /// Quantas repetições gerais (com contador próprio) o programa tem.
+    reps: usize,
 }
 
 /// Um casamento: o trecho inteiro e os grupos, em posições de CARACTERE.
@@ -420,203 +411,360 @@ impl Item {
 
 type Grupos = Vec<Option<(usize, usize)>>;
 
-struct Maquina<'a> {
-    texto: &'a [char],
-    passos: Cell<u64>,
-    /// Endereço de uma variável no começo do casamento: a pilha gasta é a distância até ele.
-    topo: usize,
+/// O programa que a máquina roda: a árvore achatada em instruções, com saltos.
+#[derive(Clone, Debug)]
+enum Instr {
+    Char(char),
+    Qualquer,
+    Classe { itens: Vec<Item>, negada: bool },
+    Inicio,
+    Fim,
+    Borda(bool),
+    /// Começo e fim do grupo de captura `n`.
+    AbreGrupo(usize),
+    FechaGrupo(usize),
+    Retorno(usize),
+    /// Segue adiante; se falhar, tenta a partir do alvo (a próxima alternativa).
+    Ramo(usize),
+    Salta(usize),
+    /// Repetição geral `r`: zera o contador, decide entre mais uma volta (`corpo`, logo depois) e a
+    /// `saida`, marca onde a volta começou e, no fim da volta, confere que ela andou.
+    RepZera(usize),
+    RepCabeca { r: usize, min: usize, max: Option<usize>, guloso: bool, saida: usize },
+    RepEntra(usize),
+    RepVolta { r: usize, min: usize, cabeca: usize },
+    /// Repetição gulosa de um caractere só (`.*`, `\d+`, `[a-z]{2,5}`): avança em laço e, no
+    /// retrocesso, devolve um caractere por vez. Não tem grupo dentro nem casa o vazio.
+    Simples { um: Box<Instr>, min: usize, max: Option<usize> },
+    /// Lookahead: o corpo vem logo depois e termina em `Casou`; segue em `depois`.
+    Adiante { negado: bool, depois: usize },
+    Casou,
 }
 
-impl Maquina<'_> {
-    fn passo(&self) -> Result<(), ErroRegex> {
-        let n = self.passos.get() + 1;
-        self.passos.set(n);
-        if n > LIMITE_DE_PASSOS {
-            Err(ErroRegex::Demorada)
-        } else {
-            Ok(())
+impl Instr {
+    /// O caractere serve para `Char`, `Qualquer` ou `Classe`?
+    fn casa_um(&self, c: char) -> bool {
+        match self {
+            Instr::Char(x) => c == *x,
+            Instr::Qualquer => !quebra_de_linha(c),
+            Instr::Classe { itens, negada } => itens.iter().any(|it| it.casa(c)) != *negada,
+            _ => false,
         }
     }
+}
 
-    /// Casa `no` a partir de `i` e chama `k` com a posição de depois. O
-    /// retrocesso é o `k` devolver `false`: aí a próxima possibilidade é
-    /// tentada.
-    fn casa(
-        &self,
-        no: &No,
-        i: usize,
-        g: &mut Grupos,
-        k: &mut dyn FnMut(usize, &mut Grupos) -> Result<bool, ErroRegex>,
-    ) -> Result<bool, ErroRegex> {
-        let aqui = 0u8;
-        if self.topo.abs_diff(&aqui as *const u8 as usize) > LIMITE_DE_PILHA {
-            return Err(ErroRegex::Demorada);
-        }
-        self.passo()?;
-        let t = self.texto;
+struct Compilador {
+    prog: Vec<Instr>,
+    reps: usize,
+}
+
+impl Compilador {
+    fn poe(&mut self, i: Instr) -> usize {
+        self.prog.push(i);
+        self.prog.len() - 1
+    }
+
+    fn emite(&mut self, no: &No) {
         match no {
-            No::Vazio => k(i, g),
-            No::Char(c) => {
-                if t.get(i) == Some(c) {
-                    k(i + 1, g)
-                } else {
-                    Ok(false)
-                }
+            No::Vazio => {}
+            No::Char(c) => _ = self.poe(Instr::Char(*c)),
+            No::Qualquer => _ = self.poe(Instr::Qualquer),
+            No::Classe { itens, negada } => _ = self.poe(Instr::Classe { itens: itens.clone(), negada: *negada }),
+            No::Inicio => _ = self.poe(Instr::Inicio),
+            No::Fim => _ = self.poe(Instr::Fim),
+            No::Borda(sim) => _ = self.poe(Instr::Borda(*sim)),
+            No::Retorno(n) => _ = self.poe(Instr::Retorno(*n)),
+            No::Grupo { dentro, captura: Some(n) } => {
+                self.poe(Instr::AbreGrupo(*n));
+                self.emite(dentro);
+                self.poe(Instr::FechaGrupo(*n));
             }
-            No::Qualquer => match t.get(i) {
-                Some(&c) if !quebra_de_linha(c) => k(i + 1, g),
-                _ => Ok(false),
-            },
-            No::Classe { itens, negada } => match t.get(i) {
-                Some(&c) if itens.iter().any(|it| it.casa(c)) != *negada => k(i + 1, g),
-                _ => Ok(false),
-            },
-            No::Inicio => {
-                if i == 0 {
-                    k(i, g)
-                } else {
-                    Ok(false)
-                }
-            }
-            No::Fim => {
-                if i == t.len() {
-                    k(i, g)
-                } else {
-                    Ok(false)
-                }
-            }
-            No::Borda(sim) => {
-                let antes = i > 0 && eh_palavra(t[i - 1]);
-                let depois = i < t.len() && eh_palavra(t[i]);
-                if (antes != depois) == *sim {
-                    k(i, g)
-                } else {
-                    Ok(false)
-                }
-            }
-            No::Grupo { dentro, captura } => {
-                let captura = *captura;
-                self.casa(dentro, i, g, &mut |j, g| {
-                    let Some(n) = captura else { return k(j, g) };
-                    let antes = g[n];
-                    g[n] = Some((i, j));
-                    if k(j, g)? {
-                        return Ok(true);
-                    }
-                    g[n] = antes;
-                    Ok(false)
-                })
-            }
-            No::Seq(itens) => self.sequencia(itens, i, g, k),
+            No::Grupo { dentro, captura: None } => self.emite(dentro),
+            No::Seq(itens) => itens.iter().for_each(|n| self.emite(n)),
             No::Alt(ramos) => {
-                for ramo in ramos {
-                    let salvo = g.clone();
-                    if self.casa(ramo, i, g, k)? {
-                        return Ok(true);
+                let mut saltos = Vec::new();
+                for (k, ramo) in ramos.iter().enumerate() {
+                    if k + 1 == ramos.len() {
+                        self.emite(ramo);
+                        break;
                     }
-                    *g = salvo;
+                    let ramo_ = self.poe(Instr::Ramo(0));
+                    self.emite(ramo);
+                    saltos.push(self.poe(Instr::Salta(0)));
+                    self.prog[ramo_] = Instr::Ramo(self.prog.len());
                 }
-                Ok(false)
+                let fim = self.prog.len();
+                for s in saltos {
+                    self.prog[s] = Instr::Salta(fim);
+                }
             }
-            No::Repete { dentro, min, max, guloso } => self.repete(dentro, *min, *max, *guloso, 0, i, g, k),
-            No::Retorno(n) => {
-                // Grupo que não casou (ou que não existe) casa com o vazio,
-                // como no JavaScript.
-                let Some(Some((a, b))) = g.get(*n).copied() else { return k(i, g) };
-                let len = b - a;
-                if i + len <= t.len() && t[a..b] == t[i..i + len] {
-                    k(i + len, g)
-                } else {
-                    Ok(false)
+            No::Repete { dentro, min, max, guloso } => {
+                let (min, max) = (*min, *max);
+                if *guloso && matches!(**dentro, No::Char(_) | No::Qualquer | No::Classe { .. }) {
+                    let i = self.prog.len();
+                    self.emite(dentro);
+                    let um = Box::new(self.prog.pop().unwrap());
+                    debug_assert_eq!(self.prog.len(), i);
+                    self.poe(Instr::Simples { um, min, max });
+                    return;
+                }
+                let r = self.reps;
+                self.reps += 1;
+                self.poe(Instr::RepZera(r));
+                let cabeca = self.poe(Instr::RepCabeca { r, min, max, guloso: *guloso, saida: 0 });
+                self.poe(Instr::RepEntra(r));
+                self.emite(dentro);
+                self.poe(Instr::RepVolta { r, min, cabeca });
+                let saida = self.prog.len();
+                if let Instr::RepCabeca { saida: s, .. } = &mut self.prog[cabeca] {
+                    *s = saida;
                 }
             }
             No::Adiante { dentro, negado } => {
-                let mut dentro_g = g.clone();
-                let achou = self.casa(dentro, i, &mut dentro_g, &mut |_, _| Ok(true))?;
-                if achou == *negado {
-                    return Ok(false);
+                let a = self.poe(Instr::Adiante { negado: *negado, depois: 0 });
+                self.emite(dentro);
+                self.poe(Instr::Casou);
+                self.prog[a] = Instr::Adiante { negado: *negado, depois: self.prog.len() };
+            }
+        }
+    }
+}
+
+/// O que fica na pilha de retrocesso: um ponto de retorno, ou o valor antigo de um registro, a
+/// restaurar quando o retrocesso passar por ele.
+enum Volta {
+    Tenta { pc: usize, pos: usize },
+    /// De `Instr::Simples`: tenta de novo em `pos - 1`, sem descer de `minimo`.
+    Recua { pc: usize, minimo: usize, pos: usize },
+    Grupo(usize, Option<(usize, usize)>),
+    Abre(usize, usize),
+    Conta(usize, usize),
+    Entrou(usize, usize),
+}
+
+/// Retrocesso com a pilha no heap: o texto longo não gasta a pilha do sistema (só um lookahead
+/// dentro de outro aninha uma chamada, e isso é do tamanho da expressão, não do texto).
+struct Maquina<'a> {
+    prog: &'a [Instr],
+    texto: &'a [char],
+    passos: u64,
+    g: Grupos,
+    /// Onde começou o grupo que está aberto.
+    abre: Vec<usize>,
+    /// Voltas feitas e posição do começo da volta atual, por repetição geral.
+    conta: Vec<usize>,
+    entrou: Vec<usize>,
+    pilha: Vec<Volta>,
+}
+
+impl Maquina<'_> {
+    /// Roda o programa a partir de `pc` e devolve onde ele chegou ao `Casou`. Na falha, tudo o
+    /// que empilhou foi desfeito; no sucesso, o que está acima de onde a pilha estava fica.
+    fn executa(&mut self, mut pc: usize, mut pos: usize) -> Result<Option<usize>, ErroRegex> {
+        let base = self.pilha.len();
+        let prog = self.prog;
+        let t = self.texto;
+        loop {
+            // Conta um passo por nó da expressão visitado, como antes da máquina: a contabilidade
+            // (cabeça e entrada da repetição, saltos, fim de grupo) não conta. Todo ciclo passa
+            // por `RepVolta`, que conta.
+            if !matches!(
+                prog[pc],
+                Instr::RepCabeca { .. } | Instr::RepEntra(_) | Instr::Salta(_) | Instr::FechaGrupo(_) | Instr::Casou
+            ) {
+                self.passos += 1;
+                if self.passos > LIMITE_DE_PASSOS {
+                    return Err(ErroRegex::Demorada);
                 }
-                // O lookahead positivo guarda os grupos que casou lá dentro.
-                if !*negado {
-                    *g = dentro_g;
+            }
+            let anda = match &prog[pc] {
+                um @ (Instr::Char(_) | Instr::Qualquer | Instr::Classe { .. }) => {
+                    if t.get(pos).is_some_and(|&c| um.casa_um(c)) {
+                        pos += 1;
+                        pc += 1;
+                        true
+                    } else {
+                        false
+                    }
                 }
-                k(i, g)
+                Instr::Inicio => {
+                    pc += 1;
+                    pos == 0
+                }
+                Instr::Fim => {
+                    pc += 1;
+                    pos == t.len()
+                }
+                Instr::Borda(sim) => {
+                    let antes = pos > 0 && eh_palavra(t[pos - 1]);
+                    let depois = pos < t.len() && eh_palavra(t[pos]);
+                    pc += 1;
+                    (antes != depois) == *sim
+                }
+                Instr::AbreGrupo(n) => {
+                    self.pilha.push(Volta::Abre(*n, self.abre[*n]));
+                    self.abre[*n] = pos;
+                    pc += 1;
+                    true
+                }
+                Instr::FechaGrupo(n) => {
+                    self.pilha.push(Volta::Grupo(*n, self.g[*n]));
+                    self.g[*n] = Some((self.abre[*n], pos));
+                    pc += 1;
+                    true
+                }
+                Instr::Retorno(n) => {
+                    pc += 1;
+                    // Grupo que não casou (ou que não existe) casa com o vazio, como no JavaScript.
+                    match self.g.get(*n).copied().flatten() {
+                        None => true,
+                        Some((a, b)) => {
+                            let len = b - a;
+                            let ok = pos + len <= t.len() && t[a..b] == t[pos..pos + len];
+                            pos += len;
+                            ok
+                        }
+                    }
+                }
+                Instr::Ramo(alvo) => {
+                    self.pilha.push(Volta::Tenta { pc: *alvo, pos });
+                    pc += 1;
+                    true
+                }
+                Instr::Salta(alvo) => {
+                    pc = *alvo;
+                    true
+                }
+                Instr::RepZera(r) => {
+                    self.pilha.push(Volta::Conta(*r, self.conta[*r]));
+                    self.conta[*r] = 0;
+                    pc += 1;
+                    true
+                }
+                &Instr::RepCabeca { r, min, max, guloso, saida } => {
+                    let feitas = self.conta[r];
+                    let mais = max.is_none_or(|m| feitas < m);
+                    let para = feitas >= min;
+                    // Guloso: mais uma volta primeiro, parar fica de reserva. Preguiçoso: o contrário.
+                    let (primeiro, reserva) = if guloso { (mais, para) } else { (para, mais) };
+                    let (pc_primeiro, pc_reserva) = if guloso { (pc + 1, saida) } else { (saida, pc + 1) };
+                    if primeiro {
+                        if reserva {
+                            self.pilha.push(Volta::Tenta { pc: pc_reserva, pos });
+                        }
+                        pc = pc_primeiro;
+                        true
+                    } else {
+                        pc = pc_reserva;
+                        reserva
+                    }
+                }
+                Instr::RepEntra(r) => {
+                    self.pilha.push(Volta::Entrou(*r, self.entrou[*r]));
+                    self.entrou[*r] = pos;
+                    pc += 1;
+                    true
+                }
+                &Instr::RepVolta { r, min, cabeca } => {
+                    // A volta tem de andar: repetir o vazio para sempre não leva a lugar nenhum
+                    // (a mesma regra do JavaScript).
+                    if pos == self.entrou[r] && self.conta[r] >= min {
+                        false
+                    } else {
+                        self.pilha.push(Volta::Conta(r, self.conta[r]));
+                        self.conta[r] += 1;
+                        pc = cabeca;
+                        true
+                    }
+                }
+                Instr::Simples { um, min, max } => {
+                    let teto = max.map_or(t.len(), |m| t.len().min(pos.saturating_add(m)));
+                    let mut fim = pos;
+                    while fim < teto && um.casa_um(t[fim]) {
+                        fim += 1;
+                        self.passos += 1;
+                    }
+                    if self.passos > LIMITE_DE_PASSOS {
+                        return Err(ErroRegex::Demorada);
+                    }
+                    let minimo = pos + min;
+                    pc += 1;
+                    if fim < minimo {
+                        false
+                    } else {
+                        if fim > minimo {
+                            self.pilha.push(Volta::Recua { pc, minimo, pos: fim });
+                        }
+                        pos = fim;
+                        true
+                    }
+                }
+                &Instr::Adiante { negado, depois } => {
+                    let marca = self.pilha.len();
+                    let achou = self.executa(pc + 1, pos)?.is_some();
+                    if achou && !negado {
+                        // O lookahead não volta atrás (é atômico), mas os grupos que casou lá
+                        // dentro ficam, e o que restaurá-los fica na pilha.
+                        let mut k = marca;
+                        for i in marca..self.pilha.len() {
+                            if !matches!(self.pilha[i], Volta::Tenta { .. } | Volta::Recua { .. }) {
+                                self.pilha.swap(i, k);
+                                k += 1;
+                            }
+                        }
+                        self.pilha.truncate(k);
+                    } else if achou {
+                        self.desfaz_ate(marca);
+                    }
+                    pc = depois;
+                    achou != negado
+                }
+                Instr::Casou => return Ok(Some(pos)),
+            };
+            if anda {
+                continue;
+            }
+            // Falhou: volta ao último ponto de retorno, desfazendo o que passou.
+            loop {
+                if self.pilha.len() == base {
+                    return Ok(None);
+                }
+                match self.pilha.pop().unwrap() {
+                    Volta::Tenta { pc: p, pos: q } => {
+                        pc = p;
+                        pos = q;
+                        break;
+                    }
+                    Volta::Recua { pc: p, minimo, pos: q } => {
+                        let q = q - 1;
+                        if q > minimo {
+                            self.pilha.push(Volta::Recua { pc: p, minimo, pos: q });
+                        }
+                        pc = p;
+                        pos = q;
+                        break;
+                    }
+                    v => self.desfaz(v),
+                }
             }
         }
     }
 
-    fn sequencia(
-        &self,
-        itens: &[No],
-        i: usize,
-        g: &mut Grupos,
-        k: &mut dyn FnMut(usize, &mut Grupos) -> Result<bool, ErroRegex>,
-    ) -> Result<bool, ErroRegex> {
-        match itens.split_first() {
-            None => k(i, g),
-            Some((primeiro, resto)) => self.casa(primeiro, i, g, &mut |j, g| self.sequencia(resto, j, g, k)),
+    fn desfaz(&mut self, v: Volta) {
+        match v {
+            Volta::Grupo(n, antes) => self.g[n] = antes,
+            Volta::Abre(n, antes) => self.abre[n] = antes,
+            Volta::Conta(r, antes) => self.conta[r] = antes,
+            Volta::Entrou(r, antes) => self.entrou[r] = antes,
+            Volta::Tenta { .. } | Volta::Recua { .. } => {}
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn repete(
-        &self,
-        dentro: &No,
-        min: usize,
-        max: Option<usize>,
-        guloso: bool,
-        feitas: usize,
-        i: usize,
-        g: &mut Grupos,
-        k: &mut dyn FnMut(usize, &mut Grupos) -> Result<bool, ErroRegex>,
-    ) -> Result<bool, ErroRegex> {
-        let pode_parar = feitas >= min;
-        if guloso {
-            let salvo = g.clone();
-            if self.mais_uma(dentro, min, max, guloso, feitas, i, g, k)? {
-                return Ok(true);
-            }
-            *g = salvo;
-            if pode_parar {
-                return k(i, g);
-            }
-            Ok(false)
-        } else {
-            if pode_parar {
-                let salvo = g.clone();
-                if k(i, g)? {
-                    return Ok(true);
-                }
-                *g = salvo;
-            }
-            self.mais_uma(dentro, min, max, guloso, feitas, i, g, k)
+    fn desfaz_ate(&mut self, marca: usize) {
+        while self.pilha.len() > marca {
+            let v = self.pilha.pop().unwrap();
+            self.desfaz(v);
         }
-    }
-
-    /// Mais uma volta da repetição — desde que ela ande: repetir o vazio para
-    /// sempre não leva a lugar nenhum (é a mesma regra do JavaScript).
-    #[allow(clippy::too_many_arguments)]
-    fn mais_uma(
-        &self,
-        dentro: &No,
-        min: usize,
-        max: Option<usize>,
-        guloso: bool,
-        feitas: usize,
-        i: usize,
-        g: &mut Grupos,
-        k: &mut dyn FnMut(usize, &mut Grupos) -> Result<bool, ErroRegex>,
-    ) -> Result<bool, ErroRegex> {
-        if max.is_some_and(|m| feitas >= m) {
-            return Ok(false);
-        }
-        let k_ref = &mut *k;
-        self.casa(dentro, i, g, &mut |j, g| {
-            if j == i && feitas >= min {
-                return Ok(false);
-            }
-            self.repete(dentro, min, max, guloso, feitas + 1, j, g, k_ref)
-        })
     }
 }
 
@@ -630,7 +778,10 @@ impl Regex {
         if a.i < a.c.len() {
             return erro("parêntese fechado sem abrir");
         }
-        Ok(Regex { raiz, grupos: a.grupos })
+        let mut c = Compilador { prog: Vec::new(), reps: 0 };
+        c.emite(&raiz);
+        c.prog.push(Instr::Casou);
+        Ok(Regex { prog: c.prog, grupos: a.grupos, reps: c.reps })
     }
 
     /// Quantos grupos de captura a expressão tem.
@@ -640,17 +791,20 @@ impl Regex {
 
     /// O primeiro casamento a partir da posição `desde` (em caracteres).
     pub fn procura_em(&self, texto: &[char], desde: usize) -> Result<Option<Casamento>, ErroRegex> {
-        let topo = 0u8;
-        let m = Maquina { texto, passos: Cell::new(0), topo: &topo as *const u8 as usize };
+        let mut m = Maquina {
+            prog: &self.prog,
+            texto,
+            passos: 0,
+            g: vec![None; self.grupos + 1],
+            abre: vec![0; self.grupos + 1],
+            conta: vec![0; self.reps],
+            entrou: vec![0; self.reps],
+            pilha: Vec::new(),
+        };
         for inicio in desde..=texto.len() {
-            let mut g: Grupos = vec![None; self.grupos + 1];
-            let mut fim = None;
-            let achou = m.casa(&self.raiz, inicio, &mut g, &mut |j, _| {
-                fim = Some(j);
-                Ok(true)
-            })?;
-            if achou {
-                return Ok(Some(Casamento { inicio, fim: fim.unwrap(), grupos: g }));
+            // Quem falha desfaz o que fez: `g` volta vazio para o próximo início.
+            if let Some(fim) = m.executa(0, inicio)? {
+                return Ok(Some(Casamento { inicio, fim, grupos: m.g }));
             }
         }
         Ok(None)
@@ -926,8 +1080,31 @@ mod tests {
                 Regex::new("a*").unwrap().procura(&"a".repeat(150)).map(|c| c.map(|c| c.fim)))
         }).unwrap().join().expect("não pode estourar a pilha");
         assert_eq!(r.0, Err(ErroRegex::Demorada));
-        assert_eq!(r.1, Err(ErroRegex::Demorada));
+        assert_eq!(r.1.map(|c| c.map(|c| c.fim)), Ok(Some(30_000)), "texto longo casa inteiro");
         assert_eq!(r.2, Ok(Some(150)), "texto curto continua casando");
+        // Repetição geral (com grupo dentro) e preguiçosa em texto longo também, sem pilha do sistema.
+        let r = std::thread::Builder::new().stack_size(256 << 10).spawn(|| {
+            let longo = "ab".repeat(15_000);
+            (Regex::new("^(ab)+$").unwrap().procura(&longo).map(|c| c.map(|c| c.grupos[1])),
+                Regex::new("^(?:a|b)*?$").unwrap().casa(&longo))
+        }).unwrap().join().expect("não pode estourar a pilha");
+        assert_eq!(r.0, Ok(Some(Some((29_998, 30_000)))));
+        assert_eq!(r.1, Ok(true));
+    }
+
+    #[test]
+    fn grupos_no_retrocesso_e_no_lookahead() {
+        // O lookahead positivo guarda o grupo que casou lá dentro; o negativo, não.
+        assert_eq!(extrai(r"(?=(\d+))\d", "x42"), Some("42".into()));
+        assert_eq!(extrai(r"(?!(a))\w", "ab").as_deref(), Some("b"));
+        // Ramo que falhou não deixa grupo para trás.
+        let c = Regex::new(r"(?:(a)x|ab)").unwrap().procura("ab").unwrap().unwrap();
+        assert_eq!(c.grupos[1], None);
+        // Contador por volta, inclusive aninhado.
+        assert_eq!(extrai(r"((?:ab){2})+", "abababab!"), Some("abab".into()));
+        assert_eq!(extrai(r"(?:a{2}b){2,3}?", "aabaabaab"), Some("aabaab".into()));
+        assert_eq!(extrai(r"(a|ab)(c|bcd)(d*)", "abcd"), Some("a".into()));
+        assert!(!Regex::new(r"^\d{3}$").unwrap().casa("1234").unwrap());
     }
 
     #[test]
