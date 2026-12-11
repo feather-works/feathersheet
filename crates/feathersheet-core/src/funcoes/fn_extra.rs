@@ -497,7 +497,7 @@ pub(crate) fn posicao_xmatch<'a>(n: usize, item: impl Fn(usize) -> std::borrow::
             let troca = match melhor.map(&item) {
                 None => true,
                 Some(m) => {
-                    let o = compare(v, &*m).unwrap_or(std::cmp::Ordering::Equal);
+                    let o = compare(v, &m).unwrap_or(std::cmp::Ordering::Equal);
                     if modo == -1 { o.is_gt() } else { o.is_lt() }
                 }
             };
