@@ -4,6 +4,18 @@
 
 ## Depois da v0.5.1 (para a 0.5.2)
 
+- **Conversor VBA: divisão por zero e `Resume` no tratador (#199, #200, 11/12/2026)**: `x = 1 / 0` dava Infinity sem
+  erro; agora `/` com divisor que não é literal diferente de zero vira `a / (b || vba.div0())` (checagem inline, sem
+  chamada quando não há erro), e `\` e `Mod` checam dentro de `vba.divInt`/`vba.mod`: as três dão o erro 11, que o
+  `On Error` pega. O `Resume Next` solto era lido como `On Error Resume Next`; virou instrução própria
+  (`TipoInstr::Retomar`). Quando o tratador do `On Error GoTo` usa `Resume`, `Resume Next` ou `Resume Rotulo`, ele vira a
+  função `$trata` (1 segue, 2 repete, o rótulo, ou nada = sai) e cada instrução simples do trecho protegido, também
+  dentro de laços, ganha seu `try`; o `for (;;)` de repetir só aparece com `Resume` sem `Next`. Tratador sem `Resume`
+  fica com o `try` único de antes. Release: 1 milhão de divisões 76–83 → 78–85 ms; o mesmo laço sob tratador com
+  `Resume Next` 75–82 → 81–87 ms; `Cells` e matriz iguais. Limites (`shortcut:`): `0 / 0` dá 11 (no VBA é 6); erro na
+  condição de `If`/laço roda o tratador mas não volta para dentro dela. Bateria 50/50 (novos 47–50). Mora em
+  `gerar/expr.rs` (`aritmetico`), `gerar/ajuda.rs` (`div0`) e `gerar/instr.rs` (`com_retomada`, `retomada`).
+
 - **Laço `Cells` das macros 6× mais rápido (11/12/2026)**: `Cells(i, 2) = Cells(i, 1) * 2` em 100 mil linhas caiu de
   1,78 s para 0,30 s (pela matriz `Range.Value`: 0,19 s). O `perf` mostrou o tempo no motor JS, não na pasta, no desfazer
   nem no recálculo: cada `sheet.value(a)`/`sheet.set(a, v)` passava por `range(a)`, que ia à ponte uma vez a mais (`area`)
