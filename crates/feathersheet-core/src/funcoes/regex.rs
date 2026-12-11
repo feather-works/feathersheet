@@ -28,6 +28,11 @@
 /// aqui a função devolve erro.
 const LIMITE_DE_PASSOS: u64 = 5_000_000;
 
+/// Quantas entradas a pilha de retrocesso pode ter (cerca de 40 bytes cada, uns 40 MB). Texto de
+/// célula não chega perto (`(.)*` em 32.767 caracteres usa uns 200 mil); texto gerado por fórmula
+/// pode ter milhões de caracteres, e aí a expressão vira [`ErroRegex::Demorada`] antes de pesar.
+const LIMITE_DA_PILHA: usize = 1_000_000;
+
 #[derive(Clone, Debug)]
 enum Item {
     Char(char),
@@ -35,6 +40,9 @@ enum Item {
     Digito(bool),
     Palavra(bool),
     Espaco(bool),
+    /// Sem distinção de maiúsculas: o texto chega em minúsculas, então serve o caractere ou a
+    /// maiúscula dele (`[A-Z]` casa "a").
+    SemCaixa(Vec<Item>),
 }
 
 #[derive(Clone, Debug)]
@@ -61,6 +69,8 @@ pub struct Regex {
     grupos: usize,
     /// Quantas repetições gerais (com contador próprio) o programa tem.
     reps: usize,
+    /// Caracteres que todo casamento contém: se um falta no texto, não casa, sem procurar.
+    exige: Vec<char>,
 }
 
 /// Um casamento: o trecho inteiro e os grupos, em posições de CARACTERE.
@@ -179,7 +189,8 @@ impl Analisador {
                 return erro("números fora de ordem no quantificador");
             }
         }
-        if matches!(atomo, No::Inicio | No::Fim | No::Borda(_) | No::Adiante { .. }) {
+        // O lookahead pode ser repetido (Anexo B do JavaScript): como não anda, vale 0 ou 1 vez.
+        if matches!(atomo, No::Inicio | No::Fim | No::Borda(_)) {
             return erro("nada para repetir");
         }
         let guloso = if self.espia() == Some('?') {
@@ -405,6 +416,14 @@ impl Item {
             Item::Digito(sim) => c.is_ascii_digit() == sim,
             Item::Palavra(sim) => eh_palavra(c) == sim,
             Item::Espaco(sim) => eh_espaco(c) == sim,
+            Item::SemCaixa(ref itens) => {
+                let mut m = c.to_uppercase();
+                let maiuscula = match (m.next(), m.next()) {
+                    (Some(u), None) if u != c => Some(u),
+                    _ => None,
+                };
+                itens.iter().any(|it| it.casa(c) || maiuscula.is_some_and(|u| it.casa(u)))
+            }
         }
     }
 }
@@ -431,7 +450,9 @@ enum Instr {
     /// `saida`, marca onde a volta começou e, no fim da volta, confere que ela andou.
     RepZera(usize),
     RepCabeca { r: usize, min: usize, max: Option<usize>, guloso: bool, saida: usize },
-    RepEntra(usize),
+    /// Entra numa volta da repetição `r` e zera os grupos `grupos.0..grupos.1` do corpo, como o
+    /// JavaScript faz a cada volta (RepeatMatcher, passo 4).
+    RepEntra { r: usize, grupos: (usize, usize) },
     RepVolta { r: usize, min: usize, cabeca: usize },
     /// Repetição gulosa de um caractere só (`.*`, `\d+`, `[a-z]{2,5}`): avança em laço e, no
     /// retrocesso, devolve um caractere por vez. Não tem grupo dentro nem casa o vazio.
@@ -512,8 +533,12 @@ impl Compilador {
                 self.reps += 1;
                 self.poe(Instr::RepZera(r));
                 let cabeca = self.poe(Instr::RepCabeca { r, min, max, guloso: *guloso, saida: 0 });
-                self.poe(Instr::RepEntra(r));
+                let entra = self.poe(Instr::RepEntra { r, grupos: (0, 0) });
                 self.emite(dentro);
+                // Os grupos do corpo têm números seguidos (a análise numera na ordem).
+                let ns = self.prog[entra..].iter().filter_map(|i| if let Instr::AbreGrupo(n) = i { Some(*n) } else { None });
+                let grupos = ns.fold(None, |f: Option<(usize, usize)>, n| Some(f.map_or((n, n + 1), |(a, b)| (a.min(n), b.max(n + 1)))));
+                self.prog[entra] = Instr::RepEntra { r, grupos: grupos.unwrap_or((0, 0)) };
                 self.poe(Instr::RepVolta { r, min, cabeca });
                 let saida = self.prog.len();
                 if let Instr::RepCabeca { saida: s, .. } = &mut self.prog[cabeca] {
@@ -570,10 +595,10 @@ impl Maquina<'_> {
             // por `RepVolta`, que conta.
             if !matches!(
                 prog[pc],
-                Instr::RepCabeca { .. } | Instr::RepEntra(_) | Instr::Salta(_) | Instr::FechaGrupo(_) | Instr::Casou
+                Instr::RepCabeca { .. } | Instr::RepEntra { .. } | Instr::Salta(_) | Instr::FechaGrupo(_) | Instr::Casou
             ) {
                 self.passos += 1;
-                if self.passos > LIMITE_DE_PASSOS {
+                if self.passos > LIMITE_DE_PASSOS || self.pilha.len() > LIMITE_DA_PILHA {
                     return Err(ErroRegex::Demorada);
                 }
             }
@@ -659,9 +684,14 @@ impl Maquina<'_> {
                         reserva
                     }
                 }
-                Instr::RepEntra(r) => {
-                    self.pilha.push(Volta::Entrou(*r, self.entrou[*r]));
-                    self.entrou[*r] = pos;
+                &Instr::RepEntra { r, grupos: (de, ate) } => {
+                    self.pilha.push(Volta::Entrou(r, self.entrou[r]));
+                    self.entrou[r] = pos;
+                    for n in de..ate {
+                        if let Some(antes) = self.g[n].take() {
+                            self.pilha.push(Volta::Grupo(n, Some(antes)));
+                        }
+                    }
                     pc += 1;
                     true
                 }
@@ -768,20 +798,63 @@ impl Maquina<'_> {
     }
 }
 
+/// Junta em `out` os caracteres que todo casamento de `no` contém (só os certos: alternativa,
+/// lookahead e repetição que pode ser zero ficam de fora).
+fn exigidos(no: &No, out: &mut Vec<char>) {
+    match no {
+        No::Char(c) if !out.contains(c) => out.push(*c),
+        No::Grupo { dentro, .. } => exigidos(dentro, out),
+        No::Repete { dentro, min, .. } if *min > 0 => exigidos(dentro, out),
+        No::Seq(itens) => itens.iter().for_each(|n| exigidos(n, out)),
+        _ => {}
+    }
+}
+
+/// Passa a expressão para "sem distinção de maiúsculas" (ver [`Regex::new_sem_caixa`]).
+fn minusculas(no: &mut No) {
+    match no {
+        No::Char(c) => {
+            let mut m = c.to_lowercase();
+            if let (Some(l), None) = (m.next(), m.next()) {
+                *c = l;
+            }
+        }
+        No::Classe { itens, .. } => *itens = vec![Item::SemCaixa(std::mem::take(itens))],
+        No::Grupo { dentro, .. } | No::Repete { dentro, .. } | No::Adiante { dentro, .. } => minusculas(dentro),
+        No::Seq(v) | No::Alt(v) => v.iter_mut().for_each(minusculas),
+        No::Vazio | No::Qualquer | No::Inicio | No::Fim | No::Borda(_) | No::Retorno(_) => {}
+    }
+}
+
 // ---------------------------------------------------------------- público
 
 impl Regex {
     /// Compila a expressão; erro de sintaxe onde o `new RegExp` lançaria.
     pub fn new(padrao: &str) -> Result<Regex, ErroRegex> {
+        Self::compila(padrao, false)
+    }
+
+    /// Como a bandeira `i` do JavaScript, para um texto que o chamador JÁ passou para minúsculas:
+    /// os caracteres da expressão vão para minúsculas e as classes aceitam também a maiúscula.
+    pub fn new_sem_caixa(padrao: &str) -> Result<Regex, ErroRegex> {
+        Self::compila(padrao, true)
+    }
+
+    fn compila(padrao: &str, sem_caixa: bool) -> Result<Regex, ErroRegex> {
         let mut a = Analisador { c: padrao.chars().collect(), i: 0, grupos: 0 };
-        let raiz = a.alternativa()?;
+        let mut raiz = a.alternativa()?;
         if a.i < a.c.len() {
             return erro("parêntese fechado sem abrir");
         }
+        if sem_caixa {
+            minusculas(&mut raiz);
+        }
+        let mut exige = Vec::new();
+        exigidos(&raiz, &mut exige);
         let mut c = Compilador { prog: Vec::new(), reps: 0 };
         c.emite(&raiz);
         c.prog.push(Instr::Casou);
-        Ok(Regex { prog: c.prog, grupos: a.grupos, reps: c.reps })
+        Ok(Regex { prog: c.prog, grupos: a.grupos, reps: c.reps, exige })
     }
 
     /// Quantos grupos de captura a expressão tem.
@@ -801,11 +874,33 @@ impl Regex {
             entrou: vec![0; self.reps],
             pilha: Vec::new(),
         };
-        for inicio in desde..=texto.len() {
+        // O casamento a partir de `desde` contém cada exigido, então a busca para no máximo no fim
+        // dele: na troca global, o texto é varrido uma vez só.
+        let resto = texto.get(desde..).unwrap_or_default();
+        if self.exige.iter().any(|c| !resto.contains(c)) {
+            return Ok(None);
+        }
+        // Começa com `x*`/`x+` guloso sem teto: se falhou em `inicio`, falha em todo início
+        // seguinte da mesma corrida de `x` (lá se tenta só uma parte dos fins que já se tentou, e o
+        // resto da expressão não depende de onde começou). O JavaScript daria o mesmo "não casa".
+        // shortcut: sem literal exigido e sem `x*` no começo (`.*?\d`, `(.*)\d`, `a.*\d`), a busca segue
+        // quadrática e vira `Demorada` a partir de uns 2.300 caracteres sem casamento; melhorar se doer.
+        let corrida = match &self.prog[0] {
+            Instr::Simples { um, max: None, .. } => Some(&**um),
+            _ => None,
+        };
+        let mut inicio = desde;
+        while inicio <= texto.len() {
             // Quem falha desfaz o que fez: `g` volta vazio para o próximo início.
             if let Some(fim) = m.executa(0, inicio)? {
                 return Ok(Some(Casamento { inicio, fim, grupos: m.g }));
             }
+            if let Some(um) = corrida {
+                while inicio < texto.len() && um.casa_um(texto[inicio]) {
+                    inicio += 1;
+                }
+            }
+            inicio += 1;
         }
         Ok(None)
     }
@@ -1067,8 +1162,10 @@ mod tests {
 
     #[test]
     fn expressao_patologica_para_no_teto() {
-        let r = Regex::new(r"(a+)+b").unwrap();
-        assert_eq!(r.procura(&"a".repeat(40)), Err(ErroRegex::Demorada));
+        let r = Regex::new(r"(a+)+b$").unwrap();
+        // Com um "b" no texto (sem nenhum, a resposta "não casa" sai sem procurar).
+        assert_eq!(r.procura(&("b".to_string() + &"a".repeat(40))), Err(ErroRegex::Demorada));
+        assert_eq!(r.procura(&"a".repeat(40)), Ok(None));
     }
 
     #[test]
@@ -1076,7 +1173,7 @@ mod tests {
         // Numa thread de 2 MiB (a pilha das threads de cálculo), em debug.
         let r = std::thread::Builder::new().stack_size(2 << 20).spawn(|| {
             let longo = "a".repeat(30_000);
-            (Regex::new("(a*)*b").unwrap().procura(&longo), Regex::new("a*").unwrap().procura(&longo),
+            (Regex::new("(a*)*b$").unwrap().procura(&format!("b{longo}")), Regex::new("a*").unwrap().procura(&longo),
                 Regex::new("a*").unwrap().procura(&"a".repeat(150)).map(|c| c.map(|c| c.fim)))
         }).unwrap().join().expect("não pode estourar a pilha");
         assert_eq!(r.0, Err(ErroRegex::Demorada));

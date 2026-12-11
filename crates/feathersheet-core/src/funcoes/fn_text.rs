@@ -839,26 +839,11 @@ pub fn fn_regextest(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         if !(0..=1).contains(&modo) {
             return Err(e_valor());
         }
-        let (t, padrao) = if modo == 1 {
-            // Sem opção de maiúsculas no motor: baixa os dois, poupando os escapes (\D, \W…).
-            let mut p = String::new();
-            let mut escapado = false;
-            for c in padrao.chars() {
-                if escapado {
-                    p.push(c);
-                    escapado = false;
-                } else if c == '\\' {
-                    p.push(c);
-                    escapado = true;
-                } else {
-                    p.extend(c.to_lowercase());
-                }
-            }
-            (t.to_lowercase(), p)
-        } else {
-            (t, padrao)
-        };
-        let re = crate::funcoes::regex::Regex::new(&padrao).map_err(|_| e_valor())?;
+        use crate::funcoes::regex::Regex;
+        // Ignorar maiúsculas: o texto vai para minúsculas e o motor ajusta a expressão já lida
+        // (assim `\D`, `\x41` e `[Z-a]` continuam valendo o que valem).
+        let (t, re) = if modo == 1 { (t.to_lowercase(), Regex::new_sem_caixa(&padrao)) } else { (t, Regex::new(&padrao)) };
+        let re = re.map_err(|_| e_valor())?;
         Ok(Value::Bool(re.casa(&t).map_err(|_| e_valor())?))
     })
 }
@@ -1209,5 +1194,11 @@ mod tests {
         assert_eq!(calc("VALORPARATEXTO(\"oi\"; 1)"), texto("\"oi\""));
         assert_eq!(calc("REGEXTESTE(\"ABC\"; \"b\"; 1)"), Value::Bool(true));
         assert_eq!(calc("REGEXTESTE(\"ABC\"; \"b\")"), Value::Bool(false));
+        // Ignorando maiúsculas, escapes e classes valem o que valiam (baixar a expressão em texto
+        // estragava `\x41`, `\A` e `[Z-a]`). Conferido no Node com a bandeira `i`.
+        for (t, p, sim) in [("abc", "\\x41", true), ("abc", "\\A", true), ("abc", "[Z-a]", true), ("ABC", "^[a-c]+$", true),
+            ("abc", "[^A]bc", false), ("AB1", "\\D\\d", true), ("A B", "a\\Sb", false), ("AB", "a\\B", true)] {
+            assert_eq!(calc(&format!("REGEXTESTE(\"{t}\"; \"{p}\"; 1)")), Value::Bool(sim), "/{p}/i em {t}");
+        }
     }
 }

@@ -29,7 +29,13 @@ impl Sorteio {
     }
 }
 
+thread_local! {
+    /// A expressão sorteada tem grupo de captura dentro de repetição?
+    static GRUPO_REPETIDO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 fn atomo(s: &mut Sorteio, prof: usize, grupos: &mut usize) -> String {
+    let antes = *grupos;
     let k = if prof > 2 { s.n(8) } else { s.n(15) };
     let a = match k {
         0 | 1 => "a".into(),
@@ -54,6 +60,9 @@ fn atomo(s: &mut Sorteio, prof: usize, grupos: &mut usize) -> String {
         return a;
     }
     let q = ["", "", "", "*", "+", "?", "*?", "+?", "??", "{0,2}", "{2}", "{0}", "{1,3}?", "{2,}"][s.n(14)];
+    if !q.is_empty() && *grupos > antes {
+        GRUPO_REPETIDO.set(true);
+    }
     a + q
 }
 
@@ -75,13 +84,21 @@ fn texto(s: &mut Sorteio) -> String {
 }
 
 /// Diferencial contra a versão recursiva: onde as duas respondem, a resposta tem de ser a mesma.
+/// Exceção de propósito: a versão antiga não zerava os grupos a cada volta de uma repetição (ver
+/// `grupo_dentro_de_repeticao_zera_a_cada_volta`). Com grupo dentro de repetição, compara-se só o
+/// trecho casado; e se ainda há `\n`, nem isso (o `\n` vê o grupo zerado e o trecho muda).
 #[test]
 fn diferencial_contra_a_versao_recursiva() {
     let mut s = Sorteio(0x9e3779b97f4a7c15);
     let mut diferentes = Vec::new();
     for k in 0..120_000 {
         let mut g = 0;
+        GRUPO_REPETIDO.set(false);
         let p = alt(&mut s, 0, &mut g);
+        let repetido = GRUPO_REPETIDO.get();
+        if repetido && p.as_bytes().windows(2).any(|w| w[0] == b'\\' && w[1].is_ascii_digit()) {
+            continue;
+        }
         // Um terço com texto mais longo (até 24 caracteres).
         let t = if k % 3 == 0 { texto(&mut s) + &texto(&mut s) + &texto(&mut s) } else { texto(&mut s) };
         let (n, v) = (novo(&p, &t), velho(&p, &t));
@@ -89,7 +106,8 @@ fn diferencial_contra_a_versao_recursiva() {
             diferentes.push(format!("/{p}/ em {t:?}: novo Demorada, antigo {v:?}"));
         }
         let (Ok(n), Some(v)) = (n, v) else { continue };
-        if n != v {
+        let so_trecho = |r: &Res| r.as_ref().map(|c| (c.0, c.1));
+        if if repetido { so_trecho(&n) != so_trecho(&v) } else { n != v } {
             diferentes.push(format!("/{p}/ em {t:?}: novo {n:?}, antigo {v:?}"));
         }
     }
@@ -243,7 +261,9 @@ fn texto_longo_casa_sem_pilha_do_sistema() {
 
 #[test]
 fn patologica_para_no_teto_e_rapido() {
-    for (p, t) in [("(a+)+b", "a".repeat(40)), ("(a*)*b", "a".repeat(40)), ("(a|a)*b", "a".repeat(40)), ("(?:a|aa)+$", "a".repeat(60) + "b"), ("((a+)\\2)+b", "a".repeat(40))] {
+    // O "b" na frente: sem nenhum "b" no texto, a resposta "não casa" sai sem procurar.
+    let t = "b".to_string() + &"a".repeat(40);
+    for (p, t) in [("(a+)+b$", t.clone()), ("(a*)*b$", t.clone()), ("(a|a)*b$", t.clone()), ("(?:a|aa)+$", "a".repeat(60) + "b"), ("((a+)\\2)+b$", t)] {
         let i = std::time::Instant::now();
         assert_eq!(Regex::new(p).unwrap().procura(&t), Err(ErroRegex::Demorada), "/{p}/");
         assert!(i.elapsed() < std::time::Duration::from_secs(3), "/{p}/ levou {:?}", i.elapsed());
