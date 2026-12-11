@@ -426,7 +426,7 @@ fn macro_aceita_mascara_personalizada_e_limpa_ao_voltar_para_conhecida() {
     assert_eq!(texto_exibido(&wb,0,1,0),"março/2023");
     let res=executar(&mut wb,0,"sheet.setNumberFormat('A1','0.00');");
     assert!(res.erro.is_none(), "{:?}",res.erro);
-    assert_eq!(texto_exibido(&wb,0,0,0),"45.000,00");
+    assert_eq!(texto_exibido(&wb,0,0,0),"45000,00");
     let res=executar(&mut wb,0,"sheet.setNumberFormat('A1','zzz qqq');");
     assert!(res.erro.is_some());
 }

@@ -377,8 +377,9 @@ pub fn mascara_para_estilo(valor: &str) -> Result<Mascara, String> {
     } else if let Some(resto) = mascara.strip_prefix("#,##0") {
         (F::Number,Some(casas_decimais(resto)
             .ok_or_else(||feathersheet_core::trf!("Máscara não suportada: {valor}"))?))
-    } else if let Some(n) = casas_simples(mascara,"0") {
-        (F::Number,Some(n))
+    } else if casas_simples(mascara,"0").is_some() {
+        // "0.00" do Excel não separa o milhar: vai como código, não como o formato Número.
+        return Ok(Mascara { formato: F::Auto, casas: None, codigo: Some(mascara.to_string()) });
     } else {
         use feathersheet_core::celulas::formato_personalizado::formatar;
         use feathersheet_core::celulas::values::Value;
