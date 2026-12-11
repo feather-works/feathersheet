@@ -4,6 +4,19 @@
 
 ## Depois da v0.5.1 (para a 0.5.2)
 
+- **Recálculo (#142, 11/12/2026)**: exemplo novo `feathersheet-core/examples/medir_recalculo_excel.rs` (1000 produtos;
+  PROCV, PROCX, ÍNDICE+CORRESP, soma acumulada e coluna encadeada em cada linha; 1000 SOMASE por produto e
+  CONT.SE/SOMASE por região sobre colunas inteiras; CONT.SE e SOMASE por linha). Dois gargalos achados no perf: (1) o
+  agregado por critério do cálculo paralelo varria as 100 milhões de linhas de `A:A` (~0,75 s por agregado, em todo
+  recálculo); agora para na última linha usada pelo menor `r0` das faixas e as de fora entram como vazias (`com_total`,
+  `calculo_paralelo.rs`). (2) PROCV, PROCH e CORRESP liam a tabela célula a célula pelo `get_value`; agora leem a coluna
+  de busca pelo `LeitorFaixa`, como o PROCX, e o `posicao_xmatch` compara emprestado (`Cow`). Em 1 milhão de linhas:
+  recalcular tudo 8,5 → 4,1 s, mudar um preço 13,2 → 3,5 s, mudar uma quantidade no meio 4,7 → 0,67 s, CONT.SE por linha
+  1,7 → 0,96 s. Em 100 mil: 2,6 → 0,41 s e 1,6 s → 66 ms. Pico de memória igual (141 MB e 1,39 GB). Teste
+  `coluna_inteira_no_paralelo_igual_ao_preguicoso` (`tests/faixa_lida.rs`). Limites: a busca exata do PROCV ainda varre
+  a tabela (um índice mudaria a igualdade de 15 dígitos e gastaria memória); no cálculo preguiçoso o PROCV/CORRESP lê a
+  coluna inteira, então fórmula da tabela que lê a própria busca pode dar `#CIRCULAR!` (o PROCX e o Excel já são assim).
+
 - **Bateria de macros VBA do dia a dia (#143, 11/12/2026)**: 46 macros escritas à mão no estilo de fórum e de escritório
   (`crates/feathersheet-vba/tests/bateria/*.bas`) rodam no motor das macros numa pasta montada pelo cabeçalho do próprio
   arquivo (`'@abas`, `'@dados`, `'@texto`) e as células são conferidas contra o que o Excel daria (`'@espera`);
