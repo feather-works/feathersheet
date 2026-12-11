@@ -56,12 +56,12 @@
   desbalanceados, LET/LAMBDA aninhados e LAMBDA recursiva sem fim; calcula numa thread de 2 MiB sob o `Teto` de memória
   com `catch_unwind` e vigia de 30 s. 10 mil no `cargo test`, 400 mil no `fuzz_grande` (`#[ignore]`, `FUZZ_SEMENTE`), ~90
   casos à mão em `fuzz_casos_de_borda`. Consertou: SUBSTITUIR que pedia 900 MB (e a ocorrência N que perdia o começo do
-  texto); REGEX que estourava a pilha (`LIMITE_DE_PILHA`, `shortcut:` repetição acima de ~1.900 caracteres dá erro);
+  texto); REGEX que estourava a pilha (`LIMITE_DE_PILHA`, depois trocado pela pilha no heap, ver "Regex sem limite de pilha");
   CLASSIFICAR/FILTRO/ÚNICO de `A1:XFD1048576` e `LIN(A:A)` (teto de matriz, #NÚM!); BDV/BD/PGTOJURACUM/HIPERGEOM com laço
   do tamanho do argumento (`MAX_VOLTAS`); DIATRABALHO sem fim; COMBIN/PERMUT; DATA fora de 1900..9999 e partes de data de
   `1E308`; `-1E308` virando `i64::MIN`; SQL partindo caractere acentuado. Na auditoria: DATA passou a somar 1900 aos anos
-  0..1899, como o Excel (`DATA(24;1;1)` = 1924; antes dava número negativo). Pendente: regex com pilha no heap e
-  `SEQUÊNCIA(32767)` levando ~2 s no derramamento.
+  0..1899, como o Excel (`DATA(24;1;1)` = 1924; antes dava número negativo). Pendente: `SEQUÊNCIA(32767)` levando ~2 s no derramamento
+  (a regex com pilha no heap já entrou).
 
 - **Conversor VBA: divisão por zero e `Resume` no tratador (#199, #200, 11/12/2026)**: `x = 1 / 0` dava Infinity sem
   erro; agora `/` com divisor que não é literal diferente de zero vira `a / (b || vba.div0())` (checagem inline, sem
