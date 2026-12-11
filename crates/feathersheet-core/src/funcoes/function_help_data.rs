@@ -2185,7 +2185,7 @@ pub static HELP: &[(&str, FunctionHelp)] = &[
         "REGEXTEST",
         FunctionHelp {
             args: &["texto", "padrão", "[sensível]"],
-            doc: "VERDADEIRO quando a expressão regular encontra correspondência no texto.",
+            doc: "VERDADEIRO quando a expressão regular encontra correspondência no texto (1 no terceiro argumento ignora maiúsculas).",
         },
     ),
     (
@@ -2283,14 +2283,14 @@ pub static HELP: &[(&str, FunctionHelp)] = &[
         "ROWS",
         FunctionHelp {
             args: &["intervalo"],
-            doc: "Quantidade de linhas do intervalo.",
+            doc: "Quantidade de linhas do intervalo ou da matriz.",
         },
     ),
     (
         "COLUMNS",
         FunctionHelp {
             args: &["intervalo"],
-            doc: "Quantidade de colunas do intervalo.",
+            doc: "Quantidade de colunas do intervalo ou da matriz.",
         },
     ),
     (
@@ -2381,7 +2381,7 @@ pub static HELP: &[(&str, FunctionHelp)] = &[
         "DATE",
         FunctionHelp {
             args: &["ano", "mês", "dia"],
-            doc: "Monta uma data a partir das partes.",
+            doc: "Monta uma data a partir das partes (ano de 0 a 1899 soma 1900, como no Excel).",
         },
     ),
     (

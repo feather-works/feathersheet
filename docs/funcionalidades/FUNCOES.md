@@ -651,9 +651,9 @@ Outros apelidos aceitos: `UNICO`
 
 ### CLASSIFICAR (`SORT`)
 
-`CLASSIFICAR(intervalo; [coluna]; [crescente])`
+`CLASSIFICAR(intervalo; [coluna]; [ordem])`
 
-Ordena as linhas do intervalo por uma coluna.
+Ordena as linhas do intervalo por uma coluna (ordem 1 crescente, -1 decrescente).
 
 Outros apelidos aceitos: `ORDENAR`
 
@@ -1057,13 +1057,13 @@ Número da coluna da referência.
 
 `LINS(intervalo)`
 
-Quantidade de linhas do intervalo.
+Quantidade de linhas do intervalo ou da matriz.
 
 ### COLS (`COLUMNS`)
 
 `COLS(intervalo)`
 
-Quantidade de colunas do intervalo.
+Quantidade de colunas do intervalo ou da matriz.
 
 ### DESLOC (`OFFSET`)
 
@@ -1159,7 +1159,7 @@ Data e hora atuais.
 
 `DATA(ano; mês; dia)`
 
-Monta uma data a partir das partes.
+Monta uma data a partir das partes (ano de 0 a 1899 soma 1900, como no Excel).
 
 ### DATADIF (`DATEDIF`)
 
