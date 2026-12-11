@@ -8,9 +8,12 @@
   pilha `Vec<Volta>` no heap (guarda ponto de retorno e o valor antigo de grupo/contador), sem recursão por caractere.
   Texto de célula inteira (32.767) casa; `LIMITE_DE_PILHA` saiu, `LIMITE_DE_PASSOS` (5 milhões) fica. Repetição
   gulosa de um caractere anda em laço. 100 mil células: e-mail 326→116 ms, CPF 287→81 ms. Auditoria
-  (`tests/auditoria_regex.rs`): 120 mil expressões sorteadas iguais ao motor antigo; 3 falhas antigas em conserto
-  (grupo dentro de repetição não zera a cada volta, lookahead quantificado, `.*x` sem casamento em texto longo vira
-  "demorada").
+  (`tests/auditoria_regex.rs`, `regex2`, `regex3`, três rodadas; diferencial contra o Node quando há `node` na máquina):
+  grupo dentro de repetição zera a cada volta (`RepEntra` com a faixa de grupos), lookahead quantificado (Anexo B),
+  literal obrigatório (`exige`) responde "não casa" sem buscar e o `x*` do começo pula inícios (`.*x` sem casamento em
+  32 mil caracteres: "demorada" → 0,4 ms), `^` só tenta a posição inicial. [i] compara como o `Canonicalize` do JS
+  (não baixa mais o texto: İ, σ/ς, K Kelvin, ß iguais ao Node; `Regex::new_sem_caixa`). Pilha com entradas de 16 bytes
+  e teto `TETO_DA_PILHA` (~64 MB): pior caso em 2 milhões de caracteres 272 → 28–76 MB, sempre "demorada".
 - **Abrir `.xlsx` grande mais leve** (11/12/2026): número conferido contra o próprio texto no preparo paralelo,
   fórmula sem `:` pula a busca de interseção legada, mapas de texto com `HasherTexto` barato (`celulas/mapa_chave.rs`,
   limite anotado como `shortcut:`). 1 milhão de linhas: 3,86→3,76 s; auditoria comparou 18 arquivos célula a célula.
