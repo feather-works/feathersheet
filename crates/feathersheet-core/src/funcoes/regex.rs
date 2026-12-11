@@ -32,6 +32,11 @@ const LIMITE_DE_PASSOS: u64 = 5_000_000;
 /// com a expressão, não com o texto: ver [`Regex::teto_da_pilha`].
 const PISO_DA_PILHA: usize = 1 << 20;
 
+/// Teto absoluto da pilha (64 MB): expressão enorme em texto enorme vira `Demorada` aqui. Os dez
+/// grupos aninhados numa repetição em 32.767 caracteres usam uns 1,1 milhão. Um pouco abaixo da
+/// potência de 2, para o `Vec` não dobrar para 128 MB por causa das últimas entradas.
+const TETO_DA_PILHA: usize = (1 << 22) - 4096;
+
 /// O maior texto de célula (o do Excel): o teto da pilha é feito para nunca cortar um deles.
 const TEXTO_DE_CELULA: usize = 32_768;
 
@@ -916,7 +921,7 @@ impl Regex {
     /// [`ErroRegex::Demorada`] antes de pesar (16 bytes por entrada).
     fn teto_da_pilha(&self) -> usize {
         let por_caractere = self.prog.len() + self.reps * self.grupos;
-        PISO_DA_PILHA.max(2 * TEXTO_DE_CELULA * por_caractere)
+        PISO_DA_PILHA.max(2 * TEXTO_DE_CELULA * por_caractere).min(TETO_DA_PILHA)
     }
 
     /// Quantos grupos de captura a expressão tem.
@@ -939,12 +944,18 @@ impl Regex {
             entrou: vec![0; self.reps],
             pilha: Vec::new(),
         };
+        // Começa com `^` (sem multilinha): só a posição `desde` pode casar (e só se for 0).
+        let ancorada = matches!(self.prog[0], Instr::Inicio);
+        let ultimo = if ancorada { desde } else { texto.len() };
         // O casamento a partir de `desde` contém cada exigido, então a busca para no máximo no fim
-        // dele: na troca global, o texto é varrido uma vez só.
+        // dele: na troca global, o texto é varrido uma vez só. Ancorada ou em texto curto, uma
+        // tentativa custa menos que a varredura.
         let resto = texto.get(desde..).unwrap_or_default();
-        let falta = |c: &char| if self.sem_caixa { !resto.iter().any(|&t| canonico(t) == *c) } else { !resto.contains(c) };
-        if self.exige.iter().any(falta) {
-            return Ok(None);
+        if !ancorada && resto.len() >= 64 {
+            let falta = |c: &char| if self.sem_caixa { !resto.iter().any(|&t| canonico(t) == *c) } else { !resto.contains(c) };
+            if self.exige.iter().any(falta) {
+                return Ok(None);
+            }
         }
         // Começa com `x*`/`x+` guloso sem teto: se falhou em `inicio`, falha em todo início
         // seguinte da mesma corrida de `x` (lá se tenta só uma parte dos fins que já se tentou, e o
@@ -953,7 +964,7 @@ impl Regex {
         // quadrática e vira `Demorada` a partir de uns 2.300 caracteres sem casamento; melhorar se doer.
         let corrida = matches!(self.prog[0], Instr::Simples { max: None, .. });
         let mut inicio = desde;
-        while inicio <= texto.len() {
+        while inicio <= ultimo {
             // Quem falha desfaz o que fez: `g` volta vazio para o próximo início.
             if let Some(fim) = m.executa(0, inicio)? {
                 return Ok(Some(Casamento { inicio, fim, grupos: m.g }));
@@ -1225,9 +1236,9 @@ mod tests {
     #[test]
     fn expressao_patologica_para_no_teto() {
         let r = Regex::new(r"(a+)+b$").unwrap();
-        // Com um "b" no texto (sem nenhum, a resposta "não casa" sai sem procurar).
+        // Com um "b" no texto (sem nenhum, em texto de 64 caracteres ou mais, a resposta "não casa" sai sem procurar).
         assert_eq!(r.procura(&("b".to_string() + &"a".repeat(40))), Err(ErroRegex::Demorada));
-        assert_eq!(r.procura(&"a".repeat(40)), Ok(None));
+        assert_eq!(r.procura(&"a".repeat(100)), Ok(None));
     }
 
     #[test]

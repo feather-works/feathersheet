@@ -250,7 +250,8 @@ fn caixa_do_bmp_inteiro_como_o_node() {
 /// O pulo de inícios pelo fim do primeiro `Simples`, com quebras de linha e com `i` (Node).
 #[test]
 fn pulo_de_inicios_casos_fixos() {
-    let casos: [(&str, &str, bool, Option<(usize, usize)>); 12] = [
+    type Caso = (&'static str, &'static str, bool, Option<(usize, usize)>);
+    let casos: [Caso; 12] = [
         ("a*b", "aac\naab", false, Some((4, 7))),
         (r"\w+x", "ab ab\ncx", false, Some((6, 8))),
         ("[^\\n]*x", "aaa\nbbx", false, Some((4, 7))),
