@@ -1,5 +1,4 @@
 ' On Error GoTo com tratador no fim, Resume Next e Exit Sub antes do rótulo.
-'@pendente Resume Next dentro do tratador do On Error GoTo não volta para a linha depois do erro
 '@espera A1 = antes
 '@espera A2 = 13
 '@espera A3 = depois

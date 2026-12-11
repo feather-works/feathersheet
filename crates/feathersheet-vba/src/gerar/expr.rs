@@ -543,7 +543,13 @@ impl Gerador<'_> {
             _ => ("**", 14),
         };
         // `**` associa à direita: o da esquerda leva parênteses.
-        let (x, y) = if ambos_num || op == Op::Soma { (a.em(p, p == 14), b.em(p, p != 14)) } else { (self.num_em(a, p, p == 14), self.num_em(b, p, p != 14)) };
+        let (x, mut y) = if ambos_num || op == Op::Soma { (a.em(p, p == 14), b.em(p, p != 14)) } else { (self.num_em(a, p, p == 14), self.num_em(b, p, p != 14)) };
+        // Divisor zero é o erro 11 do VBA, não Infinity: o `||` custa uma comparação; divisor literal diferente de zero vai puro.
+        // shortcut: 0 / 0 dá 11 aqui e 6 (Estouro) no VBA; separar se alguém depender do número.
+        if op == Op::Div && !b.js.parse::<f64>().is_ok_and(|d| d != 0.0) {
+            let d = if ambos_num { b.em(4, false) } else { self.num_em(b, 4, false) };
+            y = format!("({d} || vba.{}())", self.ajuda("div0"));
+        }
         V::op(format!("{x} {o} {y}"), if a.t == T::Texto && op == Op::Soma { T::Texto } else { T::Num }, p)
     }
 

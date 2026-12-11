@@ -133,4 +133,20 @@ fn tempo_do_laco_em_cells_e_da_matriz() {
     let laco = medir("Sub Teste()\n  Dim i As Long\n  For i = 1 To 100000\n    Cells(i, 2).Value = Cells(i, 1).Value * 2\n  Next i\nEnd Sub\n");
     let matriz = medir("Sub Teste()\n  Dim d As Variant, i As Long\n  d = Range(\"A1:A100000\").Value\n  For i = 1 To 100000\n    d(i, 1) = d(i, 1) * 2\n  Next i\n  Range(\"B1:B100000\").Value = d\nEnd Sub\n");
     println!("100 mil linhas: laço em Cells {laco:?}, matriz {matriz:?}");
+    // Divisão por variável (#199: o divisor zero tem de dar o erro 11) e o mesmo laço protegido por um tratador com
+    // `Resume Next` (#200: cada instrução vai num `try`), um milhão de voltas.
+    let so_conta = |vba: &str| {
+        let mut wb = Workbook::new();
+        let c = feathersheet_vba::converter_texto(&[("M", vba)], &[]);
+        let m = c.macros.iter().find(|m| m.nome == "Teste").expect("converteu");
+        let t = std::time::Instant::now();
+        let ctx = feathersheet_macros::Contexto { limites: feathersheet_macros::Limites { prazo: Duration::from_secs(300), parar: None }, ..Default::default() };
+        let r = feathersheet_macros::executar_com(&mut wb, 0, &m.codigo, ctx);
+        assert!(r.erro.is_none(), "{:?}", r.erro);
+        assert!(matches!(wb.valor(0, 0, 0), Value::Number(n) if n > 1e11), "{:?}", wb.valor(0, 0, 0));
+        t.elapsed()
+    };
+    let divisao = so_conta("Sub Teste()\n  Dim i As Long, d As Double, x As Double\n  d = 3\n  For i = 1 To 1000000\n    x = x + i / d\n  Next i\n  Range(\"A1\").Value = x\nEnd Sub\n");
+    let protegida = so_conta("Sub Teste()\n  Dim i As Long, d As Double, x As Double\n  On Error GoTo T\n  d = 3\n  For i = 1 To 1000000\n    x = x + i / d\n  Next i\n  Range(\"A1\").Value = x\n  Exit Sub\nT:\n  Resume Next\nEnd Sub\n");
+    println!("1 milhão de divisões: {divisao:?}; com tratador e Resume Next: {protegida:?}");
 }

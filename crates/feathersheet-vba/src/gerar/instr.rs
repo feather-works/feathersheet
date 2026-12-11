@@ -68,6 +68,24 @@ fn emerro_goto(i: &Instr) -> Vec<String> {
     }
 }
 
+/// Os alvos dos `Resume` em `i` (também dentro de blocos): `""`/`"0"` repete, `"next"` segue, o resto é rótulo.
+fn retomadas<'a>(i: &'a Instr, v: &mut Vec<&'a str>) {
+    let mut em = |c: &'a [Instr]| c.iter().for_each(|x| retomadas(x, v));
+    match &i.k {
+        TipoInstr::Retomar(t) => v.push(t),
+        TipoInstr::Se { ramos, senao } => {
+            ramos.iter().for_each(|(_, c)| em(c));
+            senao.iter().for_each(|c| em(c));
+        }
+        TipoInstr::Escolha { casos, senao, .. } => {
+            casos.iter().for_each(|(_, c)| em(c));
+            senao.iter().for_each(|c| em(c));
+        }
+        TipoInstr::Para { corpo, .. } | TipoInstr::ParaCada { corpo, .. } | TipoInstr::Faca { corpo, .. } | TipoInstr::Com { corpo, .. } => em(corpo),
+        _ => {}
+    }
+}
+
 fn chama(i: &Instr, rotulo: &str) -> bool {
     let em = |c: &[Instr]| c.iter().any(|x| chama(x, rotulo));
     match &i.k {
@@ -124,9 +142,13 @@ impl Gerador<'_> {
             TipoInstr::Com { obj, corpo } => self.bloco_com(obj, corpo),
             _ => self.simples(i).map(|js| {
                 // shortcut: só a instrução simples é protegida; erro na condição de um If/For ainda para a macro.
-                if self.pular_erro && !js.is_empty() && !js.starts_with("//") && !js.starts_with("const ") && !js.starts_with("let ") {
+                let protege = !js.is_empty() && !js.starts_with("//") && !js.starts_with("const ") && !js.starts_with("let ");
+                if self.pular_erro && protege {
                     let e = self.ajuda("erro");
                     self.linha(format!("try {{ {js} }} catch ($e) {{ vba.{e}($e); }}"));
+                } else if let Some(repetir) = self.retomar.filter(|_| protege && !js.starts_with("break") && !js.starts_with("return")) {
+                    let js = self.retomada(&js, repetir);
+                    self.linha(js);
                 } else {
                     self.linha(js);
                 }
@@ -145,7 +167,15 @@ impl Gerador<'_> {
             TipoInstr::ReDim { preservar, decls } => self.redim(*preservar, decls)?,
             TipoInstr::Atribuir { alvo, valor, set } => self.atribuir(i, alvo, valor, *set)?,
             TipoInstr::Chamar(e) => self.chamar(e)?,
+            // No `$trata`, sair do procedimento é devolver 0: quem chamou o `$trata` sai.
+            TipoInstr::Sair(o) if self.em_tratador && matches!(o.as_str(), "sub" | "function" | "property") => "return 0;".into(),
             TipoInstr::Sair(o) => self.sair(o)?,
+            TipoInstr::Retomar(t) if self.em_tratador => {
+                let e = self.ajuda("erro");
+                let k = match t.as_str() { "" | "0" => "2".to_string(), "next" => "1".into(), r => format!("'{r}'") };
+                format!("$tratando = false; vba.{e}(null); return {k}; // Resume {t}")
+            }
+            TipoInstr::Retomar(t) => return Err(Motivo::novo(format!("Resume {t}").trim_end().to_string())),
             TipoInstr::Terminar => {
                 self.avisar(i.linha, "End", "End parava a macro inteira; aqui só sai deste procedimento");
                 "return;".into()
@@ -187,6 +217,12 @@ impl Gerador<'_> {
             emerro_goto(x).into_iter().filter_map(|n| rotulo_em(&n)).find(|&k| k > i).map(|k| (i, k))
         });
         let Some((i, k)) = tratador else { return self.com_rotulos(corpo) };
+        let mut alvos = Vec::new();
+        corpo[k + 1..].iter().for_each(|x| retomadas(x, &mut alvos));
+        if !alvos.is_empty() {
+            let alvos: Vec<String> = alvos.into_iter().map(str::to_owned).collect();
+            return self.com_retomada(corpo, i, k, &alvos);
+        }
         // O `On Error` solto sai; o `If` com ele entra no `try` (o `On Error` de dentro vira nada).
         let solto = matches!(corpo[i].k, TipoInstr::EmErro(_));
         self.com_rotulos(&corpo[..i]);
@@ -204,6 +240,54 @@ impl Gerador<'_> {
         self.com_rotulos(&corpo[k + 1..]);
         self.nivel -= 1;
         self.linha("}");
+    }
+
+    /// `On Error GoTo trata` com `Resume` no tratador: o tratador vira `const $trata = ($erro) => { … }`, que devolve
+    /// 1 (`Resume Next`), 2 (`Resume`), o rótulo (`Resume rotulo`) ou nada (sai do procedimento), e cada instrução
+    /// simples do trecho protegido vai num `try` que o chama. Sem erro, o custo é só o `try`.
+    fn com_retomada(&mut self, corpo: &[Instr], i: usize, k: usize, alvos: &[String]) {
+        let solto = matches!(corpo[i].k, TipoInstr::EmErro(_));
+        self.com_rotulos(&corpo[..i]);
+        self.m.convertidas += 2;
+        let guardar = self.ajuda("erro");
+        self.linha("let $tratando = false;");
+        self.linha("const $trata = ($erro) => {");
+        self.nivel += 1;
+        // Erro dentro do próprio tratador vai para quem chamou, como no VBA.
+        self.linha(format!("if ($tratando) throw $erro; $tratando = true; vba.{guardar}($erro);"));
+        self.em_tratador = true;
+        self.com_rotulos(&corpo[k + 1..]);
+        self.em_tratador = false;
+        self.pular_erro = false;
+        self.nivel -= 1;
+        self.linha("};");
+        self.linha("try {");
+        self.nivel += 1;
+        if let TipoInstr::Rotulo(r) = &corpo[k].k { self.tratador = Some(r.to_lowercase()); }
+        self.retomar = Some(alvos.iter().any(|t| t.is_empty() || t == "0"));
+        self.rotulos_retomar = alvos.iter().filter(|t| !t.is_empty() && *t != "0" && *t != "next").cloned().collect();
+        self.com_rotulos(&corpo[if solto { i + 1 } else { i }..k]);
+        self.retomar = None;
+        self.rotulos_retomar.clear();
+        self.tratador = None;
+        self.nivel -= 1;
+        self.linha("} catch ($erro) {");
+        // shortcut: erro na condição de um If/laço roda o tratador, mas o Resume não volta para dentro dele.
+        self.linha("  $trata($erro);");
+        self.linha("}");
+    }
+
+    /// Uma instrução simples do trecho protegido de um tratador com `Resume`: o `catch` chama o `$trata` e
+    /// segue (1), repete (2, só se algum `Resume` repete), vai ao rótulo ou sai do procedimento.
+    fn retomada(&self, js: &str, repetir: bool) -> String {
+        let sair = if self.escopo.funcao.is_some() { "return $r;" } else { "return;" };
+        let mut pega = String::from("catch ($e) { const $k = $trata($e);");
+        if repetir { pega.push_str(" if ($k === 2) continue;"); }
+        for r in self.rotulos_retomar.iter().filter(|r| self.rotulos.contains(r)) {
+            pega.push_str(&format!(" if ($k === '{r}') break {};", rotulo_js(r)));
+        }
+        pega.push_str(&format!(" if ($k !== 1) {sair} }}"));
+        if repetir { format!("for (;;) {{ try {{ {js} }} {pega} break; }}") } else { format!("try {{ {js} }} {pega}") }
     }
 
     /// `GoSub x` … `x:` … `Return` (no topo do procedimento): o trecho vira `const gosub_x = () => { … };` no começo,
@@ -234,7 +318,7 @@ impl Gerador<'_> {
     /// anterior chama. Os blocos se aninham: o do último rótulo fica por fora.
     fn com_rotulos(&mut self, v: &[Instr]) {
         let chamados: Vec<(usize, String)> = v.iter().enumerate().filter_map(|(k, x)| match &x.k {
-            TipoInstr::Rotulo(r) if v[..k].iter().any(|y| chama(y, r)) => Some((k, r.to_lowercase())),
+            TipoInstr::Rotulo(r) if v[..k].iter().any(|y| chama(y, r)) || (k > 0 && self.rotulos_retomar.contains(&r.to_lowercase())) => Some((k, r.to_lowercase())),
             _ => None,
         }).collect();
         for (_, r) in chamados.iter().rev() {

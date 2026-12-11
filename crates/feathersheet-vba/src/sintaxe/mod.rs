@@ -131,6 +131,8 @@ pub enum TipoInstr {
     IrPara(String),
     /// `On Error …` (o texto depois de `On Error`, em minúsculas).
     EmErro(String),
+    /// `Resume`, `Resume Next`, `Resume rotulo` no tratador de erro (o texto depois de `Resume`, em minúsculas).
+    Retomar(String),
     /// O que o analisador não entendeu (ou o que não tem como entrar no JS: `Open … For
     /// Input`, `Line Input #1`). O texto fica na pendência.
     Desconhecida(String),

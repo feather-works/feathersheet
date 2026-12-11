@@ -212,6 +212,13 @@ pub struct Gerador<'a> {
     /// Depois de `On Error Resume Next` (até o `On Error GoTo 0`): cada instrução vai num
     /// `try`, e o erro só fica anotado no `Err`.
     pub pular_erro: bool,
+    /// O tratador do `On Error GoTo` usa `Resume`: cada instrução do trecho protegido vai num `try` que chama
+    /// `$trata` (`Some(true)` se algum `Resume` sem `Next` repete a instrução).
+    pub retomar: Option<bool>,
+    /// Escrevendo o corpo do `$trata`: `Resume` vira `return` com o código da retomada.
+    pub em_tratador: bool,
+    /// Rótulos de `Resume rotulo`: abrem bloco como um `GoTo`.
+    pub rotulos_retomar: Vec<String>,
     /// Rótulos que viraram sub-rotina local (`GoSub x` … `Return`): `GoSub x` chama `gosub_x()`.
     pub gosubs: Vec<String>,
     /// Escrevendo o corpo de uma sub-rotina do `GoSub`: o `Return` vira `return;`.

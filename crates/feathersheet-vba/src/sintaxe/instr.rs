@@ -174,7 +174,7 @@ impl Analisador {
             }
             "resume" => {
                 self.l.i += 1;
-                Ok(TipoInstr::EmErro(format!("resume {}", self.resto_em_minusculas())))
+                Ok(TipoInstr::Retomar(self.resto_em_minusculas()))
             }
             p if SEM_EQUIVALENTE.contains(&p) && !segue_atribuicao => Err(()),
             _ if matches!(self.l.olha_em(1), Ficha::Op(":")) => {

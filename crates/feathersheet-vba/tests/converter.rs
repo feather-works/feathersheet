@@ -282,3 +282,16 @@ fn numeros_de_linha_do_vba_antigo_somem() {
     let js = macro_(fonte, "Numerada");
     assert!(js.contains("for (i = 1; i <= 3; i++) {") && js.contains("sheet.set(`A${i}`, i);"), "{js}");
 }
+
+/// #199 e #200: divisor literal vai puro, divisor variável checa zero inline; só o tratador com `Resume` embrulha
+/// cada instrução (o sem `Resume` fica com um `try` só).
+#[test]
+fn divisao_e_resume_so_custam_onde_precisam() {
+    let js = macro_("Sub D()\n  Dim a As Double, b As Double\n  a = a / 2\n  a = a / b\nEnd Sub\n", "D");
+    assert!(js.contains("a = a / 2;"), "{js}");
+    assert!(js.contains("a = a / (b || vba.div0());"), "{js}");
+    let sem = macro_("Sub S()\n  On Error GoTo T\n  x = 1\n  Exit Sub\nT:\n  MsgBox Err.Description\nEnd Sub\n", "S");
+    assert!(!sem.contains("$trata") && sem.contains("x = 1;"), "{sem}");
+    let com = macro_("Sub R()\n  On Error GoTo T\n  x = 1\n  Exit Sub\nT:\n  Resume Next\nEnd Sub\n", "R");
+    assert!(com.contains("try { x = 1; } catch ($e) { const $k = $trata($e); if ($k !== 1) return; }"), "{com}");
+}

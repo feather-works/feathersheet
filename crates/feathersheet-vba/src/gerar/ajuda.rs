@@ -37,8 +37,9 @@ const AJUDAS: &[(&str, &[&str], &str)] = &[
     ("membro", &[], "  /** `x.Count`, `x.Exists(k)` de um objeto que só se conhece ao rodar (o nome já vem em minúsculas). */\n  membro(o, nome, ...a) { const f = o == null ? undefined : o[nome]; if (typeof f === 'function') return f.apply(o, a); if (f !== undefined) return f; if (nome === 'count' && Array.isArray(o)) return o.length; throw Object.assign(new Error(`O objeto não tem ${nome}`), { number: 438 }); },"),
     ("faixaInt", &["cint"], "  /** CInt/CLng/CByte: arredonda para o par e dá o erro 6 (Estouro) fora da faixa do tipo. */\n  faixaInt(v, lo, hi) { const x = vba.cint(v); if (x < lo || x > hi) { const e = new RangeError('Estouro'); e.number = 6; throw e; } return x; },"),
     ("strNum", &["str"], "  /** Str: número não negativo ganha o espaço do sinal (Str(5) = \" 5\"). */\n  strNum(v) { return typeof v === 'number' && v >= 0 ? ' ' + vba.str(v) : vba.str(v); },"),
-    ("mod", &["cint"], "  /** Mod do VBA: arredonda os dois e fica com o sinal de quem divide. */\n  mod(a, b) { return vba.cint(a) % vba.cint(b); },"),
-    ("divInt", &["cint"], "  /** A barra invertida do VBA: divisão inteira. */\n  divInt(a, b) { return Math.trunc(vba.cint(a) / vba.cint(b)); },"),
+    ("div0", &[], "  /** Divisor zero em `/`, `\\` ou `Mod`: o erro 11 do VBA (o JS daria Infinity ou NaN). */\n  div0() { throw Object.assign(new RangeError('Divisão por zero'), { number: 11 }); },"),
+    ("mod", &["cint", "div0"], "  /** Mod do VBA: arredonda os dois e fica com o sinal de quem divide. */\n  mod(a, b) { return vba.cint(a) % (vba.cint(b) || vba.div0()); },"),
+    ("divInt", &["cint", "div0"], "  /** A barra invertida do VBA: divisão inteira. */\n  divInt(a, b) { return Math.trunc(vba.cint(a) / (vba.cint(b) || vba.div0())); },"),
     ("format", &["str", "numero", "formatoData", "mascara", "formatDataHora", "cdate"], r#"  /** Format(valor, máscara): números (0 # . , % e literais com \x ou "…") e datas (dd/mm/yyyy, hh:nn, mmmm). */
   format(v, m) {
     const especial = vba._formatoNomeado(v, m);

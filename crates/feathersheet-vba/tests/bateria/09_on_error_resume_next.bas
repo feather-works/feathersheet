@@ -1,5 +1,4 @@
 ' On Error Resume Next: divisão por zero, aba que não existe e Err.Clear.
-'@pendente divisão por zero não dá o erro 11 (o JS dá Infinity)
 '@espera A1 = 11
 '@espera A2 = 0
 '@espera A3 = TRUE
