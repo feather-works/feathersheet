@@ -14,7 +14,13 @@
   por segundo, filtro casado de volta por `casar_datas`); linha do tempo descartada na leitura agora gera aviso de não
   convertido (`tempos_descartados`). Macros: 10 achados (nome definido em `Sum`/`Find`/`.Rows`, `Resume` para rótulo
   anterior, `On Error GoTo 0`, `WorksheetFunction.Round`/erro 1004, `Address(0, 0)`, `FillDown` de 1 linha,
-  `NumberFormat "0"` e `"0%"` com milhar) em conserto.
+  `NumberFormat "0"` e `"0%"` com milhar), todos consertados: `Resume x` para rótulo anterior vira laço
+  `rotulo_x_volta` (outros viram pendência visível, nunca `return` calado); `On Error GoTo 0` desliga por `$ativo` em
+  tempo de execução; `On Error GoTo` depois de `Resume Next` religa; `Address` com literal ou expressão (`vba.endRel`);
+  nome definido resolvido por `vba.nomeado` em `recorte`/`achar`; `Round` da planilha por `vba.arred` (afasta do zero);
+  `WorksheetFunction.X` sem achar lança 1004 (`vba.wf`), `Application.X` devolve o erro; `FillDown` de 1 linha copia a
+  de cima; `NumberFormat "0"` vai como código; percentual nunca separa milhar (`style.rs`, vale também para o botão %
+  do app: 12345%, como o Excel); `10 / ""` dá o erro 13. Bateria 63/63.
 
 - **Fuzz de fórmulas no motor (11/12/2026)**: `src/fuzz_formulas.rs` (xorshift de semente fixa, sem dependência nova)
   monta fórmulas estranhas com nomes reais pt/en, todo tipo de referência, `1E308`/`-0`, unicode, parênteses

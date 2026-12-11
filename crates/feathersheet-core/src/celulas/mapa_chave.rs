@@ -45,9 +45,12 @@ pub type ConjuntoChave = std::collections::HashSet<u64, BuildHasherDefault<Hashe
 
 /// Hash barato para texto: palavras de 8 bytes misturadas como no FxHash e o
 /// finalizador do SplitMix64 no fim (os bits baixos, que escolhem o balde,
-/// ficam bons). Sem a defesa do SipHash contra chave escolhida a dedo, que
-/// aqui não vale (o texto é da própria planilha). O SipHash pesava a cada
-/// célula gravada ao abrir e a cada linha do agregado do `SOMASES` (11/12/2026).
+/// ficam bons). O SipHash pesava a cada célula gravada ao abrir e a cada linha
+/// do agregado do `SOMASES` (11/12/2026). O mapa compara a chave inteira: colisão
+/// só custa tempo, nunca troca um texto por outro.
+/// shortcut: sem a defesa do SipHash, um .xlsx feito de propósito com milhares de
+/// textos que colidem abre devagar (quadrático); voltar ao SipHash nesses mapas se
+/// aparecer arquivo assim.
 #[derive(Default, Clone, Copy)]
 pub struct HasherTexto(u64);
 
