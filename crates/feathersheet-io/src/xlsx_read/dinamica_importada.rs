@@ -165,13 +165,52 @@ fn calcular(wb: &Workbook, destino: usize, indice: usize, meta: &Json) -> Option
     Some(Gravacao { destino, indice, canto, celulas, formatos, meta: nova })
 }
 
+/// O item de data do cache vai só até o segundo (`<d>`); a célula pode ter fração de segundo (AGORA(),
+/// importação com milissegundos). A chave do filtro que não casa com nenhuma célula da coluna vira a da
+/// menor chave das células daquele segundo, o item que a gravação guardou (`xlsx_write_dinamica`).
+fn casar_datas(wb: &Workbook, destino: usize, meta: &mut Json) {
+    use crate::xlsx_write_segmentacao::iso;
+    let fracao = |k: &Json| k.as_str().and_then(|k| k.parse::<f64>().ok()).is_some_and(|x| x.fract() != 0.0);
+    // Só filtro com número fracionado paga a busca na origem.
+    if !meta["filtros"].as_array().is_some_and(|l| l.iter().any(|f| f["valores"].as_array().is_some_and(|v| v.iter().any(fracao)))) { return; }
+    let Some(origem) = retangulo(&meta["fonte"]["area"]) else { return };
+    let folha = match meta["fonte"]["aba"].as_str() {
+        Some(nome) => match wb.nomes().iter().position(|n| n == nome) { Some(i) => i, None => return },
+        None => destino,
+    };
+    let Some(filtros) = meta["filtros"].as_array_mut() else { return };
+    for f in filtros {
+        let Some(col) = f["col"].as_u64().and_then(|c| u32::try_from(c).ok()) else { continue };
+        let Some(valores) = f["valores"].as_array_mut() else { continue };
+        let celulas: Vec<f64> = (origem.r0 + 1..=origem.r1)
+            .filter_map(|r| match wb.valor(folha, r, col) { Value::Number(x) => Some(x), _ => None }).collect();
+        let texto = |c: f64| feathersheet_core::celulas::values::to_text(&Value::Number(c));
+        let chaves: std::collections::HashSet<String> = celulas.iter().map(|&c| texto(c)).collect();
+        // Segundo → a menor chave das células dele (a gravação ordena pela chave e fica com a primeira).
+        let mut por_segundo: Option<std::collections::HashMap<String, String>> = None;
+        for v in valores.iter_mut().filter(|v| fracao(v)) {
+            let Some(x) = v.as_str().filter(|k| !chaves.contains(*k)).and_then(|k| k.parse::<f64>().ok()) else { continue };
+            let mapa = por_segundo.get_or_insert_with(|| {
+                let mut m: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+                for &c in &celulas {
+                    let k = texto(c);
+                    m.entry(iso(c)).and_modify(|menor| if k < *menor { menor.clone_from(&k) }).or_insert(k);
+                }
+                m
+            });
+            if let Some(c) = mapa.get(&iso(x)) { *v = Json::String(c.clone()); }
+        }
+    }
+}
+
 /// Completa e, quando faltar o resultado, calcula as dinâmicas de todas as abas.
 pub(super) fn materializar(wb: &mut Workbook) {
     let mut gravacoes = Vec::new();
     let mut listas: Vec<(usize, Vec<Json>)> = Vec::new();
     for destino in 0..wb.len() {
         let Some(raw) = wb.aba(destino).and_then(|a| a.sheet.dn.as_deref()) else { continue };
-        let Ok(lista) = serde_json::from_str::<Vec<Json>>(raw) else { continue };
+        let Ok(mut lista) = serde_json::from_str::<Vec<Json>>(raw) else { continue };
+        for meta in &mut lista { casar_datas(wb, destino, meta); }
         for (indice, meta) in lista.iter().enumerate() {
             if let Some(g) = calcular(wb, destino, indice, meta) {
                 gravacoes.push(g);

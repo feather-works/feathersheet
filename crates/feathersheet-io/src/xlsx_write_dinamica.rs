@@ -843,12 +843,6 @@ pub(crate) fn da_aba(pasta: &Workbook, indice: usize, contador: &mut usize) -> V
                 itens[campo] = Some(itens_do_campo(pasta, p.folha, p.origem, campo));
             }
         }
-        // O item `x` do cache é a posição na lista (ver `Itens`); escolhida = `s="1"`, como no Excel.
-        let segmentacoes = p.segmentacoes.iter().filter_map(|(campo, sel)| {
-            let lista = itens.get(*campo)?.as_ref()?;
-            let escolhidos = lista.chaves.iter().map(|c| sel.is_empty() || sel.contains(c)).collect();
-            Some(crate::xlsx_write_segmentacao::Segmentacao { campo: nomes.get(*campo)?.clone(), escolhidos })
-        }).collect::<Vec<_>>();
         // Linha do tempo só em campo de datas: com texto, lógico ou erro no meio o Excel não a aceita, e ela fica
         // de fora (a dinâmica volta sem ela). Os números do campo passam a ir como datas.
         // Campo só da linha do tempo: sem itens no cache (não guarda os valores da coluna), só a extensão.
@@ -863,6 +857,20 @@ pub(crate) fn da_aba(pasta: &Workbook, indice: usize, contador: &mut usize) -> V
                     for i in &mut it.lista {
                         if let Item::Numero(x) = *i { *i = Item::Data(x); }
                     }
+                    // O item de data do cache do Excel vai só até o segundo (o PCDIDateTime do MS-XLSB não tem
+                    // fração): dois valores no mesmo segundo viram um item só, o de menor chave, senão o `<d>` repete.
+                    // A leitura casa o item com a mesma célula (`dinamica_importada::casar_datas`).
+                    let mut vistos = HashSet::new();
+                    let manter: Vec<bool> = it.lista.iter().map(|i| match i {
+                        Item::Data(x) => vistos.insert(crate::xlsx_write_segmentacao::iso(*x)),
+                        _ => true,
+                    }).collect();
+                    if manter.contains(&false) {
+                        let mut k = manter.iter();
+                        it.lista.retain(|_| *k.next().unwrap_or(&true));
+                        let mut k = manter.iter();
+                        it.chaves.retain(|_| *k.next().unwrap_or(&true));
+                    }
                 }
                 Some(None) => match datas_do_campo(pasta, p.folha, p.origem, fld) {
                     Some(x) => soltas.push((fld, x)),
@@ -872,6 +880,13 @@ pub(crate) fn da_aba(pasta: &Workbook, indice: usize, contador: &mut usize) -> V
             }
             linhas_tempo.push(crate::xlsx_write_segmentacao::LinhaTempo { fld, campo: campo.clone(), nivel, min, max, escolha });
         }
+        // O item `x` do cache é a posição na lista (ver `Itens`); escolhida = `s="1"`, como no Excel. Depois da
+        // linha do tempo, que pode juntar itens do mesmo segundo.
+        let segmentacoes = p.segmentacoes.iter().filter_map(|(campo, sel)| {
+            let lista = itens.get(*campo)?.as_ref()?;
+            let escolhidos = lista.chaves.iter().map(|c| sel.is_empty() || sel.contains(c)).collect();
+            Some(crate::xlsx_write_segmentacao::Segmentacao { campo: nomes.get(*campo)?.clone(), escolhidos })
+        }).collect::<Vec<_>>();
         let com_id = !segmentacoes.is_empty() || !linhas_tempo.is_empty();
         saida.push(ParteDinamica {
             n,

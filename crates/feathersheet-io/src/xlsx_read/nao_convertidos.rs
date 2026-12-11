@@ -108,6 +108,41 @@ fn abre(texto: &str, tag: &str) -> usize {
     }).count()
 }
 
+/// Os caches de linha do tempo (nome, minúsculo) que a leitura deixa de fora, pelas mesmas condições dela
+/// (`mod.rs`, "Linhas do tempo das dinâmicas"): sem `state`, dinâmica não achada, campo que não é coluna do cache
+/// (fonte OLAP, `[Tabela].[Data]`), sem extensão. Arquivo sem linha do tempo não lê nada.
+fn tempos_descartados(z: &mut ZipArchive<Cursor<std::sync::Arc<[u8]>>>, livro: &xml::XmlNode, rels: &std::collections::HashMap<String, String>) -> std::collections::HashSet<String> {
+    let mut saida = std::collections::HashSet::new();
+    let caches: Vec<String> = z.file_names().filter(|n| n.starts_with("xl/timelineCaches/") && n.ends_with(".xml")).map(str::to_owned).collect();
+    if caches.is_empty() { return saida; }
+    let aba_do_tab_id: std::collections::HashMap<&str, String> = livro.child("sheets").into_iter().flat_map(|s| s.children_named("sheet"))
+        .filter_map(|s| Some((s.attr("sheetId")?, caminho_relativo("xl", rels.get(s.attr("r:id")?)?)))).collect();
+    let caminho_do_cache = super::caminhos_dos_caches(z);
+    for c in caches {
+        let Ok(raiz) = xml::parse_xml(&entry_text(z, &c).unwrap_or_default()) else { continue };
+        let Some(nome) = raiz.attr("name") else { continue };
+        let convertida = (|| {
+            let lida = super::segmentacoes::ler_tempo(&raiz)?;
+            let aba = aba_do_tab_id.get(lida.dinamica.0.as_str())?;
+            let (pasta, arquivo) = aba.rsplit_once('/')?;
+            let alvos = sheet::read_rels(&entry_text(z, &format!("{pasta}/_rels/{arquivo}.rels")).ok()?);
+            let id_do_cache = alvos.values().filter(|a| a.contains("pivotTable") && a.ends_with(".xml")).find_map(|a| {
+                let t = xml::parse_xml(&entry_text(z, &caminho_relativo(pasta, a)).ok()?).ok()?;
+                let t = if t.name == "pivotTableDefinition" { t } else { t.child("pivotTableDefinition")?.clone() };
+                (t.attr("name") == Some(lida.dinamica.1.as_str())).then(|| t.attr("cacheId").unwrap_or("0").to_owned())
+            })?;
+            let cache = xml::parse_xml(&entry_text(z, caminho_do_cache.get(&id_do_cache)?).ok()?).ok()?;
+            let campo = cache.child("cacheFields")?.children_named("cacheField").find(|f| f.attr("name").is_some_and(|n| n.eq_ignore_ascii_case(&lida.campo)))?;
+            let itens = campo.child("sharedItems");
+            // shortcut: "tem extensão" olha só se há `minDate` ou item `<d>`/`<n>`, não se o item é número válido.
+            (lida.limites.is_some() || itens.is_some_and(|i| i.attr("minDate").is_some() || i.children.iter().any(|x| x.name == "d" || x.name == "n")))
+                .then_some(())
+        })().is_some();
+        if !convertida { saida.insert(nome.to_lowercase()); }
+    }
+    saida
+}
+
 pub fn nao_convertidos(bytes: Vec<u8>) -> Result<Vec<NaoConvertido>, String> {
     let mut z = ZipArchive::new(Cursor::new(std::sync::Arc::<[u8]>::from(bytes))).map_err(|e| feathersheet_core::trf!("Não parece um arquivo ZIP: {e}"))?;
     let mut saida: Vec<NaoConvertido> = Vec::new();
@@ -120,6 +155,7 @@ pub fn nao_convertidos(bytes: Vec<u8>) -> Result<Vec<NaoConvertido>, String> {
     };
     let livro = xml::parse_xml(&entry_text(&mut z, "xl/workbook.xml")?).map_err(|e| e.to_string())?;
     let rels = sheet::read_rels(&entry_text(&mut z, "xl/_rels/workbook.xml.rels")?);
+    let tempos_fora = tempos_descartados(&mut z, &livro, &rels);
     // Nome com valor/fórmula e nome de uma aba só são lidos e gravados (`read_formula_names`) desde 24/11/2026.
     for no in livro.child("sheets").into_iter().flat_map(|s| s.children_named("sheet")) {
         let (Some(nome), Some(alvo)) = (no.attr("name"), no.attr("r:id").and_then(|id| rels.get(id))) else { continue };
@@ -150,12 +186,15 @@ pub fn nao_convertidos(bytes: Vec<u8>) -> Result<Vec<NaoConvertido>, String> {
             // Segmentação de dinâmica converte (#145); a de tabela comum (sem `tabular` no cache), não.
             let de_tabela = || z.file_names().filter(|n| n.starts_with("xl/slicerCaches/")).map(str::to_owned).collect::<Vec<_>>()
                 .into_iter().any(|n| !entry_text(&mut z.clone(), &n).unwrap_or_default().contains("tabular"));
-            // Linha do tempo de dinâmica também converte; sem `pivotTable` no cache (fonte OLAP), não.
-            let sem_dinamica = || z.file_names().filter(|n| n.starts_with("xl/timelineCaches/")).map(str::to_owned).collect::<Vec<_>>()
-                .into_iter().any(|n| !entry_text(&mut z.clone(), &n).unwrap_or_default().contains("pivotTable "));
             match pelo_alvo(alvo) {
                 Some("Segmentação de dados") if !de_tabela() => {}
-                Some("Linha do tempo (filtro de datas)") if !sem_dinamica() => {}
+                // Linha do tempo de dinâmica converte; conta só a que a leitura deixa de fora.
+                Some("Linha do tempo (filtro de datas)") => {
+                    let parte = xml::parse_xml(&entry_text(&mut z, &caminho_relativo(pasta, alvo)).unwrap_or_default());
+                    let fora = parte.iter().flat_map(|r| r.children_named("timeline"))
+                        .filter(|t| t.attr("cache").is_some_and(|c| tempos_fora.contains(&c.to_lowercase()))).count();
+                    somar(Some(nome), "Linha do tempo (filtro de datas)", fora);
+                }
                 Some(o) => somar(Some(nome), o, 1),
                 None => {}
             }

@@ -897,7 +897,15 @@ pub fn ler_xlsx_workbook(bytes: Vec<u8>) -> Result<(Workbook, usize), String> {
     }
     // Valor/fórmula e nome de uma aba só: a fórmula passa pela mesma conversão das células (`0.1` → `0,1`).
     let nomes_abas = workbook.nomes();
+    // O `#N/A` de cada segmentação e linha do tempo (`Slicer_…`, `NativeTimeline_…`) é do cache, não do usuário:
+    // a gravação o refaz com o cache, e trazê-lo aqui o repetiria no `definedNames`.
+    let caches: Vec<String> = arquivo.file_names()
+        .filter(|n| (n.starts_with("xl/slicerCaches/") || n.starts_with("xl/timelineCaches/")) && n.ends_with(".xml"))
+        .map(str::to_owned).collect();
+    let dos_caches: std::collections::HashSet<String> = caches.iter()
+        .filter_map(|c| xml::parse_xml(&entry_text(&mut arquivo, c).ok()?).ok()?.attr("name").map(str::to_lowercase)).collect();
     for n in sheet::read_formula_names(&book) {
+        if dos_caches.contains(&n.name.to_lowercase()) { continue; }
         let aba = match n.local {
             Some(i) => match nomes_abas.get(i) { Some(a) => Some(a.as_str()), None => continue },
             None => None,

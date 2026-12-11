@@ -1938,7 +1938,9 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
     let mut dinamicas: Vec<crate::xlsx_write_dinamica::ParteDinamica> = Vec::new();
     let mut contador_dinamicas = 0usize;
     // Segmentações de dados das dinâmicas (#145): `xlsx_write_segmentacao`.
-    let mut segmentacoes = crate::xlsx_write_segmentacao::Livro::default();
+    // Os nomes da pasta entram como usados: o `Slicer_…`/`NativeTimeline_…` não pode repetir um deles.
+    let mut segmentacoes = crate::xlsx_write_segmentacao::Livro::com_nomes(
+        pasta.nomeados().into_iter().map(|n| n.nome).chain(pasta.nomes_formula().into_iter().map(|n| n.nome)));
     let mut arquivos_segmentacoes: Vec<(String, Vec<u8>)> = Vec::new();
     let livros_externos = crate::xlsx_write_vinculos::livros(pasta);
     crate::xlsx_write_vinculos::usar_ordem(&livros_externos);

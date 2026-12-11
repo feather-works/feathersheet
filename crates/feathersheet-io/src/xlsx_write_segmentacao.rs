@@ -131,6 +131,11 @@ fn nome_do_cache(campo: &str) -> String {
 }
 
 impl Livro {
+    /// Começa com os nomes que já existem na pasta, para os dos caches não repetirem nenhum.
+    pub(crate) fn com_nomes(nomes: impl IntoIterator<Item = String>) -> Self {
+        Livro { usados: nomes.into_iter().map(|n| n.to_lowercase()).collect(), ..Default::default() }
+    }
+
     /// As segmentações das dinâmicas desta aba (`aba` a partir de 1 = `sheetId`/número do arquivo).
     /// Põe o filtro de datas de cada linha do tempo no XML da dinâmica.
     pub(crate) fn da_aba(&mut self, partes: &mut [ParteDinamica], aba: usize) -> Option<DaAba> {
@@ -298,5 +303,16 @@ impl Livro {
         let tempos = self.caches_tempo.into_iter().enumerate()
             .map(|(k, (_, xml))| (format!("xl/timelineCaches/timelineCache{}.xml", k + 1), xml.into_bytes()));
         fatias.chain(tempos).collect()
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn nome_do_cache_nao_repete_nome_da_pasta() {
+        let mut l = Livro::com_nomes(["nativetimeline_Ano".to_string()]);
+        assert_eq!(unico(&mut l.usados, "NativeTimeline_Ano", ""), "NativeTimeline_Ano1");
     }
 }
