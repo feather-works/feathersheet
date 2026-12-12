@@ -40,7 +40,7 @@ const FOTOS: &[(&str, [&[u8]; 4])] = fotos!(
 
 /// A legenda da foto de cada cartão da seção FeatherQuery (chave dos dicionários).
 const LEGENDAS_FQ: &[(&str, &str)] = &[
-    ("fq-obter", "Obter dados ▸ Arquivo: Excel, FeatherSheet, CSV, JSON, Parquet, SQLite ou uma pasta inteira."),
+    ("fq-obter", "Obter dados ▸ Arquivo: Excel, FeatherSheet, CSV, JSON, Parquet, SQLite, DBF ou uma pasta inteira."),
     ("fq-transformar", "Agrupar por, com a prévia do resultado antes de confirmar a etapa."),
     ("fq-salvas", "Dependências: de onde cada consulta lê e para onde escreve."),
     ("fq-editor", "O Editor avançado com o script das etapas e a lista de métodos."),

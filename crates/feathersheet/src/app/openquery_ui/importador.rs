@@ -110,11 +110,11 @@ fn json_tabela_caminho(bytes: &[u8], caminho: &str) -> Result<Tabela, String> {
 }
 
 /// O que o "De arquivo" e o "Da pasta" leem.
-pub(super) const EXTENSOES: [&str; 8] = ["csv", "tsv", "txt", "json", "xlsx", "xlsm", "fshz", "parquet"];
+pub(super) const EXTENSOES: [&str; 9] = ["csv", "tsv", "txt", "json", "xlsx", "xlsm", "fshz", "parquet", "dbf"];
 /// Os tipos do menu Obter dados ▸ Arquivo: (nome, extensões).
 /// Banco SQLite: só pelo "De arquivo" (fora do "Da pasta": o `Thumbs.db` do Windows também é `.db`).
 const SQLITE: [&str; 3] = ["sqlite", "sqlite3", "db"];
-pub(super) const TIPOS: [(&str, &[&str]); 7] = [
+pub(super) const TIPOS: [(&str, &[&str]); 8] = [
     ("Pasta de trabalho do Excel", &["xlsx", "xlsm"]),
     ("Pasta de trabalho do FeatherSheet", &["fshz"]),
     ("Texto/CSV", &["csv", "tsv", "txt"]),
@@ -122,6 +122,7 @@ pub(super) const TIPOS: [(&str, &[&str]); 7] = [
     ("Parquet", &["parquet"]),
     ("Consulta Web do Excel", &["iqy"]),
     ("Banco de dados SQLite", &SQLITE),
+    ("dBase/FoxPro (DATASUS)", &["dbf", "dbc"]),
 ];
 
 /// O `.iqy` do Excel (consulta Web): `WEB`, versão, endereço; uma linha logo depois
@@ -176,7 +177,7 @@ pub(super) fn ler_pasta(dir: &Path) -> Result<(Tabela, String, super::Formatos),
         .filter(|p| !p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("~$")))
         .collect();
     arquivos.sort();
-    if arquivos.is_empty() { return Err(tr!("A pasta não tem CSV, Excel, JSON, FSHZ nem Parquet").into()); }
+    if arquivos.is_empty() { return Err(tr!("A pasta não tem CSV, Excel, JSON, FSHZ, Parquet nem DBF").into()); }
     if arquivos.len() > MAX_ARQUIVOS_PASTA {
         return Err(trf!("A pasta tem {} arquivos; o limite é {MAX_ARQUIVOS_PASTA}", arquivos.len()));
     }
@@ -480,13 +481,21 @@ fn itens_da_pasta(wb: Workbook, ativa: usize, so_previa: Option<(&Path, &[u32])>
 pub(super) fn ler_itens(path: &Path) -> Result<(Vec<Item>, String), String> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("")
         .to_ascii_lowercase();
-    if !EXTENSOES.contains(&ext.as_str()) && !SQLITE.contains(&ext.as_str()) {
-        return Err(tr!("Use CSV, TSV, TXT, JSON, XLSX, XLSM, FSHZ, PARQUET ou SQLite neste importador").into());
+    if !EXTENSOES.contains(&ext.as_str()) && !SQLITE.contains(&ext.as_str()) && ext != "dbc" {
+        return Err(tr!("Use CSV, TSV, TXT, JSON, XLSX, XLSM, FSHZ, PARQUET, SQLite ou DBF neste importador").into());
     }
     let nome = path.file_name().and_then(|n| n.to_str()).unwrap_or(tr!("Arquivo"));
     let unico = |t: Tabela, f| vec![Item::pronto(nome.to_owned(), t, f)];
     let itens = match ext.as_str() {
         e if SQLITE.contains(&e) => itens_do_sqlite(path)?,
+        "dbf" | "dbc" => {
+            use feathersheet_core::celulas::style::{NumberFormat, Style};
+            let t = feathersheet_io::dbf_read::ler(path, None)?;
+            let formatos = t.colunas.iter().zip(&t.tipos).filter_map(|(c, tipo)| match tipo {
+                'D' => Some(NumberFormat::Date), 'T' => Some(NumberFormat::Datetime), _ => None,
+            }.map(|format| (c.clone(), Style { format, ..Default::default() }))).collect();
+            unico(Tabela { cabecalho: t.colunas, linhas: t.linhas }, formatos)
+        }
         "json" => unico(json_tabela(&std::fs::read(path)
             .map_err(|e| trf!("Falha de leitura: {e}"))?)?, super::Formatos::new()),
         "csv" | "tsv" | "txt" => {
@@ -775,6 +784,24 @@ mod testes {
         assert_eq!(itens[0].previa.linhas.len(), LINHAS_PREVIA as usize);
         let (t, _) = itens.into_iter().next().unwrap().ler().unwrap();
         assert_eq!((t.cabecalho[1].as_str(), t.linhas.len()), ("produto", 300));
+    }
+
+    #[test]
+    fn dbf_do_datasus_entra_com_acento_data_e_sem_o_apagado() {
+        let caminho = Path::new(env!("CARGO_MANIFEST_DIR")).join("../feathersheet-io/tests/arquivos/obitos.dbf");
+        let (t, origem, formatos) = ler(&caminho).unwrap();
+        assert_eq!(origem, "Arquivo: obitos.dbf");
+        assert_eq!(t.cabecalho, ["MUNIC", "DTOBITO", "IDADE", "CAUSA"]);
+        assert_eq!(t.linhas.len(), 3, "o registro apagado fica de fora");
+        assert_eq!(t.linhas[1][0], Value::Text("Goiânia".into()));
+        assert_eq!(t.linhas[0][2], Value::Number(72.0));
+        assert_eq!(t.linhas[2][1], Value::Empty);
+        assert_eq!(formatos["DTOBITO"].format, feathersheet_core::celulas::style::NumberFormat::Date);
+        let dbc = std::env::temp_dir().join(format!("oq_{}.dbc", std::process::id()));
+        std::fs::write(&dbc, b"x").unwrap();
+        let erro = ler_itens(&dbc).err().unwrap();
+        std::fs::remove_file(&dbc).unwrap();
+        assert!(erro.contains("descompacte"), "{erro}");
     }
 
     #[test]

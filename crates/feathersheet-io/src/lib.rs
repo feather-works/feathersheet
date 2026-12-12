@@ -43,6 +43,7 @@ pub mod pagina_aba;
 pub mod impressao_pdf;
 pub mod parquet_read;
 pub mod parquet_write;
+pub mod dbf_read;
 pub mod sqlite_read;
 pub mod recents;
 pub mod web;

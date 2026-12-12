@@ -4,6 +4,13 @@
 
 ## Depois da v0.5.2 (para a 0.5.3)
 
+- **DBF no FeatherQuery** (#70, 11/12/2026): `feathersheet-io/src/dbf_read.rs`, leitor próprio sem C (dBase III/IV,
+  FoxPro, Clipper, DATASUS): C, N/F, D, L, I, Y, B/O, T; registro `*` apagado fica de fora; página de código pelo byte 29
+  (850/437 como 850, 1252; sem marca, UTF-8 se válido senão 1252). Memo (M) vazio e arquivo inteiro na memória
+  (`shortcut:`). Obter dados ▸ Arquivo ▸ dBase/FoxPro (DATASUS) e no "Da pasta"; datas com formato Data/Data e hora;
+  `.dbc` avisa para descompactar. M exportado: `Odbc.DataSource` com o Microsoft dBase Driver. Teste com
+  `feathersheet-io/tests/arquivos/obitos.dbf`. Novidade da 0.5.3: "FeatherQuery lê arquivos DBF (dBase, FoxPro, DATASUS)".
+
 - **Fonte padrão das células é a Calibri** (11/12/2026): a caixa Fonte e Configurações ▸ Letra da grade dizem
   "Calibri" em vez de "Padrão"/"Sem serifa"; `estilos_comuns::familia_da_celula` desenha `sans` como Calibri e, sem
   ela (Linux), Carlito (mesmas medidas), senão a genérica. O valor guardado continua `sans`/sem fonte (arquivo igual).

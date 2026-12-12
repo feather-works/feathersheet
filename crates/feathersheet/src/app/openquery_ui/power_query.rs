@@ -1474,6 +1474,15 @@ impl Escritor<'_> {
                     self.por(&format!("{t}_Table"), format!("Fonte{{[Name = {}, Kind = \"Table\"]}}[Data]", m_txt(&t)));
                 }
             }
+            // O Excel lê DBF pelo ODBC do dBase: a pasta é o banco e cada arquivo, uma tabela.
+            "lerArquivo" if a0.to_lowercase().ends_with(".dbf") => {
+                let p = std::path::Path::new(a0);
+                let pasta = p.parent().map(|d| d.display().to_string()).unwrap_or_default();
+                let tabela = p.file_stem().and_then(|n| n.to_str()).unwrap_or_default();
+                self.comentarios.push(tr!("O Excel lê DBF pelo ODBC: use o Microsoft dBase Driver.").into());
+                self.por("Fonte", format!("Odbc.DataSource({}, [HierarchicalNavigation = true])", m_txt(&format!("Driver={{Microsoft dBase Driver (*.dbf)}};DefaultDir={pasta}"))));
+                self.por(&format!("{tabela}_Table"), format!("Fonte{{[Name = {}, Kind = \"Table\"]}}[Data]", m_txt(tabela)));
+            }
             "lerArquivo" => {
                 if !a0.to_lowercase().contains(".xls") {
                     self.comentarios.push(tr!("O Excel não lê .fshz: salve o arquivo como .xlsx e troque o caminho.").into());
