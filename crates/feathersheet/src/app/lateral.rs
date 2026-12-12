@@ -40,7 +40,7 @@ impl Default for AbaLateral {
 /// Ícone do trilho de cada menu do catálogo, pelo título em português.
 fn icone_do_menu(titulo: &str) -> &'static str {
     match titulo {
-        "Arquivo" => "file-plus", "Editar" => "pencil", "Ver" => "eye", "Inserir" => "plus",
+        "Arquivo" => "file-plus", "Editar" => "pencil", "Exibir" => "eye", "Inserir" => "plus",
         "Formatar" => "brush", "Dados" => "filter", "Macros" => "code", "Ferramentas" => "wand",
         "Ajuda" => "help", _ => "layout-grid",
     }

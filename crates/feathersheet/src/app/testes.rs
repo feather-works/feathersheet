@@ -583,7 +583,7 @@ fn modelo_orcamento_domestico_preenche_pasta_pelo_motor_real() {
         let mut app = App::default();
         let catalogo = menu_nativo::catalogo();
         let esperadas = [
-            "Arquivo", "Editar", "Ver", "Inserir", "Formatar",
+            "Arquivo", "Editar", "Exibir", "Inserir", "Formatar",
             "Dados", "Macros", "Ferramentas", "Ajuda",
         ];
         assert_eq!(catalogo.menus.len(), esperadas.len());
@@ -596,7 +596,7 @@ fn modelo_orcamento_domestico_preenche_pasta_pelo_motor_real() {
             // disparar as mutações do teste evita manter borrow ativo.
             let _menu: Element<'_, Msg> = app.barra_menu_classico(96.0);
         }
-        let ver = catalogo.menus.iter().position(|m| m.titulo == "Ver").unwrap();
+        let ver = catalogo.menus.iter().position(|m| m.titulo == "Exibir").unwrap();
         app.update(Msg::MenuGrupo(ver));
         let mostrar = menu_nativo::itens(ver, &[]).unwrap()
             .iter().position(|v| v.rotulo == "Mostrar").unwrap();
@@ -620,7 +620,7 @@ fn modelo_orcamento_domestico_preenche_pasta_pelo_motor_real() {
             id: "toggleShowFormulas".into(), args: vec![],
         };
         let menu = menu_nativo::catalogo().menus.iter()
-            .find(|menu| menu.titulo == "Ver").unwrap();
+            .find(|menu| menu.titulo == "Exibir").unwrap();
         let item = menu.itens.iter().find(|item| item.rotulo == "Mostrar").unwrap()
             .filhos.iter().find(|item| item.rotulo == "Fórmulas").unwrap();
         assert!(app.item_menu_disponivel(item));
@@ -1287,7 +1287,7 @@ fn com_ingles_as_telas_principais_nao_pedem_texto_sem_traducao() {
     }
     // Já traduzido (o `tr` chamado de novo sobre o texto em inglês), fontes e nomes iguais nas duas línguas.
     let traduzidos: std::collections::HashSet<&String> = crate::idioma::dicionario().values().collect();
-    let iguais = ["Arial", "Courier New", "Georgia", "Times New Roman", "Verdana", "COUNT", "MAX", "MIN"];
+    let iguais = ["Arial", "Calibri", "Courier New", "Georgia", "Times New Roman", "Verdana", "COUNT", "MAX", "MIN"];
     let faltas: Vec<String> = crate::idioma::tirar_faltas().into_iter()
         .filter(|t| t.chars().filter(|c| c.is_alphabetic()).count() > 2 && !traduzidos.contains(t) && !iguais.contains(&t.as_str()) && !t.starts_with("UTC"))
         .collect();

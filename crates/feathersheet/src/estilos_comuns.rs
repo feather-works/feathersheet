@@ -83,7 +83,13 @@ pub fn fonte_instalada(familia: &str) -> Option<&'static str> {
 
 /// A família no pelicano: a instalada pelo nome; sem ela, a genérica mais parecida (sans/serif/mono).
 pub fn familia_da_celula(familia: &str) -> Option<&'static str> {
+    // A padrão das células ("sans" das Configurações) é a Calibri, como no Excel.
+    let familia = if familia == "sans" { "Calibri" } else { familia };
     if let Some(nome) = fonte_instalada(familia) { return Some(nome); }
+    // Sem a Calibri (Linux), a Carlito tem as mesmas medidas: as larguras de um .xlsx ficam iguais.
+    if familia.trim_start_matches(['\'', '"']).get(..7).is_some_and(|p| p.eq_ignore_ascii_case("calibri")) {
+        if let Some(nome) = fonte_instalada("Carlito") { return Some(nome); }
+    }
     if familia.to_ascii_lowercase().contains("mono") { Some("monospace") }
     else if familia.contains("serif") || familia.contains("Georgia") || familia.contains("Times New Roman") { Some("serif") }
     else { Some("sans-serif") } // a do sistema: a Feather Sans é só da interface
@@ -108,6 +114,8 @@ mod testes {
         assert_eq!(familia_da_celula("'IBM Plex Mono', monospace"), Some("monospace"));
         assert_eq!(familia_da_celula("Georgia, serif").is_some(), true);
         assert_eq!(familia_da_celula("Fonte Que Nao Existe 123"), Some("sans-serif"));
+        // A padrão é a Calibri; sem ela, a Carlito (mesmas medidas); sem as duas, a genérica.
+        assert!(matches!(familia_da_celula("sans"), Some("Calibri" | "Carlito" | "sans-serif")));
     }
 
     #[test]

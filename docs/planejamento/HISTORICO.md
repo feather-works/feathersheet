@@ -4,6 +4,13 @@
 
 ## Depois da v0.5.2 (para a 0.5.3)
 
+- **Fonte padrão das células é a Calibri** (11/12/2026): a caixa Fonte e Configurações ▸ Letra da grade dizem
+  "Calibri" em vez de "Padrão"/"Sem serifa"; `estilos_comuns::familia_da_celula` desenha `sans` como Calibri e, sem
+  ela (Linux), Carlito (mesmas medidas), senão a genérica. O valor guardado continua `sans`/sem fonte (arquivo igual).
+  Novidade a entrar no `VERSOES` da 0.5.3: "A fonte padrão das células é a Calibri, como no Excel".
+- **Menu "Ver" virou "Exibir"** (11/12/2026) no catálogo clássico (`dados/menus.json`), que aparece no modo micro e na
+  barra lateral: o mesmo nome da aba da faixa e do Excel. Novidade da 0.5.3: "No modo micro, o menu Exibir tem o nome da aba".
+
 ## v0.5.2 — 11/12/2026 (mais rápido e mais fiel ao Excel)
 
 Notas em `docs/planejamento/NOTAS-v0.5.2.md`; pelicano 0.1.37 por tag do GitHub (sem token do crates.io nesta máquina).

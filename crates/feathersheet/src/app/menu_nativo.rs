@@ -233,11 +233,11 @@ mod testes {
 
     #[test]
     fn menu_legado_completo_tem_nove_grupos_e_acoes_adicionadas() {
-        let esperado = ["Arquivo", "Editar", "Ver", "Inserir", "Formatar",
+        let esperado = ["Arquivo", "Editar", "Exibir", "Inserir", "Formatar",
                         "Dados", "Macros", "Ferramentas", "Ajuda"];
         let atual: Vec<_> = catalogo().menus.iter().map(|m| m.titulo.as_str()).collect();
         assert_eq!(atual.as_slice(), esperado.as_slice());
-        let mostrar = catalogo().menus.iter().find(|m| m.titulo == "Ver").unwrap()
+        let mostrar = catalogo().menus.iter().find(|m| m.titulo == "Exibir").unwrap()
             .itens.iter().find(|i| i.rotulo == "Mostrar").unwrap();
         assert!(mostrar.filhos.iter().any(|i| i.acao.as_ref()
             .is_some_and(|a| a.id == "toggleRealceEixos")));

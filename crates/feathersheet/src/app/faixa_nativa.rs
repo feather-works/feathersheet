@@ -38,7 +38,7 @@ fn guardar_icone_do_grupo(titulo: &'static str) {
     }
 }
 
-const FONTES_FIXAS: &[&str] = &["Padrão", "Serifada", "Monoespaçada", "Arial", "Georgia", "Courier New", "Verdana", "Times New Roman"];
+const FONTES_FIXAS: &[&str] = &["Calibri", "Serifada", "Monoespaçada", "Arial", "Georgia", "Courier New", "Verdana", "Times New Roman"];
 
 /// As fixas e depois todas as instaladas no computador (antes da janela abrir, só as fixas).
 pub(super) fn fontes() -> &'static [&'static str] {
@@ -584,7 +584,7 @@ impl App {
             "'Courier New', monospace" => "Courier New",
             "Verdana, sans-serif" => "Verdana",
             "'Times New Roman', serif" => "Times New Roman",
-            f => crate::estilos_comuns::fonte_instalada(f).unwrap_or("Padrão"),
+            f => crate::estilos_comuns::fonte_instalada(f).unwrap_or("Calibri"),
         }
     }
 
@@ -1265,7 +1265,7 @@ mod testes {
         let antes = app.faixa_estilo();
         let _: Element<'_, Msg> = app.view_faixa();
         assert_eq!(app.faixa_estilo(), antes);
-        assert_eq!(app.faixa_nome_fonte(), "Padrão");
+        assert_eq!(app.faixa_nome_fonte(), "Calibri");
         // O motor continua a receber a mesma mensagem de tamanho da fonte.
         let _ = app.update(Msg::TamanhoFonteDelta(1));
         assert!(app.faixa_estilo().font_size.unwrap_or(13.) >= 13.);

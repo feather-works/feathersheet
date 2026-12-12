@@ -105,7 +105,7 @@ impl App {
             "validacao" => self.update(Msg::ValidacaoAbrir),
             "fonte" => {
                 let familia = match opcao {
-                    "Padrão" => return self.update(Msg::EstiloMenu("fontFamily".into(), Campo::Nulo)),
+                    "Calibri" => return self.update(Msg::EstiloMenu("fontFamily".into(), Campo::Nulo)),
                     "Serifada" => "'IBM Plex Serif', Georgia, serif",
                     "Monoespaçada" => "'IBM Plex Mono', monospace",
                     "Arial" => "Arial, Helvetica, sans-serif",

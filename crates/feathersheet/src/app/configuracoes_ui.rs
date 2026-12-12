@@ -205,9 +205,9 @@ pub(super) fn visualizar(app: &App) -> Element<'_, Msg> {
                     ].spacing(6).align(pelicano::Align::Center)),
                 linha(tr!("Letra da grade"), tr!("Aplicada às células sem fonte própria."),
                     feather_ui::componentes::lista_suspensa(
-                        tr!("Fonte"), crate::idioma::lista(&["Sem serifa", "Com serifa", "Monoespaçada"]),
+                        tr!("Fonte"), crate::idioma::lista(&["Calibri", "Com serifa", "Monoespaçada"]),
                         Some(match app.config.fonte_grade.as_str() {
-                            "mono" => tr!("Monoespaçada"), "serif" => tr!("Com serifa"), _ => tr!("Sem serifa"),
+                            "mono" => tr!("Monoespaçada"), "serif" => tr!("Com serifa"), _ => tr!("Calibri"),
                         }),
                         |v| Msg::FonteGrade(match crate::idioma::chave_de(&[tr!("Monoespaçada"), tr!("Com serifa")], v).unwrap_or("") {
                             "Monoespaçada" => "mono", "Com serifa" => "serif", _ => "sans",
