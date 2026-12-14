@@ -16,8 +16,18 @@ pub(in crate::app) struct CalculoRodando {
     inicio: std::time::Instant,
     recebe: mpsc::Receiver<Workbook>,
     parando: bool,
-    /// A pasta foi para excluir as linhas visíveis de uma lista filtrada, não para calcular.
-    exclusao: Option<ExclusaoEmFundo>,
+    /// Para que a pasta foi: calcular, ou um dos trabalhos grandes abaixo.
+    tarefa: Tarefa,
+}
+
+pub(in crate::app) enum Tarefa {
+    Calculo,
+    /// Excluir as linhas visíveis de uma lista filtrada.
+    Exclusao(ExclusaoEmFundo),
+    /// Colar muitas células (#204).
+    Colagem { fim: super::edicao_formatacao::FimColagem, resultado: mpsc::Receiver<(Option<u32>, Option<AreaCopiada>)> },
+    /// Ctrl+C de muitas células (#204): a cópia volta e vai para a área de transferência.
+    Copia { marca: (usize, Rect), celulas: u64, resultado: mpsc::Receiver<Option<AreaCopiada>> },
 }
 
 /// O que a janela termina quando a exclusão em fundo devolve a pasta.
@@ -36,9 +46,8 @@ impl App {
     }
 
     pub(in crate::app) fn calcular_em_fundo(&mut self) {
-        // Gravando: a resposta da gravação seria barrada durante o cálculo; o cálculo preguiçoso cobre.
-        // Abrindo também (#203): o `Msg::Aberto` seria barrado e o arquivo nunca apareceria.
-        if self.macro_rodando.is_some() || self.calculo_rodando.is_some() || self.salvando || self.recuperacao.gravando || self.carregando { return; }
+        // Senão o cálculo preguiçoso cobre.
+        if !self.pode_trabalhar_em_fundo() { return; }
         let espelho = super::macro_dialogo::em_fundo::espelho_da_pasta(&self.workbook);
         let mut pasta = std::mem::replace(&mut self.workbook, espelho);
         let (envio, recebe) = mpsc::channel();
@@ -49,9 +58,9 @@ impl App {
             let _ = envio.send(pasta);
         });
         self.status = tr!("Calculando as fórmulas…").into();
-        self.calculo_rodando = Some(CalculoRodando { inicio: std::time::Instant::now(), recebe, parando: false, exclusao: None });
+        self.calculo_rodando = Some(CalculoRodando { inicio: std::time::Instant::now(), recebe, parando: false, tarefa: Tarefa::Calculo });
         #[cfg(test)]
-        self.conferir_calculo_em_fundo(true);
+        let _ = self.conferir_calculo_em_fundo(true);
     }
 
     /// Exclui as linhas visíveis (`trechos`) de uma lista filtrada na outra thread; a janela mostra o espelho e
@@ -75,22 +84,94 @@ impl App {
         });
         self.status = tr!("Excluindo as linhas visíveis…").into();
         self.calculo_rodando = Some(CalculoRodando { inicio: std::time::Instant::now(), recebe, parando: false,
-            exclusao: Some(ExclusaoEmFundo { foto, status_ok, trechos: n, feitos, resultado }) });
+            tarefa: Tarefa::Exclusao(ExclusaoEmFundo { foto, status_ok, trechos: n, feitos, resultado }) });
         #[cfg(test)]
-        self.conferir_calculo_em_fundo(true);
+        let _ = self.conferir_calculo_em_fundo(true);
     }
 
-    /// `Msg::CalculoPulso`: o cálculo terminou? `esperar` bloqueia até terminar (testes).
-    pub(in crate::app) fn conferir_calculo_em_fundo(&mut self, esperar: bool) {
-        let Some(c) = self.calculo_rodando.as_ref() else { return };
+    /// Nada ocupa a pasta (macro, cálculo, gravação, abertura): ela pode ir para outra thread.
+    pub(in crate::app) fn pode_trabalhar_em_fundo(&self) -> bool {
+        // Gravando: a resposta da gravação seria barrada durante o trabalho. Abrindo (#203): o `Msg::Aberto`.
+        !(self.macro_rodando.is_some() || self.calculo_rodando.is_some() || self.salvando || self.recuperacao.gravando || self.carregando)
+    }
+
+    /// Leva a pasta para outra thread rodando `trabalho` nela; a janela mostra o espelho até ela voltar.
+    fn pasta_para_fundo<T: Send + 'static>(&mut self, trabalho: impl FnOnce(&mut Workbook) -> T + Send + 'static,
+        tarefa: impl FnOnce(mpsc::Receiver<T>) -> Tarefa, status: String) {
+        let espelho = super::macro_dialogo::em_fundo::espelho_da_pasta(&self.workbook);
+        let mut pasta = std::mem::replace(&mut self.workbook, espelho);
+        let (envio, recebe) = mpsc::channel();
+        let (envio_r, resultado) = mpsc::channel();
+        std::thread::spawn(move || {
+            // Pânico no meio: a pasta volta assim mesmo (o `resultado` não chega, e a janela avisa).
+            if let Ok(r) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| trabalho(&mut pasta))) {
+                let _ = envio_r.send(r);
+            }
+            let _ = envio.send(pasta);
+        });
+        self.status = status;
+        self.calculo_rodando = Some(CalculoRodando { inicio: std::time::Instant::now(), recebe, parando: false, tarefa: tarefa(resultado) });
+        #[cfg(test)]
+        let _ = self.conferir_calculo_em_fundo(true);
+    }
+
+    /// Colagem grande (#204): grava as células na outra thread; a janela termina quando a pasta volta.
+    pub(in crate::app) fn colar_em_fundo(&mut self, escrita: super::edicao_formatacao::EscritaColagem, fim: super::edicao_formatacao::FimColagem) {
+        let folha = self.folha;
+        let celulas = fim.plano.altura * fim.plano.largura;
+        self.pasta_para_fundo(move |pasta| {
+            let mut escrita = escrita;
+            let sem_bloco = super::edicao_formatacao::escrever_colagem(pasta, folha, &escrita);
+            (sem_bloco, escrita.copia.take())
+        }, |resultado| Tarefa::Colagem { fim, resultado }, trf!("Colando {celulas} células…"));
+    }
+
+    /// Ctrl+C grande (#204): monta a cópia na outra thread.
+    pub(in crate::app) fn copiar_em_fundo(&mut self, area: Rect, so_visiveis: bool, marca: (usize, Rect)) {
+        let folha = self.folha;
+        let celulas = u64::from(area.r1 - area.r0 + 1) * u64::from(area.c1 - area.c0 + 1);
+        self.pasta_para_fundo(move |pasta| super::documento_operacoes::montar_copia(pasta, folha, area, so_visiveis),
+            |resultado| Tarefa::Copia { marca, celulas, resultado }, tr!("Copiando…").into());
+    }
+
+    /// `Msg::CalculoPulso`: o cálculo terminou? `esperar` bloqueia até terminar (testes). A cópia em fundo
+    /// devolve a tarefa que a põe na área de transferência.
+    pub(in crate::app) fn conferir_calculo_em_fundo(&mut self, esperar: bool) -> Task<Msg> {
+        let Some(c) = self.calculo_rodando.as_ref() else { return Task::none() };
         let pasta = if esperar { c.recebe.recv().ok() } else { c.recebe.try_recv().ok() };
-        let Some(pasta) = pasta else { return };
+        let Some(pasta) = pasta else { return Task::none() };
         let segundos = c.inicio.elapsed().as_secs_f32();
         let parou = c.parando;
-        let exclusao = self.calculo_rodando.take().and_then(|c| c.exclusao);
+        let tarefa = self.calculo_rodando.take().map_or(Tarefa::Calculo, |c| c.tarefa);
         self.workbook = pasta;
         self.cache_grade.desenho.clear();
-        if let Some(x) = exclusao {
+        let x = match tarefa {
+            Tarefa::Calculo => None,
+            Tarefa::Exclusao(x) => Some(x),
+            Tarefa::Colagem { fim, resultado } => {
+                match resultado.try_recv() {
+                    Ok((sem_bloco, copia)) => {
+                        if copia.is_some() { self.area_copiada = copia; }
+                        self.concluir_colagem(fim, sem_bloco);
+                    }
+                    // Pânico no meio: a transação ficou aberta e o Ctrl+Z não a vê; a pasta volta como estava.
+                    Err(_) => self.status = tr!("A colagem falhou no meio; confira as células coladas.").into(),
+                }
+                return Task::none();
+            }
+            Tarefa::Copia { marca, resultado, .. } => {
+                let Some(copia) = resultado.try_recv().ok().flatten() else {
+                    self.status = tr!("Não foi possível copiar as células").into();
+                    return Task::none();
+                };
+                let texto = copia.texto.clone();
+                self.area_copiada = Some(copia);
+                self.marca_copia = Some(marca);
+                self.status = trf!("Copiado em {segundos:.1} s.");
+                return Task::write_clipboard(texto);
+            }
+        };
+        if let Some(x) = x {
             let r = x.resultado.recv().unwrap_or(super::celulas_dialogo::TrechosAplicados {
                 feitos: 0, falhou: true, tabela: Ok(()), mescla: Ok(()) });
             if r.falhou {
@@ -107,12 +188,13 @@ impl App {
                 self.guardar_foto_da_estrutura(x.foto, true);
             }
             self.trocar_selecao(self.linha, self.coluna);
-            return;
+            return Task::none();
         }
         self.status = if parou {
             trf!("Cálculo parado em {segundos:.1} s: o que faltou calcula quando a célula aparecer; Ctrl+Z desfaz o preenchimento.")
         } else { trf!("Fórmulas calculadas em {segundos:.1} s.") };
         self.trocar_selecao(self.linha, self.coluna);
+        Task::none()
     }
 
     /// `Msg::CalculoParar`: termina a fatia em curso e devolve a pasta.
@@ -126,7 +208,20 @@ impl App {
 
     pub(in crate::app) fn sobrepor_calculo_rodando<'a>(&'a self, base: Element<'a, Msg>) -> Element<'a, Msg> {
         let Some(c) = &self.calculo_rodando else { return base };
-        if let Some(x) = &c.exclusao {
+        let (titulo, linha) = match &c.tarefa {
+            Tarefa::Colagem { fim, .. } => { let celulas = fim.plano.altura * fim.plano.largura; (tr!("Colando"), trf!("{celulas} células")) }
+            Tarefa::Copia { celulas, .. } => (tr!("Copiando"), trf!("{celulas} células")),
+            _ => ("", String::new()),
+        };
+        if !titulo.is_empty() {
+            let corpo = pelicano::column![
+                text(trf!("{} s", c.inicio.elapsed().as_secs())).size(28),
+                text(linha).size(13),
+                text(tr!("A planilha volta quando terminar.")).size(12).color(COR_TEXTO_MUTED()),
+            ].spacing(6);
+            return self.dialogo(titulo, corpo).icone("copy").largura(420.0).clique_fora_fecha(false).sobre(base);
+        }
+        if let Tarefa::Exclusao(x) = &c.tarefa {
             let feitos = x.feitos.load(std::sync::atomic::Ordering::Relaxed);
             let corpo = pelicano::column![
                 text(trf!("{} s", c.inicio.elapsed().as_secs())).size(28),
@@ -168,6 +263,36 @@ mod testes {
         assert!(app.calculo_rodando.is_none());
         app.rodar_macro_em_fundo(super::super::historico_macros::GatilhoMacro::manual("t"), "M", "1", super::super::macro_dialogo::em_fundo::DepoisDaMacro::Editor);
         assert!(app.macro_rodando.is_none(), "{}", app.status);
+    }
+
+    /// #204: Ctrl+C e Ctrl+V acima de `CELULAS_EM_FUNDO` vão para outra thread; chega tudo, a cópia rica
+    /// volta (a segunda colagem ainda desloca a fórmula) e um Ctrl+Z desfaz a colagem inteira.
+    #[test]
+    fn copiar_e_colar_grandes_vao_para_fundo_e_um_desfazer_volta() {
+        let mut app = App::default();
+        let n = CELULAS_EM_FUNDO as u32 / 2 + 5;
+        app.workbook.aba_mut(0).unwrap().sheet.gravar_bloco_literais(0, 0,
+            (0..n).map(|r| vec![r.to_string(), format!("t{r}")]).collect());
+        app.workbook.escrever_celula(0, 0, 2, "=A1*2".into());
+        app.linha = 0; app.coluna = 0; app.fim_selecao = (n - 1, 2);
+        let _ = app.update(Msg::Copiar);
+        assert!(app.calculo_rodando.is_none(), "o teste espera a pasta voltar");
+        assert!(app.status.starts_with("Copiado"), "foi para fundo: {}", app.status);
+        let texto = app.area_copiada.as_ref().map(|c| c.texto.clone()).expect("cópia");
+        assert_eq!(texto.lines().count(), n as usize);
+        app.linha = 0; app.coluna = 4; app.fim_selecao = (0, 4);
+        let _ = app.update(Msg::Colar(texto.clone()));
+        assert!(app.calculo_rodando.is_none());
+        assert!(app.status.contains("células coladas"), "{}", app.status);
+        let s = &app.workbook.aba(0).unwrap().sheet;
+        assert_eq!(s.get_raw(n - 1, 4), (n - 1).to_string());
+        assert_eq!(s.get_raw(n - 1, 5), format!("t{}", n - 1));
+        assert_eq!(s.get_raw(0, 6), "=E1*2", "a fórmula andou com o destino");
+        assert!(app.area_copiada.is_some(), "a cópia rica voltou com a pasta");
+        let _ = app.update(Msg::Desfazer);
+        let s = &app.workbook.aba(0).unwrap().sheet;
+        assert!(s.get_raw(n - 1, 4).is_empty() && s.get_raw(0, 6).is_empty(), "um Ctrl+Z desfaz tudo");
+        assert_eq!(s.get_raw(n - 1, 0), (n - 1).to_string(), "a origem ficou");
     }
 
     #[test]

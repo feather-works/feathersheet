@@ -271,87 +271,26 @@ impl App {
 
     /// `so_visiveis` pula as linhas que o filtro escondeu. Recortar leva tudo (a origem é limpa inteira).
     pub(super) fn copiar_area(&mut self, so_visiveis: bool) -> Option<String> {
+        let area = self.area_para_copiar()?;
+        let copia = montar_copia(&self.workbook, self.folha, area, so_visiveis)?;
+        let texto = copia.texto.clone();
+        self.area_copiada = Some(copia);
+        Some(texto)
+    }
+
+    /// A seleção que se copia, cortada na área usada: coluna, linha inteira ou Ctrl+A iriam até 100
+    /// milhões de linhas. `None` (com o motivo no status) com várias áreas.
+    pub(super) fn area_para_copiar(&mut self) -> Option<Rect> {
         self.confirmar();
         if self.tem_varias_areas() {
             self.status = tr!("Copiar e recortar não funcionam com várias áreas selecionadas").into();
             return None;
         }
         let mut area = self.area_selecionada();
-        let aba = self.workbook.aba(self.folha)?;
-        // Coluna, linha inteira ou Ctrl+A vão até 100 milhões de linhas: copia só até a área usada.
-        let usado = aba.sheet.used_rect();
+        let usado = self.workbook.aba(self.folha)?.sheet.used_rect();
         area.r1 = area.r1.min(usado.r1.max(area.r0));
         area.c1 = area.c1.min(usado.c1.max(area.c0));
-        // A renderização combina estilos da aba, coluna, linha e célula.
-        // Guardar o estilo mesclado garante que o destino mantenha a aparência.
-        let texto_do_valor = |r: u32, c: u32| match self.workbook.valor(self.folha, r, c) {
-            feathersheet_core::Value::Empty => String::new(),
-            feathersheet_core::Value::Number(n) =>
-                feathersheet_core::celulas::number::to_js_string(n),
-            feathersheet_core::Value::Text(t) => t,
-            feathersheet_core::Value::Bool(true) => "VERDADEIRO".into(),
-            feathersheet_core::Value::Bool(false) => "FALSO".into(),
-            feathersheet_core::Value::Error(e) => e.code.na_lingua(),
-        };
-        // Vizinha de matriz derramada, sem a âncora na cópia: vai o valor,
-        // como no Excel. Com a âncora junto, vai só a fórmula, que derrama
-        // de novo no destino.
-        let linhas_r: Vec<u32> = {
-            let pular = super::tabelas::puladas_pelo_filtro(&aba.sheet);
-            (area.r0..=area.r1).filter(|&r| !(so_visiveis && pular(r))).collect()
-        };
-        let derramada_sem_ancora = |r: u32, c: u32| aba.sheet.area_derramada_em(r, c)
-            .is_some_and(|a| (a.r0, a.c0) != (r, c) && !(area.contains(a.r0, a.c0) && linhas_r.contains(&a.r0)));
-        let pulou = linhas_r.len() as u32 != area.r1 - area.r0 + 1;
-        // Posição de uma linha da origem na cópia (sem as linhas puladas).
-        let na_copia = |r: u32| linhas_r.binary_search(&r).ok().map(|i| i as u32);
-        let celulas: Vec<Vec<Snap>> = linhas_r.iter().map(|&r| {
-            (area.c0..=area.c1).map(|c| Snap {
-                raw: if derramada_sem_ancora(r, c) { texto_do_valor(r, c) } else { aba.sheet.get_raw(r, c) },
-                style: aba.sheet.estilo_mesclado(r, c),
-            }).collect()
-        }).collect();
-        // Colar só valores não pode transportar a fórmula original: calcula
-        // os resultados no instante da cópia, inclusive referências entre abas.
-        let valores: Vec<Vec<String>> = celulas.iter().enumerate().map(|(dr, linha)| {
-            linha.iter().enumerate().map(|(dc, celula)| {
-                let (r, c) = (linhas_r[dr], area.c0 + dc as u32);
-                if celula.raw.starts_with('=') || (celula.raw.is_empty() && aba.sheet.area_derramada_em(r, c).is_some()) {
-                    texto_do_valor(r, c)
-                } else {
-                    celula.raw.clone()
-                }
-            }).collect()
-        }).collect();
-        let linhas: Vec<String> = celulas.iter().map(|linha| {
-            linha.iter().map(|celula| {
-                let raw = &celula.raw;
-                if raw.contains(['\t', '\n', '\r', '"']) {
-                    format!("\"{}\"", raw.replace('"', "\"\""))
-                } else { raw.clone() }
-            }).collect::<Vec<_>>().join("\t")
-        }).collect();
-        let texto = linhas.join("\n");
-        let larguras = (area.c0..=area.c1)
-            .map(|c| aba.sheet.col_widths.get(&c).copied()).collect();
-        self.area_copiada = Some(AreaCopiada {
-            texto: texto.clone(), celulas, valores, larguras,
-            origem: (area.r0, area.c0), linhas: linhas_r.clone(), aba_origem: aba.id, recortada: false,
-            // shortcut: com linhas puladas pelo filtro a validação não vai junto (os intervalos dela
-            // ficariam picados); fazer se pedirem.
-            validacoes: if pulou { Vec::new() } else { super::validacao_ui::carregar_regras(aba.sheet.va.as_deref()).unwrap_or_default() }.into_iter()
-                .filter_map(|mut v| {
-                    // Só o pedaço de cada intervalo que cai na área, contado a partir do canto dela.
-                    v.ranges = v.ranges.iter().filter_map(|r| {
-                        let (r0, r1, c0, c1) = (r.r0.max(area.r0), r.r1.min(area.r1), r.c0.max(area.c0), r.c1.min(area.c1));
-                        (r0 <= r1 && c0 <= c1).then(|| Rect::new(r0 - area.r0, c0 - area.c0, r1 - area.r0, c1 - area.c0))
-                    }).collect();
-                    (!v.ranges.is_empty()).then_some(v)
-                }).collect(),
-            comentarios: aba.sheet.comentarios_na_area(&area).into_iter()
-                .filter_map(|(r, c)| Some(((na_copia(r)?, c - area.c0), aba.sheet.comentario(r, c)?.clone()))).collect(),
-        });
-        Some(texto)
+        Some(area)
     }
     /// Captura somente estilos resolvidos. Pressionar o botão novamente desativa.
     pub(super) fn capturar_pincel(&mut self) {
@@ -1552,3 +1491,83 @@ mod testes_formato_sugerido {
 
 /// Fórmulas do último `.xlsb` aberto que o calamine não leu (vão só com o valor).
 static XLSB_PERDIDAS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A cópia de `area` (já cortada na área usada) com o que o Colar e o Colar especial precisam. Fora da
+/// janela para poder rodar noutra thread com a pasta (#204).
+pub(super) fn montar_copia(w: &Workbook, folha: usize, area: Rect, so_visiveis: bool) -> Option<AreaCopiada> {
+    let aba = w.aba(folha)?;
+    // A renderização combina estilos da aba, coluna, linha e célula.
+    // Guardar o estilo mesclado garante que o destino mantenha a aparência.
+    let texto_do_valor = |r: u32, c: u32| match w.valor(folha, r, c) {
+        feathersheet_core::Value::Empty => String::new(),
+        feathersheet_core::Value::Number(n) =>
+            feathersheet_core::celulas::number::to_js_string(n),
+        feathersheet_core::Value::Text(t) => t,
+        feathersheet_core::Value::Bool(true) => "VERDADEIRO".into(),
+        feathersheet_core::Value::Bool(false) => "FALSO".into(),
+        feathersheet_core::Value::Error(e) => e.code.na_lingua(),
+    };
+    // Vizinha de matriz derramada, sem a âncora na cópia: vai o valor,
+    // como no Excel. Com a âncora junto, vai só a fórmula, que derrama
+    // de novo no destino.
+    let linhas_r: Vec<u32> = {
+        let pular = super::tabelas::puladas_pelo_filtro(&aba.sheet);
+        (area.r0..=area.r1).filter(|&r| !(so_visiveis && pular(r))).collect()
+    };
+    let derramada_sem_ancora = |r: u32, c: u32| aba.sheet.area_derramada_em(r, c)
+        .is_some_and(|a| (a.r0, a.c0) != (r, c) && !(area.contains(a.r0, a.c0) && linhas_r.contains(&a.r0)));
+    let pulou = linhas_r.len() as u32 != area.r1 - area.r0 + 1;
+    // Posição de uma linha da origem na cópia (sem as linhas puladas).
+    let na_copia = |r: u32| linhas_r.binary_search(&r).ok().map(|i| i as u32);
+    let celulas: Vec<Vec<Snap>> = linhas_r.iter().map(|&r| {
+        (area.c0..=area.c1).map(|c| Snap {
+            raw: if derramada_sem_ancora(r, c) { texto_do_valor(r, c) } else { aba.sheet.get_raw(r, c) },
+            style: aba.sheet.estilo_mesclado(r, c),
+        }).collect()
+    }).collect();
+    // Colar só valores não pode transportar a fórmula original: calcula
+    // os resultados no instante da cópia, inclusive referências entre abas.
+    let valores: Vec<Vec<String>> = celulas.iter().enumerate().map(|(dr, linha)| {
+        linha.iter().enumerate().map(|(dc, celula)| {
+            let (r, c) = (linhas_r[dr], area.c0 + dc as u32);
+            if celula.raw.starts_with('=') || (celula.raw.is_empty() && aba.sheet.area_derramada_em(r, c).is_some()) {
+                texto_do_valor(r, c)
+            } else {
+                celula.raw.clone()
+            }
+        }).collect()
+    }).collect();
+    // O texto direto, sem uma lista de linhas no meio: com 1 milhão de linhas eram mais duas cópias.
+    let mut texto = String::new();
+    for (i, linha) in celulas.iter().enumerate() {
+        if i > 0 { texto.push('\n'); }
+        for (j, celula) in linha.iter().enumerate() {
+            if j > 0 { texto.push('\t'); }
+            let raw = &celula.raw;
+            if raw.contains(['\t', '\n', '\r', '"']) {
+                texto.push('"');
+                texto.push_str(&raw.replace('"', "\"\""));
+                texto.push('"');
+            } else { texto.push_str(raw); }
+        }
+    }
+    let larguras = (area.c0..=area.c1)
+        .map(|c| aba.sheet.col_widths.get(&c).copied()).collect();
+    Some(AreaCopiada {
+        texto, celulas, valores, larguras,
+        origem: (area.r0, area.c0), linhas: linhas_r.clone(), aba_origem: aba.id, recortada: false,
+        // shortcut: com linhas puladas pelo filtro a validação não vai junto (os intervalos dela
+        // ficariam picados); fazer se pedirem.
+        validacoes: if pulou { Vec::new() } else { super::validacao_ui::carregar_regras(aba.sheet.va.as_deref()).unwrap_or_default() }.into_iter()
+            .filter_map(|mut v| {
+                // Só o pedaço de cada intervalo que cai na área, contado a partir do canto dela.
+                v.ranges = v.ranges.iter().filter_map(|r| {
+                    let (r0, r1, c0, c1) = (r.r0.max(area.r0), r.r1.min(area.r1), r.c0.max(area.c0), r.c1.min(area.c1));
+                    (r0 <= r1 && c0 <= c1).then(|| Rect::new(r0 - area.r0, c0 - area.c0, r1 - area.r0, c1 - area.c0))
+                }).collect();
+                (!v.ranges.is_empty()).then_some(v)
+            }).collect(),
+        comentarios: aba.sheet.comentarios_na_area(&area).into_iter()
+            .filter_map(|(r, c)| Some(((na_copia(r)?, c - area.c0), aba.sheet.comentario(r, c)?.clone()))).collect(),
+    })
+}

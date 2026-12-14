@@ -70,3 +70,36 @@ fn medir_colar_na_planilha_em_branco() {
     let _ = app.update(Msg::Desfazer);
     eprintln!("[desfazer] {:.2} s", t.elapsed().as_secs_f64());
 }
+
+/// #204: Ctrl+A Ctrl+C numa aba de `FEATHERSHEET_LINHAS` linhas × 8 colunas (padrão 500 mil) e Ctrl+V em outra.
+#[test]
+#[ignore]
+fn medir_copiar_e_colar_tudo() {
+    let n: u32 = std::env::var("FEATHERSHEET_LINHAS").ok().and_then(|v| v.parse().ok()).unwrap_or(500_000);
+    let mut app = App::default();
+    {
+        let s = &mut app.workbook.aba_mut(0).unwrap().sheet;
+        for r in 0..n {
+            for c in 0..8u32 {
+                let v = if c % 2 == 0 { format!("{}", r * 8 + c) } else { format!("texto {r} {c}") };
+                s.set_cell(r, c, &v);
+            }
+        }
+    }
+    let _ = app.update(Msg::Selecionar(0, 0));
+    app.fim_selecao = (n - 1, 7);
+    let t = Instant::now();
+    let texto = app.copiar_selecao().unwrap();
+    eprintln!("[copiar] {:.2} s · {} MB de texto", t.elapsed().as_secs_f64(), texto.len() / 1_000_000);
+    let _ = app.update(Msg::AdicionarAba);
+    let _ = app.update(Msg::Selecionar(0, 0));
+    let t = Instant::now();
+    let _ = app.update(Msg::Colar(texto.clone()));
+    eprintln!("[colar interno] {:.2} s · {}", t.elapsed().as_secs_f64(), app.status);
+    let _ = app.update(Msg::AdicionarAba);
+    let _ = app.update(Msg::Selecionar(0, 0));
+    app.area_copiada = None;
+    let t = Instant::now();
+    let _ = app.update(Msg::Colar(texto));
+    eprintln!("[colar de fora] {:.2} s · {}", t.elapsed().as_secs_f64(), app.status);
+}

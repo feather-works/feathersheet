@@ -413,14 +413,8 @@ impl App {
         // Fórmula copiada no FeatherSheet anda com o destino (`=A1` de B1
         // colada em B5 vira `=A5`), como no Excel; recortada vai como está.
         // Até 17/10/2026 o texto ia igual para qualquer lugar.
-        let desloca = copia.filter(|c| !c.recortada).map(|c| (c.origem, &c.linhas));
-        let deslocar = |raw: &str, r: u32, c: u32, or: usize, oc: usize| -> String {
-            match desloca {
-                Some(((r0, c0), linhas)) if raw.starts_with('=') => feathersheet_core::operacoes::fill::shift_formula(
-                    raw, r as i32 - linhas.get(or).copied().unwrap_or(r0 + or as u32) as i32, c as i32 - (c0 + oc as u32) as i32),
-                _ => raw.to_owned(),
-            }
-        };
+        let desloca = copia.is_some_and(|c| !c.recortada);
+        let deslocar = |raw: &str, r: u32, c: u32, or: usize, oc: usize| deslocar_colada(copia, raw, r, c, or, oc);
         if dados.is_empty() && internas.is_none() { return; }
         if matches!(modo, ModoColagem::SomenteFormato | ModoColagem::ValoresComFormato)
             && internas.is_none()
@@ -501,7 +495,7 @@ impl App {
                     let no_topo = deslocar(&raw, selecao.r0, c, 0, oc);
                     let cabe = self.workbook.aba(self.folha)
                         .is_some_and(|a| a.sheet.formula_cabe_em_bloco(c, selecao.r0, &no_topo));
-                    return (desloca.is_some() && cabe).then_some((raw, estilo));
+                    return (desloca && cabe).then_some((raw, estilo));
                 }
                 feathersheet_core::planilha::sheet::Sheet::valor_de_faixa(&raw, estilo.as_ref()).map(|_| (raw, estilo))
             }).collect()
@@ -575,110 +569,28 @@ impl App {
                 }
             }
         }
-        let mut sem_bloco: Option<u32> = None;
-        self.workbook.editar(self.folha, |sheet| {
-            sheet.abrir_transacao();
-            // Com a colagem rápida, célula a célula só até a última célula
-            // usada de cada coluna; a parte vazia abaixo vai em bloco, no
-            // fim. Era até a última linha da aba: colar ao lado de 13,7
-            // milhões de linhas de dados ia célula a célula (17/10/2026).
-            let ate = plano.r0 + plano.altura as u32 - 1;
-            let inicio_bloco: Vec<Option<u32>> = (0..plano.largura).map(|dc| {
-                rapida.as_ref()?;
-                let c = plano.c0 + dc as u32;
-                let de = plano.r0.max(sheet.ultima_linha_na_coluna(c));
-                (de <= ate && sheet.faixa_vazia(c, de, ate)).then_some(de)
-            }).collect();
-            let altura_celulas = inicio_bloco.iter()
-                .map(|i| i.map_or(plano.altura, |de| (de - plano.r0) as usize))
-                .max().unwrap_or(0);
-            for dr in 0..altura_celulas {
-                for dc in 0..plano.largura {
-                    let (r, c) = (plano.r0 + dr as u32, plano.c0 + dc as u32);
-                    if inicio_bloco[dc].is_some_and(|de| r >= de) { continue; }
-                    // Na transposição, linhas da origem tornam-se colunas;
-                    // a repetição usa as dimensões já transpostas.
-                    let (or, oc) = if modo == ModoColagem::Transposta {
-                        (dc % origem_altura, dr % origem_largura)
-                    } else {
-                        (dr % origem_altura, dc % origem_largura)
-                    };
-                    match modo {
-                        ModoColagem::Completa | ModoColagem::Transposta => {
-                            if let Some(linhas) = internas {
-                                let celula = linhas[or].get(oc);
-                                let destino = celula
-                                    .filter(|s| !s.raw.is_empty() || s.style.is_some())
-                                    .map(|s| Snap { raw: deslocar(&s.raw, r, c, or, oc), style: s.style.clone() });
-                                sheet.apply(r, c, destino, true);
-                            } else if let Some(linhas) = externas.as_ref() {
-                                let conteudo = linhas[or].get(oc).map(String::as_str).unwrap_or("");
-                                sheet.set_cell(r, c, conteudo);
-                            }
-                        }
-                        ModoColagem::SomenteValores
-                        | ModoColagem::ValoresComFormato
-                        | ModoColagem::FormulasSemFormato => {
-                            let deslocada;
-                            let valor = if let Some(linhas) = internas {
-                                if modo == ModoColagem::FormulasSemFormato {
-                                    deslocada = deslocar(linhas[or].get(oc).map(|s| s.raw.as_str()).unwrap_or(""), r, c, or, oc);
-                                    deslocada.as_str()
-                                } else {
-                                    valores_internos
-                                        .and_then(|linhas| linhas[or].get(oc))
-                                        .map(String::as_str).unwrap_or("")
-                                }
-                            } else {
-                                externas.as_ref().and_then(|linhas| linhas[or].get(oc))
-                                    .map(String::as_str).unwrap_or("")
-                            };
-                            let estilo = if modo == ModoColagem::ValoresComFormato {
-                                internas.and_then(|linhas| linhas[or].get(oc))
-                                    .and_then(|s| s.style.clone())
-                            } else {
-                                // Sem formatação significa não levar o estilo
-                                // da origem; manter o estilo atual do destino.
-                                sheet.snapshot(r, c).and_then(|s| s.style)
-                            };
-                            let destino = if valor.is_empty() && estilo.is_none() {
-                                None
-                            } else {
-                                Some(Snap { raw: valor.to_owned(), style: estilo })
-                            };
-                            sheet.apply(r, c, destino, true);
-                        }
-                        ModoColagem::SomenteFormato => {
-                            // Mantém conteúdo e fórmula atuais, trocando apenas o estilo.
-                            let estilo = internas.and_then(|linhas| linhas[or].get(oc))
-                                .and_then(|s| s.style.clone());
-                            let mut destino = sheet.snapshot(r, c).unwrap_or_else(|| Snap::texto(""));
-                            destino.style = estilo;
-                            let destino = if destino.raw.is_empty() && destino.style.is_none() {
-                                None
-                            } else { Some(destino) };
-                            sheet.apply(r, c, destino, true);
-                        }
-                    }
-                }
-            }
-            if let Some(textos) = &rapida {
-                for dc in 0..plano.largura {
-                    let c = plano.c0 + dc as u32;
-                    let oc = dc % origem_largura;
-                    let (texto, estilo) = &textos[oc];
-                    let de = inicio_bloco[dc].unwrap_or(plano.r0 + altura_celulas as u32);
-                    let preenchida = de > ate || (sheet.faixa_vazia(c, de, ate) && if texto.starts_with('=') {
-                        estilo.as_ref().is_none_or(|e| sheet.pintar_faixa_vazia(c, de, ate, e))
-                            && sheet.preencher_formula_faixa_vazia(c, de, ate, &deslocar(texto, de, c, 0, oc))
-                    } else {
-                        sheet.preencher_faixa_vazia(c, de, ate, texto, estilo.as_ref())
-                    });
-                    if !preenchida { sem_bloco.get_or_insert(c); }
-                }
-            }
-            sheet.fechar_transacao();
-        });
+        let fim = FimColagem {
+            plano, modo, com_formatacao, cortada, aviso_validacao,
+            formula_rapida: rapida.as_ref().is_some_and(|t| t.iter().any(|(x, _)| x.starts_with('='))),
+        };
+        // A cópia rica vai junto com a pasta (e volta no fim): na outra thread ninguém a lê.
+        let interna = internas.is_some();
+        let escrita = EscritaColagem {
+            copia: if interna { self.area_copiada.take() } else { None },
+            externas, rapida, plano, modo, origem_altura, origem_largura,
+        };
+        if plano.altura * plano.largura >= super::calculo_em_fundo::CELULAS_EM_FUNDO && self.pode_trabalhar_em_fundo() {
+            self.colar_em_fundo(escrita, fim);
+            return;
+        }
+        let sem_bloco = escrever_colagem(&mut self.workbook, self.folha, &escrita);
+        if escrita.copia.is_some() { self.area_copiada = escrita.copia; }
+        self.concluir_colagem(fim, sem_bloco);
+    }
+
+    /// O que a colagem faz depois de gravar as células (na janela, também quando gravou noutra thread).
+    pub(super) fn concluir_colagem(&mut self, fim: FimColagem, sem_bloco: Option<u32>) {
+        let FimColagem { plano, modo, com_formatacao, cortada, aviso_validacao, formula_rapida } = fim;
         self.alterado = true;
         self.trocar_selecao(plano.r0, plano.c0);
         let area = plano.area();
@@ -724,7 +636,7 @@ impl App {
             self.status.push_str(&trf!("; aviso de validação: {aviso}"));
         }
         // Por último: a pasta vai para a thread do cálculo.
-        if rapida.as_ref().is_some_and(|t| t.iter().any(|(x, _)| x.starts_with('='))) {
+        if formula_rapida {
             self.calcular_se_grande(plano.altura * plano.largura);
         }
     }
@@ -819,3 +731,151 @@ pub(super) const CORES_RAPIDAS: [(&str, &str); 8] = [
     ("Preto", "#1f1f1f"), ("Branco", "#ffffff"), ("Vermelho", "#d93025"), ("Verde", "#188038"),
     ("Azul", "#0b57d0"), ("Amarelo", "#fff2b2"), ("Laranja", "#e8710a"), ("Cinza", "#808080"),
 ];
+
+/// Fórmula copiada no FeatherSheet anda com o destino (`=A1` de B1 colada em B5 vira `=A5`), como no
+/// Excel; recortada ou vinda de fora vai como está.
+fn deslocar_colada(copia: Option<&AreaCopiada>, raw: &str, r: u32, c: u32, or: usize, oc: usize) -> String {
+    match copia.filter(|cp| !cp.recortada) {
+        Some(cp) if raw.starts_with('=') => feathersheet_core::operacoes::fill::shift_formula(raw,
+            r as i32 - cp.linhas.get(or).copied().unwrap_or(cp.origem.0 + or as u32) as i32,
+            c as i32 - (cp.origem.1 + oc as u32) as i32),
+        _ => raw.to_owned(),
+    }
+}
+
+/// O que gravar numa colagem, sem nada emprestado da janela: pode ir para outra thread com a pasta.
+pub(super) struct EscritaColagem {
+    /// A cópia feita no app (colagem interna); `None` quando o texto veio de fora.
+    pub(super) copia: Option<AreaCopiada>,
+    externas: Option<Vec<Vec<String>>>,
+    rapida: Option<Vec<(String, Option<feathersheet_core::celulas::estilo_parcial::EstiloParcial>)>>,
+    plano: PlanoColagem,
+    modo: ModoColagem,
+    origem_altura: usize,
+    origem_largura: usize,
+}
+
+/// O que a janela termina (seleção, status, tabela) depois que as células foram gravadas.
+pub(super) struct FimColagem {
+    pub(super) plano: PlanoColagem,
+    modo: ModoColagem,
+    com_formatacao: bool,
+    cortada: bool,
+    aviso_validacao: Option<String>,
+    formula_rapida: bool,
+}
+
+/// Grava as células da colagem numa transação só (um Ctrl+Z). Devolve a primeira coluna que não
+/// pôde ser preenchida em bloco até o fim.
+pub(super) fn escrever_colagem(w: &mut Workbook, folha: usize, e: &EscritaColagem) -> Option<u32> {
+    let EscritaColagem { copia, externas, rapida, plano, modo, origem_altura, origem_largura } = e;
+    let (plano, modo, origem_altura, origem_largura) = (*plano, *modo, *origem_altura, *origem_largura);
+    let internas = copia.as_ref().map(|c| &c.celulas);
+    let valores_internos = copia.as_ref().map(|c| &c.valores);
+    let deslocar = |raw: &str, r: u32, c: u32, or: usize, oc: usize| deslocar_colada(copia.as_ref(), raw, r, c, or, oc);
+    let mut sem_bloco: Option<u32> = None;
+    w.editar(folha, |sheet| {
+        sheet.abrir_transacao();
+        // Com a colagem rápida, célula a célula só até a última célula
+        // usada de cada coluna; a parte vazia abaixo vai em bloco, no
+        // fim. Era até a última linha da aba: colar ao lado de 13,7
+        // milhões de linhas de dados ia célula a célula (17/10/2026).
+        let ate = plano.r0 + plano.altura as u32 - 1;
+        let inicio_bloco: Vec<Option<u32>> = (0..plano.largura).map(|dc| {
+            rapida.as_ref()?;
+            let c = plano.c0 + dc as u32;
+            let de = plano.r0.max(sheet.ultima_linha_na_coluna(c));
+            (de <= ate && sheet.faixa_vazia(c, de, ate)).then_some(de)
+        }).collect();
+        let altura_celulas = inicio_bloco.iter()
+            .map(|i| i.map_or(plano.altura, |de| (de - plano.r0) as usize))
+            .max().unwrap_or(0);
+        for dr in 0..altura_celulas {
+            for dc in 0..plano.largura {
+                let (r, c) = (plano.r0 + dr as u32, plano.c0 + dc as u32);
+                if inicio_bloco[dc].is_some_and(|de| r >= de) { continue; }
+                // Na transposição, linhas da origem tornam-se colunas;
+                // a repetição usa as dimensões já transpostas.
+                let (or, oc) = if modo == ModoColagem::Transposta {
+                    (dc % origem_altura, dr % origem_largura)
+                } else {
+                    (dr % origem_altura, dc % origem_largura)
+                };
+                match modo {
+                    ModoColagem::Completa | ModoColagem::Transposta => {
+                        if let Some(linhas) = internas {
+                            let celula = linhas[or].get(oc);
+                            let destino = celula
+                                .filter(|s| !s.raw.is_empty() || s.style.is_some())
+                                .map(|s| Snap { raw: deslocar(&s.raw, r, c, or, oc), style: s.style.clone() });
+                            sheet.apply(r, c, destino, true);
+                        } else if let Some(linhas) = externas.as_ref() {
+                            let conteudo = linhas[or].get(oc).map(String::as_str).unwrap_or("");
+                            sheet.set_cell(r, c, conteudo);
+                        }
+                    }
+                    ModoColagem::SomenteValores
+                    | ModoColagem::ValoresComFormato
+                    | ModoColagem::FormulasSemFormato => {
+                        let deslocada;
+                        let valor = if let Some(linhas) = internas {
+                            if modo == ModoColagem::FormulasSemFormato {
+                                deslocada = deslocar(linhas[or].get(oc).map(|s| s.raw.as_str()).unwrap_or(""), r, c, or, oc);
+                                deslocada.as_str()
+                            } else {
+                                valores_internos
+                                    .and_then(|linhas| linhas[or].get(oc))
+                                    .map(String::as_str).unwrap_or("")
+                            }
+                        } else {
+                            externas.as_ref().and_then(|linhas| linhas[or].get(oc))
+                                .map(String::as_str).unwrap_or("")
+                        };
+                        let estilo = if modo == ModoColagem::ValoresComFormato {
+                            internas.and_then(|linhas| linhas[or].get(oc))
+                                .and_then(|s| s.style.clone())
+                        } else {
+                            // Sem formatação significa não levar o estilo
+                            // da origem; manter o estilo atual do destino.
+                            sheet.snapshot(r, c).and_then(|s| s.style)
+                        };
+                        let destino = if valor.is_empty() && estilo.is_none() {
+                            None
+                        } else {
+                            Some(Snap { raw: valor.to_owned(), style: estilo })
+                        };
+                        sheet.apply(r, c, destino, true);
+                    }
+                    ModoColagem::SomenteFormato => {
+                        // Mantém conteúdo e fórmula atuais, trocando apenas o estilo.
+                        let estilo = internas.and_then(|linhas| linhas[or].get(oc))
+                            .and_then(|s| s.style.clone());
+                        let mut destino = sheet.snapshot(r, c).unwrap_or_else(|| Snap::texto(""));
+                        destino.style = estilo;
+                        let destino = if destino.raw.is_empty() && destino.style.is_none() {
+                            None
+                        } else { Some(destino) };
+                        sheet.apply(r, c, destino, true);
+                    }
+                }
+            }
+        }
+        if let Some(textos) = &rapida {
+            for dc in 0..plano.largura {
+                let c = plano.c0 + dc as u32;
+                let oc = dc % origem_largura;
+                let (texto, estilo) = &textos[oc];
+                let de = inicio_bloco[dc].unwrap_or(plano.r0 + altura_celulas as u32);
+                let preenchida = de > ate || (sheet.faixa_vazia(c, de, ate) && if texto.starts_with('=') {
+                    estilo.as_ref().is_none_or(|e| sheet.pintar_faixa_vazia(c, de, ate, e))
+                        && sheet.preencher_formula_faixa_vazia(c, de, ate, &deslocar(texto, de, c, 0, oc))
+                } else {
+                    sheet.preencher_faixa_vazia(c, de, ate, texto, estilo.as_ref())
+                });
+                if !preenchida { sem_bloco.get_or_insert(c); }
+            }
+        }
+        sheet.fechar_transacao();
+    });
+    sem_bloco
+}

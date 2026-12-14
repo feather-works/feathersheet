@@ -1446,13 +1446,23 @@ impl App {
                 }
                 Task::none()
             }
-            Msg::Copiar => match self.copiar_selecao() {
-                Some(dados) => {
-                    self.marca_copia = Some((self.folha, self.area_selecionada().normalized()));
-                    Task::write_clipboard(dados)
+            Msg::Copiar => {
+                let Some(area) = self.area_para_copiar() else { return Task::none() };
+                let marca = (self.folha, self.area_selecionada().normalized());
+                let celulas = u64::from(area.r1 - area.r0 + 1) * u64::from(area.c1 - area.c0 + 1);
+                // Ctrl+A Ctrl+C em 1 milhão de linhas: a cópia é montada noutra thread (#204).
+                if celulas >= calculo_em_fundo::CELULAS_EM_FUNDO as u64 && self.pode_trabalhar_em_fundo() {
+                    self.copiar_em_fundo(area, true, marca);
+                    return Task::none();
                 }
-                None => Task::none(),
-            },
+                match self.copiar_selecao() {
+                    Some(dados) => {
+                        self.marca_copia = Some(marca);
+                        Task::write_clipboard(dados)
+                    }
+                    None => Task::none(),
+                }
+            }
             Msg::CopiarComoImagem => {
                 self.confirmar();
                 if self.tem_varias_areas() {

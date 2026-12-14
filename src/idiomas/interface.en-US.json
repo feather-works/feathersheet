@@ -6903,5 +6903,14 @@
  "O endereço pode levar dados desta planilha para a internet. Só abra se confia na origem desta planilha.": "The address can carry data from this workbook to the internet. Only open it if you trust where this workbook came from.",
  "Não abrir": "Don't open",
  "Aguarde terminar de abrir o arquivo para rodar a macro.": "Wait for the file to finish opening to run the macro.",
- "Salve as alterações (Ctrl+S) antes de renomear o arquivo.": "Save your changes (Ctrl+S) before renaming the file."
+ "Salve as alterações (Ctrl+S) antes de renomear o arquivo.": "Save your changes (Ctrl+S) before renaming the file.",
+ "Colando {celulas} células…": "Pasting {celulas} cells…",
+ "Copiando…": "Copying…",
+ "Colando": "Pasting",
+ "Copiando": "Copying",
+ "{celulas} células": "{celulas} cells",
+ "A planilha volta quando terminar.": "The sheet comes back when it finishes.",
+ "A colagem falhou no meio; confira as células coladas.": "The paste failed partway; check the pasted cells.",
+ "Não foi possível copiar as células": "Could not copy the cells",
+ "Copiado em {segundos:.1} s.": "Copied in {segundos:.1} s."
 }

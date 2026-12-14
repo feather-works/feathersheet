@@ -47,7 +47,7 @@ impl App {
             Msg::MacroEscolher(i) => { self.escolher_na_macro(i); self.salvar_depois_do_evento() }
             Msg::MacroDigitar(t) => { self.digitar_na_macro(t); Task::none() }
             Msg::MacroPulso => { self.conferir_macro_em_fundo(false); Task::none() }
-            Msg::CalculoPulso => { self.conferir_calculo_em_fundo(false); Task::none() }
+            Msg::CalculoPulso => self.conferir_calculo_em_fundo(false),
             Msg::CalcularEmFundo => { self.calcular_em_fundo(); Task::none() }
             Msg::CalculoParar => { self.parar_calculo_em_fundo(); Task::none() }
             Msg::MacroParar => { self.parar_macro_em_fundo(); Task::none() }

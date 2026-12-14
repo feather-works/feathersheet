@@ -6903,5 +6903,14 @@
  "O endereço pode levar dados desta planilha para a internet. Só abra se confia na origem desta planilha.": "L'adresse peut envoyer des données de ce classeur sur Internet. Ne l'ouvrez que si vous faites confiance à l'origine de ce classeur.",
  "Não abrir": "Ne pas ouvrir",
  "Aguarde terminar de abrir o arquivo para rodar a macro.": "Attendez la fin de l'ouverture du fichier pour exécuter la macro.",
- "Salve as alterações (Ctrl+S) antes de renomear o arquivo.": "Enregistrez vos modifications (Ctrl+S) avant de renommer le fichier."
+ "Salve as alterações (Ctrl+S) antes de renomear o arquivo.": "Enregistrez vos modifications (Ctrl+S) avant de renommer le fichier.",
+ "Colando {celulas} células…": "Collage de {celulas} cellules…",
+ "Copiando…": "Copie…",
+ "Colando": "Collage",
+ "Copiando": "Copie",
+ "{celulas} células": "{celulas} cellules",
+ "A planilha volta quando terminar.": "La feuille revient quand c'est terminé.",
+ "A colagem falhou no meio; confira as células coladas.": "Le collage a échoué en cours ; vérifiez les cellules collées.",
+ "Não foi possível copiar as células": "Impossible de copier les cellules",
+ "Copiado em {segundos:.1} s.": "Copié en {segundos:.1} s."
 }
