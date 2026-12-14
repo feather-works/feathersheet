@@ -668,7 +668,7 @@ pub fn fn_countunique(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     let mut seen = HashSet::new();
     for a in args {
         let mut err = None;
-        ev.for_each_value(a, &mut |v, _| {
+        let fora = ev.for_each_value(a, &mut |v, _| {
             if err.is_some() { return; }
             if let Value::Error(e) = v {
                 err = Some(e.clone());
@@ -681,7 +681,8 @@ pub fn fn_countunique(args: &[Node], ev: &Evaluator<'_>) -> Computed {
                 }
             }
         });
-        if let Some(e) = err {
+        // Erro escalar (1/0, NA()) volta pelo retorno, sem passar pelo visit.
+        if let Some(e) = err.or(fora) {
             return Computed::Scalar(Value::Error(e));
         }
     }

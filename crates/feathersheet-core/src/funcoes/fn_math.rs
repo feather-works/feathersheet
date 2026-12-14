@@ -8,7 +8,7 @@ use crate::funcoes::fn_helpers::{arity, collect, err_num, err_value, has, linhas
 use crate::celulas::refs::Rect;
 use crate::funcoes::fn_helpers::{concluir, concluir_matriz, e_div0, e_nd, e_num, e_valor, matriz_de, num, numero, por_elemento, texto, valores_de, Res};
 use crate::celulas::values::to_number;
-use crate::celulas::values::{Computed, Value};
+use crate::celulas::values::{Computed, ErrorCode, Value};
 
 
 /// `=SOMA(args...)`
@@ -386,8 +386,11 @@ pub fn fn_ceiling(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     if sig == 0.0 {
         return Computed::Scalar(Value::Number(0.0));
     }
-    let res = (n / sig).ceil() * sig;
-    Computed::Scalar(Value::Number(res))
+    // Excel: número positivo com significância negativa é #NÚM!.
+    if n > 0.0 && sig < 0.0 {
+        return err_num();
+    }
+    Computed::Scalar(Value::Number(para_cima(n, sig)))
 }
 
 /// `=CHÃO(n; [significancia])` / `=FLOOR(n; [significancia])`
@@ -408,10 +411,12 @@ pub fn fn_floor(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         1.0
     };
     if sig == 0.0 {
-        return Computed::Scalar(Value::Number(0.0));
+        return Computed::Scalar(Value::erro(ErrorCode::Div0));
     }
-    let res = (n / sig).floor() * sig;
-    Computed::Scalar(Value::Number(res))
+    if n > 0.0 && sig < 0.0 {
+        return err_num();
+    }
+    Computed::Scalar(Value::Number(para_baixo(n, sig)))
 }
 
 /// `=SEN(n)` / `=SIN(n)`
@@ -452,19 +457,7 @@ pub fn fn_rand(args: &[Node], _ev: &Evaluator<'_>) -> Computed {
     if let Some(err) = arity(args, 0, 0) {
         return Computed::Scalar(Value::Error(err));
     }
-    use std::cell::Cell;
-    thread_local! {
-        static SEED: Cell<u64> = const { Cell::new(0x123456789abcdef0) };
-    }
-    let val = SEED.with(|s| {
-        let mut x = s.get();
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        s.set(x);
-        (x as f64) / (u64::MAX as f64)
-    });
-    Computed::Scalar(Value::Number(val))
+    Computed::Scalar(Value::Number(crate::funcoes::fn_extra::sorteio()))
 }
 
 /// `=ALEATÓRIOBENTRE(min; max)` / `=RANDBETWEEN(min; max)`
@@ -473,30 +466,20 @@ pub fn fn_randbetween(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         return Computed::Scalar(Value::Error(err));
     }
     let min = match ev.number(&args[0]) {
-        Ok(v) => v.ceil() as i64,
+        Ok(v) => v.ceil(),
         Err(e) => return Computed::Scalar(Value::Error(e)),
     };
     let max = match ev.number(&args[1]) {
-        Ok(v) => v.floor() as i64,
+        Ok(v) => v.floor(),
         Err(e) => return Computed::Scalar(Value::Error(e)),
     };
-    if min > max {
+    // Em f64 para não estourar; acima de 2^53 nem todo inteiro é representável.
+    let range = max - min + 1.0;
+    if !(1.0..=9_007_199_254_740_992.0).contains(&range) {
         return err_num();
     }
-    use std::cell::Cell;
-    thread_local! {
-        static SEED: Cell<u64> = const { Cell::new(0x987654321fedcba0) };
-    }
-    let range = (max - min + 1) as u64;
-    let val = SEED.with(|s| {
-        let mut x = s.get();
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        s.set(x);
-        min + (x % range) as i64
-    });
-    Computed::Scalar(Value::Number(val as f64))
+    let val = min + (crate::funcoes::fn_extra::sorteio() * range).floor();
+    Computed::Scalar(Value::Number(val.min(max)))
 }
 
 /// `=SOMASES(soma_faixa; criterio_faixa1; criterio1; ...)` / `=SUMIFS(...)`
@@ -775,6 +758,9 @@ pub fn fn_atan2(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         Ok(n) => n,
         Err(e) => return Computed::Scalar(Value::Error(e)),
     };
+    if x == 0.0 && y == 0.0 {
+        return Computed::Scalar(Value::erro(ErrorCode::Div0));
+    }
     Computed::Scalar(Value::Number(y.atan2(x)))
 }
 

@@ -352,6 +352,12 @@ pub fn adjust_for_structure(raw: &str, options: StructureAdjustOptions) -> Strin
             return format_ref(&ref_cell);
         }
         let Some(next) = novos.get(i).copied().unwrap_or_else(|| sozinha(eixo(&ref_cell))) else {
+            // As duas pontas do intervalo sumiram: um `#REF!` só, como no Excel
+            // (`#REF!:#REF!` nem analisa). A segunda ponta vira marca e sai abaixo.
+            let some = |j: usize| matches!(novos.get(j), Some(None));
+            if i > 0 && faixas.get(i - 1) == Some(&true) && some(i - 1) {
+                return SEGUNDA_PONTA.to_string();
+            }
             return "#REF!".to_string();
         };
         if options.axis == Axis::Row {
@@ -360,8 +366,12 @@ pub fn adjust_for_structure(raw: &str, options: StructureAdjustOptions) -> Strin
             format_ref(&ParsedRef { col: next, ..ref_cell })
         }
     });
+    let celulas = celulas.replace(&format!(":{SEGUNDA_PONTA}"), "").replace(SEGUNDA_PONTA, "#REF!");
     ajustar_inteiras(&celulas, &options, &same)
 }
+
+/// Marca da segunda ponta de um intervalo excluído inteiro (nunca aparece numa fórmula).
+const SEGUNDA_PONTA: &str = "\u{1}";
 
 /// Colunas e linhas inteiras (`B:B`, `Dados!$C:$I`, `5:7`) depois de
 /// inserir ou remover: o `map_references` só vê referência de célula, e até
@@ -620,7 +630,7 @@ mod tests {
         // Começo e fim atravessados pela exclusão.
         assert_eq!(excluir_linhas("=SOMA(Dados!A2:A5)", 0, 3), "=SOMA(Dados!A1:A2)");
         // O intervalo inteiro excluído: #REF!.
-        assert_eq!(excluir_linhas("=SOMA(Dados!A3:A4)", 2, 2), "=SOMA(#REF!:#REF!)");
+        assert_eq!(excluir_linhas("=SOMA(Dados!A3:A4)", 2, 2), "=SOMA(#REF!)");
         // Outra aba não muda; referência sozinha excluída continua #REF!.
         assert_eq!(excluir_linhas("=Outra!A2:A5+Dados!B3", 2, 1), "=Outra!A2:A5+#REF!");
     }

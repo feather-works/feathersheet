@@ -1018,7 +1018,7 @@ pub fn fn_textjoin(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     let mut parts = Vec::new();
     for a in &args[2..] {
         let mut err = None;
-        ev.for_each_value(a, &mut |v, _| {
+        let fora = ev.for_each_value(a, &mut |v, _| {
             if err.is_some() { return; }
             if let Value::Error(e) = v {
                 err = Some(e.clone());
@@ -1029,7 +1029,8 @@ pub fn fn_textjoin(args: &[Node], ev: &Evaluator<'_>) -> Computed {
                 parts.push(s);
             }
         });
-        if let Some(e) = err {
+        // Erro escalar (1/0, NA()) volta pelo retorno, sem passar pelo visit.
+        if let Some(e) = err.or(fora) {
             return Computed::Scalar(Value::Error(e));
         }
     }
@@ -1078,7 +1079,7 @@ pub fn fn_join(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     let mut parts = Vec::new();
     for a in &args[1..] {
         let mut err = None;
-        ev.for_each_value(a, &mut |v, _| {
+        let fora = ev.for_each_value(a, &mut |v, _| {
             if err.is_some() { return; }
             if let Value::Error(e) = v {
                 err = Some(e.clone());
@@ -1088,7 +1089,8 @@ pub fn fn_join(args: &[Node], ev: &Evaluator<'_>) -> Computed {
                 parts.push(to_text(v));
             }
         });
-        if let Some(e) = err {
+        // Erro escalar (1/0, NA()) volta pelo retorno, sem passar pelo visit.
+        if let Some(e) = err.or(fora) {
             return Computed::Scalar(Value::Error(e));
         }
     }

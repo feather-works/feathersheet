@@ -318,8 +318,10 @@ pub fn parse_currency_literal(bruto: &str) -> Option<f64> {
         return None;
     }
 
-    // "1.250,50" -> "1250.50"; "1.250" -> "1250".
-    let numero = if t.contains(',') {
+    // "1.250,50" -> "1250.50"; "1.250" -> "1250". Em inglês "1,250.50": a vírgula é milhar.
+    let numero = if crate::celulas::locale::decimal_separator() == '.' {
+        t.replace(',', "")
+    } else if t.contains(',') {
         t.replace('.', "").replacen(',', ".", 1)
     } else if so_milhar_com_ponto(t) {
         t.replace('.', "")
@@ -396,14 +398,18 @@ pub fn to_number(v: &Value) -> Result<f64, CellError> {
             // se falhar, tenta apenas trocar a primeira virgula.
             // Nao confundir com parse_number_str (digitacao de celulas):
             // o conversor de funcoes legado tem semantica propria.
-            if let Some(inner) = t.strip_suffix('%') {
-                if let Some(n) = numero_texto_legado(&inner.trim().replace('.', "")) {
-                    return Ok(n / 100.0);
-                }
-            }
             // Língua com ponto decimal (inglês): "1.5" é 1,5 e a vírgula é milhar. O caminho
             // legado tira todos os pontos e daria 15.
             let ponto = crate::celulas::locale::decimal_separator() == '.';
+            if let Some(inner) = t.strip_suffix('%') {
+                let inner = inner.trim();
+                let limpo = inner.replace(',', "");
+                let n = if ponto && !limpo.is_empty() { from_js_string(&limpo) } else { None }
+                    .or_else(|| numero_texto_legado(&inner.replace('.', "")));
+                if let Some(n) = n {
+                    return Ok(n / 100.0);
+                }
+            }
             match if ponto { from_js_string(&t.replace(',', "")) } else { None }.or_else(|| numero_texto_legado(t)) {
                 Some(n) => Ok(n),
                 None => Err(CellError::com_motivo(

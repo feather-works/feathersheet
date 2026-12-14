@@ -54,8 +54,24 @@ pub fn collect(args: &[Node], ev: &Evaluator<'_>) -> Result<Vec<f64>, CellError>
     for a in args {
         // Argumento em branco vale 0, como no Excel: `MÍNIMO(;5)` = 0, `MÉDIA(;4)` = 2.
         if matches!(a, Node::Blank) { out.push(0.0); continue; }
-        if let Some(e) = ev.for_each_number(a, &mut |n| out.push(n)) {
+        // Como o `for_each_number`, mas texto digitado direto que não é número é
+        // #VALOR! (Excel: `SOMA("x")`); dentro de intervalo ou matriz segue ignorado.
+        let mut texto_ruim = false;
+        let erro = ev.for_each_value(a, &mut |v, de_colecao| match v {
+            Value::Number(n) => out.push(*n),
+            _ if de_colecao => {}
+            Value::Bool(b) => out.push(if *b { 1.0 } else { 0.0 }),
+            Value::Text(_) => match to_number(v) {
+                Ok(n) => out.push(n),
+                Err(_) => texto_ruim = true,
+            },
+            _ => {}
+        });
+        if let Some(e) = erro {
             return Err(e);
+        }
+        if texto_ruim {
+            return Err(CellError::new(ErrorCode::Value));
         }
     }
     Ok(out)

@@ -2341,12 +2341,19 @@ pub(crate) fn le_de_fora(node: &Node, propria: &str) -> bool {
         Node::Call { name, args } if name.eq_ignore_ascii_case("SQL")
             && matches!(args.first(), Some(Node::Str(t)) if t.contains('!')) => fora = true,
         Node::Call { name, .. } if name.eq_ignore_ascii_case("CATEGORY") || name.eq_ignore_ascii_case("CATEGORIA") => fora = true,
+        Node::Call { name, .. } if monta_referencia(name) => fora = true,
         Node::Ref { sheet: Some(s), .. } | Node::Range { sheet: Some(s), .. } if s.to_lowercase() != propria => {
             fora = true;
         }
         _ => {}
     });
     fora
+}
+
+/// INDIRETO monta a referência de um texto, que pode ser de outra aba (`"Dados!A1"`):
+/// conta como leitura de fora, senão mexer na Dados não a recalcula.
+pub(crate) fn monta_referencia(nome: &str) -> bool {
+    nome.eq_ignore_ascii_case("INDIRECT") || nome.eq_ignore_ascii_case("INDIRETO")
 }
 
 /// Nome de aba igual sem ligar para maiúscula, sem alocar texto: é

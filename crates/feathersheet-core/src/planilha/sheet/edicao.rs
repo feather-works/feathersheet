@@ -3238,7 +3238,8 @@ impl Sheet {
                 let mut le = false;
                 n.walk(&mut |no| match no {
                     Node::Name(_) => le = true,
-                    Node::Call { name, .. } if crate::funcoes::functions::pode_ser_lambda_com_nome(name) => le = true,
+                    Node::Call { name, .. } if crate::funcoes::functions::pode_ser_lambda_com_nome(name)
+                        || super::monta_referencia(name) => le = true,
                     // `Jan:Dez` (3D) pode incluir qualquer aba: conta como lida.
                     Node::Ref { sheet: Some(s), col, .. } if super::mesmo_nome(s, aba) || s.contains(':') => {
                         le |= toca(*col, *col);

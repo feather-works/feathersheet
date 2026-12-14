@@ -354,7 +354,7 @@ pub fn fn_sortby(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 }
 
 /// Sorteio simples (xorshift), semente tirada do relógio na primeira chamada.
-fn sorteio() -> f64 {
+pub(crate) fn sorteio() -> f64 {
     use std::cell::Cell;
     thread_local! {
         static SEMENTE: Cell<u64> = const { Cell::new(0) };
