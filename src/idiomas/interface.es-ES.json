@@ -6894,5 +6894,14 @@
  "Aba movida para {arquivo} como {nome}.": "Hoja movida a {arquivo} como {nome}.",
  "Esse arquivo está aberto em outra janela; feche-o lá antes.": "Ese archivo está abierto en otra ventana; ciérralo allí antes.",
  "Aba anterior (Ctrl+PageUp)": "Hoja anterior (Ctrl+RePág)",
- "Próxima aba (Ctrl+PageDown)": "Hoja siguiente (Ctrl+AvPág)"
+ "Próxima aba (Ctrl+PageDown)": "Hoja siguiente (Ctrl+AvPág)",
+ "Confira o SQL e clique em Conectar.": "Revise el SQL y haga clic en Conectar.",
+ "O SQL precisa começar com SELECT ou WITH: o FeatherQuery só lê.": "El SQL debe empezar con SELECT o WITH: FeatherQuery solo lee.",
+ "Sem INTO OUTFILE nem DUMPFILE: a consulta só lê.": "Sin INTO OUTFILE ni DUMPFILE: la consulta solo lee.",
+ "Na cadeia ODBC, use o nome de um driver instalado (Driver={…}), sem caminho de arquivo nem FILEDSN/SAVEFILE.": "En la cadena ODBC, use el nombre de un controlador instalado (Driver={…}), sin ruta de archivo ni FILEDSN/SAVEFILE.",
+ "A macro {} quer abrir no navegador:": "La macro {} quiere abrir en el navegador:",
+ "O endereço pode levar dados desta planilha para a internet. Só abra se confia na origem desta planilha.": "La dirección puede llevar datos de este libro a internet. Ábrala solo si confía en el origen de este libro.",
+ "Não abrir": "No abrir",
+ "Aguarde terminar de abrir o arquivo para rodar a macro.": "Espere a que termine de abrirse el archivo para ejecutar la macro.",
+ "Salve as alterações (Ctrl+S) antes de renomear o arquivo.": "Guarde los cambios (Ctrl+S) antes de cambiar el nombre del archivo."
 }

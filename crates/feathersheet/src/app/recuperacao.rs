@@ -89,7 +89,9 @@ pub(super) fn procurar_orfas() -> Vec<Orfa> {
         if json.extension().and_then(|x| x.to_str()) != Some("json") {
             return None;
         }
-        let meta: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&json).ok()?).ok()?;
+        // O .json cortado (queda de energia no meio da escrita) não esconde a cópia (#203): vira "Sem título".
+        let meta: serde_json::Value = std::fs::read_to_string(&json).ok().and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or(serde_json::Value::Null);
         if meta["sessao"].as_str() == Some(sessao()) {
             return None;
         }
@@ -117,6 +119,16 @@ fn apagar(fshz: &Path, json: &Path) {
 }
 
 impl App {
+    /// A cópia órfã que acabou de abrir passa a ser a desta sessão, sem ser apagada (#203): se o mesmo erro
+    /// derrubar o app antes da próxima cópia, ela ainda está lá.
+    pub(super) fn adotar_orfa(&self, o: &Orfa) {
+        let (fshz, _) = minhas();
+        if std::fs::rename(&o.fshz, &fshz).is_ok() {
+            let _ = std::fs::remove_file(&o.json);
+            self.escrever_meta();
+        }
+    }
+
     /// A cópia desta sessão não serve mais (salvou, descartou ou trocou de
     /// documento): apaga.
     pub(super) fn descartar_recuperacao(&mut self) {
@@ -297,9 +309,16 @@ impl App {
 mod testes {
     use super::*;
 
+    /// Os testes que usam a cópia desta sessão (`minhas()`) rodam um de cada vez: é o mesmo arquivo para todos.
+    fn uma_vez() -> std::sync::MutexGuard<'static, ()> {
+        static TRAVA: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        TRAVA.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// Editar sem salvar grava a cópia (depois da pausa); salvar a apaga.
     #[test]
     fn copia_da_planilha_alterada_e_apagada_ao_salvar() {
+        let _vez = uma_vez();
         let mut a = App::default();
         a.config.recuperacao_automatica = true;
         let _ = a.update(Msg::Colar("Nunca salva\t42".into()));
@@ -327,6 +346,7 @@ mod testes {
     /// Pasta com senha também tem cópia, cifrada com a mesma senha (sem ela, um travamento perdia tudo).
     #[test]
     fn pasta_com_senha_tem_copia_cifrada() {
+        let _vez = uma_vez();
         let mut a = App::default();
         a.config.recuperacao_automatica = true;
         a.senha_documento = Some("segredo".into());
@@ -347,6 +367,7 @@ mod testes {
     /// recuperação, um travamento perdia tudo desde a abertura.
     #[test]
     fn auto_salvar_que_falha_nao_desliga_a_recuperacao() {
+        let _vez = uma_vez();
         let mut a = App::default();
         a.config.recuperacao_automatica = true;
         a.config.auto_salvar = true;
@@ -360,6 +381,23 @@ mod testes {
         assert!(a.recuperacao.gravando, "a gravação falhou: a cópia de recuperação volta");
         let (fshz, json) = minhas();
         apagar(&fshz, &json);
+    }
+
+    #[test]
+    fn recuperar_adota_a_copia_e_json_cortado_nao_a_esconde() {
+        let _vez = uma_vez();
+        let p = pasta();
+        std::fs::create_dir_all(&p).unwrap();
+        let (fshz, json) = (p.join("1-1.fshz"), p.join("1-1.json"));
+        std::fs::write(&fshz, b"dados").unwrap();
+        std::fs::write(&json, b"{\"nome\": \"Rel").unwrap(); // cortado no meio
+        let orfa = procurar_orfas().into_iter().find(|o| o.fshz == fshz).expect("o .json cortado ainda oferece a cópia");
+        assert_eq!(orfa.nome, tr!("Sem título"));
+        let app = App::default();
+        app.adotar_orfa(&orfa);
+        assert!(!fshz.exists() && !json.exists());
+        assert_eq!(std::fs::read(minhas().0).unwrap(), b"dados", "a cópia continua, agora desta sessão");
+        apagar(&minhas().0, &minhas().1);
     }
 
     #[test]

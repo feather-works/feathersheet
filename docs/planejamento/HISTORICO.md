@@ -4,6 +4,37 @@
 
 ## Depois da v0.5.2 (para a 0.5.3)
 
+- **Auditoria de 14/12/2026** (`/ponytail-audit`; issues #202 a #205). Corrigido:
+  - **Segurança (#202):** `app.openUrl` da macro pergunta antes de abrir (mesmo diálogo do `app.shell`,
+    `macro_dialogo/programas.rs`, botões "Abrir/Não abrir" quando só há links); SQL guardado no arquivo não roda
+    sozinho com a senha do cofre (`SenhaGuardada` só preenche e pede "Confira o SQL"); `sql_da_pessoa` exige SELECT
+    ou WITH no começo, recusa no SQL Server SHUTDOWN/KILL/BACKUP/RESTORE/DBCC/RECONFIGURE/OPENROWSET/OPENDATASOURCE/
+    OPENQUERY e qualquer `sp_`/`xp_`, e no MySQL OUTFILE/DUMPFILE; ODBC recusa `Driver=` com caminho e
+    FILEDSN/SAVEFILE (o teste de verdade usa `ODBCSYSINI` com um `odbcinst.ini` próprio); o cursor da IA não aciona
+    "Atualizar valores" dos vínculos antes da permissão (`mcp_vivo::menu`); a primeira linha do canal de vínculos
+    tem teto de 256 bytes.
+  - **Perda de dados (#203):** abrir a cópia de recuperação a adota (`adotar_orfa`, renomeia para esta sessão) em vez
+    de apagá-la; `.json` cortado não esconde a cópia; o `salvar` da IA no próprio arquivo vai pelo `Msg::Salvar`
+    (senha, "mudou no disco", partes não convertidas) e o MCP avulso não grava `.xlsx` que não deu para conferir;
+    a IA não abre arquivo durante gravação/abertura; Renomear com alterações pede Ctrl+S antes (gravava na thread
+    da janela, sem os avisos); cálculo e macro em fundo não começam durante a abertura; abrir/novo esquece o
+    FeatherQuery e os Cenários (a carga em andamento caía na pasta nova); copiar aba para `.xlsx` mantém grade e
+    painel congelado das abas que já estavam lá.
+  - **Travadas (#204):** Cenários sem `expect` (aba sumida fecha o painel); exportar `.xlsx`/`.csv` pela IA vai para
+    o `exportar_em_segundo_plano`.
+  - **Contas erradas (#205, motor):** ALEATÓRIOENTRE com limites enormes não derruba o app (conta em f64, #NÚM!
+    acima de 2^53) e ALEATÓRIO/ALEATÓRIOENTRE usam o mesmo sorteio com semente do relógio; INDIRETO conta como
+    leitura de outra aba (`monta_referencia`), então mexer na aba lida o recalcula; texto com vírgula de milhar em
+    inglês (`"1,250.50"`, `"1,5%"`); UNIRTEXTO/JUNTAR/CONT.ÚNICO devolvem o erro de argumento escalar; CHÃO/TETO com
+    as regras de sinal do Excel; excluir todas as linhas de um intervalo dá `=SOMA(#REF!)` (antes `#REF!:#REF!`,
+    #NOME?); `SOMA("x")` dá #VALOR!; ATAN2(0;0) dá #DIV/0!. Testes em `tests/auditoria_2026_12_14.rs` e
+    `_en.rs`. A regra "inteiro acima de 2^53 vira texto" dos conectores ficou num ajudante só
+    (`banco::inteiro`/`banco::numero_do_texto`).
+  - Ficou para depois: colar/copiar em massa ainda na thread da janela; a conversão do VBA do `.xlsm` ainda roda ao
+    instalar (thread da janela).
+  Novidade da 0.5.3: "Mais seguro: links e SQL vindos de arquivo pedem sua confirmação; correções de contas
+  (CHÃO, TETO, INDIRETO, ALEATÓRIOENTRE)".
+
 - **ODBC no FeatherQuery** (#70, 14/12/2026): sexto tipo no modal Banco de dados (`openquery_ui/odbc.rs`): Oracle,
   Access, DB2 e o que tiver driver. O gerenciador de drivers (`libodbc.so.2`/`odbc32.dll`) é carregado pelo `libloading`
   só ao conectar: o binário não liga no libodbc (`ldd` conferido) e sem ele o tipo só avisa. Campo "DSN ou cadeia de

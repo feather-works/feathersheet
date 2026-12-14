@@ -103,6 +103,15 @@ pub(super) fn cadeia(servidor: &str, usuario: &str, senha: &str) -> Result<Strin
     if baixa.contains("pwd=") || baixa.contains("password=") {
         return Err(tr!("Tire a senha da cadeia de conexão e escreva no campo Senha (a cadeia vai para o arquivo).").into());
     }
+    // A cadeia vem do arquivo ao reler: driver por caminho (`Driver=/x.so`, `\\host\x.dll`) ou FILEDSN/SAVEFILE
+    // fariam o arquivo escolher que biblioteca carregar ou onde gravar (#202). Só driver instalado, pelo nome.
+    for par in s.split(';') {
+        let (chave, valor) = par.split_once('=').unwrap_or((par, ""));
+        let chave = chave.trim().to_ascii_lowercase();
+        if matches!(chave.as_str(), "filedsn" | "savefile") || (chave == "driver" && valor.contains(['/', '\\'])) {
+            return Err(tr!("Na cadeia ODBC, use o nome de um driver instalado (Driver={…}), sem caminho de arquivo nem FILEDSN/SAVEFILE.").into());
+        }
+    }
     let chaves = |v: &str| format!("{{{}}}", v.replace('}', "}}"));
     let mut c = if s.contains('=') { s.to_owned() } else { format!("DSN={}", chaves(s)) };
     if !usuario.trim().is_empty() { c += &format!(";UID={}", chaves(usuario.trim())); }
@@ -228,10 +237,7 @@ fn valor(texto: Option<String>, tipo: i16) -> Value {
     let Some(t) = texto else { return Value::Empty };
     match tipo {
         // SMALLINT, INTEGER, BIGINT, TINYINT, DECIMAL, NUMERIC, FLOAT, REAL, DOUBLE
-        2..=8 | -6..=-5 => match t.trim().parse::<f64>() {
-            Ok(n) if n.is_finite() && (n.abs() < 9.007_199_254_740_992e15 || t.contains(['.', 'e', 'E'])) => Value::Number(n),
-            _ => Value::Text(t),
-        },
+        2..=8 | -6..=-5 => super::banco::numero_do_texto(&t),
         -7 => Value::Bool(t.trim() == "1"), // BIT
         -2 | -3 | -4 => { let len = t.len() / 2; Value::Text(feathersheet_core::trf!("[binário, {len} bytes]")) }
         // DATE, TIMESTAMP: sem a fração zerada (`2026-12-01 14:30:00.000`) nem a hora zerada.
@@ -273,6 +279,10 @@ mod testes {
             "Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=C:\\b.accdb");
         assert!(cadeia("DSN=x;PWD=123", "", "").is_err());
         assert!(cadeia("DSN=x; Password = 1", "", "").is_err());
+        for nao in ["Driver=/tmp/x.so;Database=a", "Driver={\\\\h\\s\\x.dll}", "FILEDSN=/tmp/a.dsn", "DSN=a;SaveFile=/tmp/b"] {
+            assert!(cadeia(nao, "", "").is_err(), "{nao}");
+        }
+        assert!(cadeia("Driver={SQLite3};Database=/tmp/a.db", "", "").is_ok(), "caminho do banco pode");
         let s = "Driver={X};Dbq=C:\\a b/c.accdb;Opt=50%@?";
         assert!(!codificar(s).contains([':', '/', '@', '?']));
         assert_eq!(decodificar(&codificar(s)), s);
@@ -291,7 +301,8 @@ mod testes {
         assert_eq!(valor(None, 12), Value::Empty);
     }
 
-    /// Contra um driver de verdade: `FEATHERSHEET_TESTE_ODBC='Driver=/caminho/libsqlite3odbc.so;Database=/tmp/x.db'`
+    /// Contra um driver de verdade, cadastrado pelo nome (`ODBCSYSINI` com um `odbcinst.ini` que tenha `[SQLite3]`):
+    /// `FEATHERSHEET_TESTE_ODBC='Driver={SQLite3};Database=/tmp/x.db'`
     /// com a tabela `pedidos(id, cliente, total)` (2 linhas) e um texto de 10 mil caracteres na coluna `obs`.
     #[test]
     #[ignore]

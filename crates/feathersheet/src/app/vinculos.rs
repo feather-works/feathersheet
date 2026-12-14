@@ -124,7 +124,7 @@ pub(crate) struct Estado {
     /// janela) até a pessoa clicar em "Atualizar valores", como o "Habilitar
     /// conteúdo" do Excel. Um arquivo de estranho poderia citar
     /// `'/home/x/[salarios.xlsx]Plan1'!A1` numa aba oculta (#50).
-    aguardando_permissao: bool,
+    pub(super) aguardando_permissao: bool,
     ultima_tentativa: Option<Instant>,
     /// Esta janela anunciou que está apontando (digitando uma fórmula).
     anunciando_apontar: bool,

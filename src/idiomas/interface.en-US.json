@@ -6894,5 +6894,14 @@
  "Aba movida para {arquivo} como {nome}.": "Sheet moved to {arquivo} as {nome}.",
  "Esse arquivo está aberto em outra janela; feche-o lá antes.": "That file is open in another window; close it there first.",
  "Aba anterior (Ctrl+PageUp)": "Previous sheet (Ctrl+PageUp)",
- "Próxima aba (Ctrl+PageDown)": "Next sheet (Ctrl+PageDown)"
+ "Próxima aba (Ctrl+PageDown)": "Next sheet (Ctrl+PageDown)",
+ "Confira o SQL e clique em Conectar.": "Check the SQL and click Connect.",
+ "O SQL precisa começar com SELECT ou WITH: o FeatherQuery só lê.": "The SQL must start with SELECT or WITH: FeatherQuery only reads.",
+ "Sem INTO OUTFILE nem DUMPFILE: a consulta só lê.": "No INTO OUTFILE or DUMPFILE: the query only reads.",
+ "Na cadeia ODBC, use o nome de um driver instalado (Driver={…}), sem caminho de arquivo nem FILEDSN/SAVEFILE.": "In the ODBC string, use the name of an installed driver (Driver={…}), with no file path and no FILEDSN/SAVEFILE.",
+ "A macro {} quer abrir no navegador:": "The macro {} wants to open in the browser:",
+ "O endereço pode levar dados desta planilha para a internet. Só abra se confia na origem desta planilha.": "The address can carry data from this workbook to the internet. Only open it if you trust where this workbook came from.",
+ "Não abrir": "Don't open",
+ "Aguarde terminar de abrir o arquivo para rodar a macro.": "Wait for the file to finish opening to run the macro.",
+ "Salve as alterações (Ctrl+S) antes de renomear o arquivo.": "Save your changes (Ctrl+S) before renaming the file."
 }

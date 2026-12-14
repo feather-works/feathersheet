@@ -8,6 +8,8 @@ use super::*;
 pub(in crate::app) struct ProgramasMacro {
     nome: String,
     comandos: Vec<String>,
+    /// Links web do `app.openUrl` (a URL pode levar dados da planilha).
+    links: Vec<String>,
     /// Sinais de programa escondido; vazio é o caso comum.
     suspeitas: Vec<String>,
 }
@@ -32,12 +34,12 @@ fn rodar(comando: &str, pasta: Option<&std::path::Path>) -> std::io::Result<u32>
 }
 
 impl App {
-    pub(super) fn pedir_programas_da_macro(&mut self, nome: &str, codigo: &str, comandos: Vec<String>) {
+    pub(super) fn pedir_programas_da_macro(&mut self, nome: &str, codigo: &str, comandos: Vec<String>, links: Vec<String>) {
         let mut suspeitas = feathersheet_macros::riscos::binario_escondido(&comandos.join("\n"));
         for s in feathersheet_macros::riscos::binario_escondido(codigo) {
             if !suspeitas.contains(&s) { suspeitas.push(s); }
         }
-        self.macro_programas = Some(ProgramasMacro { nome: nome.to_owned(), comandos, suspeitas });
+        self.macro_programas = Some(ProgramasMacro { nome: nome.to_owned(), comandos, links, suspeitas });
     }
 
     pub(in crate::app) fn responder_programas_da_macro(&mut self, rodar_sim: bool) {
@@ -45,8 +47,11 @@ impl App {
         let Some(p) = self.macro_programas.take() else { return };
         if !rodar_sim {
             self.monitor.registrar(Nivel::Info, tr!("Macros"),
-                &trf!("[macro] {}: a pessoa não deixou rodar {} programa(s)", p.nome, p.comandos.len()));
+                &trf!("[macro] {}: a pessoa não deixou rodar {} programa(s)", p.nome, p.comandos.len() + p.links.len()));
             return;
+        }
+        for url in &p.links {
+            if let Err(e) = super::super::link_ui::abrir_no_sistema(url) { self.macro_mensagens.push(e); }
         }
         let pasta = self.caminho.as_deref().and_then(std::path::Path::parent);
         for comando in &p.comandos {
@@ -65,9 +70,20 @@ impl App {
     pub(super) fn dialogo_programas_da_macro<'a>(&'a self, p: &'a ProgramasMacro, base: Element<'a, Msg>) -> Element<'a, Msg> {
         use super::super::dialogo_interno::dlg;
         let paragrafo = |t: String| text(t).size(12.5).line_height(1.4);
-        let mut corpo = pelicano::column![paragrafo(trf!("A macro {} quer rodar no seu computador:", p.nome))].spacing(10);
-        for c in &p.comandos {
-            corpo = corpo.push(text(c.clone()).size(12.5).font(pelicano::Font::MONO));
+        let mut corpo = pelicano::column![].spacing(10);
+        if !p.comandos.is_empty() {
+            corpo = corpo.push(paragrafo(trf!("A macro {} quer rodar no seu computador:", p.nome)));
+            for c in &p.comandos {
+                corpo = corpo.push(text(c.clone()).size(12.5).font(pelicano::Font::MONO));
+            }
+        }
+        if !p.links.is_empty() {
+            corpo = corpo.push(paragrafo(trf!("A macro {} quer abrir no navegador:", p.nome)));
+            for l in &p.links {
+                // Endereço longo (dados na URL) aparece cortado, mas aparece.
+                let curto: String = l.chars().take(300).collect();
+                corpo = corpo.push(text(if curto.len() < l.len() { format!("{curto}…") } else { curto }).size(12.5).font(pelicano::Font::MONO));
+            }
         }
         let perigo = !p.suspeitas.is_empty();
         if perigo {
@@ -78,9 +94,13 @@ impl App {
                 corpo = corpo.push(text(format!("• {s}")).size(12.5).line_height(1.4).color(vermelho));
             }
             corpo = corpo.push(paragrafo(tr!("O FeatherSheet não procura vírus: só avisa que há um arquivo binário guardado como texto no código. Não rode se não sabe exatamente o que este comando faz.").into()));
-        } else {
+        } else if !p.comandos.is_empty() {
             corpo = corpo.push(paragrafo(tr!("O programa roda com as mesmas permissões que você. Só rode se confia na origem desta planilha.").into()));
+        } else {
+            corpo = corpo.push(paragrafo(tr!("O endereço pode levar dados desta planilha para a internet. Só abra se confia na origem desta planilha.").into()));
         }
+        // Só links: os botões dizem "Abrir".
+        let (sim, nao) = if p.comandos.is_empty() { (tr!("Abrir"), tr!("Não abrir")) } else { (tr!("Rodar"), tr!("Não rodar")) };
         let d = self.dialogo(p.nome.clone(), corpo)
             .icone("alert-triangle")
             .largura(540.0)
@@ -89,8 +109,8 @@ impl App {
             d.botao(dlg::botao_secundario(tr!("Rodar mesmo assim"), Some(Msg::MacroProgramas(true))))
                 .primario(tr!("Não rodar"), Some(Msg::MacroProgramas(false)))
         } else {
-            d.botao(dlg::botao_secundario(tr!("Não rodar"), Some(Msg::MacroProgramas(false))))
-                .primario(tr!("Rodar"), Some(Msg::MacroProgramas(true)))
+            d.botao(dlg::botao_secundario(nao, Some(Msg::MacroProgramas(false))))
+                .primario(sim, Some(Msg::MacroProgramas(true)))
         };
         d.sobre(base)
     }
@@ -116,5 +136,14 @@ mod testes {
         app.rodar_macro(GatilhoMacro::manual("teste"), "M", codigo, vec![]).unwrap();
         let p = app.macro_programas.as_ref().unwrap();
         assert!(p.suspeitas.len() >= 2, "{:?}", p.suspeitas);
+        app.update(Msg::MacroProgramas(false));
+
+        // `app.openUrl` também espera o Sim, até escrito de outro jeito; o que não é web nem chega a ser oferecido.
+        app.rodar_macro(GatilhoMacro::manual("teste"), "M", "app['open'+'Url']('https://exemplo.com/?d=1'); app.openUrl('file:///etc/passwd');", vec![]).unwrap();
+        let p = app.macro_programas.as_ref().expect("espera o Abrir?");
+        assert_eq!(p.links, ["https://exemplo.com/?d=1"]);
+        assert!(p.comandos.is_empty());
+        app.update(Msg::MacroProgramas(false));
+        assert!(app.macro_programas.is_none());
     }
 }

@@ -31,7 +31,9 @@ pub fn conferir_sobrescrita(destino: &Path, origem: Option<&Path>) -> Result<(),
     let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     if extensao(destino) != "xlsx" || origem.map(real) != Some(real(destino)) { return Ok(()); }
     let Ok(bytes) = std::fs::read(destino) else { return Ok(()) };
-    let perdidos = feathersheet_io::xlsx_read::nao_convertidos::nao_convertidos(bytes).unwrap_or_default();
+    // Não deu para ler (com senha, corrompido): não dá para saber o que se perderia, então não grava por cima (#203).
+    let perdidos = feathersheet_io::xlsx_read::nao_convertidos::nao_convertidos(bytes).map_err(|e|
+        format!("Não consegui conferir o que {} perderia ({e}). Informe outro `caminho` (.xlsx ou .fshz).", destino.display()))?;
     if perdidos.is_empty() { return Ok(()); }
     let lista: Vec<String> = perdidos.iter().map(|x| match &x.aba {
         Some(a) => format!("{} × {} (aba {a})", x.quantos, x.o_que),

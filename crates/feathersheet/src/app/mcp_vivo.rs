@@ -295,6 +295,11 @@ impl HospedeApp<'_> {
         let achado = [true, false].into_iter().find_map(|exato|
             menus.iter().find_map(|m| achar(self.app, &m.itens, &alvo, exato)));
         let (rotulo, msg) = achado.ok_or_else(|| format!("Nenhum comando de menu com \"{texto}\". Veja os rótulos com comando=\"menus\"."))?;
+        // Ler vínculos externos de um arquivo recebido é decisão da pessoa, como o "Habilitar conteúdo" (#202):
+        // um texto na planilha poderia pedir à IA para clicar (no Windows, `\\host\…` entrega o hash da senha).
+        if self.app.vinculos.aguardando_permissao && matches!(msg, Msg::Vinculos(_)) {
+            return Err("Os vínculos externos desta pasta esperam a permissão da pessoa (Atualizar valores); só ela pode dar.".into());
+        }
         self.enviar(msg);
         Ok(rotulo)
     }
@@ -319,6 +324,10 @@ impl Hospede for HospedeApp<'_> {
     fn calcular_muitas(&mut self) { self.enviar(Msg::CalcularEmFundo); }
 
     fn abrir(&mut self, caminho: &Path) -> Result<String, String> {
+        // Gravação ou abertura em andamento: a resposta dela chegaria depois e poria o caminho de A no conteúdo de B (#203).
+        if self.app.salvando || self.app.carregando {
+            return Err("O FeatherSheet ainda está salvando ou abrindo um arquivo: tente de novo em alguns segundos.".into());
+        }
         if self.app.alterado {
             return Err("A pasta na tela tem alterações não salvas: salve antes (sheet_salvar) ou pergunte ao usuário.".into());
         }
@@ -333,15 +342,32 @@ impl Hospede for HospedeApp<'_> {
     fn salvar(&mut self, caminho: Option<&Path>) -> Result<String, String> {
         let destino = caminho.map(Path::to_path_buf).or_else(|| self.app.caminho.clone())
             .ok_or("A pasta da tela ainda não tem arquivo: informe `caminho` (.fshz).")?;
-        if destino.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("fshz")) {
-            let t = self.app.gravar(destino.clone());
-            self.tarefas.push(t);
-            Ok(format!("Gravando {} em segundo plano (o título perde o * quando terminar).", destino.display()))
-        } else {
-            feathersheet_mcp::arquivo::conferir_sobrescrita(&destino, self.app.caminho.as_deref())?;
-            feathersheet_mcp::arquivo::salvar(&self.app.workbook, self.app.folha, &destino, self.app.vistas_das_abas())?;
-            Ok(format!("Exportado para {} (o arquivo da tela não muda).", destino.display()))
+        if self.app.salvando || self.app.carregando {
+            return Err("O FeatherSheet ainda está salvando ou abrindo um arquivo: tente de novo em alguns segundos.".into());
         }
+        // O próprio arquivo aberto vai pelo Salvar do app (#203): a senha do .xlsx, o aviso do que não foi convertido
+        // e a conferência de "mudou no disco" valem igual ao Ctrl+S.
+        let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        if self.app.caminho.as_deref().is_some_and(|c| real(c) == real(&destino)) {
+            self.enviar(Msg::Salvar);
+            return Ok(format!("Salvando {} pelo Salvar do app (com os mesmos avisos do Ctrl+S).", destino.display()));
+        }
+        let ext = destino.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        // Exportar roda fora da thread da janela (#204), como o Exportar do menu.
+        let tipo = match ext.as_str() {
+            "fshz" => {
+                let t = self.app.gravar(destino.clone());
+                self.tarefas.push(t);
+                return Ok(format!("Gravando {} em segundo plano (o título perde o * quando terminar).", destino.display()));
+            }
+            "xlsx" => super::documento_operacoes::Exportacao::Xlsx,
+            "csv" | "tsv" => super::documento_operacoes::Exportacao::Delimitado(ext == "tsv"),
+            _ => return Err("Salve como .fshz (padrão), .xlsx, .csv ou .tsv (CSV/TSV gravam só a aba ativa, com os valores).".into()),
+        };
+        feathersheet_mcp::arquivo::conferir_sobrescrita(&destino, self.app.origem.as_deref())?;
+        let t = self.app.exportar_em_segundo_plano(destino.clone(), tipo);
+        self.tarefas.push(t);
+        Ok(format!("Exportando para {} em segundo plano (o arquivo da tela não muda).", destino.display()))
     }
 
     fn selecao(&self) -> Option<Rect> { Some(self.app.area_selecionada()) }

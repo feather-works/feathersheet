@@ -597,7 +597,16 @@ impl App {
         Ok((workbook, folha))
     }
 
+    /// O que aponta para a pasta anterior por índice ou id (#203, #204): a carga do FeatherQuery que terminasse
+    /// depois cairia na pasta nova, e os Cenários guardam o número da aba. A janela do FeatherQuery fecha no fim do
+    /// `Msg::Aberto` (sem estado, ela não tem o que mostrar).
+    fn esquecer_estado_do_documento_anterior(&mut self) {
+        self.openquery = None;
+        self.cenarios = None;
+    }
+
     pub(super) fn instalar(&mut self, path: PathBuf, workbook: Workbook, folha: usize) {
+        self.esquecer_estado_do_documento_anterior();
         self.perfil_geracao = self.perfil_geracao.wrapping_add(1);
         self.perfil_coluna = None;
         self.estatisticas_geracao = self.estatisticas_geracao.wrapping_add(1);
@@ -642,11 +651,10 @@ impl App {
         if recuperacao {
             // Planilha recuperada: o nome do documento original volta.
             if let Some(origem) = self.recuperacao.origem_pendente.take() { self.origem = origem; }
-            // Abriu: a cópia órfã passa a esta sessão (que grava a própria logo depois).
+            // Abriu: a cópia órfã passa a esta sessão (renomeada, não apagada; a próxima cópia a substitui).
             if let Some(o) = self.recuperacao.recuperando.take().filter(|o| o.fshz == path) {
                 self.recuperacao.orfas.retain(|x| x.fshz != o.fshz);
-                let _ = std::fs::remove_file(&o.json);
-                let _ = std::fs::remove_file(&o.fshz);
+                self.adotar_orfa(&o);
             }
         }
         self.alterado = ext != "fshz" || recuperacao;
@@ -946,6 +954,7 @@ impl App {
         self.descartar_recuperacao();
         match tipo {
             Pendente::Novo => {
+                self.esquecer_estado_do_documento_anterior();
                 self.em_tela_inicio = false;
                 self.perfil_geracao = self.perfil_geracao.wrapping_add(1);
                 self.perfil_coluna = None;
@@ -980,7 +989,7 @@ impl App {
                 self.editando_nome_aba = false;
                 self.nome_aba = self.workbook.nomes().first().cloned().unwrap_or_default();
                 self.status = tr!("Nova pasta criada").into();
-                Task::none()
+                if self.janelas.aberta(Auxiliar::OpenQuery) { self.janelas.fechar_tipo(Auxiliar::OpenQuery) } else { Task::none() }
             }
             Pendente::Abrir => {
                 self.carregando = true;
@@ -1173,13 +1182,11 @@ impl App {
             self.status = trf!("Já existe um arquivo com o nome {}", novo.display());
             return;
         }
-        if self.alterado {
-            let pasta = feathersheet_io::da_workbook::da_workbook(&self.workbook, self.folha as u32);
-            if let Err(e) = feathersheet_io::xlsx_write::com_vistas(self.vistas_das_abas(), || gravar_retrato(&pasta, &antigo, self.senha_documento.as_deref())) {
-                self.status = trf!("Erro ao salvar antes de renomear: {e}");
-                return;
-            }
-            self.alterado = false;
+        // Com alterações, salvar fica com o Ctrl+S (#203): ele avisa do que o .xlsx perderia, confere se o arquivo
+        // mudou no disco e grava fora da thread da janela. Gravar aqui pulava tudo isso.
+        if self.alterado || self.salvando {
+            self.status = tr!("Salve as alterações (Ctrl+S) antes de renomear o arquivo.").into();
+            return;
         }
         match std::fs::rename(&antigo, &novo) {
             Ok(()) => {
@@ -1419,6 +1426,27 @@ pub(super) fn com_extensao_fshz(path: PathBuf) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod testes_exportar {
     use super::*;
+
+    /// Renomear com alterações não grava por cima do original pulando os avisos do Ctrl+S (#203).
+    #[test]
+    fn renomear_com_alteracoes_pede_para_salvar_antes() {
+        let pasta = std::env::temp_dir().join(format!("fs-renomear-{}", std::process::id()));
+        std::fs::create_dir_all(&pasta).unwrap();
+        let arquivo = pasta.join("rel.fshz");
+        let wb = feathersheet_core::planilha::workbook::Workbook::new();
+        gravar_retrato(&feathersheet_io::da_workbook::da_workbook(&wb, 0), &arquivo, None).unwrap();
+        let antes = std::fs::read(&arquivo).unwrap();
+        let mut app = App::default();
+        app.caminho = Some(arquivo.clone());
+        app.alterado = true;
+        app.renomear_arquivo_atual(pasta.join("novo.fshz"));
+        assert!(arquivo.exists() && !pasta.join("novo.fshz").exists(), "não renomeou");
+        assert_eq!(std::fs::read(&arquivo).unwrap(), antes, "não gravou por cima");
+        app.alterado = false;
+        app.renomear_arquivo_atual(pasta.join("novo.fshz"));
+        assert!(pasta.join("novo.fshz").exists());
+        let _ = std::fs::remove_dir_all(&pasta);
+    }
 
     /// Outra pessoa salvou o arquivo depois que ele foi aberto aqui: o Ctrl+S não grava por cima, pede
     /// "Salvar como" (o mesmo arquivo confirma); sem mudança de fora, grava direto.

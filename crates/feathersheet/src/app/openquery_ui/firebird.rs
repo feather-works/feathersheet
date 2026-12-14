@@ -6,6 +6,7 @@
 //! (inclusive dentro de `EXECUTE BLOCK` ou de procedure).
 use super::*;
 use rsfbclient::{FbError, Row, SimpleConnection, SqlType};
+use super::banco::{inteiro, numero_do_texto};
 
 pub(super) fn conectar(c: &banco::Conexao, senha: &str) -> Result<SimpleConnection, String> {
     if c.servidor.trim().is_empty() || c.usuario.trim().is_empty() { return Err(tr!("Preencha o servidor e o usuário.").into()); }
@@ -51,7 +52,6 @@ pub(super) fn consultar(c: &mut SimpleConnection, sql: &str, limite: usize) -> R
 
 /// Um valor do Firebird na célula. Datas como texto `aaaa-mm-dd[ hh:mm:ss]`, como nos outros bancos.
 fn valor(v: SqlType) -> Value {
-    let inteiro = |n: i128| if n.unsigned_abs() > 1 << 53 { Value::Text(n.to_string()) } else { Value::Number(n as f64) };
     match v {
         SqlType::Null => Value::Empty,
         SqlType::Text(t) | SqlType::TextBlob(t) => Value::Text(t),
@@ -60,13 +60,7 @@ fn valor(v: SqlType) -> Value {
         SqlType::Floating(n) if n.is_finite() => Value::Number(n),
         SqlType::Floating(n) => Value::Text(n.to_string()),
         // Pelo texto, como o NUMERIC dos outros: o f64 só se não perder dígito.
-        SqlType::Decimal(d) => {
-            let t = d.to_string();
-            match t.parse::<f64>() {
-                Ok(n) if n.is_finite() && (n.abs() < 9.007_199_254_740_992e15 || t.contains('.')) => Value::Number(n),
-                _ => Value::Text(t),
-            }
-        }
+        SqlType::Decimal(d) => numero_do_texto(&d.to_string()),
         SqlType::Boolean(b) => Value::Bool(b),
         SqlType::Timestamp(t) => Value::Text(if t.time() == chrono::NaiveTime::MIN {
             t.format("%Y-%m-%d").to_string()

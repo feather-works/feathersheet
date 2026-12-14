@@ -1040,6 +1040,9 @@ impl App {
             Evento::SenhaGuardada(senha) => {
                 let Some(f) = self.openquery.as_mut().and_then(|e| e.banco.as_mut()) else { return Task::none() };
                 match senha {
+                    // Com SQL escrito (veio do arquivo), a pessoa vê o SQL e clica em Conectar (#202): um arquivo
+                    // recebido não roda comando no banco com a senha guardada dela.
+                    Some(s) if !f.sql.trim().is_empty() => { f.senha = s; f.aviso = tr!("Confira o SQL e clique em Conectar.").into(); }
                     Some(s) => { f.senha = s; return self.evento_openquery(Evento::ConectarBanco); }
                     None => f.aviso = tr!("Digite a senha para reler o banco.").into(),
                 }

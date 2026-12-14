@@ -37,7 +37,8 @@ impl App {
 
     pub(in crate::app) fn calcular_em_fundo(&mut self) {
         // Gravando: a resposta da gravação seria barrada durante o cálculo; o cálculo preguiçoso cobre.
-        if self.macro_rodando.is_some() || self.calculo_rodando.is_some() || self.salvando || self.recuperacao.gravando { return; }
+        // Abrindo também (#203): o `Msg::Aberto` seria barrado e o arquivo nunca apareceria.
+        if self.macro_rodando.is_some() || self.calculo_rodando.is_some() || self.salvando || self.recuperacao.gravando || self.carregando { return; }
         let espelho = super::macro_dialogo::em_fundo::espelho_da_pasta(&self.workbook);
         let mut pasta = std::mem::replace(&mut self.workbook, espelho);
         let (envio, recebe) = mpsc::channel();
@@ -157,6 +158,17 @@ impl App {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    /// Abrindo um arquivo, nem cálculo nem macro em fundo começam (#203): o `Msg::Aberto` seria barrado.
+    #[test]
+    fn abrindo_nao_comeca_calculo_nem_macro_em_fundo() {
+        let mut app = App::default();
+        app.carregando = true;
+        app.calcular_em_fundo();
+        assert!(app.calculo_rodando.is_none());
+        app.rodar_macro_em_fundo(super::super::historico_macros::GatilhoMacro::manual("t"), "M", "1", super::super::macro_dialogo::em_fundo::DepoisDaMacro::Editor);
+        assert!(app.macro_rodando.is_none(), "{}", app.status);
+    }
 
     #[test]
     fn preencher_muitas_formulas_calcula_em_fundo_e_devolve_a_pasta() {

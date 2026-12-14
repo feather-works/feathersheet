@@ -165,13 +165,26 @@ enum Cliente {
 /// No SQL Server também sem `COMMIT`/`IMPLICIT_TRANSACTIONS` (sairiam da transação desfeita no fim).
 fn sql_da_pessoa(tipo: Tipo, sql: &str) -> Result<&str, String> {
     let sql = um_comando(sql)?;
+    // Só consulta (#202): no T-SQL uma procedure roda sem EXEC no começo do lote (`xp_cmdshell '…'`), e BACKUP,
+    // SHUTDOWN e afins não voltam no ROLLBACK.
+    let primeira = sql.trim_start_matches(|c: char| c.is_whitespace() || c == '(').split(|c: char| !c.is_alphanumeric())
+        .next().unwrap_or("").to_ascii_uppercase();
+    if !matches!(primeira.as_str(), "SELECT" | "WITH") {
+        return Err(tr!("O SQL precisa começar com SELECT ou WITH: o FeatherQuery só lê.").into());
+    }
+    let palavras: Vec<String> = sql.to_ascii_uppercase().split(|c: char| !c.is_alphanumeric() && c != '_').map(str::to_owned).collect();
+    // MySQL: `SELECT … INTO OUTFILE` grava arquivo no servidor mesmo com a sessão só de leitura.
+    if tipo == Tipo::MySql && palavras.iter().any(|p| matches!(p.as_str(), "OUTFILE" | "DUMPFILE")) {
+        return Err(tr!("Sem INTO OUTFILE nem DUMPFILE: a consulta só lê.").into());
+    }
     if tipo == Tipo::SqlServer {
         // O texto inteiro, com aspas e comentários: pular `'…'` deixava `-- '` esconder o resto da linha.
         // No T-SQL nem precisa de `;` entre comandos; quem segura é a transação desfeita no fim, e só
         // COMMIT, IMPLICIT_TRANSACTIONS ou SQL montado no EXEC saem dela.
         let fora = sql.to_ascii_uppercase();
         let palavras: Vec<&str> = fora.split(|c: char| !c.is_alphanumeric() && c != '_').collect();
-        if palavras.iter().any(|p| matches!(*p, "COMMIT" | "IMPLICIT_TRANSACTIONS" | "EXEC" | "EXECUTE" | "SP_EXECUTESQL")) {
+        if palavras.iter().any(|p| matches!(*p, "COMMIT" | "IMPLICIT_TRANSACTIONS" | "EXEC" | "EXECUTE" | "SHUTDOWN" | "KILL"
+            | "BACKUP" | "RESTORE" | "DBCC" | "RECONFIGURE" | "OPENROWSET" | "OPENDATASOURCE" | "OPENQUERY") || p.starts_with("SP_") || p.starts_with("XP_")) {
             return Err(tr!("Sem COMMIT, IMPLICIT_TRANSACTIONS nem EXEC (nem em comentário ou nome): a consulta só lê.").into());
         }
     }
@@ -225,16 +238,25 @@ fn tls_sem_conferir() -> Result<rustls::ClientConfig, String> {
         .dangerous().with_custom_certificate_verifier(Arc::new(SemConferir(provedor))).with_no_client_auth())
 }
 
+/// Inteiro grande demais para o f64 não perder dígitos (> 2^53) fica texto, como o código de barras no Excel.
+pub(super) fn inteiro(n: i128) -> Value {
+    if n.unsigned_abs() > 1 << 53 { Value::Text(n.to_string()) } else { Value::Number(n as f64) }
+}
+
+/// Número que chega como texto (NUMERIC, DECIMAL): vira número só se não perder dígito.
+pub(super) fn numero_do_texto(t: &str) -> Value {
+    match t.trim().parse::<f64>() {
+        Ok(n) if n.is_finite() && (n.abs() < 9.007_199_254_740_992e15 || t.contains(['.', 'e', 'E'])) => Value::Number(n),
+        _ => Value::Text(t.to_owned()),
+    }
+}
+
 /// Texto do protocolo simples → valor da célula, pelo tipo da coluna (nomes do Postgres e do MySQL).
 fn valor(texto: Option<&str>, tipo: &str) -> Value {
     let Some(t) = texto else { return Value::Empty };
     match tipo {
         "int2" | "int4" | "int8" | "oid" | "float4" | "float8" | "numeric"
-        | "tiny" | "short" | "long" | "longlong" | "int24" | "year" | "float" | "double" | "decimal" | "newdecimal" => match t.parse::<f64>() {
-            // Inteiro grande demais para o f64 não perder dígitos: fica texto.
-            Ok(n) if n.is_finite() && (n.abs() < 9.007_199_254_740_992e15 || t.contains(['.', 'e', 'E'])) => Value::Number(n),
-            _ => Value::Text(t.to_owned()),
-        },
+        | "tiny" | "short" | "long" | "longlong" | "int24" | "year" | "float" | "double" | "decimal" | "newdecimal" => numero_do_texto(t),
         "bool" => Value::Bool(t == "t"),
         _ => Value::Text(t.to_owned()),
     }
@@ -265,7 +287,7 @@ fn valor_ms(d: &tiberius::ColumnData<'static>) -> Value {
         D::U8(v) => v.map_or(Value::Empty, |n| numero(n.into())),
         D::I16(v) => v.map_or(Value::Empty, |n| numero(n.into())),
         D::I32(v) => v.map_or(Value::Empty, |n| numero(n.into())),
-        D::I64(v) => v.map_or(Value::Empty, |n| if n.unsigned_abs() > 1 << 53 { Value::Text(n.to_string()) } else { numero(n as f64) }),
+        D::I64(v) => v.map_or(Value::Empty, |n| inteiro(n.into())),
         D::F32(v) => v.map_or(Value::Empty, |n| numero(n.into())),
         D::F64(v) => v.map_or(Value::Empty, numero),
         D::Bit(v) => v.map_or(Value::Empty, Value::Bool),
@@ -645,6 +667,15 @@ mod testes {
         assert!(sql_da_pessoa(Tipo::SqlServer, "select 1 /* ' */ exec('del'+'ete from t')").is_err());
         assert!(sql_da_pessoa(Tipo::SqlServer, "select [commit] from t").is_err());
         assert!(sql_da_pessoa(Tipo::SqlServer, "select nome, total from vendas where total > 10").is_ok());
+        // #202: só consulta; o que o ROLLBACK não desfaz fica de fora em qualquer lugar do texto.
+        for nao in ["xp_cmdshell 'calc'", "BACKUP DATABASE erp TO DISK='\\\\h\\s\\e.bak'", "shutdown with nowait",
+            "select 1 xp_dirtree '\\\\h\\s'", "select * from openrowset('x','y','z')", "with a as (select 1) select * from a backup"] {
+            assert!(sql_da_pessoa(Tipo::SqlServer, nao).is_err(), "{nao}");
+        }
+        assert!(sql_da_pessoa(Tipo::Postgres, "delete from t").is_err());
+        assert!(sql_da_pessoa(Tipo::Postgres, " (select 1) union (select 2)").is_ok());
+        assert!(sql_da_pessoa(Tipo::Postgres, "with x as (select 1) select * from x").is_ok());
+        assert!(sql_da_pessoa(Tipo::MySql, "select * from t into outfile '/tmp/x'").is_err());
         assert_eq!(citar(Tipo::SqlServer, "a]b"), "[a]]b]");
         assert_eq!(previa(Tipo::SqlServer, "[dbo].[t]"), "SELECT TOP 8 * FROM [dbo].[t]");
     }

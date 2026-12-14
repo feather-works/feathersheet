@@ -168,17 +168,17 @@ impl App {
         Task::none()
     }
 
-    /// `app.openUrl` da macro que terminou bem: abre só o que passa na mesma regra do
-    /// hiperlink de célula; o resto (arquivo, programa) vira mensagem, sem abrir nada.
-    pub(super) fn abrir_links_da_macro(&mut self, links: &[String]) -> Vec<String> {
-        let mut falhas = Vec::new();
+    /// `app.openUrl` da macro que terminou bem: separa o que passa na mesma regra do hiperlink de célula
+    /// (abre depois do Sim da pessoa) do resto (arquivo, programa), que vira mensagem sem abrir nada.
+    pub(super) fn links_web_da_macro(&self, links: &[String]) -> (Vec<String>, Vec<String>) {
+        let (mut web, mut falhas) = (Vec::new(), Vec::new());
         for l in links {
             match normalizar_link(l) {
-                Some(url) => if let Err(e) = abrir_no_sistema(&url) { falhas.push(e); },
+                Some(url) => web.push(url),
                 None => falhas.push(trf!("A macro pediu para abrir {l}, que não é um link web (http, https ou mailto); não foi aberto.")),
             }
         }
-        falhas
+        (web, falhas)
     }
 
     pub(super) fn abrir_link(&mut self) -> Task<Msg> {

@@ -72,7 +72,9 @@ impl App {
                     .flat_map(|r| (area.c0..=area.c1).map(move |c| (r, c)))
                     .take(MAX_CELULAS).collect();
                 let Some(e) = self.cenarios.as_mut() else { return Task::none() };
-                let sheet = &self.workbook.aba(e.aba).expect("aba do cenário").sheet;
+                // A aba pode ter sumido (excluída, outro arquivo): fecha em vez de cair (#204).
+                let Some(aba) = self.workbook.aba(e.aba) else { self.cenarios = None; return Task::none() };
+                let sheet = &aba.sheet;
                 let mut n = e.lista.len() + 1;
                 while e.lista.iter().any(|c| c.nome == trf!("Cenário {n}")) { n += 1; }
                 e.lista.push(CenarioSalvo {
@@ -144,7 +146,8 @@ impl App {
             Ok(c) => c,
             Err(m) => { e.erro = Some(m); return false; }
         };
-        let sheet = &self.workbook.aba(e.aba).expect("aba do cenário").sheet;
+        let Some(aba) = self.workbook.aba(e.aba) else { return false };
+        let sheet = &aba.sheet;
         let antigo = e.lista[i].clone();
         let nomes: Vec<String> = celulas.iter().map(|&(r, c)| cell_name(r, c)).collect();
         e.lista[i].valores = celulas.iter().zip(&nomes).map(|(&(r, c), nome)| {

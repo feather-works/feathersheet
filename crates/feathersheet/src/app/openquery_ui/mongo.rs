@@ -149,7 +149,7 @@ fn valor(v: &Bson) -> Value {
         Bson::Null | Bson::Undefined => Value::Empty,
         Bson::String(s) => Value::Text(s.clone()),
         Bson::Int32(i) => Value::Number(*i as f64),
-        Bson::Int64(i) => if i.unsigned_abs() > 1 << 53 { Value::Text(i.to_string()) } else { Value::Number(*i as f64) },
+        Bson::Int64(i) => super::banco::inteiro((*i).into()),
         Bson::Double(d) if d.is_finite() => Value::Number(*d),
         Bson::Decimal128(d) => d.to_string().parse::<f64>().ok().filter(|n| n.is_finite()).map_or_else(|| Value::Text(d.to_string()), Value::Number),
         Bson::Boolean(b) => Value::Bool(*b),

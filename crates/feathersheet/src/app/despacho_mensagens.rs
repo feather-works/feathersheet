@@ -902,7 +902,8 @@ impl App {
                     Err(e) => self.status = e,
                 }
                 self.responder_abertura(abriu);
-                Task::none()
+                // O editor do FeatherQuery era da pasta anterior: a janela fecha junto (#203).
+                if abriu && self.janelas.aberta(Auxiliar::OpenQuery) { self.janelas.fechar_tipo(Auxiliar::OpenQuery) } else { Task::none() }
             }
             Msg::Salvar => {
                 self.menu_aberto = false;

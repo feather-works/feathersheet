@@ -107,7 +107,10 @@ fn copiar_para(so_a_aba: Workbook, path: &Path, novo: bool) -> Result<String, St
     };
     alvo.calcular_em_paralelo();
     let nome = alvo.nomes().last().cloned().unwrap_or_default();
-    documento_operacoes::gravar_retrato(&feathersheet_io::da_workbook::da_workbook(&alvo, 0), path, None)?;
+    // As abas que já estavam no .xlsx mantêm grade e painel congelado (#203); a nova vem no padrão.
+    let vistas = if novo { Vec::new() } else { feathersheet_io::xlsx_read::ler_vistas_arquivo(path) };
+    feathersheet_io::xlsx_write::com_vistas(vistas, ||
+        documento_operacoes::gravar_retrato(&feathersheet_io::da_workbook::da_workbook(&alvo, 0), path, None))?;
     Ok(nome)
 }
 

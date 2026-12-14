@@ -342,7 +342,8 @@ fn escutar() -> std::io::Result<Servidor> {
                 let Ok(leitura) = conexao.try_clone() else { return };
                 let mut leitura = BufReader::new(leitura);
                 let mut primeira = String::new();
-                if leitura.read_line(&mut primeira).is_err() || primeira.trim() != esperado {
+                // Com teto: quem não sabe o token poderia mandar gigabytes sem quebra de linha (#202).
+                if std::io::Read::take(&mut leitura, 256).read_line(&mut primeira).is_err() || primeira.trim() != esperado {
                     return; // quem não sabe o token (outro programa na máquina) é largado
                 }
                 atender_assinante(conexao, leitura);

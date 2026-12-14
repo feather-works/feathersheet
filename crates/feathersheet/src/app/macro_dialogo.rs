@@ -132,10 +132,12 @@ impl App {
         for &(id, ligada) in if r.erro.is_none() { r.grades.as_slice() } else { &[] } {
             if ligada { self.grade_oculta.remove(&id); } else { self.grade_oculta.insert(id); }
         }
-        if r.erro.is_none() && !r.links.is_empty() {
-            let falhas = self.abrir_links_da_macro(&r.links);
+        // `app.openUrl`: os links web esperam o Sim da pessoa junto com os programas (dados podem sair na URL).
+        let links = if r.erro.is_none() {
+            let (web, falhas) = self.links_web_da_macro(&r.links);
             r.mensagens.extend(falhas);
-        }
+            web
+        } else { Vec::new() };
         if r.erro.is_none() && !r.formas.is_empty() {
             let falhas = objetos::aplicar_formas_da_macro(&mut self.workbook, &r.formas);
             self.alterado = true;
@@ -172,8 +174,8 @@ impl App {
         };
         anotar(self, resultado, r.alterou, arquivos);
         // `app.shell`: nada roda sem a pessoa ver o comando e dizer Sim.
-        if r.erro.is_none() && !r.programas.is_empty() {
-            self.pedir_programas_da_macro(nome, codigo, std::mem::take(&mut r.programas));
+        if r.erro.is_none() && (!r.programas.is_empty() || !links.is_empty()) {
+            self.pedir_programas_da_macro(nome, codigo, std::mem::take(&mut r.programas), links);
         }
         if !r.mensagens.is_empty() {
             self.macro_mensagens = std::mem::take(&mut r.mensagens);
