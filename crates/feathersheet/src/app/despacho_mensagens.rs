@@ -885,6 +885,7 @@ impl App {
                     Ok(Some(pasta)) => {
                         let dados = pasta.dados.lock().ok().and_then(|mut guard| guard.take());
                         if let Some((workbook, folha)) = dados {
+                            self.vba_lido = pasta.vba.lock().ok().and_then(|mut v| v.take());
                             self.instalar(pasta.caminho, workbook, folha);
                             abriu = true;
                             // Tempo real de leitura (sem o diálogo) e a memória ao final, no console.

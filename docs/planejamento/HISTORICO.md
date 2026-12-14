@@ -30,8 +30,9 @@
     #NOME?); `SOMA("x")` dá #VALOR!; ATAN2(0;0) dá #DIV/0!. Testes em `tests/auditoria_2026_12_14.rs` e
     `_en.rs`. A regra "inteiro acima de 2^53 vira texto" dos conectores ficou num ajudante só
     (`banco::inteiro`/`banco::numero_do_texto`).
-  - Ficou para depois: colar/copiar em massa ainda na thread da janela; a conversão do VBA do `.xlsm` ainda roda ao
-    instalar (thread da janela).
+  - O VBA e as formas do `.xlsm` são lidos e convertidos na própria tarefa de abertura (`importar_vba::VbaLido`, vai
+    na `PastaLida`); o `ler_vba_do_xlsm` só relê o arquivo quando ele não veio por ali (senha, reler pelo editor).
+  - Ficou para depois: colar/copiar em massa ainda na thread da janela.
   Novidade da 0.5.3: "Mais seguro: links e SQL vindos de arquivo pedem sua confirmação; correções de contas
   (CHÃO, TETO, INDIRETO, ALEATÓRIOENTRE)".
 

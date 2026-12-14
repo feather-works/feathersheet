@@ -1086,10 +1086,12 @@ impl App {
                 let (workbook, aviso) = if path.starts_with(Self::pasta_temporarios()) { (workbook, None) }
                     else { Self::atualizar_consultas_na_pasta(workbook, folha) };
                 limite_memoria::verificar(limite_gb)?;
+                let vba = super::importar_vba::VbaLido::ler(&path);
                 Ok::<PastaLida, String>(PastaLida {
                     caminho: path,
                     aviso,
                     dados: Arc::new(Mutex::new(Some((workbook, folha)))),
+                    vba: Arc::new(Mutex::new(vba)),
                     ms: inicio.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
                 })
             }).await {

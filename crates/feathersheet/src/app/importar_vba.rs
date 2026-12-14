@@ -6,6 +6,31 @@
 use super::*;
 use feathersheet_vba::Conversao;
 
+/// O VBA e as formas de um `.xlsm`, lidos na tarefa de abertura (fora da thread da janela, #204).
+pub(super) struct VbaLido {
+    caminho: PathBuf,
+    conversao: Result<Conversao, String>,
+    formas: Vec<feathersheet_io::xlsx_read::Forma>,
+}
+
+impl VbaLido {
+    /// Só para `.xlsm`; na thread de trabalho, logo depois de decodificar a pasta.
+    pub(super) fn ler(caminho: &Path) -> Option<Self> {
+        let ext = caminho.extension().and_then(|e| e.to_str())?;
+        if !ext.eq_ignore_ascii_case("xlsm") { return None; }
+        let bytes = std::fs::read(caminho).ok()?;
+        Some(Self {
+            caminho: caminho.to_path_buf(),
+            conversao: feathersheet_vba::converter_xlsm(&bytes, &nome_do_arquivo(caminho)),
+            formas: feathersheet_io::xlsx_read::ler_formas(&bytes),
+        })
+    }
+}
+
+fn nome_do_arquivo(path: &Path) -> String {
+    path.file_stem().and_then(|s| s.to_str()).unwrap_or("planilha").to_string()
+}
+
 /// A conversão de um `.xlsm` aberto, com o nome do arquivo de origem.
 #[derive(Debug, Clone)]
 pub(super) struct VbaPendente {
@@ -195,9 +220,8 @@ impl App {
     /// a do desenho (`macro=`) ou a do `.OnAction` do VBA. O clique na forma
     /// roda a macro (Ctrl+clique seleciona). Antes viravam também um botão,
     /// e a forma aparecia duas vezes (#89).
-    pub(super) fn macros_das_formas(&mut self, bytes: &[u8], c: Option<&Conversao>) {
+    pub(super) fn macros_das_formas(&mut self, formas: &[feathersheet_io::xlsx_read::Forma], c: Option<&Conversao>) {
         use feathersheet_io::objetos_aba::ObjetosAba;
-        let formas = feathersheet_io::xlsx_read::ler_formas(bytes);
         for aba in 0..self.workbook.len() {
             let alvos: Vec<_> = formas.iter().filter(|f| f.aba == aba && !f.texto.is_empty())
                 .filter_map(|f| Some((f, macro_da_forma(f, c)?))).collect();
@@ -224,10 +248,11 @@ impl App {
     /// Depois de abrir um `.xlsm`: converte o VBA e avisa, sem importar.
     pub(super) fn ler_vba_do_xlsm(&mut self, path: &Path) {
         self.vba_pendente = None;
-        let arquivo = path.file_stem().and_then(|s| s.to_str()).unwrap_or("planilha").to_string();
-        let Ok(bytes) = std::fs::read(path) else { return };
-        let conversao = feathersheet_vba::converter_xlsm(&bytes, &arquivo);
-        self.macros_das_formas(&bytes, conversao.as_ref().ok());
+        let arquivo = nome_do_arquivo(path);
+        // Aberto pela tarefa de abertura: já veio lido; senão (senha, reler do editor) lê aqui.
+        let Some(lido) = self.vba_lido.take().filter(|v| v.caminho == path).or_else(|| VbaLido::ler(path)) else { return };
+        let VbaLido { conversao, formas, .. } = lido;
+        self.macros_das_formas(&formas, conversao.as_ref().ok());
         match conversao {
             Ok(conversao) if !conversao.macros.is_empty() || !conversao.eventos.is_empty() || !conversao.formularios.is_empty() => {
                 // As macros entram sozinhas no editor (Alt+F11) desta pasta,

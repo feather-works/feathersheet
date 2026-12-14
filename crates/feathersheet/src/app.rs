@@ -335,6 +335,8 @@ pub struct PastaLida {
     /// O resultado do "Atualizar ao abrir" das consultas, para a barra de status.
     aviso: Option<String>,
     dados: Arc<Mutex<Option<(Workbook, usize)>>>,
+    /// O VBA do `.xlsm`, convertido na mesma tarefa (#204).
+    vba: Arc<Mutex<Option<importar_vba::VbaLido>>>,
     /// Tempo de leitura e decodificação, em ms (vai para o console).
     ms: u64,
 }
@@ -828,6 +830,8 @@ pub struct App {
     inspecao_documento: Option<Vec<inspetor_documento::Achado>>,
     /// VBA do .xlsm aberto, convertido e esperando a importação.
     vba_pendente: Option<importar_vba::VbaPendente>,
+    /// O VBA do `.xlsm` que a tarefa de abertura já leu, à espera do `instalar`.
+    vba_lido: Option<importar_vba::VbaLido>,
     /// Pergunta Sim/Não de uma macro esperando a pessoa.
     macro_pergunta: Option<macro_dialogo::PerguntaMacro>,
     /// A macro rodando noutra thread (botão, forma, Executar macro).
@@ -1290,7 +1294,7 @@ impl Default for App {
             consolidar: None,
             filtro_avancado: None,
             inspecao_documento: None,
-            vba_pendente: None, macro_pergunta: None, macro_rodando: None, foto_macro: None, calculo_rodando: None, formulario_macro: None, macro_valores: None, historico_macros: Default::default(), macro_mensagens: Vec::new(), macro_programas: None, eventos_vba: Vec::new(), macros_do_vba: Default::default(), macros_vba_originais: Default::default(), resumo_vba: None, ao_abrir_pendente: false, salvar_sem_evento: false, salvar_apos_pergunta: None, fechar_sem_evento: false, fechar_apos_pergunta: None, selecao_evento: (0, 0, 0, (0, 0)), macros_bloqueadas: false, aviso_macros: false, macro_rodou: false, profundidade_update: 0,
+            vba_pendente: None, vba_lido: None, macro_pergunta: None, macro_rodando: None, foto_macro: None, calculo_rodando: None, formulario_macro: None, macro_valores: None, historico_macros: Default::default(), macro_mensagens: Vec::new(), macro_programas: None, eventos_vba: Vec::new(), macros_do_vba: Default::default(), macros_vba_originais: Default::default(), resumo_vba: None, ao_abrir_pendente: false, salvar_sem_evento: false, salvar_apos_pergunta: None, fechar_sem_evento: false, fechar_apos_pergunta: None, selecao_evento: (0, 0, 0, (0, 0)), macros_bloqueadas: false, aviso_macros: false, macro_rodou: false, profundidade_update: 0,
             protecao_modal: None,
             senha_arquivo: None,
             senha_documento: None,
@@ -1548,10 +1552,12 @@ impl App {
                 let (workbook, folha) = Self::decodificar_caminho(&path, separador)?;
                 let (workbook, aviso) = if path.starts_with(Self::pasta_temporarios()) { (workbook, None) }
                     else { Self::atualizar_consultas_na_pasta(workbook, folha) };
+                let vba = importar_vba::VbaLido::ler(&path);
                 Ok::<PastaLida, String>(PastaLida {
                     caminho: path,
                     aviso,
                     dados: Arc::new(Mutex::new(Some((workbook, folha)))),
+                    vba: Arc::new(Mutex::new(vba)),
                     ms: inicio.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
                 })
             }).await {
