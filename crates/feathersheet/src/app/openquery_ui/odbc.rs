@@ -228,7 +228,7 @@ fn valor(texto: Option<String>, tipo: i16) -> Value {
     let Some(t) = texto else { return Value::Empty };
     match tipo {
         // SMALLINT, INTEGER, BIGINT, TINYINT, DECIMAL, NUMERIC, FLOAT, REAL, DOUBLE
-        5 | 4 | -5 | -6 | 3 | 2 | 6 | 7 | 8 => match t.trim().parse::<f64>() {
+        2..=8 | -6..=-5 => match t.trim().parse::<f64>() {
             Ok(n) if n.is_finite() && (n.abs() < 9.007_199_254_740_992e15 || t.contains(['.', 'e', 'E'])) => Value::Number(n),
             _ => Value::Text(t),
         },
