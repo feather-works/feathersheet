@@ -4,6 +4,12 @@
 
 ## Depois da v0.5.2 (para a 0.5.3)
 
+- **Memo do DBF** (#70, 14/12/2026): `dbf_read::com_memo` lê a coluna M do `.dbt`/`.fpt` de mesmo nome na pasta
+  (qualquer caixa): dBase III (blocos de 512 até o `0x1A`), dBase IV (`FF FF 08 00` + tamanho, bloco do cabeçalho),
+  FoxPro/Visual FoxPro (bloco nos bytes 6-7 big-endian; ponteiro em ASCII ou 4 bytes). Memo binário (G/P, figura do
+  `.fpt`) fica vazio; sem o arquivo de memo a coluna fica vazia como antes. Testes `memo_do_dbase_iii_iv_e_foxpro`,
+  `acha_o_memo_ao_lado_em_qualquer_caixa`.
+
 - **DBF no FeatherQuery** (#70, 11/12/2026): `feathersheet-io/src/dbf_read.rs`, leitor próprio sem C (dBase III/IV,
   FoxPro, Clipper, DATASUS): C, N/F, D, L, I, Y, B/O, T; registro `*` apagado fica de fora; página de código pelo byte 29
   (850/437 como 850, 1252; sem marca, UTF-8 se válido senão 1252). Memo (M) vazio e arquivo inteiro na memória
