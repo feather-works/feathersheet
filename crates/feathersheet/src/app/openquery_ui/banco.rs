@@ -1,4 +1,4 @@
-//! FeatherQuery ▸ Obter dados ▸ Banco de dados (#70): PostgreSQL, MySQL/MariaDB, SQL Server e MongoDB (`mongo.rs`). A conexão é a mesma
+//! FeatherQuery ▸ Obter dados ▸ Banco de dados (#70): PostgreSQL, MySQL/MariaDB, SQL Server, Firebird (`firebird.rs`) e MongoDB (`mongo.rs`). A conexão é a mesma
 //! do FeatherDB (`featherdb-core/src/postgres_banco.rs` e `mysql_banco.rs`): crates `postgres` (protocolo
 //! simples, o tipo da coluna pelo `prepare`) e `mysql` (Rust puro), TLS com `rustls`.
 //!
@@ -24,19 +24,23 @@ const MAX_TABELAS: usize = 200;
 const SERVICO_COFRE: &str = "FeatherSheet";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Tipo { #[default] Postgres, MySql, SqlServer, Mongo }
+pub enum Tipo { #[default] Postgres, MySql, SqlServer, Firebird, Mongo }
 
 impl Tipo {
-    pub const TODOS: [Tipo; 4] = [Tipo::Postgres, Tipo::MySql, Tipo::SqlServer, Tipo::Mongo];
-    fn esquema(self) -> &'static str { match self { Tipo::Postgres => "postgres", Tipo::MySql => "mysql", Tipo::SqlServer => "sqlserver", Tipo::Mongo => "mongodb" } }
-    pub fn porta_padrao(self) -> &'static str { match self { Tipo::Postgres => "5432", Tipo::MySql => "3306", Tipo::SqlServer => "1433", Tipo::Mongo => "27017" } }
+    pub const TODOS: [Tipo; 5] = [Tipo::Postgres, Tipo::MySql, Tipo::SqlServer, Tipo::Firebird, Tipo::Mongo];
+    fn esquema(self) -> &'static str {
+        match self { Tipo::Postgres => "postgres", Tipo::MySql => "mysql", Tipo::SqlServer => "sqlserver", Tipo::Firebird => "firebird", Tipo::Mongo => "mongodb" }
+    }
+    pub fn porta_padrao(self) -> &'static str {
+        match self { Tipo::Postgres => "5432", Tipo::MySql => "3306", Tipo::SqlServer => "1433", Tipo::Firebird => "3050", Tipo::Mongo => "27017" }
+    }
     /// O Mongo local costuma vir sem login: o usuário fica em branco.
-    pub fn usuario_padrao(self) -> &'static str { match self { Tipo::Postgres => "postgres", Tipo::MySql => "root", Tipo::SqlServer => "sa", Tipo::Mongo => "" } }
+    pub fn usuario_padrao(self) -> &'static str { match self { Tipo::Postgres => "postgres", Tipo::MySql => "root", Tipo::SqlServer => "sa", Tipo::Firebird => "SYSDBA", Tipo::Mongo => "" } }
 }
 
 impl std::fmt::Display for Tipo {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self { Tipo::Postgres => "PostgreSQL", Tipo::MySql => "MySQL / MariaDB", Tipo::SqlServer => "SQL Server", Tipo::Mongo => "MongoDB" })
+        f.write_str(match self { Tipo::Postgres => "PostgreSQL", Tipo::MySql => "MySQL / MariaDB", Tipo::SqlServer => "SQL Server", Tipo::Firebird => "Firebird", Tipo::Mongo => "MongoDB" })
     }
 }
 
@@ -87,6 +91,7 @@ impl Conexao {
         if self.tipo == Tipo::Mongo {
             return Ok(Cliente::Mongo(mongo::conectar(self, senha)?, self.banco.trim().to_owned()));
         }
+        if self.tipo == Tipo::Firebird { return firebird::conectar(self, senha).map(Cliente::Fb); }
         if self.servidor.trim().is_empty() || self.usuario.trim().is_empty() {
             return Err(tr!("Preencha o servidor e o usuário.").into());
         }
@@ -146,6 +151,8 @@ enum Cliente {
     Ms(tokio::runtime::Runtime, tiberius::Client<tokio_util::compat::Compat<tokio::net::TcpStream>>),
     /// O cliente e o banco em que os comandos rodam.
     Mongo(mongodb::sync::Client, String),
+    /// Já com a transação padrão só de leitura.
+    Fb(rsfbclient::SimpleConnection),
 }
 
 /// O SQL escrito pela pessoa: um comando só (um `;` no fim pode), fora de aspas e comentários.
@@ -234,6 +241,7 @@ fn consultar(cliente: &mut Cliente, sql: &str) -> Result<Tabela, String> {
         Cliente::My(c) => consultar_my(c, sql),
         Cliente::Ms(rt, c) => rt.block_on(consultar_ms(c, sql)),
         Cliente::Mongo(c, banco) => mongo::consultar(c, banco, sql, LIMITE_LINHAS),
+        Cliente::Fb(c) => firebird::consultar(c, sql, LIMITE_LINHAS),
     }
 }
 
@@ -347,7 +355,7 @@ fn ler_pg(cliente: &mut postgres::Client, sql: &str) -> Result<Tabela, String> {
 
 fn citar(tipo: Tipo, nome: &str) -> String {
     match tipo {
-        Tipo::Postgres => format!("\"{}\"", nome.replace('"', "\"\"")),
+        Tipo::Postgres | Tipo::Firebird => format!("\"{}\"", nome.replace('"', "\"\"")),
         Tipo::MySql => format!("`{}`", nome.replace('`', "``")),
         Tipo::SqlServer => format!("[{}]", nome.replace(']', "]]")),
         Tipo::Mongo => nome.to_owned(),
@@ -358,6 +366,7 @@ fn citar(tipo: Tipo, nome: &str) -> String {
 fn previa(tipo: Tipo, tabela: &str) -> String {
     match tipo {
         Tipo::SqlServer => format!("SELECT TOP 8 * FROM {tabela}"),
+        Tipo::Firebird => format!("SELECT FIRST 8 * FROM {tabela}"),
         _ => format!("SELECT * FROM {tabela} LIMIT 8"),
     }
 }
@@ -367,6 +376,7 @@ pub(super) fn sql_previa(tipo: Tipo, sql: &str, n: usize) -> String {
     match tipo {
         Tipo::SqlServer => format!("SELECT TOP {n} * FROM ({sql}) AS q"),
         Tipo::Mongo => format!("{sql}.limit({n})"),
+        Tipo::Firebird => format!("SELECT FIRST {n} * FROM ({sql}) AS q"),
         _ => format!("SELECT * FROM ({sql}) AS q LIMIT {n}"),
     }
 }
@@ -480,6 +490,7 @@ pub(super) fn listar(c: &Conexao, senha: &str, sql: &str) -> Result<(Vec<importa
              WHERE table_schema NOT IN ('mysql','information_schema','performance_schema','sys') \
              AND (DATABASE() IS NULL OR table_schema = DATABASE()) ORDER BY 1, 2 LIMIT {MAX_TABELAS}"),
         Tipo::Mongo => unreachable!("o MongoDB lista acima"),
+        Tipo::Firebird => firebird::catalogo(MAX_TABELAS),
         Tipo::SqlServer => format!(
             "SELECT TOP {MAX_TABELAS} s.name, o.name, COALESCE(SUM(p.rows), 0) FROM sys.objects o \
              JOIN sys.schemas s ON s.schema_id = o.schema_id \
@@ -491,10 +502,12 @@ pub(super) fn listar(c: &Conexao, senha: &str, sql: &str) -> Result<(Vec<importa
         let txt = |i: usize| linha.get(i).map(feathersheet_core::celulas::values::to_text).unwrap_or_default();
         let (esquema, nome) = (txt(0), txt(1));
         let linhas = match linha.get(2) { Some(Value::Number(n)) => *n as usize, _ => 0 };
-        let tabela = format!("{}.{}", citar(c.tipo, &esquema), citar(c.tipo, &nome));
+        // O Firebird não tem esquema: só o nome.
+        let (tabela, rotulo) = if esquema.is_empty() { (citar(c.tipo, &nome), nome.clone()) }
+            else { (format!("{}.{}", citar(c.tipo, &esquema), citar(c.tipo, &nome)), format!("{esquema}.{nome}")) };
         let completo = format!("SELECT * FROM {tabela}");
         let previa = consultar(&mut cliente, &previa(c.tipo, &tabela))?;
-        itens.push(importador::Item::banco(format!("{esquema}.{nome}"), previa, linhas, c.clone(), senha.to_owned(), completo));
+        itens.push(importador::Item::banco(rotulo, previa, linhas, c.clone(), senha.to_owned(), completo));
     }
     if itens.is_empty() { return Err(tr!("O banco não tem tabelas que este usuário possa ler.").into()); }
     Ok((itens, origem))

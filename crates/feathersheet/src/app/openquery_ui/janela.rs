@@ -1231,7 +1231,7 @@ fn painel_banco<'a>(f: &'a banco::Formulario, erro: &'a str, conectando: bool) -
             campo(tr!("Porta"), &c.porta, c.tipo.porta_padrao(), Campo::Porta, Length::Fixed(80.0), false),
         ].spacing(10),
         row![
-            campo(tr!("Banco"), &c.banco, "", Campo::Banco, Length::FILL, false),
+            campo(tr!("Banco"), &c.banco, if c.tipo == banco::Tipo::Firebird { "C:\\ERP\\DADOS.FDB" } else { "" }, Campo::Banco, Length::FILL, false),
             campo(tr!("Usuário"), &c.usuario, c.tipo.usuario_padrao(), Campo::Usuario, Length::FILL, false),
         ].spacing(10),
         campo(tr!("Senha"), &f.senha, "", Campo::Senha, Length::FILL, true),

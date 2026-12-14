@@ -36,6 +36,7 @@ pub(super) mod assistentes;
 mod importador;
 pub(super) mod banco;
 mod mongo;
+mod firebird;
 mod vinculo;
 mod manual;
 mod janela;

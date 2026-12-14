@@ -4,6 +4,17 @@
 
 ## Depois da v0.5.2 (para a 0.5.3)
 
+- **Firebird no FeatherQuery** (#70, 14/12/2026): quinto tipo no modal Banco de dados (`openquery_ui/firebird.rs`,
+  `rsfbclient` com `pure_rust`, sem fbclient). Banco = caminho do `.fdb` no servidor ou alias; usuário padrão SYSDBA,
+  porta 3050; charset UTF8 (o servidor converte WIN1252/ISO8859_1). Transação padrão `READ ONLY`: o servidor recusa
+  INSERT, DELETE e até `EXECUTE BLOCK` que grave. Navegador com tabelas e views de `RDB$RELATIONS` (sem esquema, sem
+  contagem); resultado vazio ainda traz as colunas (`query_iter_with_columns`); prévia `SELECT FIRST n`; filtros do
+  começo vão para o WHERE como nos outros. NUMERIC exato pelo texto, BIGINT acima de 2^53 → texto, DATE/TIMESTAMP como
+  texto. SSL recusado com aviso (o driver não tem TLS; o login Srp já vai cifrado). `shortcut:` sem tempo limite próprio
+  na conexão. M: `Odbc.DataSource`/`Odbc.Query` com o driver ODBC do Firebird. Testes `valores_do_firebird_na_celula` e
+  `firebird_de_verdade` (ignorado; rodado contra `firebirdsql/firebird:5` no podman). Foto `_JANELA=openquery:banco_firebird`. Novidade da 0.5.3: "FeatherQuery
+  lê do Firebird, o banco de muitos ERPs".
+
 - **MongoDB no FeatherQuery** (#70, 14/12/2026): quarto tipo no modal Banco de dados (`openquery_ui/mongo.rs`, driver
   oficial `mongodb` em Rust puro, leitor de comandos copiado do FeatherDB com o `json5`). Navegador com as coleções do
   banco escolhido ou, em branco, de todos os bancos que o usuário vê (item `banco.coleção`, cada um lendo do seu);

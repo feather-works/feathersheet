@@ -1525,6 +1525,23 @@ impl Escritor<'_> {
                     }
                 }
             }
+            // O Excel lê o Firebird pelo ODBC do Firebird: o mesmo SQL, ou a tabela pelo nome.
+            "lerBanco" if a0.starts_with("firebird://") => {
+                let resto = a0.split_once("://").map_or(a0, |(_, r)| r);
+                let (servidor, banco) = resto.split_once('@').map_or(resto, |(_, r)| r).split_once('/').unwrap_or((resto, ""));
+                let (host, porta) = servidor.rsplit_once(':').unwrap_or((servidor, "3050"));
+                self.comentarios.push(tr!("O Excel lê o Firebird pelo driver ODBC do Firebird; instale-o antes.").into());
+                let conexao = m_txt(&format!("Driver={{Firebird/InterBase(r) driver}};Dbname={host}/{porta}:{banco};Charset=UTF8"));
+                match navegacao {
+                    Some((_, item)) if item.starts_with("SQL: ") =>
+                        self.por("Fonte", format!("Odbc.Query({conexao}, {})", m_txt(item.trim_start_matches("SQL: ")))),
+                    Some((_, item)) => {
+                        self.por("Fonte", format!("Odbc.DataSource({conexao}, [HierarchicalNavigation = true])"));
+                        self.por(&format!("{item}_Table"), format!("Fonte{{[Name = {}, Kind = \"Table\"]}}[Data]", m_txt(&item)));
+                    }
+                    None => self.por("Fonte", format!("Odbc.DataSource({conexao}, [HierarchicalNavigation = true])")),
+                }
+            }
             "lerBanco" => {
                 let funcao = if a0.starts_with("mysql://") { "MySQL.Database" }
                     else if a0.starts_with("sqlserver://") { "Sql.Database" } else { "PostgreSQL.Database" };
@@ -1992,6 +2009,8 @@ in
         assert!(m.contains(r#"Sql.Database("h,1433", "vendas")"#) && m.contains(r#"[Schema = "dbo", Item = "pedidos"]"#), "{m}");
         let (m, _) = para_m("let fonte = lerBanco(\"mongodb://@h:27017/loja\");\nfonte.navegar(\"loja.pedidos\");", None, &fontes).unwrap();
         assert!(m.contains("MongoDB Atlas SQL ODBC Driver};SERVER=h:27017;DATABASE=loja") && m.contains(r#"[Name = "pedidos", Kind = "Table"]"#), "{m}");
+        let (m, _) = para_m("let fonte = lerBanco(\"firebird://SYSDBA@erp:3050/C:\\\\ERP\\\\DADOS.FDB\");\nfonte.navegar(\"CLIENTES\");", None, &fontes).unwrap();
+        assert!(m.contains(r#"Dbname=erp/3050:C:\ERP\DADOS.FDB;Charset=UTF8"#) && m.contains(r#"Fonte{[Name = "CLIENTES", Kind = "Table"]}[Data]"#), "{m}");
     }
 
     #[test]

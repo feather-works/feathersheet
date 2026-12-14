@@ -1,4 +1,7 @@
 {
+ "Escreva o caminho do banco Firebird no servidor (ex.: C:\\ERP\\DADOS.FDB) ou o alias.": "Type the Firebird database path on the server (e.g. C:\\ERP\\DADOS.FDB) or its alias.",
+ "O Firebird não usa SSL aqui: desmarque a opção (o login já vai criptografado).": "Firebird does not use SSL here: clear the option (the login is already encrypted).",
+ "O Excel lê o Firebird pelo driver ODBC do Firebird; instale-o antes.": "Excel reads Firebird through the Firebird ODBC driver; install it first.",
  "Comando do MongoDB começa com db. (ex.: db.clientes.find({})).": "A MongoDB command starts with db. (e.g. db.customers.find({})).",
  "getCollection precisa do nome entre aspas.": "getCollection needs the name in quotes.",
  "Falta o método, como .find({}).": "The method is missing, such as .find({}).",
