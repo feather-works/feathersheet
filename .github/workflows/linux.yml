@@ -1,0 +1,44 @@
+# LIN-1: gera o .deb e o .tar.gz do Linux dentro de um Debian 12 (glibc 2.36), para
+# o pacote rodar no Ubuntu 22.04+, Debian 12+, Mint 21+ e Fedora. Compilado numa
+# máquina nova, o binário pedia a glibc 2.43 e não abria no Debian 13 nem no Mint 22.
+# Usa o mesmo pacote/gerar.sh do lançamento; SEM_CONTEINER porque o job já é o Debian 12.
+name: Linux
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/linux.yml', 'pacote/**']
+
+jobs:
+  pacote:
+    runs-on: ubuntu-latest
+    container: debian:12
+    steps:
+      - name: Ferramentas
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends gcc libc6-dev curl ca-certificates git binutils dpkg-dev
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v4
+
+      - name: Gerar .deb e .tar.gz
+        env:
+          SEM_CONTEINER: 1
+          CARGO_PROFILE_RELEASE_DEBUG: 0
+        run: bash pacote/gerar.sh linux
+
+      - name: Conferir a glibc mínima
+        run: |
+          bin=crates/feathersheet/target/release/feathersheet
+          maior=$(objdump -T "$bin" | grep -o 'GLIBC_2\.[0-9]*' | sort -V | tail -1)
+          echo "glibc mínima: $maior"
+          [ "$(printf '%s\nGLIBC_2.36\n' "$maior" | sort -V | tail -1)" = GLIBC_2.36 ]
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feathersheet-linux
+          path: pacote/saida/*/
