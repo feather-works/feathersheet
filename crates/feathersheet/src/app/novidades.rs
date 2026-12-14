@@ -10,6 +10,30 @@ pub use feather_ui::novidades::Versao;
 /// Da mais nova para a mais antiga. A primeira é a desta compilação.
 pub const VERSOES: &[Versao] = &[
     Versao {
+        numero: "0.5.3",
+        data: "14/12/2026",
+        resumo: "Mais bancos de dados e mais seguro",
+        ilustracao: Ilustracao::Atualizacao,
+        destaques: &[
+            ("table", "Mais bancos no FeatherQuery", "Lê do MongoDB, do Firebird e por ODBC (Oracle, Access e outros), sempre só lendo."),
+            ("columns", "Arquivos DBF", "dBase, FoxPro e DATASUS abrem no FeatherQuery, com os textos longos (memo) junto."),
+            ("lock", "Mais seguro", "Link aberto por macro e SQL guardado no arquivo pedem sua confirmação antes de rodar."),
+            ("bolt", "Copiar e colar sem travar", "Ctrl+C e Ctrl+V de centenas de milhares de células não param mais a janela."),
+            ("math-function", "Contas como no Excel", "INDIRETO entre abas recalcula, e CHÃO, TETO e ALEATÓRIOENTRE dão o resultado do Excel."),
+            ("text-size", "Calibri por padrão", "A fonte padrão das células é a Calibri, como no Excel (no Linux, a Carlito)."),
+        ],
+        tambem: &[
+            "A cópia de recuperação não some mais ao ser aberta.",
+            "Renomear um arquivo com alterações pede para salvar antes.",
+            "Abrir outro arquivo fecha o FeatherQuery e os Cenários do anterior.",
+            "Copiar uma aba para um .xlsx mantém a grade e os painéis congelados das abas que já estavam lá.",
+            "Abrir um .xlsm converte as macros VBA sem parar a janela.",
+            "SOMA(\"x\") dá #VALOR! e ATAN2(0;0) dá #DIV/0!, como no Excel.",
+            "Excluir todas as linhas de um intervalo deixa #REF! na fórmula, como no Excel.",
+            "No modo micro, o menu Ver passou a se chamar Exibir, como a aba da faixa.",
+        ],
+    },
+    Versao {
         numero: "0.5.2",
         data: "11/12/2026",
         resumo: "Mais rápido e mais fiel ao Excel",

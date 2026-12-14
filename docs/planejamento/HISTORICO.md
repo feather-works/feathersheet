@@ -2,7 +2,11 @@
 
 > **Decisão atual (12/10/2026):** não desenvolver nem manter o frontend TypeScript/Tauri. A interface oficial é Rust/Iced; uma interface web futura utilizará os motores Rust via WebAssembly. A UI TS histórica está em `descarte/feathersheet/legacy-frontend/src/`. Entradas antigas neste documento servem como referência de migração, não como estado vigente.
 
-## Depois da v0.5.2 (para a 0.5.3)
+## Depois da v0.5.3 (para a 0.5.4)
+
+## v0.5.3 — 14/12/2026 (mais bancos de dados e mais seguro)
+
+Notas em `docs/planejamento/NOTAS-v0.5.3.md`.
 
 - **Auditoria de 14/12/2026** (`/ponytail-audit`; issues #202 a #205). Corrigido:
   - **Segurança (#202):** `app.openUrl` da macro pergunta antes de abrir (mesmo diálogo do `app.shell`,

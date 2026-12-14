@@ -44,10 +44,22 @@ releases list on GitHub; nothing about you or your files is sent) and offers
 
 ## What's new
 
-![The "What's new" window for version 0.5.2: faster recalculation, tables as in Excel, whole columns in arrays, more faithful VBA macros, regex on long text and more robust](docs/imagens/novidades-0.5.2.png)
+![The "What's new" window for version 0.5.3: more databases in FeatherQuery, DBF files, safer, copy and paste without freezing, math as in Excel and Calibri by default](docs/imagens/novidades-0.5.3.png)
 
 The same window opens by itself the first time after an update (and in the
 Help menu, under *What's new*).
+
+### New in v0.5.3
+
+More databases and safer.
+
+- **More databases in FeatherQuery:** read from MongoDB (collections, nested fields as columns), Firebird (the database behind many ERPs) and any ODBC driver (Oracle, Access and others), always read only (#70).
+- **DBF files:** dBase, FoxPro and DATASUS files open in FeatherQuery, long text (memo) columns included (#70).
+- **Safer:** links opened by a macro and SQL saved in a file ask before running; SQL typed in FeatherQuery must start with SELECT or WITH (#202).
+- **Your work, kept:** opening the recovery copy no longer deletes it, and renaming a file with changes asks you to save first (#203).
+- **No freezes:** copying and pasting hundreds of thousands of cells and opening an `.xlsm` no longer stop the window (#204).
+- **Math as in Excel:** INDIRECT across sheets recalculates, and FLOOR, CEILING, RANDBETWEEN, `SUM("x")` and `ATAN2(0,0)` give Excel's results (#205).
+- **Calibri by default:** the default cell font is Calibri (Carlito on Linux, same metrics).
 
 ### New in v0.5.2
 
