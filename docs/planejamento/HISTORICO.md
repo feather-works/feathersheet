@@ -4,6 +4,20 @@
 
 ## Depois da v0.5.2 (para a 0.5.3)
 
+- **ODBC no FeatherQuery** (#70, 14/12/2026): sexto tipo no modal Banco de dados (`openquery_ui/odbc.rs`): Oracle,
+  Access, DB2 e o que tiver driver. O gerenciador de drivers (`libodbc.so.2`/`odbc32.dll`) é carregado pelo `libloading`
+  só ao conectar: o binário não liga no libodbc (`ldd` conferido) e sem ele o tipo só avisa. Campo "DSN ou cadeia de
+  conexão" no lugar de servidor/porta/banco; `PWD=`/`Password=` na cadeia é recusado (a cadeia vai para o arquivo) e a
+  senha entra como `PWD` só na conexão; a origem guarda a cadeia codificada (`odbc::codificar`). Só leitura: modo
+  `READ_ONLY` (aviso ao driver), autocommit desligado com ROLLBACK no fim e um comando só. Tudo lido em UTF-16 aos
+  pedaços (texto longo inteiro) e convertido pelo tipo SQL; nomes citados com as aspas do driver (`SQLGetInfo`). A
+  prévia vai como marca `/*featherquery:primeiras n*/` e o laço de leitura para (cada driver tem seu LIMIT/TOP).
+  `shortcut:` sem macOS (iODBC com wchar de 4 bytes) e sem dobra de filtro. O "Usar SSL" some no ODBC e no Firebird.
+  M: `Odbc.DataSource`/`Odbc.Query` com a mesma cadeia (com o usuário, sem senha). Testes
+  `cadeia_sem_senha_gravada_e_origem_que_volta`, `valores_pelo_tipo_sql` e `odbc_de_verdade` (ignorado; rodado com o
+  driver SQLite `libsqliteodbc` extraído do `.deb` sem instalar: texto de 10 mil caracteres, DELETE desfeito). Foto
+  `_JANELA=openquery:banco_odbc`. Novidade da 0.5.3: "FeatherQuery lê por ODBC (Oracle, Access e outros)".
+
 - **Firebird no FeatherQuery** (#70, 14/12/2026): quinto tipo no modal Banco de dados (`openquery_ui/firebird.rs`,
   `rsfbclient` com `pure_rust`, sem fbclient). Banco = caminho do `.fdb` no servidor ou alias; usuário padrão SYSDBA,
   porta 3050; charset UTF8 (o servidor converte WIN1252/ISO8859_1). Transação padrão `READ ONLY`: o servidor recusa

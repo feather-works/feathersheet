@@ -2468,6 +2468,7 @@ dependencies = [
  "json5",
  "keyring",
  "libc",
+ "libloading 0.8.9",
  "mongodb",
  "mysql",
  "pelicano",

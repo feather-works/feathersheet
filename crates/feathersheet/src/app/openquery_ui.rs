@@ -37,6 +37,7 @@ mod importador;
 pub(super) mod banco;
 mod mongo;
 mod firebird;
+mod odbc;
 mod vinculo;
 mod manual;
 mod janela;
@@ -987,6 +988,10 @@ impl App {
                 // Porta e usuário ainda no padrão do outro banco: trocam junto.
                 if banco::Tipo::TODOS.iter().any(|o| o.porta_padrao() == c.porta.trim()) { c.porta = t.porta_padrao().into(); }
                 if banco::Tipo::TODOS.iter().any(|o| o.usuario_padrao() == c.usuario.trim()) { c.usuario = t.usuario_padrao().into(); }
+                // No ODBC o campo é o DSN: o "localhost" dos outros não serve, e vice-versa.
+                if t == banco::Tipo::Odbc && c.servidor.trim() == "localhost" { c.servidor.clear(); }
+                if t != banco::Tipo::Odbc && c.tipo == banco::Tipo::Odbc { c.servidor = "localhost".into(); }
+                if matches!(t, banco::Tipo::Odbc | banco::Tipo::Firebird) { c.ssl = false; }
                 c.tipo = t;
             },
             Evento::FecharWeb => if let Some(e) = &mut self.openquery {

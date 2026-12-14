@@ -1226,19 +1226,31 @@ fn painel_banco<'a>(f: &'a banco::Formulario, erro: &'a str, conectando: bool) -
             legenda_oq(tr!("Tipo")),
             pelicano::pick_list(&banco::Tipo::TODOS[..], Some(c.tipo), |t| om(Evento::BancoTipo(t))).size(12.5),
         ].spacing(8).align(pelicano::Align::Center),
-        row![
+    ].spacing(ESPACO_MEDIO);
+    // ODBC: o DSN ou a cadeia de conexão no lugar de servidor, porta e banco.
+    corpo = if c.tipo == banco::Tipo::Odbc {
+        corpo.push(campo(tr!("DSN ou cadeia de conexão"), &c.servidor, "Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=C:\\dados\\base.accdb",
+            Campo::Servidor, Length::FILL, false))
+            .push(campo(tr!("Usuário"), &c.usuario, "", Campo::Usuario, Length::FILL, false))
+    } else {
+        corpo.push(row![
             campo(tr!("Servidor"), &c.servidor, "localhost", Campo::Servidor, Length::FILL, false),
             campo(tr!("Porta"), &c.porta, c.tipo.porta_padrao(), Campo::Porta, Length::Fixed(80.0), false),
-        ].spacing(10),
-        row![
+        ].spacing(10))
+        .push(row![
             campo(tr!("Banco"), &c.banco, if c.tipo == banco::Tipo::Firebird { "C:\\ERP\\DADOS.FDB" } else { "" }, Campo::Banco, Length::FILL, false),
             campo(tr!("Usuário"), &c.usuario, c.tipo.usuario_padrao(), Campo::Usuario, Length::FILL, false),
-        ].spacing(10),
+        ].spacing(10))
+    };
+    // SSL só onde o driver tem: no ODBC fica na cadeia, no Firebird o login já vai cifrado.
+    let mut opcoes = row![].spacing(18);
+    if !matches!(c.tipo, banco::Tipo::Odbc | banco::Tipo::Firebird) {
+        opcoes = opcoes.push(pelicano::checkbox(tr!("Usar SSL (criptografar)"), c.ssl).on_toggle(|v| om(Evento::BancoSsl(v))).size(12));
+    }
+    let opcoes = opcoes.push(pelicano::checkbox(tr!("Lembrar a senha no cofre do sistema"), f.lembrar).on_toggle(|v| om(Evento::BancoLembrar(v))).size(12));
+    corpo = corpo.push(column![
         campo(tr!("Senha"), &f.senha, "", Campo::Senha, Length::FILL, true),
-        row![
-            pelicano::checkbox(tr!("Usar SSL (criptografar)"), c.ssl).on_toggle(|v| om(Evento::BancoSsl(v))).size(12),
-            pelicano::checkbox(tr!("Lembrar a senha no cofre do sistema"), f.lembrar).on_toggle(|v| om(Evento::BancoLembrar(v))).size(12),
-        ].spacing(18),
+        opcoes,
         column![
             legenda_oq(if c.tipo == banco::Tipo::Mongo {
                 tr!("Comando (opcional): em branco, o Navegador lista as coleções.")
@@ -1248,7 +1260,7 @@ fn painel_banco<'a>(f: &'a banco::Formulario, erro: &'a str, conectando: bool) -
                 .on_submit(om(Evento::ConectarBanco))
                 .size(12).padding([5.0, 7.0]).style(estilo_entrada_suspensa),
         ].spacing(3),
-    ].spacing(ESPACO_MEDIO);
+    ].spacing(ESPACO_MEDIO));
     for aviso in [f.aviso.as_str(), erro] {
         if !aviso.is_empty() { corpo = corpo.push(text(aviso.to_owned()).size(TAM_TEXTO).color(cor_erro())); }
     }

@@ -63,6 +63,8 @@ mongodb = { version = "3", features = ["sync"] }
 json5 = "1"
 # Firebird (ERPs brasileiros): o cliente em Rust puro, sem a fbclient do sistema.
 rsfbclient = { version = "0.30", default-features = false, features = ["pure_rust"] }
+# ODBC (Oracle, Access…): o gerenciador de drivers do sistema carregado só na hora de conectar; o app abre sem ele.
+libloading = "0.8"
 tokio-util = { version = "0.7", features = ["compat"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # Senha lembrada no cofre do sistema. Secret Service pelo zbus (Rust puro, já vem pelo rfd), não pela libdbus.

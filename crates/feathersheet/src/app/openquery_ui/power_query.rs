@@ -1525,6 +1525,23 @@ impl Escritor<'_> {
                     }
                 }
             }
+            // ODBC: a mesma cadeia no Odbc.DataSource/Odbc.Query do Excel (o usuário vai junto; a senha, nunca).
+            "lerBanco" if a0.starts_with("odbc://") => {
+                let resto = a0.split_once("://").map_or(a0, |(_, r)| r);
+                let (usuario, resto) = resto.split_once('@').unwrap_or(("", resto));
+                let servidor = super::odbc::decodificar(resto.rsplit_once(':').map_or(resto, |(s, _)| s));
+                let cadeia = super::odbc::cadeia(&servidor, usuario, "").unwrap_or(servidor);
+                match navegacao {
+                    Some((_, item)) if item.starts_with("SQL: ") =>
+                        self.por("Fonte", format!("Odbc.Query({}, {})", m_txt(&cadeia), m_txt(item.trim_start_matches("SQL: ")))),
+                    Some((_, item)) => {
+                        self.por("Fonte", format!("Odbc.DataSource({}, [HierarchicalNavigation = true])", m_txt(&cadeia)));
+                        let tabela = item.rsplit('.').next().unwrap_or(&item).to_owned();
+                        self.por(&format!("{tabela}_Table"), format!("Fonte{{[Name = {}, Kind = \"Table\"]}}[Data]", m_txt(&tabela)));
+                    }
+                    None => self.por("Fonte", format!("Odbc.DataSource({}, [HierarchicalNavigation = true])", m_txt(&cadeia))),
+                }
+            }
             // O Excel lê o Firebird pelo ODBC do Firebird: o mesmo SQL, ou a tabela pelo nome.
             "lerBanco" if a0.starts_with("firebird://") => {
                 let resto = a0.split_once("://").map_or(a0, |(_, r)| r);
@@ -2010,6 +2027,11 @@ in
         let (m, _) = para_m("let fonte = lerBanco(\"mongodb://@h:27017/loja\");\nfonte.navegar(\"loja.pedidos\");", None, &fontes).unwrap();
         assert!(m.contains("MongoDB Atlas SQL ODBC Driver};SERVER=h:27017;DATABASE=loja") && m.contains(r#"[Name = "pedidos", Kind = "Table"]"#), "{m}");
         let (m, _) = para_m("let fonte = lerBanco(\"firebird://SYSDBA@erp:3050/C:\\\\ERP\\\\DADOS.FDB\");\nfonte.navegar(\"CLIENTES\");", None, &fontes).unwrap();
+        let c = super::super::banco::Conexao { tipo: super::super::banco::Tipo::Odbc, servidor: "Driver={X};Dbq=C:\\b.accdb".into(),
+            porta: "0".into(), banco: String::new(), usuario: "ana".into(), ssl: false };
+        let script = format!("let fonte = lerBanco({:?});\nfonte.navegar(\"SQL: select 1\");", c.origem().trim_start_matches("Banco: "));
+        let (mo, _) = para_m(&script, None, &fontes).unwrap();
+        assert!(mo.contains(r#"Odbc.Query("Driver={X};Dbq=C:\b.accdb;UID={ana}", "select 1")"#), "{mo}");
         assert!(m.contains(r#"Dbname=erp/3050:C:\ERP\DADOS.FDB;Charset=UTF8"#) && m.contains(r#"Fonte{[Name = "CLIENTES", Kind = "Table"]}[Data]"#), "{m}");
     }
 

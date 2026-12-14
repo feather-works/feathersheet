@@ -1,4 +1,10 @@
 {
+ "ODBC ainda não funciona no macOS.": "ODBC todavía no funciona en macOS.",
+ "O ODBC não está instalado (no Linux, o pacote unixodbc).": "ODBC no está instalado (en Linux, el paquete unixodbc).",
+ "O driver ODBC recusou a operação.": "El driver ODBC rechazó la operación.",
+ "Tire a senha da cadeia de conexão e escreva no campo Senha (a cadeia vai para o arquivo).": "Quite la contraseña de la cadena de conexión y escríbala en el campo Contraseña (la cadena se guarda en el archivo).",
+ "Escreva o nome do DSN ou a cadeia de conexão ODBC.": "Escriba el nombre del DSN o la cadena de conexión ODBC.",
+ "DSN ou cadeia de conexão": "DSN o cadena de conexión",
  "Escreva o caminho do banco Firebird no servidor (ex.: C:\\ERP\\DADOS.FDB) ou o alias.": "Escriba la ruta de la base Firebird en el servidor (p. ej. C:\\ERP\\DADOS.FDB) o el alias.",
  "O Firebird não usa SSL aqui: desmarque a opção (o login já vai criptografado).": "Firebird no usa SSL aquí: desmarque la opción (el inicio de sesión ya va cifrado).",
  "O Excel lê o Firebird pelo driver ODBC do Firebird; instale-o antes.": "Excel lee Firebird con el driver ODBC de Firebird; instálelo antes.",
