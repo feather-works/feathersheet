@@ -1,4 +1,4 @@
-//! FeatherQuery ▸ Obter dados ▸ Banco de dados (#70): PostgreSQL, MySQL/MariaDB e SQL Server. A conexão é a mesma
+//! FeatherQuery ▸ Obter dados ▸ Banco de dados (#70): PostgreSQL, MySQL/MariaDB, SQL Server e MongoDB (`mongo.rs`). A conexão é a mesma
 //! do FeatherDB (`featherdb-core/src/postgres_banco.rs` e `mysql_banco.rs`): crates `postgres` (protocolo
 //! simples, o tipo da coluna pelo `prepare`) e `mysql` (Rust puro), TLS com `rustls`.
 //!
@@ -18,24 +18,25 @@ use super::*;
 use std::sync::Arc;
 
 /// O teto de linhas do Excel: acima disso, pedir um SQL com filtro.
-const LIMITE_LINHAS: usize = 1_048_576;
+pub(super) const LIMITE_LINHAS: usize = 1_048_576;
 /// Tabelas no Navegador (cada uma faz uma consulta de prévia).
 const MAX_TABELAS: usize = 200;
 const SERVICO_COFRE: &str = "FeatherSheet";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Tipo { #[default] Postgres, MySql, SqlServer }
+pub enum Tipo { #[default] Postgres, MySql, SqlServer, Mongo }
 
 impl Tipo {
-    pub const TODOS: [Tipo; 3] = [Tipo::Postgres, Tipo::MySql, Tipo::SqlServer];
-    fn esquema(self) -> &'static str { match self { Tipo::Postgres => "postgres", Tipo::MySql => "mysql", Tipo::SqlServer => "sqlserver" } }
-    pub fn porta_padrao(self) -> &'static str { match self { Tipo::Postgres => "5432", Tipo::MySql => "3306", Tipo::SqlServer => "1433" } }
-    pub fn usuario_padrao(self) -> &'static str { match self { Tipo::Postgres => "postgres", Tipo::MySql => "root", Tipo::SqlServer => "sa" } }
+    pub const TODOS: [Tipo; 4] = [Tipo::Postgres, Tipo::MySql, Tipo::SqlServer, Tipo::Mongo];
+    fn esquema(self) -> &'static str { match self { Tipo::Postgres => "postgres", Tipo::MySql => "mysql", Tipo::SqlServer => "sqlserver", Tipo::Mongo => "mongodb" } }
+    pub fn porta_padrao(self) -> &'static str { match self { Tipo::Postgres => "5432", Tipo::MySql => "3306", Tipo::SqlServer => "1433", Tipo::Mongo => "27017" } }
+    /// O Mongo local costuma vir sem login: o usuário fica em branco.
+    pub fn usuario_padrao(self) -> &'static str { match self { Tipo::Postgres => "postgres", Tipo::MySql => "root", Tipo::SqlServer => "sa", Tipo::Mongo => "" } }
 }
 
 impl std::fmt::Display for Tipo {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self { Tipo::Postgres => "PostgreSQL", Tipo::MySql => "MySQL / MariaDB", Tipo::SqlServer => "SQL Server" })
+        f.write_str(match self { Tipo::Postgres => "PostgreSQL", Tipo::MySql => "MySQL / MariaDB", Tipo::SqlServer => "SQL Server", Tipo::Mongo => "MongoDB" })
     }
 }
 
@@ -83,6 +84,9 @@ impl Conexao {
     }
 
     fn conectar(&self, senha: &str) -> Result<Cliente, String> {
+        if self.tipo == Tipo::Mongo {
+            return Ok(Cliente::Mongo(mongo::conectar(self, senha)?, self.banco.trim().to_owned()));
+        }
         if self.servidor.trim().is_empty() || self.usuario.trim().is_empty() {
             return Err(tr!("Preencha o servidor e o usuário.").into());
         }
@@ -140,6 +144,8 @@ enum Cliente {
     My(mysql::Conn),
     /// O tiberius é assíncrono: a conexão leva o runtime dela.
     Ms(tokio::runtime::Runtime, tiberius::Client<tokio_util::compat::Compat<tokio::net::TcpStream>>),
+    /// O cliente e o banco em que os comandos rodam.
+    Mongo(mongodb::sync::Client, String),
 }
 
 /// O SQL escrito pela pessoa: um comando só (um `;` no fim pode), fora de aspas e comentários.
@@ -227,6 +233,7 @@ fn consultar(cliente: &mut Cliente, sql: &str) -> Result<Tabela, String> {
         Cliente::Pg(c) => consultar_pg(c, sql),
         Cliente::My(c) => consultar_my(c, sql),
         Cliente::Ms(rt, c) => rt.block_on(consultar_ms(c, sql)),
+        Cliente::Mongo(c, banco) => mongo::consultar(c, banco, sql, LIMITE_LINHAS),
     }
 }
 
@@ -343,6 +350,7 @@ fn citar(tipo: Tipo, nome: &str) -> String {
         Tipo::Postgres => format!("\"{}\"", nome.replace('"', "\"\"")),
         Tipo::MySql => format!("`{}`", nome.replace('`', "``")),
         Tipo::SqlServer => format!("[{}]", nome.replace(']', "]]")),
+        Tipo::Mongo => nome.to_owned(),
     }
 }
 
@@ -358,6 +366,7 @@ fn previa(tipo: Tipo, tabela: &str) -> String {
 pub(super) fn sql_previa(tipo: Tipo, sql: &str, n: usize) -> String {
     match tipo {
         Tipo::SqlServer => format!("SELECT TOP {n} * FROM ({sql}) AS q"),
+        Tipo::Mongo => format!("{sql}.limit({n})"),
         _ => format!("SELECT * FROM ({sql}) AS q LIMIT {n}"),
     }
 }
@@ -370,6 +379,8 @@ pub(super) fn sql_previa(tipo: Tipo, sql: &str, n: usize) -> String {
 // shortcut: só comparação com número em coluna numérica e igualdade de texto (sem curinga, sem
 // distinguir maiúscula) em coluna de texto, que dão no SQL o mesmo que no FeatherQuery; o resto roda aqui.
 pub(super) fn dobrar(tipo: Tipo, sql: &str, cabecalho: &[String], tipos: &[Option<bool>], passos: &[Passo]) -> (String, usize) {
+    // shortcut: no MongoDB as etapas rodam todas aqui; levar o filtro para o find quando coleção grande pesar.
+    if tipo == Tipo::Mongo { return (sql.to_owned(), 0); }
     let mut condicoes = Vec::new();
     for passo in passos {
         let c = match passo {
@@ -434,6 +445,23 @@ pub(super) fn ler_item(c: &Conexao, senha: &str, sql: &str) -> Result<Tabela, St
 pub(super) fn listar(c: &Conexao, senha: &str, sql: &str) -> Result<(Vec<importador::Item>, String), String> {
     let mut cliente = c.conectar(senha)?;
     let origem = c.origem();
+    if let Cliente::Mongo(m, _) = &cliente {
+        if !sql.trim().is_empty() {
+            let sql = sql.trim().trim_end_matches(';');
+            let t = consultar(&mut cliente, sql)?;
+            return Ok((vec![importador::Item::pronto(format!("SQL: {sql}"), t, Formatos::new())], origem));
+        }
+        let mut itens = Vec::new();
+        for (banco, colecao, linhas) in mongo::colecoes(m, &c.banco, MAX_TABELAS)? {
+            let completo = mongo::comando_da_colecao(&colecao);
+            let previa = mongo::consultar(m, &banco, &sql_previa(Tipo::Mongo, &completo, 8), LIMITE_LINHAS)?;
+            // Sem banco no formulário, cada item lê do banco dele.
+            let conexao = Conexao { banco: banco.clone(), ..c.clone() };
+            itens.push(importador::Item::banco(format!("{banco}.{colecao}"), previa, linhas, conexao, senha.to_owned(), completo));
+        }
+        if itens.is_empty() { return Err(tr!("O banco não tem tabelas que este usuário possa ler.").into()); }
+        return Ok((itens, origem));
+    }
     if !sql.trim().is_empty() {
         let sql = sql_da_pessoa(c.tipo, sql)?;
         let t = consultar(&mut cliente, sql)?;
@@ -451,6 +479,7 @@ pub(super) fn listar(c: &Conexao, senha: &str, sql: &str) -> Result<(Vec<importa
             "SELECT table_schema, table_name, COALESCE(table_rows, 0) FROM information_schema.tables \
              WHERE table_schema NOT IN ('mysql','information_schema','performance_schema','sys') \
              AND (DATABASE() IS NULL OR table_schema = DATABASE()) ORDER BY 1, 2 LIMIT {MAX_TABELAS}"),
+        Tipo::Mongo => unreachable!("o MongoDB lista acima"),
         Tipo::SqlServer => format!(
             "SELECT TOP {MAX_TABELAS} s.name, o.name, COALESCE(SUM(p.rows), 0) FROM sys.objects o \
              JOIN sys.schemas s ON s.schema_id = o.schema_id \

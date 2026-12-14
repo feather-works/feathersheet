@@ -1240,8 +1240,10 @@ fn painel_banco<'a>(f: &'a banco::Formulario, erro: &'a str, conectando: bool) -
             pelicano::checkbox(tr!("Lembrar a senha no cofre do sistema"), f.lembrar).on_toggle(|v| om(Evento::BancoLembrar(v))).size(12),
         ].spacing(18),
         column![
-            legenda_oq(tr!("SQL (opcional): em branco, o Navegador lista as tabelas e views.")),
-            text_input("SELECT * FROM pedidos WHERE ano = 2026", &f.sql)
+            legenda_oq(if c.tipo == banco::Tipo::Mongo {
+                tr!("Comando (opcional): em branco, o Navegador lista as coleções.")
+            } else { tr!("SQL (opcional): em branco, o Navegador lista as tabelas e views.") }),
+            text_input(if c.tipo == banco::Tipo::Mongo { "db.pedidos.find({ano: 2026})" } else { "SELECT * FROM pedidos WHERE ano = 2026" }, &f.sql)
                 .on_input(|v| om(Evento::CampoBanco(Campo::Sql, v)))
                 .on_submit(om(Evento::ConectarBanco))
                 .size(12).padding([5.0, 7.0]).style(estilo_entrada_suspensa),

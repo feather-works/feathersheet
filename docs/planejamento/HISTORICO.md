@@ -4,6 +4,18 @@
 
 ## Depois da v0.5.2 (para a 0.5.3)
 
+- **MongoDB no FeatherQuery** (#70, 14/12/2026): quarto tipo no modal Banco de dados (`openquery_ui/mongo.rs`, driver
+  oficial `mongodb` em Rust puro, leitor de comandos copiado do FeatherDB com o `json5`). Navegador com as coleções do
+  banco escolhido ou, em branco, de todos os bancos que o usuário vê (item `banco.coleção`, cada um lendo do seu);
+  campo de comando aceita `db.x.find({...}, {...}).sort().skip().limit()` e `aggregate([...])`, recusa `$out`/`$merge`
+  e qualquer outro método (só leitura). Documento → linha, objeto aninhado → colunas `a.b`, lista em JSON, datas como
+  texto `aaaa-mm-dd[ hh:mm:ss]`, Decimal128 → número, Int64 acima de 2^53 → texto. Login em `authSource=admin`; servidor
+  `*.mongodb.net` vai por `mongodb+srv://` (`shortcut:`); SSL como o `require` dos outros. Sem dobra de filtro para o
+  servidor (`shortcut:` em `banco::dobrar`). M: `Odbc.DataSource` com o MongoDB Atlas SQL ODBC Driver. Testes
+  `le_os_comandos_que_so_leem`, `documentos_viram_tabela_com_campos_aninhados`, `endereco_com_senha_codificada` e
+  `mongo_de_verdade` (ignorado; rodado contra `mongo:7` no podman). Foto `_JANELA=openquery:banco_mongo`.
+  Novidade da 0.5.3: "FeatherQuery lê do MongoDB (coleções, campos aninhados em colunas)".
+
 - **Memo do DBF** (#70, 14/12/2026): `dbf_read::com_memo` lê a coluna M do `.dbt`/`.fpt` de mesmo nome na pasta
   (qualquer caixa): dBase III (blocos de 512 até o `0x1A`), dBase IV (`FF FF 08 00` + tamanho, bloco do cabeçalho),
   FoxPro/Visual FoxPro (bloco nos bytes 6-7 big-endian; ponteiro em ASCII ou 4 bytes). Memo binário (G/P, figura do

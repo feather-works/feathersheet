@@ -1514,7 +1514,7 @@ impl App {
                             let _ = self.update(Msg::CondicionalAdicionar);
                             return self.update(Msg::CondicionalNovaRegra);
                         }
-                        // FEATHERSHEET_CAPTURAR_JANELA=openquery[:etapa|avancado|script|menu|digitar|tabela|web|banco|transformar|adicionar|exibir]: dados de exemplo no FeatherQuery,
+                        // FEATHERSHEET_CAPTURAR_JANELA=openquery[:etapa|avancado|script|menu|digitar|tabela|web|banco|banco_mongo|transformar|adicionar|exibir]: dados de exemplo no FeatherQuery,
                         // com o modal da etapa aberto (agrupar, personalizada, condicional, dividir…).
                         if let Some(resto) = std::env::var("FEATHERSHEET_CAPTURAR_JANELA").ok().and_then(|j| j.strip_prefix("openquery").map(str::to_owned)) {
                             for (r, l) in [["Cliente", "UF", "Preço", "Qtd"], ["  ana silva ", "SP", "10", "3"], ["Bruno", "", "2,5", "4"],
@@ -1545,6 +1545,9 @@ impl App {
                                 let _ = self.evento_openquery(openquery_ui::Evento::MostrarWeb);
                             } else if resto == ":banco" {
                                 let _ = self.evento_openquery(openquery_ui::Evento::MostrarBanco);
+                            } else if resto == ":banco_mongo" {
+                                let _ = self.evento_openquery(openquery_ui::Evento::MostrarBanco);
+                                let _ = self.evento_openquery(openquery_ui::Evento::BancoTipo(openquery_ui::banco::Tipo::Mongo));
                             } else if resto == ":script" {
                                 // Para a Ajuda: duas etapas de verdade e o script delas, sem erro.
                                 let _ = self.evento_openquery(openquery_ui::Evento::Adicionar("distintas"));

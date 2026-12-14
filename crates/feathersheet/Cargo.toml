@@ -57,6 +57,10 @@ mysql = { version = "26", default-features = false, features = ["minimal-rust", 
 # SQL Server: Rust puro, TLS pelo rustls (o padrão traz native-tls/OpenSSL); datas pelo chrono.
 tiberius = { version = "0.12", default-features = false, features = ["tds73", "rustls", "chrono"] }
 chrono = { version = "0.4", default-features = false }
+# MongoDB: o driver oficial, Rust puro (rustls, DNS do mongodb+srv:// sem biblioteca do sistema), como no FeatherDB;
+# o json5 lê os argumentos no jeito do shell ({idade: {$gt: 30}}).
+mongodb = { version = "3", features = ["sync"] }
+json5 = "1"
 tokio-util = { version = "0.7", features = ["compat"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # Senha lembrada no cofre do sistema. Secret Service pelo zbus (Rust puro, já vem pelo rfd), não pela libdbus.

@@ -1511,6 +1511,20 @@ impl Escritor<'_> {
             }
             // "postgres://usuario@servidor:porta/banco[?ssl]" → PostgreSQL.Database("servidor:porta", "banco");
             // "mysql://…" → MySQL.Database, com a mesma navegação.
+            // O Excel lê o MongoDB pelo ODBC do Atlas SQL: o banco é o DATABASE e cada coleção, uma tabela.
+            "lerBanco" if a0.starts_with("mongodb://") => {
+                let resto = a0.split_once("://").map_or(a0, |(_, r)| r).trim_end_matches("?ssl");
+                let (servidor, banco) = resto.split_once('@').map_or(resto, |(_, r)| r).split_once('/').unwrap_or((resto, ""));
+                self.comentarios.push(tr!("O Excel lê o MongoDB pelo driver ODBC do MongoDB Atlas SQL; instale-o antes.").into());
+                self.por("Fonte", format!("Odbc.DataSource({}, [HierarchicalNavigation = true])",
+                    m_txt(&format!("Driver={{MongoDB Atlas SQL ODBC Driver}};SERVER={servidor};DATABASE={banco}"))));
+                if let Some((_, item)) = navegacao {
+                    if !item.starts_with("SQL: ") {
+                        let (b, colecao) = item.split_once('.').unwrap_or((banco, item.as_str()));
+                        self.por(&format!("{colecao}_Table"), format!("Fonte{{[Name = {}, Kind = \"Database\"]}}[Data]{{[Name = {}, Kind = \"Table\"]}}[Data]", m_txt(b), m_txt(colecao)));
+                    }
+                }
+            }
             "lerBanco" => {
                 let funcao = if a0.starts_with("mysql://") { "MySQL.Database" }
                     else if a0.starts_with("sqlserver://") { "Sql.Database" } else { "PostgreSQL.Database" };
@@ -1976,6 +1990,8 @@ in
         assert!(m.contains(r#"MySQL.Database("h:3306", "loja")"#) && m.contains(r#"[Schema = "loja", Item = "pedidos"]"#), "{m}");
         let (m, _) = para_m("let fonte = lerBanco(\"sqlserver://sa@h:1433/vendas\");\nfonte.navegar(\"dbo.pedidos\");", None, &fontes).unwrap();
         assert!(m.contains(r#"Sql.Database("h,1433", "vendas")"#) && m.contains(r#"[Schema = "dbo", Item = "pedidos"]"#), "{m}");
+        let (m, _) = para_m("let fonte = lerBanco(\"mongodb://@h:27017/loja\");\nfonte.navegar(\"loja.pedidos\");", None, &fontes).unwrap();
+        assert!(m.contains("MongoDB Atlas SQL ODBC Driver};SERVER=h:27017;DATABASE=loja") && m.contains(r#"[Name = "pedidos", Kind = "Table"]"#), "{m}");
     }
 
     #[test]
