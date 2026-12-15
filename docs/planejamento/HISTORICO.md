@@ -4,6 +4,14 @@
 
 ## Depois da v0.5.3 (para a 0.5.4)
 
+- **Faixa que não existe dá o erro dela (15/12/2026):** CONT.SE, SOMASE, MÉDIASE, CONT.SES/SOMASES/…, MÁXIMOSES,
+  MÍNIMOSES, CONTAR.VAZIO, PROCV/PROCH e PROCX com um nome que não existe (ou `#REF!`) no lugar do intervalo davam #VALOR!;
+  agora dão #NOME? (ou #REF!), como no Excel (`fn_helpers::erro_de_faixa`, usado onde `node_rect` falha).
+  Conferido que o item do ROADMAP "nome definido como intervalo no CONT.SE e lista no CORRESP" já funciona (nome da
+  pasta, de fórmula, de coluna inteira e de aba): `tests/nome_em_criterio.rs`. O título da janela de arquivo que
+  não é `.fshz` já mostra o nome dele (`nome_documento` usa a `origem`); item do ROADMAP fechado.
+  Novidade da 0.5.4: "Um nome que não existe no lugar do intervalo (CONT.SE, SOMASE, PROCV…) dá #NOME?, como no Excel."
+
 ## v0.5.3 — 14/12/2026 (mais bancos de dados e mais seguro)
 
 Notas em `docs/planejamento/NOTAS-v0.5.3.md`.

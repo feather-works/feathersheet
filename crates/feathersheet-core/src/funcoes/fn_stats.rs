@@ -1,6 +1,6 @@
 //! Funções estatísticas em Rust: MÉDIA, MÁXIMO, MÍNIMO, CONT.NÚM, CONT.VALORES, CONT.SE, etc.
 
-use crate::funcoes::fn_helpers::node_rect;
+use crate::funcoes::fn_helpers::{erro_de_faixa, node_rect};
 use crate::formula::ast::Node;
 use crate::formula::evaluator::Evaluator;
 use crate::funcoes::fn_helpers::{arity, collect, err_na, err_num, err_value, has, linhas_com_conteudo, make_predicate, LeitorFaixa};
@@ -114,7 +114,7 @@ pub fn fn_countif(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
     let range_rect = match node_rect(&args[0], ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
     let criterio = LeitorFaixa::novo(ev, &range_rect);
     // Coluna inteira: depois da última linha usada tudo é vazio, e conta
@@ -333,7 +333,7 @@ pub fn fn_averageif(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
     let test_rect = match node_rect(&args[0], ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
     let crit_val = ev.eval(&args[1]);
     let pred = make_predicate(&crit_val);
@@ -398,7 +398,7 @@ pub fn fn_averageifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
     let avg_rect = match node_rect(&args[0], ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
     let (rects, crits) = match crate::funcoes::fn_helpers::faixas_e_criterios(args, 1, ev) {
@@ -459,7 +459,7 @@ pub fn fn_countifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
     let base_rect = match node_rect(&args[0], ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
     let (rects, crits) = match crate::funcoes::fn_helpers::faixas_e_criterios(args, 0, ev) {
@@ -513,7 +513,7 @@ pub fn fn_maxifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
     let max_rect = match node_rect(&args[0], ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
     let (rects, crits) = match crate::funcoes::fn_helpers::faixas_e_criterios(args, 1, ev) {
@@ -575,7 +575,7 @@ pub fn fn_minifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
     let min_rect = match node_rect(&args[0], ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
     let (rects, crits) = match crate::funcoes::fn_helpers::faixas_e_criterios(args, 1, ev) {
@@ -637,7 +637,7 @@ pub fn fn_countblank(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
     let rect = match node_rect(&args[0], ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
     let vazia = |v: &Value| matches!(v, Value::Empty) || matches!(v, Value::Text(t) if t.is_empty());

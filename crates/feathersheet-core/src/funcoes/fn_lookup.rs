@@ -1,6 +1,6 @@
 //! Funções de busca e lógica em Rust: SE, SES, SEERRO, E, OU, NÃO, PROCV, ÍNDICE, CORRESP.
 
-use crate::funcoes::fn_helpers::node_rect;
+use crate::funcoes::fn_helpers::{erro_de_faixa, node_rect};
 use crate::formula::ast::Node;
 use crate::formula::evaluator::{broadcast_all, Evaluator};
 use crate::celulas::refs::Rect;
@@ -123,7 +123,7 @@ pub fn fn_vlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 
     let rect = match node_rect(&args[1], ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[1], ev))),
     };
 
     let col_idx = match ev.number(&args[2]) {
@@ -197,7 +197,7 @@ pub fn fn_hlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 
     let rect = match node_rect(&args[1], ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[1], ev))),
     };
 
     let row_idx = match ev.number(&args[2]) {
@@ -357,11 +357,11 @@ pub fn fn_xlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 
     let from_rect = match node_rect(&args[1], ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[1], ev))),
     };
     let to_rect = match node_rect(&args[2], ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[2], ev))),
     };
 
     let inteiro = |i: usize, padrao: i64| -> Result<i64, CellError> {

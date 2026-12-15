@@ -29,6 +29,15 @@ pub fn err_value() -> Computed {
     Computed::Scalar(Value::erro(ErrorCode::Value))
 }
 
+/// O erro de um argumento que devia ser intervalo e não é: o erro dele, se tiver (nome que não existe dá
+/// `#NOME?`, referência apagada dá `#REF!`, como no Excel); senão `#VALOR!`.
+pub fn erro_de_faixa(node: &Node, ev: &Evaluator<'_>) -> CellError {
+    match ev.eval(node) {
+        Value::Error(e) => e,
+        _ => CellError::new(ErrorCode::Value),
+    }
+}
+
 pub fn err_na() -> Computed {
     Computed::Scalar(Value::erro(ErrorCode::Na))
 }
@@ -124,15 +133,15 @@ pub fn linhas_com_conteudo<'r>(ev: &Evaluator<'_>, linhas: u32,
 }
 
 /// Os pares `(faixa; critério)` de `args[inicio..]`: as faixas e os
-/// critérios já avaliados. Erro de critério ou faixa inválida vira `#VALOR!`
-/// (ou o erro do critério), como as funções faziam uma a uma.
+/// critérios já avaliados. Faixa inválida dá o [`erro_de_faixa`]; erro de
+/// critério passa adiante, como as funções faziam uma a uma.
 pub fn faixas_e_criterios(args: &[Node], inicio: usize, ev: &Evaluator<'_>)
     -> Result<(Vec<crate::celulas::refs::Rect>, Vec<Value>), CellError> {
     let mut rects = Vec::with_capacity((args.len() - inicio) / 2);
     let mut crits = Vec::with_capacity(rects.capacity());
     let mut i = inicio;
     while i + 1 < args.len() {
-        let rect = node_rect(&args[i], ev).ok_or_else(|| CellError::new(ErrorCode::Value))?;
+        let rect = node_rect(&args[i], ev).ok_or_else(|| erro_de_faixa(&args[i], ev))?;
         let crit = ev.eval(&args[i + 1]);
         if let Value::Error(e) = crit {
             return Err(e);

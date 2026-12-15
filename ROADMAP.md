@@ -53,8 +53,9 @@ What could make someone lose work or give up on day one.
 - [ ] `.xlsx` fidelity: zero-height rows, default row height per sheet, medium
       and thick borders, hidden row/column headers, zoom per sheet, table `dxf`
       formats, duplicated waterfall chart title.
-- [ ] A defined name used as a range in `COUNTIF` and as a list in `MATCH`.
-- [ ] Window title when opening a file that isn't `.fshz` (today "Sem título.fshz").
+- [x] A defined name used as a range in `COUNTIF` and as a list in `MATCH` (checked 15/12/2026, test
+      `nome_em_criterio.rs`; a name that does not exist now gives #NAME? there, not #VALUE!).
+- [x] Window title when opening a file that isn't `.fshz` (shows the opened file's name; checked 15/12/2026).
 - [ ] Open and repair a corrupted file.
 - [ ] **Several FeatherSheet windows working together** (references to another
       open workbook, `=[Sales.fshz]Sheet1!A1`, already work):

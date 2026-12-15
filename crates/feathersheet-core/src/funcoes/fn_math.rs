@@ -1,7 +1,7 @@
 //! Funções matemáticas da planilha em Rust: SOMA, SOMASE, ARRED, ABS, RAIZ, POTÊNCIA, etc.
 //! Também: PAR, ÍMPAR, MDC, MMC, MARRED, ROMANO, BASE, trigonometria extra (COT, SEC…), TETO/ARREDMULTB.MAT, COMBINA, MUNIT, SOMASERIES, SOMAX2DY2…
 
-use crate::funcoes::fn_helpers::node_rect;
+use crate::funcoes::fn_helpers::{erro_de_faixa, node_rect};
 use crate::formula::ast::Node;
 use crate::formula::evaluator::Evaluator;
 use crate::funcoes::fn_helpers::{arity, collect, err_num, err_value, has, linhas_com_conteudo, make_predicate, LeitorFaixa};
@@ -31,7 +31,7 @@ pub fn fn_sumif(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 
     let range_rect = match node_rect(range_node, ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(range_node, ev))),
     };
     let sum_rect = match node_rect(sum_node, ev) {
         Some(r) => r,
@@ -489,7 +489,7 @@ pub fn fn_sumifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
     let sum_rect = match node_rect(&args[0], ev) {
         Some(r) => r,
-        None => return err_value(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
     struct CriteriaPair {
