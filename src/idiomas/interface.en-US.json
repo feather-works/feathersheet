@@ -6933,5 +6933,8 @@
  "Abrir um .xlsm converte as macros VBA sem parar a janela.": "Opening an .xlsm converts the VBA macros without stopping the window.",
  "SOMA(\"x\") dá #VALOR! e ATAN2(0;0) dá #DIV/0!, como no Excel.": "SUM(\"x\") gives #VALUE! and ATAN2(0,0) gives #DIV/0!, as in Excel.",
  "Excluir todas as linhas de um intervalo deixa #REF! na fórmula, como no Excel.": "Deleting every row of a range leaves #REF! in the formula, as in Excel.",
- "No modo micro, o menu Ver passou a se chamar Exibir, como a aba da faixa.": "In micro mode, the View menu is now named like the ribbon tab."
+ "No modo micro, o menu Ver passou a se chamar Exibir, como a aba da faixa.": "In micro mode, the View menu is now named like the ribbon tab.",
+ "O arquivo parece cortado no fim (cópia ou download incompleto): {m}": "The file looks cut off at the end (incomplete copy or download): {m}",
+ "Aba \"{nome}\": {e}": "Sheet \"{nome}\": {e}",
+ "Aberto com abas danificadas, que ficaram vazias: {}. Salve com outro nome para não apagar o original.": "Opened with damaged sheets, which were left empty: {}. Save under another name so the original is not overwritten."
 }

@@ -603,7 +603,9 @@ fn ler_fluxo_com<R: Read>(origem: R, versao: u32, compacto: bool, previa: Option
             let planos = if compacto { planos_da_aba(&aba, pool.insert(Default::default())) } else { Default::default() };
             // Direto do gzip para as colunas, sem o bloco inteiro na memória.
             colunas = crate::arrow_fluxo::ler_colunas_com_plano(&mut leitor, len, aba.len.unwrap_or(0), planos)
-                .map_err(|e| feathersheet_core::trf!("Bloco Arrow FSH3 inválido: {e}"))?;
+                .map_err(|e| feathersheet_core::trf!("Bloco Arrow FSH3 inválido: {e}"))
+                // Qual aba quebrou: o resto do arquivo vem depois dela no mesmo fluxo e não dá para ler.
+                .map_err(|e| { let nome = &aba.n; feathersheet_core::trf!("Aba \"{nome}\": {e}") })?;
             deslocamento = deslocamento.checked_add(len).ok_or("Blocos Arrow grandes demais")?;
         }
         sheets.push(montar_aba_lida_com_pool(aba, &tabela, colunas, pool)?);

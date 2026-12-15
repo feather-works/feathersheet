@@ -24,6 +24,16 @@ pub struct Borders {
     /// `borderLineStyle` do motor. Vai para o `Style`, não para `borders`.
     #[serde(skip)]
     pub estilo_linha: Option<&'static str>,
+    /// Traço de cada lado (`Fina`, `Média`…), só quando os lados diferem (fina à esquerda, grossa
+    /// embaixo): o motor desenha com o `estilo_linha`, e a gravação do `.xlsx` devolve cada lado como veio.
+    #[serde(rename = "leftStyle", skip_serializing_if = "Option::is_none")]
+    pub left_style: Option<&'static str>,
+    #[serde(rename = "rightStyle", skip_serializing_if = "Option::is_none")]
+    pub right_style: Option<&'static str>,
+    #[serde(rename = "topStyle", skip_serializing_if = "Option::is_none")]
+    pub top_style: Option<&'static str>,
+    #[serde(rename = "bottomStyle", skip_serializing_if = "Option::is_none")]
+    pub bottom_style: Option<&'static str>,
 }
 
 #[derive(Debug, Default, Clone, Serialize)]
@@ -327,11 +337,12 @@ fn read_border(b: &XmlNode) -> Option<Borders> {
                     };
                     let peso = |t: Option<&str>| match t { Some("Grossa") => 3, Some("Média") => 2, Some("Tracejada") => 1, _ => 0 };
                     if peso(traco) > peso(out.estilo_linha) { out.estilo_linha = traco; }
+                    let traco = Some(traco.unwrap_or("Fina"));
                     match side {
-                        "left" => out.left = Some(true),
-                        "right" => out.right = Some(true),
-                        "top" => out.top = Some(true),
-                        "bottom" => out.bottom = Some(true),
+                        "left" => (out.left, out.left_style) = (Some(true), traco),
+                        "right" => (out.right, out.right_style) = (Some(true), traco),
+                        "top" => (out.top, out.top_style) = (Some(true), traco),
+                        "bottom" => (out.bottom, out.bottom_style) = (Some(true), traco),
                         _ => unreachable!(),
                     }
                     if out.color.is_none() {
@@ -342,6 +353,12 @@ fn read_border(b: &XmlNode) -> Option<Borders> {
                 }
             }
         }
+    }
+    // Todos os lados iguais: o `estilo_linha` basta (o arquivo não ganha chave à toa).
+    let mut tracos = [out.left_style, out.right_style, out.top_style, out.bottom_style].into_iter().flatten();
+    let primeiro = tracos.next();
+    if tracos.all(|t| Some(t) == primeiro) {
+        (out.left_style, out.right_style, out.top_style, out.bottom_style) = (None, None, None, None);
     }
     has.then_some(out)
 }

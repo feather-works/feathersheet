@@ -39,7 +39,7 @@ mod vistas;
 pub use vistas::{ler_vistas_arquivo, ler_vistas_bytes, VistaAba};
 pub(crate) mod xml;
 
-pub use native::{conferir_tamanho_xlsx, ler_xlsx_arquivo, ler_xlsx_workbook};
+pub use native::{conferir_tamanho_xlsx, ler_xlsx_arquivo, ler_xlsx_arquivo_recuperando, ler_xlsx_recuperando, ler_xlsx_workbook};
 
 use serde::Serialize;
 use std::io::{Cursor, Read};

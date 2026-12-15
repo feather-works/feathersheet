@@ -4,6 +4,26 @@
 
 ## Depois da v0.5.3 (para a 0.5.4)
 
+- **Fidelidade do `.xlsx` e arquivo estragado (15/12/2026):**
+  - Borda com traço diferente por lado (fina à esquerda, grossa embaixo) volta igual ao `.xlsx`: a leitura guarda
+    `leftStyle`/`rightStyle`/`topStyle`/`bottomStyle` dentro de `borders` só quando os lados diferem
+    (`xlsx_read/styles.rs`), o motor segue desenhando com o `borderLineStyle` (o mais forte) e a gravação usa os
+    traços por lado enquanto eles batem com os lados e o estilo atuais (`xlsx_write::tracos_por_lado`); mudar a borda
+    volta a um traço só. Linhas de altura zero (`ht="0"`, com ou sem `customHeight`, e `hidden`) e bordas médias e
+    grossas iguais nos quatro lados já iam e voltavam; o teste `tests/fidelidade_linhas_bordas_xlsx.rs` cobre
+    `.xlsx` → `.xlsx` → `.xlsx` e `.xlsx` → `.fshz` → `.xlsx`.
+  - `.xlsx` com aba estragada (XML cortado, bytes comprimidos ruins) abre as outras abas pelo
+    `xlsx_read::ler_xlsx_recuperando`/`ler_xlsx_arquivo_recuperando`: a quebrada fica vazia com o nome e a lista diz
+    qual e por quê. Só a abertura do app usa essa variante (`ABAS_DANIFICADAS` em `documento_operacoes.rs`): abre sem
+    `caminho` (Ctrl+S pede outro nome) e a barra de status lista as abas. O `ler_xlsx_workbook` de sempre (MCP, testes)
+    recusa com o erro da aba, como antes; a primeira versão usava uma lista global no `io`, que uma leitura do MCP ao
+    vivo podia esvaziar antes do `instalar` (achado do audit). Todas estragadas: erro com o nome da aba. Zip sem o fim
+    (download cortado): "O arquivo parece cortado no fim". `.fshz`: o erro de bloco diz a aba. Teste
+    `tests/arquivo_corrompido.rs`. Pendente: remontar o zip cortado pelos cabeçalhos locais e, no `.fshz`, ficar com
+    as abas lidas antes da quebra.
+  Novidade da 0.5.4: "Um .xlsx com uma aba estragada abre assim mesmo; a aba quebrada fica vazia e o Ctrl+S pede outro
+  nome." e "Bordas com traço diferente em cada lado voltam iguais ao .xlsx."
+
 - **Faixa que não existe dá o erro dela (15/12/2026):** CONT.SE, SOMASE, MÉDIASE, CONT.SES/SOMASES/…, MÁXIMOSES,
   MÍNIMOSES, CONTAR.VAZIO, PROCV/PROCH e PROCX com um nome que não existe (ou `#REF!`) no lugar do intervalo davam #VALOR!;
   agora dão #NOME? (ou #REF!), como no Excel (`fn_helpers::erro_de_faixa`, usado onde `node_rect` falha).

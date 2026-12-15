@@ -493,10 +493,12 @@ impl App {
         if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("xlsx") || e.eq_ignore_ascii_case("xlsm")) {
             // O leitor do Excel não conta bytes: barra sem porcentagem.
             feathersheet_io::progresso::fase(feathersheet_io::progresso::Fase::Montando);
-            if let Some(zip) = senha_abrir::decifrado(path) {
-                return feathersheet_io::xlsx_read::ler_xlsx_workbook(zip?);
-            }
-            return feathersheet_io::xlsx_read::ler_xlsx_arquivo(path);
+            let (pasta, folha, danificadas) = match senha_abrir::decifrado(path) {
+                Some(zip) => feathersheet_io::xlsx_read::ler_xlsx_recuperando(zip?)?,
+                None => feathersheet_io::xlsx_read::ler_xlsx_arquivo_recuperando(path)?,
+            };
+            *ABAS_DANIFICADAS.lock().unwrap_or_else(|e| e.into_inner()) = danificadas;
+            return Ok((pasta, folha));
         }
         let bytes = std::fs::read(path)
             .map_err(|e| trf!("Não consegui ler {}: {e}", path.display()))?;
@@ -520,7 +522,9 @@ impl App {
             (feathersheet_io::para_workbook::para_workbook_soltando(lida), folha)
         } else if ext == "xlsx" || ext == "xlsm" {
             // OOXML incremental direto no armazenamento Rust, sem JSON de células.
-            feathersheet_io::xlsx_read::ler_xlsx_workbook(bytes)?
+            let (pasta, folha, danificadas) = feathersheet_io::xlsx_read::ler_xlsx_recuperando(bytes)?;
+            *ABAS_DANIFICADAS.lock().unwrap_or_else(|e| e.into_inner()) = danificadas;
+            (pasta, folha)
         } else if ext == "csv" || ext == "tsv" {
             // APP-011: o adaptador do IO importa em lotes pelo parser
             // compartilhado, mas mantém o armazenamento colunar do Sheet.
@@ -581,7 +585,9 @@ impl App {
         let recuperacao = path.starts_with(Self::pasta_temporarios());
         // `.xlsx`/`.xlsm` também: Ctrl+S grava de volta no mesmo formato, como no Excel
         // (o salvamento automático continua só no `.fshz`).
-        self.caminho = if matches!(ext.as_str(), "fshz" | "xlsx" | "xlsm") && !recuperacao { Some(path.clone()) } else { None };
+        // Aba danificada que veio vazia: Ctrl+S por cima apagaria o que ainda dá para salvar do original, então pede "Salvar como".
+        let danificadas = std::mem::take(&mut *ABAS_DANIFICADAS.lock().unwrap_or_else(|e| e.into_inner()));
+        self.caminho = if matches!(ext.as_str(), "fshz" | "xlsx" | "xlsm") && !recuperacao && danificadas.is_empty() { Some(path.clone()) } else { None };
         self.marcar_disco();
         // Lê agora, com a senha que abriu o arquivo: se a senha mudar antes de salvar, o
         // aviso do que se perderia ainda sabe ler o original.
@@ -614,6 +620,8 @@ impl App {
                 let perdidas = XLSB_PERDIDAS.swap(0, std::sync::atomic::Ordering::Relaxed);
                 let base = trf!("Aberto: {} — do .xlsb vêm valores, fórmulas e nomes; a formatação, as mesclas e os gráficos não. Salve como .xlsx ou .fshz.", path.display());
                 if perdidas == 0 { base } else { format!("{base} {}", trf!("{perdidas} fórmulas não puderam ser lidas e ficaram só com o valor.")) }
+            } else if !danificadas.is_empty() {
+                trf!("Aberto com abas danificadas, que ficaram vazias: {}. Salve com outro nome para não apagar o original.", danificadas.join("; "))
             } else { trf!("Aberto: {}", path.display()) };
             self.registrar_arquivo_recente(&path);
         }
@@ -1491,6 +1499,9 @@ mod testes_formato_sugerido {
 
 /// Fórmulas do último `.xlsb` aberto que o calamine não leu (vão só com o valor).
 static XLSB_PERDIDAS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// As abas do `.xlsx` aberto que vieram vazias por estarem estragadas (`Aba "X": erro`); o `instalar` lê e esvazia.
+/// Só a abertura escreve aqui (o MCP ao vivo lê arquivos pelo `ler_xlsx_workbook`, que recusa aba estragada).
+static ABAS_DANIFICADAS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// A cópia de `area` (já cortada na área usada) com o que o Colar e o Colar especial precisam. Fora da
 /// janela para poder rodar noutra thread com a pasta (#204).

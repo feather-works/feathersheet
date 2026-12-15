@@ -697,6 +697,22 @@ pub fn ler_xlsx_arquivo(path: &std::path::Path) -> Result<(Workbook, usize), Str
 /// Abre XLSX grande no Workbook nativo. Não há segunda cópia dos dados em JSON.
 /// Retorna a pasta pronta e a aba ativa, como os outros codecs da GUI.
 pub fn ler_xlsx_workbook(bytes: Vec<u8>) -> Result<(Workbook, usize), String> {
+    // Quem grava de volta sem avisar (MCP, testes) não recebe aba vazia no lugar da estragada: recusa, como antes.
+    let (pasta, ativa, danificadas) = ler_xlsx_recuperando(bytes)?;
+    match danificadas.into_iter().next() { Some(e) => Err(e), None => Ok((pasta, ativa)) }
+}
+
+/// [`ler_xlsx_arquivo`] que abre mesmo com abas estragadas: elas vêm vazias, com o nome, e a lista diz quais e
+/// por quê (`Aba "X": erro`). Quem chama não pode gravar por cima do original sem avisar.
+pub fn ler_xlsx_arquivo_recuperando(path: &std::path::Path) -> Result<(Workbook, usize, Vec<String>), String> {
+    conferir_tamanho_xlsx(path)?;
+    let bytes = std::fs::read(path)
+        .map_err(|e| feathersheet_core::trf!("Não foi possível ler {}: {e}", path.display()))?;
+    ler_xlsx_recuperando(bytes)
+}
+
+/// [`ler_xlsx_workbook`] que abre mesmo com abas estragadas (ver [`ler_xlsx_arquivo_recuperando`]).
+pub fn ler_xlsx_recuperando(bytes: Vec<u8>) -> Result<(Workbook, usize, Vec<String>), String> {
     if crate::xlsx_senha::eh_protegido(&bytes) {
         return Err(crate::xlsx_senha::PEDE_SENHA.into());
     }
@@ -704,7 +720,11 @@ pub fn ler_xlsx_workbook(bytes: Vec<u8>) -> Result<(Workbook, usize), String> {
         return Err(format!("Arquivo XLSX excede {} MiB compactados", LIMITE_XLSX_NATIVO / 1_048_576));
     }
     let mut arquivo = ZipArchive::new(Cursor::new(std::sync::Arc::<[u8]>::from(bytes)))
-        .map_err(|e| feathersheet_core::trf!("Não parece um arquivo XLSX/ZIP válido: {e}"))?;
+        .map_err(|e| match e {
+            // Sem o índice do fim do zip: cópia ou download que parou no meio.
+            ZipError::InvalidArchive(m) if m.contains("EOCD") => feathersheet_core::trf!("O arquivo parece cortado no fim (cópia ou download incompleto): {m}"),
+            e => feathersheet_core::trf!("Não parece um arquivo XLSX/ZIP válido: {e}"),
+        })?;
     let book_xml = entry_text(&mut arquivo, "xl/workbook.xml")?;
     let book = xml::parse_xml(&book_xml)?;
     if book.name != "workbook" {
@@ -785,7 +805,8 @@ pub fn ler_xlsx_workbook(bytes: Vec<u8>) -> Result<(Workbook, usize), String> {
         let _paleta = super::cores::instalar(&tema_xml, &estilos_xml);
         let (pasta, basename) = caminho.rsplit_once('/').unwrap_or(("", caminho.as_str()));
         let rels_aba = sheet::read_rels(&super::entry_text_com_limite(zip, &format!("{pasta}/_rels/{basename}.rels"), MAX_SHARED_STRINGS_XML)?);
-        let resumo = ler_aba(zip, caminho, nome, &strings, &xfs, &estilos, &rels_aba, &imagens_vm, &mut folha, por_aba, &livros)?;
+        let resumo = ler_aba(zip, caminho, nome, &strings, &xfs, &estilos, &rels_aba, &imagens_vm, &mut folha, por_aba, &livros)
+            .map_err(|e| feathersheet_core::trf!("Aba \"{nome}\": {e}"))?;
         folha.comentarios = super::comentarios::ler_comentarios(zip, caminho);
         // Controles de formulário (botão, botão de girar…): objetos da aba, com as formas.
         let controles = super::controles::ler_da_aba(zip, caminho);
@@ -796,11 +817,23 @@ pub fn ler_xlsx_workbook(bytes: Vec<u8>) -> Result<(Workbook, usize), String> {
         }
         Ok::<_, String>((idx, folha, resumo))
     });
-    for (lida, (_, _, oculta)) in lidas.into_iter().zip(&caminhos) {
-        let (idx, mut folha, resumo) = lida?;
+    let mut danificadas = Vec::new();
+    for (idx, (lida, (nome, _, oculta))) in lidas.into_iter().zip(&caminhos).enumerate() {
+        // Aba que não deu para ler (zip ou XML estragado): fica vazia com o nome, e as outras abrem.
+        let (mut folha, resumo) = match lida {
+            Ok((_, folha, resumo)) => (folha, resumo),
+            Err(e) => {
+                danificadas.push(e);
+                (Sheet::new(nome.clone()), sheet::SheetJson { name: nome.clone(), ..Default::default() })
+            }
+        };
         folha.oculta = *oculta;
         workbook.aba_mut(idx).expect("aba recém-criada").sheet = folha;
         resumos.push(resumo);
+    }
+    // Nenhuma aba lida: não há o que recuperar.
+    if !danificadas.is_empty() && danificadas.len() == caminhos.len() {
+        return Err(danificadas.swap_remove(0));
     }
     if workbook.is_empty() { workbook.criar_aba("Planilha1"); }
     workbook.propriedades = propriedades(&mut arquivo);
@@ -926,7 +959,7 @@ pub fn ler_xlsx_workbook(bytes: Vec<u8>) -> Result<(Workbook, usize), String> {
     }
     // A aba que o Excel mostrava ao salvar (`activeTab`), se estiver visível.
     let ativa = aba_ativa(&book).filter(|&i| workbook.aba(i).is_some_and(|a| !a.sheet.oculta)).unwrap_or(0);
-    Ok((workbook, ativa))
+    Ok((workbook, ativa, danificadas))
 }
 
 /// `<bookViews><workbookView activeTab="n"/>`.

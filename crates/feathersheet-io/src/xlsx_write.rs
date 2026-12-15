@@ -451,6 +451,21 @@ fn pt_da_fonte(px: f64) -> f64 {
     PADRAO.iter().copied().find(|p| (p - pt).abs() <= 0.375 + 1e-9).unwrap_or_else(|| arredondar(pt))
 }
 
+/// O traço de cada lado (`leftStyle`…, lido de um `.xlsx` com lados diferentes) ainda vale: cada lado ligado
+/// tem o seu, nenhum desligado tem, e o mais forte é o `borderLineStyle` atual. Mudar o estilo ou os lados
+/// (Formatar células, Desenhar borda) desfaz a conta, e a célula volta a um traço só.
+// shortcut: redesenhar os mesmos lados com o mesmo traço mais forte mantém os traços lidos; trocar ao editar se incomodar.
+fn tracos_por_lado(b: &BTreeMap<String, Campo>, estilo_linha: Option<&str>) -> bool {
+    let peso = |t: Option<&str>| match t { Some("Grossa") => 3, Some("Média") => 2, Some("Tracejada") => 1, _ => 0 };
+    let mut mais_forte = None;
+    for lado in ["left", "right", "top", "bottom"] {
+        let traco = texto(b, &format!("{lado}Style"));
+        if verdadeiro(b.get(lado)) != traco.is_some() { return false; }
+        if peso(traco.as_deref()) > peso(mais_forte.as_deref()) { mais_forte = traco; }
+    }
+    mais_forte.is_some() && peso(mais_forte.as_deref()) == peso(estilo_linha)
+}
+
 fn borda_xml(b: &BTreeMap<String, Campo>, estilo_linha: Option<&str>) -> String {
     let cor = para_argb(texto(b, "color"));
     // `borderLineStyle` do estilo (Formatar células, Desenhar borda).
@@ -460,8 +475,11 @@ fn borda_xml(b: &BTreeMap<String, Campo>, estilo_linha: Option<&str>) -> String 
         Some("Tracejada") => "dashed",
         _ => "thin",
     };
+    let por_lado = tracos_por_lado(b, estilo_linha);
     let lado = |nome: &str| {
         if verdadeiro(b.get(nome)) {
+            let traco = por_lado.then(|| texto(b, &format!("{nome}Style"))).flatten()
+                .map_or(traco, |t| match t.as_str() { "Média" => "medium", "Grossa" => "thick", "Tracejada" => "dashed", _ => "thin" });
             match &cor {
                 Some(c) => format!("<{nome} style=\"{traco}\"><color rgb=\"{c}\"/></{nome}>"),
                 None => format!("<{nome} style=\"{traco}\"></{nome}>"),
