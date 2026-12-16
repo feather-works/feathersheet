@@ -2,12 +2,12 @@
 //! linhas ocultas e outros subtotais aninhados, como o Excel.
 //!
 //! Precisam da REFERÊNCIA (não dos valores), por isso leem o `Node` direto.
-//! Linha oculta = altura 0 (é como o filtro e o "ocultar" aparecem no motor);
-//! o motor não distingue "oculta por filtro" de "oculta à mão", então 1–11
-//! também ignoram linhas ocultas (o caso que importa: a tabela filtrada). A
-//! exceção é a linha de um grupo da estrutura de tópicos: recolhida, ela é
-//! "oculta à mão" como no Excel, e o 1–11 continua somando (o total do
-//! Subtotal não some ao clicar no nível 2).
+//! Linha oculta = altura 0 (é como o filtro e o "ocultar" aparecem no motor).
+//! Como no Excel, 101–111 pulam toda linha oculta e 1–11 só as filtradas: as
+//! ocultas nos dados de uma tabela ou AutoFiltro com critério ativo (ver
+//! `sheet::linhas_de_filtro`). Oculta à mão
+//! fora disso, ou recolhida num grupo da estrutura de tópicos, o 1–11 soma (o
+//! total do Subtotal não some ao clicar no nível 2).
 //! As opções (1–11, 101–111 e as de AGREGAR) seguem a documentação do Excel.
 
 use crate::celulas::refs::Rect;
@@ -32,10 +32,8 @@ pub fn fn_subtotal(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     if !(1..=11).contains(&func) {
         return erro(ErrorCode::Value);
     }
-    // 1–11: só filtradas; 101–111: também as ocultas à mão. O motor só
-    // separa as recolhidas da estrutura de tópicos (ver nota do módulo).
-    // Subtotais aninhados saem sempre.
-    let ocultas = if code > 100 { Ocultas::Todas } else { Ocultas::ForaDeTopico };
+    // 1–11: só filtradas; 101–111: também as ocultas à mão. Subtotais aninhados saem sempre.
+    let ocultas = if code > 100 { Ocultas::Todas } else { Ocultas::SoFiltradas };
     executar(func, ocultas, false, true, &args[1..], None, ev)
 }
 
@@ -63,7 +61,7 @@ pub fn desloc_por_item(args: &[Node], ev: &Evaluator<'_>) -> Option<Computed> {
     if !(1..=11).contains(&func) {
         return Some(erro(ErrorCode::Value));
     }
-    let ocultas = if code > 100 { Ocultas::Todas } else { Ocultas::ForaDeTopico };
+    let ocultas = if code > 100 { Ocultas::Todas } else { Ocultas::SoFiltradas };
     let mut novos = dentro.clone();
     let linhas = m.rows().iter().map(|linha| linha.iter().map(|v| {
         let Value::Number(n) = v else { return Value::erro(ErrorCode::Value) };
@@ -117,8 +115,8 @@ pub fn fn_aggregate(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 enum Ocultas {
     Nenhuma,
     Todas,
-    /// As ocultas, menos as recolhidas de um grupo (`SUBTOTAL` 1–11).
-    ForaDeTopico,
+    /// Só as filtradas (`SUBTOTAL` 1–11): não as ocultas à mão nem as recolhidas de um grupo.
+    SoFiltradas,
 }
 
 fn executar(
@@ -161,13 +159,16 @@ fn coletar_ref(rect: &Rect, ocultas: Ocultas, aninhados: bool, ev: &Evaluator<'_
     achados.sort_by_key(|(r, c, _)| (*r, *c));
     achados.dedup_by_key(|(r, c, _)| (*r, *c));
     let mut linha_ok: Option<(u32, bool)> = None;
+    // Lidas só se houver linha oculta na faixa (o JSON das tabelas, uma vez por referência).
+    let mut filtradas: Option<Vec<(u32, u32)>> = None;
     for (r, c, v) in achados {
         if ocultas != Ocultas::Nenhuma {
             let visivel = match linha_ok {
                 Some((lr, ok)) if lr == r => ok,
                 _ => {
                     let ok = !ev.ctx.linha_oculta(r, sheet)
-                        || (ocultas == Ocultas::ForaDeTopico && ev.ctx.linha_no_topico(r, sheet));
+                        || (ocultas == Ocultas::SoFiltradas && (ev.ctx.linha_no_topico(r, sheet)
+                            || !filtradas.get_or_insert_with(|| ev.ctx.linhas_de_filtro(sheet)).iter().any(|&(a, b)| a <= r && r <= b)));
                     linha_ok = Some((r, ok));
                     ok
                 }
@@ -273,7 +274,8 @@ mod testes {
         for (i, v) in ["10", "20", "30", "40"].iter().enumerate() {
             s.set_cell_raw(i as u32, 0, (*v).into(), None);
         }
-        s.row_heights.insert(1, 0); // A2 oculta
+        s.row_heights.insert(1, 0); // A2 oculta pelo filtro de A1:A4
+        s.tb = Some(r#"[{"area":{"r0":0,"c0":0,"r1":3,"c1":0},"temCabecalho":false,"filtros":[{"col":0,"criterio":{}}]}]"#.into());
         s
     }
 
@@ -289,6 +291,25 @@ mod testes {
         assert_eq!(num(&mut s, "=SUBTOTAL(109;A1:A4)", 9), Value::Number(80.0));
         assert_eq!(num(&mut s, "=SUBTOTAL(103;A1:A4)", 9), Value::Number(3.0));
         assert_eq!(num(&mut s, "=SUM(A1:A4)", 9), Value::Number(100.0));
+    }
+
+    /// Como no Excel: a linha oculta à mão (fora de filtro ativo) entra no 1–11 e sai do 101–111.
+    #[test]
+    fn subtotal_1_a_11_soma_a_oculta_a_mao() {
+        let mut s = aba();
+        s.tb = None;
+        assert_eq!(num(&mut s, "=SUBTOTAL(9;A1:A4)", 9), Value::Number(100.0));
+        assert_eq!(num(&mut s, "=SUBTOTAL(109;A1:A4)", 9), Value::Number(80.0));
+        assert_eq!(num(&mut s, "=SUBTOTAL(3;A1:A4)", 9), Value::Number(4.0));
+        assert_eq!(num(&mut s, "=SUBTOTAL(103;A1:A4)", 9), Value::Number(3.0));
+        // Filtro sem critério (as setas só): a oculta continua à mão.
+        s.tb = Some(r#"[{"area":{"r0":0,"c0":0,"r1":3,"c1":0},"temCabecalho":false,"filtros":[]}]"#.into());
+        assert_eq!(num(&mut s, "=SUBTOTAL(9;A1:A4)", 9), Value::Number(100.0));
+        // Com cabeçalho (o padrão), a primeira linha não é dado: oculta ali é à mão.
+        s.tb = Some(r#"[{"area":{"r0":1,"c0":0,"r1":3,"c1":0},"filtros":[{"col":0,"criterio":{}}]}]"#.into());
+        assert_eq!(num(&mut s, "=SUBTOTAL(9;A1:A4)", 9), Value::Number(100.0));
+        s.tb = Some(r#"[{"area":{"r0":0,"c0":0,"r1":3,"c1":0},"filtros":[{"col":0,"criterio":{}}]}]"#.into());
+        assert_eq!(num(&mut s, "=SUBTOTAL(9;A1:A4)", 9), Value::Number(80.0));
     }
 
     #[test]

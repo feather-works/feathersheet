@@ -16,15 +16,16 @@ use feathersheet_core::{
 pub(crate) fn celulas_especiais(
     pasta: &Workbook, aba: usize, area: &Rect, tipo: &str, filtros: &[crate::pasta::PedidoFiltro],
 ) -> Result<Vec<(u32, u32)>, String> {
-    if !matches!(tipo, "blanks" | "formulas" | "constants" | "errors" | "visible") {
-        return Err(feathersheet_core::trf!("Tipo inválido: {tipo}. Use blanks, formulas, constants, errors ou visible"
+    if !matches!(tipo, "blanks" | "formulas" | "constants" | "errors" | "visible" | "visibleRows" | "unfiltered") {
+        return Err(feathersheet_core::trf!("Tipo inválido: {tipo}. Use blanks, formulas, constants, errors, visible, visibleRows ou unfiltered"
         ));
     }
     let sheet = &pasta.aba(aba).ok_or("Aba inexistente")?.sheet;
     let mut resultado = Vec::new();
-    if tipo == "visible" {
-        let escondidas = crate::visiveis::linhas_escondidas(pasta, aba, area.r0, area.r1, filtros)?;
-        let colunas: Vec<u32> = (area.c0..=area.c1).filter(|&c| !sheet.coluna_oculta(c)).collect();
+    // `visibleRows` e `unfiltered` olham só as linhas (as do `Subtotal` 101–111 e 1–11): coluna oculta conta.
+    if matches!(tipo, "visible" | "visibleRows" | "unfiltered") {
+        let escondidas = crate::visiveis::linhas_escondidas(pasta, aba, area.r0, area.r1, filtros, tipo == "unfiltered")?;
+        let colunas: Vec<u32> = (area.c0..=area.c1).filter(|&c| tipo != "visible" || !sheet.coluna_oculta(c)).collect();
         for (row, _) in (area.r0..=area.r1).zip(&escondidas).filter(|(_, e)| !**e) {
             resultado.extend(colunas.iter().map(|&col| (row, col)));
         }

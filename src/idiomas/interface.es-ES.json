@@ -5744,7 +5744,7 @@
  "A quantidade deve ser inteiro a partir de 1": "La cantidad debe ser un entero a partir de 1",
  "Deslocamento de linha inválido": "Desplazamiento de fila no válido",
  "Deslocamento de coluna inválido": "Desplazamiento de columna no válido",
- "Tipo inválido: {tipo}. Use blanks, formulas, constants, errors ou visible": "Tipo no válido: {tipo}. Use blanks, formulas, constants, errors o visible",
+ "Tipo inválido: {tipo}. Use blanks, formulas, constants, errors, visible, visibleRows ou unfiltered": "Tipo no válido: {tipo}. Use blanks, formulas, constants, errors, visible, visibleRows o unfiltered",
  "{op}: parâmetro deve ser inteiro": "{op}: el parámetro debe ser un entero",
  "Intervalo inválido: {s}": "Rango no válido: {s}",
  "{op}: intervalo fora dos limites da planilha": "{op}: rango fuera de los límites de la hoja",

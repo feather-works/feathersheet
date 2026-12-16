@@ -4,6 +4,35 @@
 
 ## Depois da v0.5.3 (para a 0.5.4)
 
+- **SUBTOTAL 1–11 soma a linha oculta à mão, como o Excel (16/12/2026):** antes o motor pulava toda linha oculta
+  também no 1–11 (só a recolhida de um grupo de tópicos entrava). Agora 1–11 pulam só as filtradas, que são as
+  ocultas nos dados de uma tabela ou AutoFiltro com critério ligado (`sheet::linhas_de_filtro`, lido do `tb` sem
+  JSON; o xlsx não guarda quem escondeu a linha, e dentro de um filtro ativo o Excel também a trata como filtrada);
+  101–111 seguem pulando as duas. Vale na fórmula da célula (preguiçoso e paralelo) e no
+  `WorksheetFunction.Subtotal` das macros convertidas, que usa os tipos novos `"unfiltered"` e `"visibleRows"` do
+  `specialCells` (só linhas: coluna oculta conta, como no SUBTOTAL; F1 nas 4 línguas). Testes:
+  `fn_subtotal::subtotal_1_a_11_soma_a_oculta_a_mao` e a macro 75 da bateria (oculta à mão + AutoFilter da macro +
+  fórmula). A suíte do core depois da rodada 8 (`casa_curinga`) passou inteira: 1248 ok.
+
+- **Levantamento: segmentações (#145, 16/12/2026; só leitura, sem código).**
+  - *Já existe, para tabela dinâmica:* Inserir ▸ Segmentação de dados (cartão de botões, um por item; escolher vários
+    itens filtra a dinâmica e o gráfico dela; `app/dinamica_ui/segmentacao.rs`); Conexões de relatório (a mesma
+    segmentação filtra outras dinâmicas da mesma origem, `liga` no JSON); linha do tempo (filtro de datas); e o
+    `.xlsx` de ida e volta das duas (`xlsx_write_segmentacao.rs`: `slicerCache` com `tabular pivotCacheId`, `slicerN.xml`,
+    `sle:slicer` no desenho, nome `Slicer_<campo>`; `xlsx_read/segmentacoes.rs`; `timelineCache`). Teste
+    `segmentacao_vai_e_volta` (`tests/dinamica_xlsx.rs`). O filtro da dinâmica (itens ocultos, `pageFields`) é o mesmo
+    que o cartão usa.
+  - *Falta:* segmentação de **tabela comum** (Design da Tabela ▸ Inserir segmentação; `table.insertSlicer` em
+    PARIDADE-EXCEL "Faltando"). Hoje o `.xlsx` com ela (cache sem `tabular`, `x15:tableSlicerCache`) é avisado como
+    "não convertido" (`nao_convertidos.rs`). Também não há estilos do cartão, número de colunas nem posição livre
+    (o cartão fica à direita da grade, na aba da dinâmica).
+  - *Menor versão útil:* segmentação de tabela comum reaproveitando o cartão da dinâmica, com o alvo trocado: escolher
+    itens grava o critério de lista no filtro da tabela pelo `tabelas::migracao::filtrar` (o mesmo das setas do
+    AutoFiltro, com Ctrl+Z), guardado no JSON da tabela (`tb`); sem estilos nem posição livre.
+  - *Tamanho estimado:* UI e filtro ~250 linhas (o cartão vira genérico: dinâmica ou tabela); `.xlsx` ida e volta do
+    `tableSlicerCache` ~150 linhas no feathersheet-io, mais um teste de ida e volta e um com arquivo do Excel. Uma a
+    duas rodadas. Estilos e posição livre ficam para depois (mais ~300 linhas, sem pedido de usuário).
+
 - **Mais macros VBA de escritório (#143, 16/12/2026):** 12 macros novas na bateria (63 a 74; 88 passam): Find com
   curinga e MatchCase, Evaluate como faixa, Dictionary (contagem por `d(k) = d(k) + 1`, CompareMode, Keys, Remove),
   Collection (Before, chave, o "existe?" com On Error), Do While/Until com IsEmpty e Offset, Format de data e número,

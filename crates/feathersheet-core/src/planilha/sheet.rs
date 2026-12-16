@@ -2244,6 +2244,14 @@ impl Sheet {
 /// Empresta a `Sheet` para o [`Evaluator`] enxergar como [`EvalContext`].
 /// Fica de fora do `impl Sheet` porque implementa uma trait de outro
 /// arquivo, não um método da struct.
+/// As faixas de linhas (inclusivas) em que uma linha oculta conta como filtrada (e não oculta à mão): os
+/// dados das tabelas e AutoFiltros da aba (`tb`) com critério ligado. O xlsx não guarda quem escondeu a
+/// linha: dentro de um filtro ativo, oculta é filtrada, como o Excel ao abrir.
+pub fn linhas_de_filtro(tb: Option<&str>) -> Vec<(u32, u32)> {
+    tb.map(crate::planilha::workbook::extrair_tabelas_de_tb).unwrap_or_default().into_iter()
+        .filter(|t| t.filtro_ativo).map(|t| (t.r0 + u32::from(t.tem_cabecalho), t.r1)).collect()
+}
+
 struct SheetCtx<'a> {
     sheet: &'a Sheet,
     host: Option<&'a dyn Hospedeiro>,
@@ -2523,6 +2531,10 @@ impl<'a> EvalContext for SheetCtx<'a> {
 
     fn linha_no_topico(&self, row: u32, sheet: Option<&str>) -> bool {
         self.alvo(sheet).is_some_and(|a| a.topicos.linhas.nivel(row) > 0)
+    }
+
+    fn linhas_de_filtro(&self, sheet: Option<&str>) -> Vec<(u32, u32)> {
+        self.alvo(sheet).map(|a| linhas_de_filtro(a.tb.as_deref())).unwrap_or_default()
     }
 
     fn linha_oculta(&self, row: u32, sheet: Option<&str>) -> bool {

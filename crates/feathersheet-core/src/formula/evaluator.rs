@@ -109,6 +109,12 @@ pub trait EvalContext {
         false
     }
 
+    /// As faixas de linhas (inclusivas) onde uma linha oculta foi escondida por filtro, não à mão
+    /// ([`crate::planilha::sheet::linhas_de_filtro`]). O `SUBTOTAL` 1–11 pula só essas.
+    fn linhas_de_filtro(&self, _sheet: Option<&str>) -> Vec<(u32, u32)> {
+        Vec::new()
+    }
+
     /// Se a célula guarda uma fórmula com `SUBTOTAL`/`AGREGAR` (que o
     /// subtotal de fora não deve contar duas vezes).
     fn celula_com_subtotal(&self, _row: u32, _col: u32, _sheet: Option<&str>) -> bool {

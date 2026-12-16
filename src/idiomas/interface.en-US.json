@@ -5744,7 +5744,7 @@
  "A quantidade deve ser inteiro a partir de 1": "The amount must be an integer starting at 1",
  "Deslocamento de linha inválido": "Invalid row offset",
  "Deslocamento de coluna inválido": "Invalid column offset",
- "Tipo inválido: {tipo}. Use blanks, formulas, constants, errors ou visible": "Invalid type: {tipo}. Use blanks, formulas, constants, errors or visible",
+ "Tipo inválido: {tipo}. Use blanks, formulas, constants, errors, visible, visibleRows ou unfiltered": "Invalid type: {tipo}. Use blanks, formulas, constants, errors, visible, visibleRows or unfiltered",
  "{op}: parâmetro deve ser inteiro": "{op}: parameter must be an integer",
  "Intervalo inválido: {s}": "Invalid range: {s}",
  "{op}: intervalo fora dos limites da planilha": "{op}: range outside the sheet limits",

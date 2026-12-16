@@ -471,7 +471,7 @@
       "merge": "Merges the cells; only the top-left content stays.",
       "unmerge": "Undoes the merges the range touches.",
       "isMerged": "Is the cell part of a merged region?",
-      "specialCells": "The addresses of the cells in the range of a kind: `\"blanks\"`, `\"formulas\"`, `\"constants\"`, `\"errors\"` or `\"visible\"` (those not in a hidden row or column; an AutoFilter requested earlier in the same macro counts too).",
+      "specialCells": "The addresses of the cells in the range of a kind: `\"blanks\"`, `\"formulas\"`, `\"constants\"`, `\"errors\"` or `\"visible\"` (those not in a hidden row or column; an AutoFilter requested earlier in the same macro counts too). For `Subtotal`: `\"visibleRows\"` (those not in a hidden row; hidden columns count) and `\"unfiltered\"` (those not in a row hidden by a filter; rows hidden by hand count).",
       "specialAreas": "The same cells as `specialCells`, joined into areas: `\"A1:C2,A4:C4\"` (empty when there are none; VBA's `SpecialCells`). A multi-area range works in the API: writing, clearing and formatting touch every area; `copy` pastes the areas together, without the gaps (the visible rows of a filter, one under the other); `value` and `rows` read the first area, as in Excel; sort, move and merge refuse.",
       "activeCell": "The focused cell: the top-left corner of the selection.",
       "intersect": "The intersection of two ranges, or `null` if they do not touch.",

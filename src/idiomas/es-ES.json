@@ -471,7 +471,7 @@
    "merge": "Combina las celdas; solo se conserva el contenido de la esquina superior izquierda.",
    "unmerge": "Deshace las combinaciones que toca el rango.",
    "isMerged": "¿La celda forma parte de una región combinada?",
-   "specialCells": "Las direcciones de las celdas del rango de un tipo: \"blanks\" (vacías), \"formulas\", \"constants\", \"errors\" o \"visible\" (las que no están en una fila o columna oculta; también vale el Autofiltro pedido antes en la misma macro).",
+   "specialCells": "Las direcciones de las celdas del rango de un tipo: \"blanks\" (vacías), \"formulas\", \"constants\", \"errors\" o \"visible\" (las que no están en una fila o columna oculta; también vale el Autofiltro pedido antes en la misma macro). Para el `Subtotal`: \"visibleRows\" (las que no están en una fila oculta; las columnas ocultas cuentan) y \"unfiltered\" (las que no están en una fila ocultada por un filtro; las ocultadas a mano cuentan).",
    "specialAreas": "Las mismas celdas de specialCells, juntas en áreas: \"A1:C2,A4:C4\" (vacío si no hay ninguna; el SpecialCells de VBA). El rango de varias áreas vale en la API: escribir, borrar y dar formato afectan a todas las áreas; copy pega las áreas juntas, sin los huecos (las filas visibles de un filtro, una debajo de otra); value y rows leen la primera área, como en Excel; ordenar, mover y combinar se rechazan.",
    "activeCell": "La celda enfocada: la esquina superior izquierda de la selección.",
    "intersect": "La intersección de dos rangos, o `null` si no se tocan.",

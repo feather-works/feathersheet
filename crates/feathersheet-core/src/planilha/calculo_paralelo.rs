@@ -62,6 +62,8 @@ struct Vista<'a> {
     /// `Sheet::linhas_ocultas_desde`: ocultas até o fim da aba.
     linhas_ocultas_desde: Option<u32>,
     topicos: &'a crate::planilha::sheet::topicos::EixoTopicos,
+    /// As tabelas e AutoFiltros da aba (`Sheet::tb`), para o `SUBTOTAL` saber das linhas filtradas.
+    tb: Option<&'a str>,
     /// Linhas (em ordem) das fórmulas avulsas por coluna: o valor delas mora
     /// no `RefCell` da aba, e só as de `prontas` podem ser lidas daqui.
     avulsas: HashMap<u32, Vec<u32>>,
@@ -90,6 +92,7 @@ impl<'a> Vista<'a> {
             row_heights: &sheet.row_heights,
             linhas_ocultas_desde: sheet.linhas_ocultas_desde,
             topicos: &sheet.topicos.linhas,
+            tb: sheet.tb.as_deref(),
             avulsas: avulsas_por_coluna(sheet),
             prontas,
             derramadas: sheet.areas_derramadas(),
@@ -469,6 +472,10 @@ impl EvalContext for Contexto<'_, '_> {
 
     fn linha_no_topico(&self, row: u32, sheet: Option<&str>) -> bool {
         self.indice(sheet).is_some_and(|a| self.abas[a].topicos.nivel(row) > 0)
+    }
+
+    fn linhas_de_filtro(&self, sheet: Option<&str>) -> Vec<(u32, u32)> {
+        self.indice(sheet).map(|a| crate::planilha::sheet::linhas_de_filtro(self.abas[a].tb)).unwrap_or_default()
     }
 
     fn linha_oculta(&self, row: u32, sheet: Option<&str>) -> bool {

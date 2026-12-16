@@ -834,7 +834,7 @@ impl HospedeiroMacros for HospedeiroSheet {
                     let s = sheet.estilo_resolvido(area.r0, area.c0).unwrap_or_default();
                     let formula = sheet.is_formula(area.r0, area.c0);
                     // O AutoFilter pedido antes na macro já esconde a linha (`Rows(3).Hidden` logo depois).
-                    let escondida = visiveis::linhas_escondidas(&e.pasta, aba, area.r0, area.r0, &e.extra.filtros)?.first() == Some(&true);
+                    let escondida = visiveis::linhas_escondidas(&e.pasta, aba, area.r0, area.r0, &e.extra.filtros, false)?.first() == Some(&true);
                     json!({ "bold": s.bold, "italic": s.italic, "underline": s.underline, "strikethrough": s.strike,
                         "fontColor": s.color, "background": s.bg, "fontSize": s.font_size, "fontFamily": s.font_family,
                         "alignHorizontal": match s.align { Align::Left => "left", Align::Center => "center", Align::Right => "right", Align::Auto => "general" },

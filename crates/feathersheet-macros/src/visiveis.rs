@@ -48,12 +48,14 @@ fn dentro(faixas: &[(u32, u32)], r: u32) -> bool {
 
 /// Para cada linha de `r0..=r1`, se está escondida: altura zero (fora as que um filtro
 /// da aba escondia e a macro mudou) ou escondida pelos filtros como a macro os deixou.
-pub(crate) fn linhas_escondidas(pasta: &Workbook, aba: usize, r0: u32, r1: u32, pedidos: &[PedidoFiltro]) -> Result<Vec<bool>, String> {
+/// `so_filtro`: só as escondidas por filtro (o `Subtotal` 1–11), não as ocultas à mão; oculta
+/// dentro de um filtro ativo que a macro não mexeu conta como filtrada, como no core.
+pub(crate) fn linhas_escondidas(pasta: &Workbook, aba: usize, r0: u32, r1: u32, pedidos: &[PedidoFiltro], so_filtro: bool) -> Result<Vec<bool>, String> {
     let viva = pasta.aba(aba).ok_or("Aba inexistente")?;
     let sheet = &viva.sheet;
     let altura_zero = |r: u32| sheet.linha_oculta(r);
     let meus: Vec<&AcaoFiltro> = pedidos.iter().filter(|p| p.aba == viva.id).map(|p| &p.acao).collect();
-    if meus.is_empty() {
+    if meus.is_empty() && !so_filtro {
         return Ok((r0..=r1).map(altura_zero).collect());
     }
     let mut tabelas: Vec<Filtro> = sheet.tb.as_deref()
@@ -98,5 +100,11 @@ pub(crate) fn linhas_escondidas(pasta: &Workbook, aba: usize, r0: u32, r1: u32, 
         if criterios.is_empty() || primeira > ultima { continue; }
         agora.extend(filtro::linhas_escondidas_com(primeira, ultima, &criterios, &ctx));
     }
-    Ok((r0..=r1).map(|r| (altura_zero(r) && !dentro(&antes, r)) || dentro(&agora, r)).collect())
+    let fixas: Vec<(u32, u32)> = tabelas.iter().filter(|t| !t.mexido && !t.criterios.is_empty())
+        .map(|t| (t.area.r0 + u32::from(t.cabecalho), t.area.r1)).collect();
+    Ok((r0..=r1).map(|r| if so_filtro {
+        dentro(&agora, r) || (altura_zero(r) && dentro(&fixas, r))
+    } else {
+        (altura_zero(r) && !dentro(&antes, r)) || dentro(&agora, r)
+    }).collect())
 }

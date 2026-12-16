@@ -290,12 +290,11 @@ const AJUDAS: &[(&str, &[&str], &str)] = &[
     const L = vba.letra;
     return aba.find(String(texto ?? ''), { range: `${L(c0)}${r0}:${L(c1)}${r1}`, after: `${L(lc)}${lr}`, wholeCell: op.inteira, matchCase: op.maiusculas, inFormulas: op.formulas, wildcards: true, reverse: !!op.anterior, byColumns: !!op.colunas });
   },"#),
-    ("subtotal", &["n", "recorte"], r#"  /** `WorksheetFunction.Subtotal(n, faixas…)`: 1 a 11 (ou 101 a 111) sobre as células visíveis, cada faixa como [aba, endereço]. */
+    ("subtotal", &["n", "recorte"], r#"  /** `WorksheetFunction.Subtotal(n, faixas…)`, cada faixa como [aba, endereço]: 1 a 11 pulam só as linhas filtradas, 101 a 111 também as ocultas à mão, como no Excel. */
   subtotal(k, ...faixas) {
-    // shortcut: 1 a 11 também pulam linhas ocultas à mão (no Excel só as do filtro); separar se alguém precisar.
-    const f = vba.n(k) % 100, vs = [];
+    const f = vba.n(k) % 100, tipo = vba.n(k) > 100 ? 'visibleRows' : 'unfiltered', vs = [];
     // Coluna inteira (`Range("A:A")`) só até o fim da área usada: senão seria um milhão de células.
-    for (const [aba, e] of faixas) for (const a of aba.specialCells(vba.recorte(aba, e), 'visible')) vs.push(aba.get(a));
+    for (const [aba, e] of faixas) for (const a of aba.specialCells(vba.recorte(aba, e), tipo)) vs.push(aba.get(a));
     if (vs.some((v) => app.isError(v))) throw new Error('Subtotal: erro numa célula da faixa');
     const ns = vs.filter((v) => typeof v === 'number'), soma = ns.reduce((a, b) => a + b, 0), m = soma / ns.length;
     const q = ns.reduce((a, b) => a + (b - m) ** 2, 0);

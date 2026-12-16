@@ -1531,9 +1531,11 @@ pub(crate) struct TabelaMeta {
     c0: u32,
     pub(crate) r1: u32,
     c1: u32,
-    tem_cabecalho: bool,
+    pub(crate) tem_cabecalho: bool,
     #[allow(dead_code)] // a linha de totais mora fora de `area`; mantido do .fshz
     mostrar_totais: bool,
+    /// Algum critério de filtro ligado (`"filtros"` com item): linha oculta nos dados é filtrada.
+    pub(crate) filtro_ativo: bool,
 }
 
 pub(crate) fn extrair_tabelas_de_tb(tb_str: &str) -> Vec<TabelaMeta> {
@@ -1577,6 +1579,8 @@ pub(crate) fn extrair_tabelas_de_tb(tb_str: &str) -> Vec<TabelaMeta> {
             let display_name = get_str("displayName");
             let tem_cabecalho = !chunk.contains("\"temCabecalho\":false");
             let mostrar_totais = chunk.contains("\"mostrarTotais\":true") || chunk.contains("\"hasTotals\":true");
+            let filtro_ativo = chunk.find("\"filtros\"").and_then(|p| chunk[p + 9..].split_once(':'))
+                .is_some_and(|(_, resto)| resto.trim_start().strip_prefix('[').is_some_and(|l| !l.trim_start().starts_with(']')));
             out.push(TabelaMeta {
                 nome,
                 display_name,
@@ -1586,6 +1590,7 @@ pub(crate) fn extrair_tabelas_de_tb(tb_str: &str) -> Vec<TabelaMeta> {
                 c1,
                 tem_cabecalho,
                 mostrar_totais,
+                filtro_ativo,
             });
         }
     }

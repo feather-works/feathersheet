@@ -471,7 +471,7 @@
       "merge": "Mescla as células; só o conteúdo da de cima à esquerda fica.",
       "unmerge": "Desfaz as mesclagens que o intervalo toca.",
       "isMerged": "A célula faz parte de uma região mesclada?",
-      "specialCells": "Os endereços das células do intervalo de um tipo: `\"blanks\"`, `\"formulas\"`, `\"constants\"`, `\"errors\"` ou `\"visible\"` (as que não estão em linha ou coluna oculta; vale também o AutoFiltro pedido antes na mesma macro).",
+      "specialCells": "Os endereços das células do intervalo de um tipo: `\"blanks\"`, `\"formulas\"`, `\"constants\"`, `\"errors\"` ou `\"visible\"` (as que não estão em linha ou coluna oculta; vale também o AutoFiltro pedido antes na mesma macro). Para o `Subtotal`: `\"visibleRows\"` (as que não estão em linha oculta, coluna oculta conta) e `\"unfiltered\"` (as que não estão em linha escondida por filtro; oculta à mão conta).",
       "specialAreas": "As mesmas células do `specialCells`, juntas em áreas: `\"A1:C2,A4:C4\"` (vazio se não há nenhuma; o `SpecialCells` do VBA). O intervalo de várias áreas vale na API: escrever, limpar e formatar mexem em todas as áreas; `copy` cola as áreas juntas, sem os buracos (as linhas visíveis de um filtro, uma embaixo da outra); `value` e `rows` leem a primeira área, como no Excel; ordenar, mover e mesclar recusam.",
       "activeCell": "A célula em foco: o canto de cima à esquerda da seleção.",
       "intersect": "A interseção de dois intervalos, ou `null` se não se tocam.",

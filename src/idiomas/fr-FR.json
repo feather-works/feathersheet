@@ -471,7 +471,7 @@
       "merge": "Fusionne les cellules ; seul le contenu en haut à gauche reste.",
       "unmerge": "Annule les fusions touchées par la plage.",
       "isMerged": "La cellule fait-elle partie d'une zone fusionnée ?",
-      "specialCells": "Les adresses des cellules de la plage d'un type donné : `\"blanks\"`, `\"formulas\"`, `\"constants\"`, `\"errors\"` ou `\"visible\"` (celles qui ne sont pas dans une ligne ou colonne masquée ; un filtre automatique demandé plus tôt dans la même macro compte aussi).",
+      "specialCells": "Les adresses des cellules de la plage d'un type donné : `\"blanks\"`, `\"formulas\"`, `\"constants\"`, `\"errors\"` ou `\"visible\"` (celles qui ne sont pas dans une ligne ou colonne masquée ; un filtre automatique demandé plus tôt dans la même macro compte aussi). Pour `Subtotal` : `\"visibleRows\"` (celles qui ne sont pas dans une ligne masquée ; les colonnes masquées comptent) et `\"unfiltered\"` (celles qui ne sont pas dans une ligne masquée par un filtre ; les lignes masquées à la main comptent).",
       "specialAreas": "Les mêmes cellules que `specialCells`, réunies en zones : `\"A1:C2,A4:C4\"` (vide s'il n'y en a pas ; le `SpecialCells` de VBA). Une plage à plusieurs zones fonctionne dans l'API : écrire, effacer et mettre en forme touchent toutes les zones ; `copy` colle les zones ensemble, sans les trous (les lignes visibles d'un filtre, l'une sous l'autre) ; `value` et `rows` lisent la première zone, comme dans Excel ; trier, déplacer et fusionner refusent.",
       "activeCell": "La cellule active : le coin supérieur gauche de la sélection.",
       "intersect": "L'intersection de deux plages, ou `null` si elles ne se touchent pas.",
