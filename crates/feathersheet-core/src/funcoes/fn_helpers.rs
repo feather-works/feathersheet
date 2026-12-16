@@ -168,19 +168,47 @@ pub fn node_rect(node: &Node, ev: &crate::formula::evaluator::Evaluator<'_>) -> 
 }
 
 /// O grupo agregado das faixas para estes critérios, quando todos são de
-/// igualdade simples e o contexto tem o agregado montado (ou consegue
-/// montar). `None`: a função varre célula por célula, como sempre. Ver
-/// [`crate::planilha::agregado`].
+/// igualdade simples ou de comparação com número (`">10"`, `"<=5"`) e o
+/// contexto tem o agregado montado (ou consegue montar). `None`: a função
+/// varre célula por célula, como sempre. Ver [`crate::planilha::agregado`].
 pub fn grupo_agregado(ev: &Evaluator<'_>, soma: Option<&crate::celulas::refs::Rect>,
     faixas: &[crate::celulas::refs::Rect], criterios: &[Value]) -> Option<crate::planilha::agregado::Grupo> {
     use crate::planilha::agregado::ChaveCriterio;
     if faixas.is_empty() || faixas.len() != criterios.len() {
         return None;
     }
-    let alternativas = criterios.iter().map(ChaveCriterio::alternativas).collect::<Option<Vec<_>>>()?;
-    let agregado = ev.ctx.agregado(soma, faixas)?;
+    let grupo = match criterios.iter().map(ChaveCriterio::alternativas).collect::<Option<Vec<_>>>() {
+        Some(alternativas) => ev.ctx.agregado(soma, faixas)?.grupo_de(&alternativas)?,
+        None => {
+            // Com comparação de número a conta passa pelos grupos (um por valor distinto), não pelas linhas:
+            // 2000 SOMASES(...;">x") sobre 200 mil linhas iam de 4,5 s para milissegundos (#142).
+            let testes = criterios.iter().map(teste_de_grupo).collect::<Option<Vec<_>>>()?;
+            ev.ctx.agregado(soma, faixas)?.grupo_filtrado(|tupla| tupla.iter().zip(&testes).all(|(k, t)| t(k)))
+        }
+    };
     // NaN: o grupo pega um erro da faixa agregada; a varredura célula a célula devolve qual.
-    agregado.grupo_de(&alternativas).filter(|g| !g.soma.is_nan() && !g.maximo.is_nan())
+    Some(grupo).filter(|g| !g.soma.is_nan() && !g.maximo.is_nan())
+}
+
+/// Se a chave de um grupo casa com o critério: igualdade simples pelas alternativas; comparação (`<`, `<=`, `>`,
+/// `>=`) com número só casa número, como o [`make_predicate`]. Vazia nunca casa com a comparação, então as
+/// posições além da área usada não entram. `None`: outro critério (curinga, `<>`, comparação de texto).
+fn teste_de_grupo(criterio: &Value) -> Option<Box<dyn Fn(&crate::planilha::agregado::ChaveCriterio) -> bool + '_>> {
+    use crate::planilha::agregado::ChaveCriterio;
+    if let Some(alternativas) = ChaveCriterio::alternativas(criterio) {
+        return Some(Box::new(move |k| alternativas.contains(k)));
+    }
+    let Value::Text(texto) = criterio else { return None };
+    let (op, resto) = partir_comparacao(texto.trim())?;
+    let Value::Number(x) = alvo_do_criterio(resto) else { return None };
+    let casa: fn(f64, f64) -> bool = match op {
+        Comparacao::Lt => |y, x| y < x,
+        Comparacao::Le => |y, x| y <= x,
+        Comparacao::Gt => |y, x| y > x,
+        Comparacao::Ge => |y, x| y >= x,
+        Comparacao::Eq | Comparacao::Ne => return None,
+    };
+    Some(Box::new(move |k| matches!(k, ChaveCriterio::Numero(b) if casa(f64::from_bits(*b), x))))
 }
 
 /// Transforma o critério em uma pergunta que se faz a cada valor.

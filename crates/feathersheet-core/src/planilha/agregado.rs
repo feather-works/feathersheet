@@ -16,7 +16,9 @@
 //! valor). Zero, `""` e a célula vazia como critério (ROB-8) também: casam
 //! com mais de um tipo de célula (zero com vazia; vazia com zero, `""` e
 //! FALSO), então viram a junção desses grupos ([`ChaveCriterio::alternativas`]).
-//! `">10"`, `"a*"` e lógico continuam no caminho célula por célula.
+//! Comparação com número (`">10"`, `"<=5"`, #142) também: a fórmula passa pelos grupos e junta os de chave
+//! numérica que casam ([`Agregado::grupo_filtrado`]). `"<>x"`, `"a*"`, `">b"` e lógico continuam no caminho
+//! célula por célula.
 //!
 //! Frente de velocidade V2 do plano (`docs/planejamento/PLANO-MEMORIA-400MB.md`).
 
@@ -299,6 +301,24 @@ impl Agregado {
         Some(total)
     }
 
+    /// A junção dos grupos cuja tupla `casa` aceita, passando por todos (um por combinação distinta de
+    /// valores). As posições além da área usada ficam de fora: serve a critério que não casa com vazia.
+    // shortcut: passa por todos os grupos a cada fórmula; com coluna de valores quase únicos (até MAX_GRUPOS)
+    // custa perto da varredura. Ordenar as chaves numéricas e somar por prefixo, se aparecer esse caso.
+    pub fn grupo_filtrado(&self, casa: impl Fn(&[ChaveCriterio]) -> bool) -> Grupo {
+        // A ordem do mapa muda a cada execução: soma compensada (Neumaier) para o resultado não mudar no último bit.
+        let (mut total, mut soma, mut erro) = (Grupo::default(), 0.0f64, 0.0f64);
+        for (tupla, g) in &self.grupos {
+            if !casa(tupla) { continue; }
+            total.juntar(g);
+            let t = soma + g.soma;
+            erro += if soma.abs() >= g.soma.abs() { (soma - t) + g.soma } else { (g.soma - t) + soma };
+            soma = t;
+        }
+        total.soma = soma + erro;
+        total
+    }
+
     /// Anota as posições da faixa (`total`) que não foram lidas.
     pub(crate) fn com_total(mut self, total: u64, lidas: u64) -> Self {
         self.fora = total.saturating_sub(lidas);
@@ -430,6 +450,64 @@ mod testes {
         assert_eq!(ChaveCriterio::do_criterio(&Value::Text("".into())), None);
         assert_eq!(ChaveCriterio::do_criterio(&Value::Bool(true)), None);
         assert_eq!(ChaveCriterio::do_criterio(&Value::Empty), None);
+    }
+
+    /// #142: SOMASES, CONT.SES, MÉDIASES e MÁXIMOSES com comparação de número (`">x"`) passam pelos grupos;
+    /// sorteio contra a conta feita à mão linha a linha (número, texto, vazia, FALSO; limites iguais ao valor).
+    #[test]
+    fn comparacao_de_numero_pelos_grupos_bate_com_a_varredura() {
+        use crate::planilha::sheet::Sheet;
+        let mut semente = 0x2545_f491_4f6c_dd1du64;
+        let mut sorteio = |n: u64| { semente ^= semente << 13; semente ^= semente >> 7; semente ^= semente << 17; semente % n };
+        let linhas = 3000u32;
+        let mut s = Sheet::new("Plan1");
+        // (região, critério, valor): o critério é número, texto, vazio ou FALSO.
+        let mut dados: Vec<(bool, Option<f64>, Option<f64>)> = Vec::new();
+        for r in 0..linhas {
+            let sul = sorteio(2) == 0;
+            s.set_cell_raw(r, 0, if sul { "Sul" } else { "Norte" }.into(), None);
+            let crit = match sorteio(10) {
+                0 => { s.set_cell_raw(r, 1, "abc".into(), None); None }
+                1 => None,
+                2 => { s.set_cell_raw(r, 1, "FALSO".into(), None); None }
+                _ => { let x = sorteio(20) as f64 - 5.0; s.set_cell_raw(r, 1, x.to_string(), None); Some(x) }
+            };
+            let valor = (sorteio(5) != 0).then(|| sorteio(1000) as f64);
+            match valor { Some(v) => s.set_cell_raw(r, 2, v.to_string(), None), None => s.set_cell_raw(r, 2, "x".into(), None) }
+            dados.push((sul, crit, valor));
+        }
+        let ops: [(&str, fn(f64, f64) -> bool); 4] = [(">", |y, x| y > x), (">=", |y, x| y >= x), ("<", |y, x| y < x), ("<=", |y, x| y <= x)];
+        let mut celula = 0u32;
+        for _ in 0..30 {
+            let (op, casa) = ops[sorteio(4) as usize];
+            let x = sorteio(24) as f64 - 7.0;
+            let so_sul = sorteio(2) == 0;
+            let linhas_que_casam: Vec<&(bool, Option<f64>, Option<f64>)> = dados.iter()
+                .filter(|(sul, c, _)| (!so_sul || *sul) && c.is_some_and(|y| casa(y, x))).collect();
+            let numeros: Vec<f64> = linhas_que_casam.iter().filter_map(|d| d.2).collect();
+            let soma: f64 = numeros.iter().sum();
+            let filtro = if so_sul { format!("A1:A{linhas};\"Sul\";") } else { String::new() };
+            let crit = format!("B1:B{linhas};\"{op}{x}\"");
+            let casos = [
+                (format!("=SOMASES(C1:C{linhas};{filtro}{crit})"), Value::Number(soma)),
+                (format!("=CONT.SES({filtro}{crit})"), Value::Number(linhas_que_casam.len() as f64)),
+                (format!("=MÉDIASES(C1:C{linhas};{filtro}{crit})"),
+                    if numeros.is_empty() { Value::Empty } else { Value::Number(soma / numeros.len() as f64) }),
+                (format!("=MÁXIMOSES(C1:C{linhas};{filtro}{crit})"),
+                    Value::Number(if numeros.is_empty() { 0.0 } else { numeros.iter().copied().fold(f64::MIN, f64::max) })),
+            ];
+            for (formula, esperado) in casos {
+                s.set_cell_raw(celula, 10, formula.clone(), None);
+                let obtido = s.get_value(celula, 10);
+                match (&obtido, &esperado) {
+                    (Value::Number(a), Value::Number(b)) => assert!((a - b).abs() <= 1e-9 * b.abs().max(1.0), "{formula}: {a} ≠ {b}"),
+                    // MÉDIASES sem nenhum número: #DIV/0!.
+                    (_, Value::Empty) => assert!(obtido.is_error(), "{formula}: {obtido:?}"),
+                    _ => panic!("{formula}: {obtido:?}, esperado {esperado:?}"),
+                }
+                celula += 1;
+            }
+        }
     }
 
     #[test]

@@ -125,7 +125,7 @@ impl App {
             Evento::SegmentacaoCampo(coluna) if self.segmentacao.escolher_tabela => {
                 let Some((aba, id, _)) = self.segmentacao.escolher.take() else { return };
                 self.segmentacao.escolher_tabela = false;
-                if let Err(erro) = tabelas::segmentacao(&mut self.workbook, aba, &id, coluna as u32, true) { self.status = erro; }
+                if let Err(erro) = tabelas::segmentacao(&mut self.workbook, aba, &id, coluna as u32) { self.status = erro; }
                 self.segmentacao.cache.borrow_mut().take();
             }
             Evento::SegmentacaoTabelaItem(aba, id, coluna, chave) => {
@@ -139,11 +139,9 @@ impl App {
             }
             Evento::SegmentacaoTabelaLimpar(aba, id, coluna) => self.filtrar_pela_segmentacao(aba, &id, coluna, None),
             Evento::SegmentacaoTabelaRemover(aba, id, coluna) => {
-                // Como a da dinâmica: o cartão apagado leva o filtro dele junto.
-                // shortcut: são dois passos no Ctrl+Z (o filtro volta primeiro, o cartão depois); juntar numa
-                // transação só se alguém estranhar.
-                if let Err(erro) = tabelas::segmentacao(&mut self.workbook, aba, &id, coluna as u32, false) { self.status = erro; }
-                self.filtrar_pela_segmentacao(aba, &id, coluna, None);
+                // Como a da dinâmica: o cartão apagado leva o filtro dele junto, num Ctrl+Z só.
+                if let Err(erro) = tabelas::apagar_segmentacao(&mut self.workbook, aba, &id, coluna as u32) { self.status = erro; }
+                self.segmentacao.cache.borrow_mut().take();
             }
             Evento::SegmentacaoFecharEscolha => { self.segmentacao.escolher = None; self.segmentacao.escolher_tabela = false; }
             Evento::SegmentacaoCampo(coluna) => {
@@ -519,6 +517,11 @@ mod testes {
         app.evento_dinamica(Evento::SegmentacaoTabelaRemover(0, id, 0));
         assert!(app.cartoes_da_aba().is_empty());
         assert!(!oculta(&app, 2), "apagar o cartão tira o filtro");
+        let _ = app.update(Msg::Desfazer);
+        let cartoes = app.cartoes_da_aba();
+        assert_eq!(cartoes.len(), 1, "um Ctrl+Z devolve o cartão");
+        assert_eq!(cartoes[0].selecionados, vec!["Norte".to_owned()], "e o filtro, no mesmo passo");
+        assert!(oculta(&app, 2) && !oculta(&app, 1));
         let _: Element<'_, Msg> = cartao(Cartao { destino: 0, id: "t".into(), coluna: 0, nome: "n".into(), selecionados: vec![],
             itens: vec![], ligadas: 0, tabela: true });
     }

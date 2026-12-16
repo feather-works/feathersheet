@@ -116,16 +116,27 @@ pub(in crate::app) fn renomear(w: &mut Workbook, aba: usize, id: &str, novo: &st
     Ok(())
 }
 
-/// Põe (`ligar`) ou tira a segmentação da coluna `rel` da tabela `id` (#145), num Ctrl+Z. A escolha dela é o
-/// filtro de lista da própria coluna (`filtrar`).
-pub(in crate::app) fn segmentacao(w: &mut Workbook, aba: usize, id: &str, rel: u32, ligar: bool) -> Result<(), String> {
+/// Põe a segmentação da coluna `rel` na tabela `id` (#145), num Ctrl+Z. A escolha dela é o filtro de lista da
+/// própria coluna (`filtrar`); apagar é `apagar_segmentacao`.
+pub(in crate::app) fn segmentacao(w: &mut Workbook, aba: usize, id: &str, rel: u32) -> Result<(), String> {
     mudar_estilo_com_historico(w, aba, id, |t| {
+        tirar_segmentacao(t, rel);
         let mut lista = t["segmentacoes"].as_array().cloned().unwrap_or_default();
-        lista.retain(|s| s["col"].as_u64() != Some(u64::from(rel)));
-        if ligar { lista.push(json!({"col": rel})); }
+        lista.push(json!({"col": rel}));
         t["segmentacoes"] = json!(lista);
         Ok(())
     })
+}
+
+/// Apaga o cartão da coluna `rel` e o filtro dele, num Ctrl+Z só (como o Excel, o filtro sai com o cartão).
+pub(in crate::app) fn apagar_segmentacao(w: &mut Workbook, aba: usize, id: &str, rel: u32) -> Result<usize, String> {
+    filtrar_e_mudar(w, aba, id, rel, None, |t| tirar_segmentacao(t, rel))
+}
+
+fn tirar_segmentacao(t: &mut Json, rel: u32) {
+    if let Some(lista) = t["segmentacoes"].as_array_mut() {
+        lista.retain(|s| s["col"].as_u64() != Some(u64::from(rel)));
+    }
 }
 
 pub(in crate::app) fn sob_id(w: &Workbook, aba: usize, id: &str) -> Result<Json, String> {
@@ -351,10 +362,17 @@ pub(in crate::app) fn limpar_todos_filtros(
 
 /// Atualiza critérios e alturas sem cálculo por célula através da ponte TS.
 pub(in crate::app) fn filtrar(w: &mut Workbook, aba: usize, id: &str, col_rel: u32, novo: Option<Json>) -> Result<usize, String> {
+    filtrar_e_mudar(w, aba, id, col_rel, novo, |_| {})
+}
+
+/// `filtrar` com outra mudança no JSON da tabela no mesmo Ctrl+Z (ex.: apagar o cartão da segmentação).
+pub(in crate::app) fn filtrar_e_mudar(w: &mut Workbook, aba: usize, id: &str, col_rel: u32, novo: Option<Json>,
+    junto: impl FnOnce(&mut Json)) -> Result<usize, String> {
     let antigo = sob_id(w, aba, id)?;
     let area = area_de(&antigo).ok_or(tr!("Área inválida."))?;
     if col_rel > area.c1 - area.c0 { return Err(tr!("Coluna fora da tabela.").into()); }
     let mut atualizado = antigo.clone();
+    junto(&mut atualizado);
     let mut filtros = atualizado["filtros"].as_array().cloned().unwrap_or_default();
     filtros.retain(|f| f["col"].as_u64() != Some(u64::from(col_rel)));
     if let Some(regra) = novo { filtros.push(json!({"col":col_rel,"criterio":regra})); }

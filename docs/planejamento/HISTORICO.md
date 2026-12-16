@@ -4,6 +4,33 @@
 
 ## Depois da v0.5.3 (para a 0.5.4)
 
+- **SOMASES, CONT.SES, MÉDIASES, MÁXIMOSES e MÍNIMOSES com comparação de número (#142, 16/12/2026):** o critério
+  `">x"`, `">=x"`, `"<x"`, `"<=x"` varria a coluna em cada fórmula; agora passa pelo agregado que a igualdade já
+  usava (um grupo por valor distinto, montado uma vez para as mesmas faixas), também misturado com igualdade
+  (`"Sul"` + `">10"`). Só número casa com a comparação, como antes; `<>`, curinga e comparação de texto seguem na
+  varredura. A soma dos grupos é compensada, para o resultado não mudar no último bit entre execuções. Medido com
+  `examples/medir_ses.rs` (2000 fórmulas, 200 mil linhas, critério por linha), em ms:
+
+  | Caso | Da aba antes | Paralelo antes | Da aba depois | Paralelo depois |
+  |---|---|---|---|---|
+  | SOMASES texto | 41 | 39 | 39 | 34 |
+  | SOMASES número = | 14 | 19 | 13 | 19 |
+  | SOMASES número > | 4490 | 749 | 22 | 21 |
+  | SOMASES texto + número > | 3808 | 643 | 33 | 42 |
+  | CONT.SES texto / número = | 7 / 10 | 24 / 13 | 8 / 10 | 27 / 12 |
+  | CONT.SES número > | 3949 | 829 | 17 | 14 |
+  | MÉDIASES texto / número = | 14 / 14 | 38 / 26 | 11 / 13 | 32 / 19 |
+  | MÉDIASES número > | 4382 | 781 | 21 | 20 |
+
+  As conferências (soma dos 2000 resultados) são iguais antes e depois. Teste
+  `agregado::comparacao_de_numero_pelos_grupos_bate_com_a_varredura`: 120 fórmulas sorteadas (as 4 comparações,
+  com e sem um critério de texto junto; dados com número, texto, vazia e FALSO) contra a conta feita linha a
+  linha; trocar `>` por `>=` no caminho novo faz o teste falhar.
+
+- **Apagar o cartão da segmentação de tabela desfaz num passo só (#145, 16/12/2026):** filtro e cartão saem e
+  voltam juntos no Ctrl+Z (`tabelas::apagar_segmentacao`, pelo `filtrar_e_mudar`, a mesma transação do filtro).
+  Teste: `segmentacao_de_tabela_filtra_pela_lista_e_desfaz` agora desfaz o apagar e confere cartão e filtro.
+
 - **Segmentação de tabela comum (#145, 16/12/2026):** Design da Tabela ▸ Ferramentas ▸ Inserir segmentação escolhe
   a coluna e põe o cartão da dinâmica na pilha à direita da grade (sem estilos e sem posição livre). Fica em
   `segmentacoes: [{col}]` no JSON da tabela (coluna relativa, que acompanha inserir/excluir colunas como os totais);
