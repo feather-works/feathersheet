@@ -470,13 +470,14 @@ pub fn fn_xmatch(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 /// valor, para o PROCV não montar a coluna inteira num vetor a cada chamada; emprestado
 /// quando vem de uma faixa lida (sem clonar texto a cada comparação).
 pub(crate) fn posicao_xmatch<'a>(n: usize, item: impl Fn(usize) -> std::borrow::Cow<'a, Value>, alvo: &Value, modo: i64, pesquisa: i64) -> Res<usize> {
-    let ordem: Box<dyn Iterator<Item = usize>> = if pesquisa < 0 { Box::new((0..n).rev()) } else { Box::new(0..n) };
     let curinga = match (alvo, modo) {
         (Value::Text(t), 2) if t.contains('*') || t.contains('?') => Some(make_predicate(alvo)),
         _ => None,
     };
     let mut melhor: Option<usize> = None;
-    for i in ordem {
+    for k in 0..n {
+        // Sem `Box<dyn Iterator>`: a volta é o laço mais quente das buscas (#142).
+        let i = if pesquisa < 0 { n - 1 - k } else { k };
         let v = &*item(i);
         if !mesmo_tipo(v, alvo) {
             continue;

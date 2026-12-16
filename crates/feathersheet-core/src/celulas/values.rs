@@ -515,6 +515,10 @@ pub fn comparar_para_ordenar(a: &Value, b: &Value) -> Ordering {
 }
 
 fn comparar_com(a: &Value, b: &Value, tolerante: bool) -> Result<Ordering, CellError> {
+    // Número com número, o caso de quase toda busca (PROCV, CORRESP, SOMASE): direto, sem os `Cow` (#142).
+    if let (Value::Number(x), Value::Number(y)) = (a, b) {
+        return Ok(if tolerante && iguais_15_digitos(*x, *y) { Ordering::Equal } else { x.partial_cmp(y).unwrap_or(Ordering::Equal) });
+    }
     if let Value::Error(e) = a {
         return Err(e.clone());
     }

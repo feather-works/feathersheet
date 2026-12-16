@@ -4,13 +4,33 @@
 
 ## Depois da v0.5.3 (para a 0.5.4)
 
+- **Recálculo: PROCV, PROCH e CORRESP exatos pelo índice (#142, 15/12/2026):**
+  - Medido com `examples/medir_recalculo_excel.rs 10000` (61 mil fórmulas: PROCV, PROCX, ÍNDICE+CORRESP numa
+    tabela de mil produtos, SOMASE/CONT.SE, soma acumulada encadeada). O perfil (`perf`, novo argumento `vezes` que
+    repete o "recalcular tudo") deu ~60% do tempo em `comparar_com` + `posicao_xmatch`: cada PROCV/CORRESP exato
+    varria a tabela inteira; só o PROCX usava o índice da faixa lida (`FaixaLida::posicao_exata`).
+  - `fn_lookup::buscar` manda PROCV, PROCH e CORRESP exatos (modo 0) para o mesmo índice; o resto varre como antes.
+    O índice passou a seguir a regra da varredura: números iguais até 15 dígitos (`0,1+0,2` acha `0,3`; antes o PROCX
+    pelo índice comparava os bits e divergia da própria varredura) e texto sem maiúsculas pelo mesmo `to_lowercase`
+    do `compare`. Números ficam numa lista ordenada (janela de |y|·4e-15 em volta do procurado), textos num mapa.
+    O teste `faixa_lida::indice_exato_igual_a_varredura` confere contra a varredura, com os casos de tolerância.
+  - `comparar_com` responde número com número logo no começo, e o laço do `posicao_xmatch` deixou o `Box<dyn Iterator>`.
+  - Números (release, 10 mil linhas, 61.020 fórmulas, mesma conferência antes e depois): tempo de CPU por recálculo
+    completo 374 ms → 101 ms (3,7×; `perf stat` de 60 repetições); relógio, em 16 threads, ~32 ms → ~15 ms; mudar um
+    preço (61 mil fórmulas) ~33 ms → ~13 ms.
+- **`.fshz` com senha e parte estragada (15/12/2026):** depois de decifrar, o app lê pelo `fshz_read::ler_fshz_recuperando`
+  (bytes; mesmo caminho do sem senha) e trata igual: abas antes da quebra inteiras, lista em `ABAS_DANIFICADAS`. Saiu o
+  `shortcut`. Teste em `tests/fshz_corrompido.rs` (os mesmos bytes cortados pelas duas leituras).
+  Novidade da 0.5.4: "PROCV, PROCH e CORRESP exatos recalculam bem mais rápido em tabelas grandes." e "Um .fshz com
+  senha que veio cortado também abre as abas inteiras."
+
 - **`.fshz` estragado e mais fidelidade do `.xlsx` (15/12/2026):**
   - `.fshz` (FSH3) cortado ou com bloco ruim abre o que dá (`fshz_read::ler_fshz_arquivo_compacto_recuperando`): o
     gzip não volta a ler depois de um bloco ruim, então as abas antes da quebra vêm inteiras e a quebrada e as
     seguintes só com o que mora nos metadados (células avulsas, formatação, larguras); soma de conferência do gzip
     errada no fim entra na lista com os dados mantidos. O app trata igual ao `.xlsx` (`ABAS_DANIFICADAS`: sem
     `caminho`, status "Aberto com partes danificadas"); `ler_fshz`/`ler_fshz_arquivo`/prévia/MCP recusam como antes.
-    `.fshz` com senha ainda recusa inteiro (`shortcut` no código). Teste `tests/fshz_corrompido.rs`.
+    `.fshz` com senha recuperado depois (ver acima). Teste `tests/fshz_corrompido.rs`.
   - `.xlsx`: altura padrão de linha por aba (`Sheet::altura_padrao`, px, `hp` no `.fshz`, incluída no `enxugar`) e
     `showRowColHeaders`/`zoomScale` da aba (`VistaAba::cabecalhos`/`zoom`, guardados pelo app em `vista_excel`) vão e
     voltam. Só ida e volta: a grade ainda desenha a altura e o zoom do app e mostra os cabeçalhos (`shortcut` no

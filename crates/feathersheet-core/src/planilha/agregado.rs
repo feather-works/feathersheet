@@ -161,8 +161,8 @@ impl<'a> LeitorChaves<'a> {
         Ok((codigo != NAO_CASA).then_some(codigo))
     }
 
-    /// O código de uma célula já calculada (a regra de
-    /// [`ChaveCriterio::da_celula`]), sem passar o texto para minúscula de
+    /// O código de uma célula já calculada (número, ou texto não vazio sem maiúsculas; vazia, lógico e
+    /// erro não casam; `NaN` casa com qualquer número: `Err`), sem passar o texto para minúscula de
     /// novo a cada linha.
     pub(crate) fn da_celula(&mut self, v: &Value) -> Result<Option<u32>, ()> {
         match v {
@@ -216,29 +216,6 @@ impl ChaveCriterio {
             Value::Text(t) if t.is_empty() => Some(vec![TextoVazio, Vazia]),
             Value::Empty => Some(vec![Vazia, Numero(bits(0.0)), TextoVazio, Falso]),
             _ => Self::do_criterio(v).map(|k| vec![k]),
-        }
-    }
-
-    /// A chave de um valor procurado por igualdade exata (`PROCX` modo 0):
-    /// como [`Self::do_criterio`], mas sem a regra de operador e curinga —
-    /// ali o texto é literal. Zero e vazio ficam de fora (casam entre si).
-    pub fn exata(v: &Value) -> Option<Self> {
-        match v {
-            Value::Number(n) if n.is_finite() && *n != 0.0 => Some(ChaveCriterio::Numero(bits(*n))),
-            Value::Text(t) if !t.is_empty() => Some(ChaveCriterio::Texto(minusculas(t))),
-            _ => None,
-        }
-    }
-
-    /// A chave de uma célula de critério. `Ok(None)`: a célula não casa com
-    /// critério indexável nenhum (vazia, lógico, erro). `Err(())`: um `NaN`,
-    /// que casa com qualquer número — o agregado não serve para esta faixa.
-    pub(crate) fn da_celula(v: &Value) -> Result<Option<Self>, ()> {
-        match v {
-            Value::Number(n) if n.is_nan() => Err(()),
-            Value::Number(n) => Ok(Some(ChaveCriterio::Numero(bits(*n)))),
-            Value::Text(t) if !t.is_empty() => Ok(Some(ChaveCriterio::Texto(minusculas(t)))),
-            _ => Ok(None),
         }
     }
 }
@@ -453,15 +430,6 @@ mod testes {
         assert_eq!(ChaveCriterio::do_criterio(&Value::Text("".into())), None);
         assert_eq!(ChaveCriterio::do_criterio(&Value::Bool(true)), None);
         assert_eq!(ChaveCriterio::do_criterio(&Value::Empty), None);
-    }
-
-    #[test]
-    fn celula_casa_com_o_criterio_pela_mesma_regra() {
-        assert_eq!(ChaveCriterio::da_celula(&Value::Number(-0.0)), Ok(Some(ChaveCriterio::Numero(0))));
-        assert_eq!(ChaveCriterio::da_celula(&Value::Text("SUL".into())), Ok(Some(ChaveCriterio::Texto(Arc::from("sul")))));
-        assert_eq!(ChaveCriterio::da_celula(&Value::Empty), Ok(None));
-        assert_eq!(ChaveCriterio::da_celula(&Value::Bool(true)), Ok(None));
-        assert_eq!(ChaveCriterio::da_celula(&Value::Number(f64::NAN)), Err(()));
     }
 
     #[test]

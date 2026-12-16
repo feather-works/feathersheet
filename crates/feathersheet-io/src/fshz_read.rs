@@ -834,6 +834,13 @@ pub fn ler_fshz(bytes: &[u8]) -> Result<PastaLida, String> {
     Err(feathersheet_core::tr!("Arquivo do FeatherSheet (.fshz) inválido"))
 }
 
+/// [`ler_fshz`] que abre mesmo com parte estragada (FSH3; ver [`ler_fshz_arquivo_compacto_recuperando`]): o
+/// `.fshz` com senha chega aqui já decifrado.
+pub fn ler_fshz_recuperando(bytes: &[u8]) -> Result<(PastaLida, Vec<String>), String> {
+    if bytes.starts_with(b"FSH3") { return ler_fluxo_com(&bytes[4..], 3, true, None).map(|(p, _, d)| (p, d)); }
+    ler_fshz(bytes).map(|p| (p, Vec::new()))
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;

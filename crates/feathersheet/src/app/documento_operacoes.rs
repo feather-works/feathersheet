@@ -484,15 +484,11 @@ impl App {
             return Ok((feathersheet_io::parquet_read::ler_parquet_arquivo(path)?, 0));
         }
         if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("fshz")) {
-            // shortcut: o .fshz com senha não recupera parte estragada (recusa inteiro); fazer como o sem senha se aparecer.
-            let lida = if senha_abrir::tem_senha(path) {
+            let (lida, danificadas) = if senha_abrir::tem_senha(path) {
                 let bytes = senha_abrir::decifrado(path).ok_or(feathersheet_io::xlsx_senha::PEDE_SENHA)??;
-                feathersheet_io::fshz_read::ler_fshz(&bytes)?
-            } else {
-                let (lida, danificadas) = feathersheet_io::fshz_read::ler_fshz_arquivo_compacto_recuperando(path)?;
-                *ABAS_DANIFICADAS.lock().unwrap_or_else(|e| e.into_inner()) = danificadas;
-                lida
-            };
+                feathersheet_io::fshz_read::ler_fshz_recuperando(&bytes)?
+            } else { feathersheet_io::fshz_read::ler_fshz_arquivo_compacto_recuperando(path)? };
+            *ABAS_DANIFICADAS.lock().unwrap_or_else(|e| e.into_inner()) = danificadas;
             let folha = lida.a as usize;
             feathersheet_io::progresso::fase(feathersheet_io::progresso::Fase::Montando);
             return Ok((feathersheet_io::para_workbook::para_workbook_soltando(lida), folha));

@@ -401,3 +401,41 @@ fn data_com_ano_abaixo_de_1900_soma_1900_como_no_excel() {
     assert!(matches!(w.valor(0, 2, 0), Value::Error(e) if e.code == ErrorCode::Num));
     assert_eq!(num(w.valor(0, 3, 0)), 3799.0);
 }
+
+/// PROCV, PROCH e CORRESP exatos pelo índice da faixa lida (#142, 15/12/2026): os 15 dígitos (`0,1+0,2` acha
+/// `0,3`), maiúsculas, o primeiro repetido e o que não há dão o mesmo no paralelo (índice) e no preguiçoso (varredura).
+#[test]
+fn exato_pelo_indice_igual_a_varredura() {
+    let formulas = [
+        "=PROCV(0,3;$A$1:$B$300;2;0)",
+        "=CORRESP(\"ITEM7\";$A$1:$A$300;0)",
+        "=PROCV(42;$A$1:$B$300;2;FALSO)",
+        "=CORRESP(-1;$A$1:$A$300;0)",
+        "=PROCH(0,3;$A$302:$KN$303;2;0)",
+    ];
+    let montar = || {
+        let mut w = Workbook::new();
+        w.definir_calculo_manual(true);
+        for i in 0..300u32 {
+            let a = match i {
+                50 => "=0,1+0,2".to_string(),
+                60 | 61 => "42".into(),
+                _ => format!("item{i}"),
+            };
+            w.escrever_celula(0, i, 0, a.clone());
+            w.escrever_celula(0, i, 1, (i + 1).to_string());
+            w.escrever_celula(0, 301, i, a);
+            w.escrever_celula(0, 302, i, (i + 1).to_string());
+        }
+        for (c, f) in formulas.iter().enumerate() {
+            coluna(&mut w, 0, 400 + c as u32, 200, f);
+        }
+        w.definir_calculo_manual(false);
+        w
+    };
+    let esperado = [Value::Number(51.0), Value::Number(8.0), Value::Number(61.0), Value::erro(ErrorCode::Na), Value::Number(51.0)];
+    for (c, e) in esperado.iter().enumerate() {
+        let (preguicoso, paralelo) = os_dois(montar, 0, 150, 400 + c as u32);
+        assert_eq!((&preguicoso, &paralelo), (e, e), "{}", formulas[c]);
+    }
+}

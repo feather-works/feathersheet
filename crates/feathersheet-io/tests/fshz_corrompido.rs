@@ -2,7 +2,7 @@
 //! a quebrada e as seguintes ficam só com os metadados, e a lista diz quais. O leitor de sempre recusa.
 use feathersheet_core::planilha::workbook::Workbook;
 use feathersheet_io::da_workbook::pasta_gravar_bytes;
-use feathersheet_io::fshz_read::{ler_fshz_arquivo_compacto, ler_fshz_arquivo_compacto_recuperando};
+use feathersheet_io::fshz_read::{ler_fshz, ler_fshz_arquivo_compacto, ler_fshz_arquivo_compacto_recuperando, ler_fshz_recuperando};
 use feathersheet_io::para_workbook::para_workbook_soltando;
 
 const LINHAS: u32 = 3000;
@@ -42,4 +42,11 @@ fn abas_antes_da_quebra_abrem_inteiras() {
     assert_eq!(w.valor(2, 0, 3), feathersheet_core::Value::Text("título".into()));
     // Quem não sabe avisar recebe o erro.
     assert_eq!(estrita.as_deref(), Some(perdidas[0].as_str()));
+    // Pelos bytes (o .fshz com senha chega assim, já decifrado): o mesmo resultado.
+    let cortado = &bytes[..bytes.len() * 3 / 4];
+    let (lida, pelos_bytes) = ler_fshz_recuperando(cortado).unwrap();
+    assert_eq!(pelos_bytes, perdidas);
+    assert_eq!(para_workbook_soltando(lida).aba(0).unwrap().sheet.len(), LINHAS as usize);
+    assert_eq!(ler_fshz(cortado).err().as_deref(), Some(perdidas[0].as_str()));
+    assert!(ler_fshz_recuperando(&bytes).unwrap().1.is_empty());
 }

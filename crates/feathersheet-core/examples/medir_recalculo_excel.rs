@@ -1,5 +1,6 @@
 //! Recálculo nos casos de quem vem do Excel (#142):
-//! `cargo run --release --example medir_recalculo_excel [linhas]` (padrão 100 mil).
+//! `cargo run --release --example medir_recalculo_excel [linhas] [vezes]` (padrão 100 mil; `vezes` repete o
+//! "recalcular tudo" para o perfilador ver o cálculo e não o preenchimento).
 //! Aba Vendas: A produto (1..1000), B quantidade, C região (10 textos); D `PROCV` do preço na tabela
 //! J:K (1000 produtos), E `=B*D`, F `PROCX`, G `ÍNDICE+CORRESP`, H soma acumulada de E, I `=E*1,1+H/1000`
 //! (encadeada). Resumo em M:N: `SOMASE` por produto (1000) e `CONT.SE`/`SOMASE` por região em O:P.
@@ -62,6 +63,11 @@ fn main() {
     let resumo: Vec<(u32, u32)> = (0..1000).map(|p| (p, 13)).chain((0..10).flat_map(|g| [(g, 15), (g, 16)])).collect();
     let cols = [3, 4, 5, 6, 7, 8];
     w.definir_calculo_manual(false);
+    let vezes: u32 = std::env::args().nth(2).and_then(|s| s.parse().ok()).unwrap_or(1);
+    for _ in 1..vezes {
+        w.sujar_tudo();
+        calcular(&mut w, n, &cols, &resumo);
+    }
     w.sujar_tudo();
     println!("recalcular tudo: {}", calcular(&mut w, n, &cols, &resumo));
     w.escrever_celula(0, 4, 10, "55".into());

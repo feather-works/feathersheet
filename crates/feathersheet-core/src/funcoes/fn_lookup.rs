@@ -146,7 +146,7 @@ pub fn fn_vlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     // perguntava célula a célula à tabela de produtos (#142).
     let busca = LeitorFaixa::novo(ev, &Rect { c1: rect.c0, ..rect.clone() });
     let item = |i: usize| busca.valor(ev, rect.r0 + i as u32, rect.c0);
-    match ultimo_igual(posicao_xmatch(n, item, &lookup_val, modo, 1), n, item, &lookup_val, modo) {
+    match buscar(&busca, n, item, &lookup_val, modo) {
         Ok(i) => Computed::Scalar(ev.ctx.get_value(rect.r0 + i as u32, target_col, aba)),
         Err(e) => Computed::Scalar(Value::Error(e)),
     }
@@ -154,6 +154,18 @@ pub fn fn_vlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 
 /// Busca aproximada (CORRESP 1/-1, PROCV/PROCH aproximados): a binária do Excel para no
 /// último de uma sequência de iguais, a varredura daqui acha o primeiro. Anda até o último.
+/// A posição de `alvo` nos `n` primeiros itens da faixa `busca`. Exata com a faixa lida de uma vez: o
+/// índice da faixa responde sem varrer (10 mil `PROCV` numa tabela de mil produtos eram 5 milhões de
+/// comparações, o grosso do recálculo; #142). O resto varre como sempre.
+fn buscar<'a>(busca: &'a LeitorFaixa, n: usize, item: impl Fn(usize) -> std::borrow::Cow<'a, Value> + Copy, alvo: &Value, modo: i64) -> Res<usize> {
+    if modo == 0 {
+        if let Some(achado) = busca.lida().and_then(|f| f.posicao_exata(alvo)) {
+            return achado.map(|i| i as usize).filter(|&i| i < n).ok_or_else(crate::funcoes::fn_helpers::e_nd);
+        }
+    }
+    ultimo_igual(posicao_xmatch(n, item, alvo, modo, 1), n, item, alvo, modo)
+}
+
 fn ultimo_igual<'a>(achado: Res<usize>, n: usize, item: impl Fn(usize) -> std::borrow::Cow<'a, Value>, alvo: &Value, modo: i64) -> Res<usize> {
     let mut i = achado?;
     if modo == 1 || modo == -1 {
@@ -218,7 +230,7 @@ pub fn fn_hlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     let aba = rect.sheet.as_deref();
     let busca = LeitorFaixa::novo(ev, &Rect { r1: rect.r0, ..rect.clone() });
     let item = |i: usize| busca.valor(ev, rect.r0, rect.c0 + i as u32);
-    match ultimo_igual(posicao_xmatch(n, item, &lookup_val, modo, 1), n, item, &lookup_val, modo) {
+    match buscar(&busca, n, item, &lookup_val, modo) {
         Ok(i) => Computed::Scalar(ev.ctx.get_value(target_row, rect.c0 + i as u32, aba)),
         Err(e) => Computed::Scalar(Value::Error(e)),
     }
@@ -256,7 +268,7 @@ pub fn fn_match(args: &[Node], ev: &Evaluator<'_>) -> Computed {
             let i = i as u32;
             if linha { busca.valor(ev, rect.r0, rect.c0 + i) } else { busca.valor(ev, rect.r0 + i, rect.c0) }
         };
-        ultimo_igual(posicao_xmatch(n, item, &lookup_val, modo, 1), n, item, &lookup_val, modo)
+        buscar(&busca, n, item, &lookup_val, modo)
     } else {
         match ev.matrix_arg(&args[1]) {
             Ok(m) if m.rows().len() > 1 && m.rows().first().map_or(0, Vec::len) > 1 => return err_na(),
