@@ -64,6 +64,7 @@ fn main() {
             ("PROCX binária crescente", "=PROCX(G{l};A:A;B:B;;-1;2)"),
             ("CORRESPX próximo maior", "=CORRESPX(G{l};A:A;1)"),
             ("CORRESPX próximo menor, binária", "=CORRESPX(G{l};A:A;-1;2)"),
+            ("PROCX exato, do fim", "=PROCX(G{l};A:A;B:B;;0;-1)"),
         ];
         for (rotulo, modelo) in casos {
             w.definir_calculo_manual(true);

@@ -368,6 +368,12 @@ pub(crate) fn compilar_curinga(padrao: &str) -> Vec<Pedaco> {
     out
 }
 
+/// O curinga do Excel (`*`, `?`; `~` escapa) casando o texto inteiro, sem ligar para maiúscula: o
+/// `Range.Find` das macros.
+pub fn casa_curinga(padrao: &str, texto: &str) -> bool {
+    combina_curinga(&compilar_curinga(padrao), texto)
+}
+
 fn minuscula(c: char) -> char {
     c.to_lowercase().next().unwrap_or(c)
 }

@@ -508,9 +508,12 @@ impl Gerador<'_> {
                 let depois = self.arg_faixa(args, &["after"], 1)?.unwrap_or_else(|| "null".into());
                 let em = self.arg_js(args, &["lookin"], 2)?;
                 let modo = self.arg_js(args, &["lookat"], 3)?;
+                let ordem = self.arg_js(args, &["searchorder"], 4)?;
+                let direcao = self.arg_js(args, &["searchdirection"], 5)?;
                 let maiusculas = self.arg_js(args, &["matchcase"], 6)?;
                 let a = self.ajuda("achar");
-                Obj::Faixa(Faixa::dinamica(&aba, format!("vba.{a}({aba}, {}, {texto}, {{ inteira: {modo} === 1, formulas: {em} === -4123, maiusculas: !!{maiusculas} }}, {depois})", f.end)))
+                // xlByColumns = 2, xlPrevious = 2.
+                Obj::Faixa(Faixa::dinamica(&aba, format!("vba.{a}({aba}, {}, {texto}, {{ inteira: {modo} === 1, formulas: {em} === -4123, maiusculas: !!{maiusculas}, colunas: {ordem} === 2, anterior: {direcao} === 2 }}, {depois})", f.end)))
             }
             "findnext" => {
                 let depois = self.arg_faixa(args, &["after"], 0)?.unwrap_or_else(|| "null".into());

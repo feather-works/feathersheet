@@ -19,6 +19,31 @@ fn coluna(w: &mut Workbook, aba: usize, col: u32, linhas: u32, f: &str) {
     }
 }
 
+/// Como [`coluna`], com `{l}` trocado pelo número da linha: fórmulas diferentes em cada linha (iguais, o
+/// paralelo calcula uma só, e a faixa não chega às buscas que montam o índice exato).
+fn coluna_por_linha(w: &mut Workbook, aba: usize, col: u32, linhas: u32, f: &str) {
+    for r in 0..linhas {
+        w.escrever_celula(aba, r, col, f.replace("{l}", &(r + 1).to_string()));
+    }
+}
+
+/// Cada fórmula `casos[c]` na coluna 400+c (200 linhas) dá o esperado em todas as linhas, no preguiçoso e no
+/// paralelo. Todas: o índice exato só é montado depois de algumas buscas na mesma faixa.
+fn todas_as_linhas(montar: impl Fn() -> Workbook, casos: &[(&str, Value)]) {
+    let preguicoso = montar();
+    let mut paralelo = montar();
+    paralelo.sujar_tudo();
+    paralelo.calcular_agora();
+    let feitas = paralelo.calcular_em_paralelo();
+    assert!(feitas >= casos.len() * 200, "o paralelo calculou só {feitas}");
+    for (c, (f, esperado)) in casos.iter().enumerate() {
+        for r in 0..200 {
+            let col = 400 + c as u32;
+            assert_eq!((preguicoso.valor(0, r, col), paralelo.valor(0, r, col)), (esperado.clone(), esperado.clone()), "{f}, linha {}", r + 1);
+        }
+    }
+}
+
 /// O mesmo resultado no preguiçoso e no paralelo.
 fn os_dois(montar: impl Fn() -> Workbook, aba: usize, r: u32, c: u32) -> (Value, Value) {
     let preguicoso = montar();
@@ -407,11 +432,11 @@ fn data_com_ano_abaixo_de_1900_soma_1900_como_no_excel() {
 #[test]
 fn exato_pelo_indice_igual_a_varredura() {
     let formulas = [
-        "=PROCV(0,3;$A$1:$B$300;2;0)",
-        "=CORRESP(\"ITEM7\";$A$1:$A$300;0)",
-        "=PROCV(42;$A$1:$B$300;2;FALSO)",
-        "=CORRESP(-1;$A$1:$A$300;0)",
-        "=PROCH(0,3;$A$302:$KN$303;2;0)",
+        "=PROCV(0,3+$Z{l};$A$1:$B$300;2;0)",
+        "=CORRESP(\"ITEM7\"&$Z{l};$A$1:$A$300;0)",
+        "=PROCV(42+$Z{l};$A$1:$B$300;2;FALSO)",
+        "=CORRESP(-1+$Z{l};$A$1:$A$300;0)",
+        "=PROCH(0,3+$Z{l};$A$302:$KN$303;2;0)",
     ];
     let montar = || {
         let mut w = Workbook::new();
@@ -428,24 +453,21 @@ fn exato_pelo_indice_igual_a_varredura() {
             w.escrever_celula(0, 302, i, (i + 1).to_string());
         }
         for (c, f) in formulas.iter().enumerate() {
-            coluna(&mut w, 0, 400 + c as u32, 200, f);
+            coluna_por_linha(&mut w, 0, 400 + c as u32, 200, f);
         }
         w.definir_calculo_manual(false);
         w
     };
     let esperado = [Value::Number(51.0), Value::Number(8.0), Value::Number(61.0), Value::erro(ErrorCode::Na), Value::Number(51.0)];
-    for (c, e) in esperado.iter().enumerate() {
-        let (preguicoso, paralelo) = os_dois(montar, 0, 150, 400 + c as u32);
-        assert_eq!((&preguicoso, &paralelo), (e, e), "{}", formulas[c]);
-    }
+    todas_as_linhas(montar, &formulas.iter().zip(esperado).map(|(f, e)| (*f, e)).collect::<Vec<_>>());
 }
 
-/// PROCX e CORRESPX aproximados pela busca binária da faixa lida (#142, 16/12/2026): próximo menor/maior, do
-/// fim, binária ±2, repetido (50 em A26 e A27), texto no meio da coluna e coluna decrescente. Os valores são os
+/// PROCX e CORRESPX aproximados pela busca binária da faixa lida (#142, 16/12/2026) e o PROCX exato do fim pelo
+/// índice: próximo menor/maior, do fim, binária ±2, repetido (50 em A26 e A27), texto no meio da coluna e coluna decrescente. Os valores são os
 /// do Excel; o paralelo e o preguiçoso dão o mesmo.
 #[test]
 fn procx_e_correspx_aproximados_pela_busca_binaria() {
-    let casos: [(&str, Value); 12] = [
+    let casos: [(&str, Value); 14] = [
         ("=PROCX(51;$A$1:$A$300;$B$1:$B$300;;-1)", Value::Number(26.0)),
         ("=PROCX(51;$A$1:$A$300;$B$1:$B$300;;1)", Value::Number(28.0)),
         ("=PROCX(51;$A$1:$A$300;$B$1:$B$300;;-1;-1)", Value::Number(27.0)),
@@ -458,6 +480,9 @@ fn procx_e_correspx_aproximados_pela_busca_binaria() {
         ("=CORRESPX(51;$C$1:$C$300;-1;-2)", Value::Number(276.0)),
         ("=CORRESPX(51;$C$1:$C$300;1)", Value::Number(275.0)),
         ("=PROCX(51;$C$1:$C$300;$B$1:$B$300;;1;-2)", Value::Number(275.0)),
+        // Exato pelo índice: o primeiro e, do fim, o último dos dois 50.
+        ("=PROCX(50+$Z{l};$A$1:$A$300;$B$1:$B$300;;0;1)", Value::Number(26.0)),
+        ("=PROCX(50+$Z{l};$A$1:$A$300;$B$1:$B$300;;0;-1)", Value::Number(27.0)),
     ];
     let montar = || {
         let mut w = Workbook::new();
@@ -473,13 +498,10 @@ fn procx_e_correspx_aproximados_pela_busca_binaria() {
             w.escrever_celula(0, i, 2, (600 - 2 * i).to_string());
         }
         for (c, (f, _)) in casos.iter().enumerate() {
-            coluna(&mut w, 0, 400 + c as u32, 200, f);
+            coluna_por_linha(&mut w, 0, 400 + c as u32, 200, f);
         }
         w.definir_calculo_manual(false);
         w
     };
-    for (c, (f, esperado)) in casos.iter().enumerate() {
-        let (preguicoso, paralelo) = os_dois(montar, 0, 150, 400 + c as u32);
-        assert_eq!((&preguicoso, &paralelo), (esperado, esperado), "{f}");
-    }
+    todas_as_linhas(montar, &casos);
 }

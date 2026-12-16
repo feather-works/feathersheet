@@ -4,6 +4,29 @@
 
 ## Depois da v0.5.3 (para a 0.5.4)
 
+- **PROCX exato do fim pelo índice (#142, 16/12/2026):** o índice exato da `FaixaLida` guarda a primeira e a última
+  posição de cada valor, e `posicao_exata(alvo, do_fim)` responde também a busca do fim (`PROCX(...;0;-1)`), que
+  antes sempre varria. A varredura de PROCX numa coluna agora para na última linha usada (como PROCV já fazia).
+  Testes: `faixa_lida::exata_do_fim_igual_a_varredura` (300 listas sorteadas com texto em maiúsculas misturadas,
+  0,1+0,2, vazios, erros e lógicos, contra `posicao_xmatch`) e dois casos novos em
+  `auditoria_recalculo::procx_e_correspx_aproximados_pela_busca_binaria` (todas as linhas, preguiçoso e paralelo;
+  falha se o do fim devolver o primeiro). `examples/medir_procv_edicao.rs`, 2000 fórmulas sobre `A:A` com 200 mil
+  linhas, mesma conferência: número 80,4 s → 19 ms, texto 83,5 s → 178 ms.
+- **Mais macros VBA convertidas (#143, 16/12/2026):** 13 macros novas na bateria (`crates/feathersheet-vba/tests/bateria`,
+  50 a 62: vetor da faixa, arredondamento bancário, Like/Split/Join, With e formato, Evaluate, laços, datas e Format,
+  Transpose, FormulaR1C1, Find, ParamArray, Select/ActiveCell, caracteres). Quatro padrões não convertiam ou davam
+  errado e foram corrigidos, cada um com a sua macro:
+  - `Split(s, ";")(1)` (item direto da matriz que Split, Array ou Filter devolvem): dava "objeto Split desconhecido";
+  - `Range.Formula` lido de volta: o `sheet.formula(endereço)` da ajuda F1 não existia na API das macros (TypeError);
+  - `Cells.Find("*", SearchOrder:=xlByRows, SearchDirection:=xlPrevious).Row` (última linha usada): ignorava
+    direção e ordem e procurava o `*` literal. O `find` das macros ganhou `wildcards`, `reverse`, `byColumns` e
+    `after` (com volta, como o Excel), e o conversor passa SearchOrder/SearchDirection;
+  - `Evaluate("SUM(A1:A3)")` e o atalho `[SUM(A1:A3)]`: eram recusados; agora viram `sheet.evaluate(fórmula)`, novo
+    na API (a fórmula no jeito do Excel, vírgula entre argumentos, calculada na aba). `Evaluate` que devolve faixa
+    (`Evaluate("A1:B2").Value`) ainda não converte.
+  Novidade da 0.5.4: "Mais macros do Excel convertem sem ajuste: Evaluate, Find da última linha, Split(...)(n) e a
+  fórmula lida de volta."
+
 - **PROCX e CORRESPX aproximados por busca binária (#142, 16/12/2026):** `FaixaLida::posicao_crescente` virou
   `posicao_ordenada(alvo, n, modo, do_fim)`: lista crescente ou decrescente (por tipo), modos -1 (igual ou o maior
   menor) e 1 (igual ou o menor maior), do começo ou do fim, com a mesma posição da varredura (`posicao_xmatch`; a

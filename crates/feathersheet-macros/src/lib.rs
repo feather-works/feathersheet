@@ -455,6 +455,20 @@ impl HospedeiroMacros for HospedeiroSheet {
                 let regiao=feathersheet_core::operacoes::ops::regiao_atual(folha,area);
                 return Ok(json!(operacoes_valores::endereco_a1(&regiao)));
             }
+            // `Evaluate("SUM(A1:A3)")`/`[SUM(A1:A3)]` do VBA: a fórmula em texto, no jeito do Excel
+            // (vírgula separa argumentos), avaliada nesta aba como se estivesse em A1.
+            if op == "evaluate" {
+                let texto = dados[1].as_str().ok_or_else(|| feathersheet_core::tr!("Fórmula do Evaluate inválida"))?;
+                let mut corpo = String::with_capacity(texto.len());
+                let mut aspas = false;
+                for c in texto.trim().trim_start_matches('=').chars() {
+                    if c == '"' { aspas = !aspas; }
+                    corpo.push(if c == ',' && !aspas { ';' } else { c });
+                }
+                let no = feathersheet_core::formula::parser::parse_formula(&corpo)
+                    .map_err(|_| feathersheet_core::trf!("Evaluate não entendeu a fórmula: {texto}"))?;
+                return Ok(valor_json(e.pasta.avaliar_em(aba, 0, 0, &no)));
+            }
             if op == "find" {
                 let texto = dados[1].as_str().ok_or_else(|| feathersheet_core::tr!("Texto da busca inválido"))?;
                 let opcoes = &dados[2];
@@ -485,12 +499,20 @@ impl HospedeiroMacros for HospedeiroSheet {
                 if area.area() > 500_000 {
                     return Err(feathersheet_core::tr!("A busca excede 500.000 células; indique options.range").into());
                 }
-                return Ok(json!(operacoes_valores::localizar(
-                    &e.pasta,aba,&area,texto,
-                    opcoes["matchCase"].as_bool().unwrap_or(false),
-                    opcoes["wholeCell"].as_bool().unwrap_or(false),
-                    opcoes["inFormulas"].as_bool().unwrap_or(false),
-                )));
+                let depois = match opcoes["after"].as_str() {
+                    Some(a) => Some(parse_range_ref(a).ok_or_else(||feathersheet_core::trf!("Célula de início da busca inválida: {a}"))?.normalized()),
+                    None => None,
+                };
+                let busca = operacoes_valores::Busca {
+                    maiusculas: opcoes["matchCase"].as_bool().unwrap_or(false),
+                    inteira: opcoes["wholeCell"].as_bool().unwrap_or(false),
+                    formulas: opcoes["inFormulas"].as_bool().unwrap_or(false),
+                    curinga: opcoes["wildcards"].as_bool().unwrap_or(false),
+                    reverso: opcoes["reverse"].as_bool().unwrap_or(false),
+                    por_colunas: opcoes["byColumns"].as_bool().unwrap_or(false),
+                    depois: depois.map(|d| (d.r0, d.c0)),
+                };
+                return Ok(json!(operacoes_valores::localizar(&e.pasta,aba,&area,texto,&busca)));
             }
             let endereco = dados[1].as_str().ok_or_else(|| feathersheet_core::tr!("Endereço precisa ser texto A1"))?;
             // `range("Taxa")`: o nome definido (o desta macro ou o da pasta) que aponta para esta aba ou para nenhuma.
@@ -1211,6 +1233,9 @@ function __sheet(indice) {
         // (`Cells(i, 2) = Cells(i, 1) * 2`) ele era quase todo o tempo (11/12/2026).
         get:a=>__ftRevive(__ft('get',[i,a])),
         getText:a=>__ft('getText',[i,a]),
+        // O texto da célula como foi digitado: a fórmula, se houver (o `Range.Formula` do VBA).
+        formula:a=>__ft('raw',[i,a]),
+        evaluate:f=>__ftRevive(__ft('evaluate',[i,String(f)])),
         getAddress:r=>{
             if(r!==null && typeof r==='object' && 'address' in r) return r.address;
             if(r!==null && typeof r==='object' && 'r0' in r){

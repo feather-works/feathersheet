@@ -58,7 +58,8 @@ pub(crate) const GUIA: &[(&str, &[(&str, &str, &str)])] = &[
         ("clearFormats", "sheet.clearFormats(addr)", "sheet.clearFormats(\"A1:D1\");"),
         ("copy", "sheet.copy(from, to, { paste })", "sheet.copy(\"A1:B2\", \"D1\", { paste: \"values\" });"),
         ("move", "sheet.move(from, to)", "sheet.move(\"A1:B2\", \"D1\");"),
-        ("find", "sheet.find(text, { range, matchCase, wholeCell, inFormulas })", "const onde = sheet.find(\"total\", { range: \"A:A\" });"),
+        ("find", "sheet.find(text, { range, matchCase, wholeCell, inFormulas, wildcards, reverse, byColumns, after })", "const ultima = sheet.find(\"*\", { wildcards: true, reverse: true });"),
+        ("evaluate", "sheet.evaluate(formula)", "sheet.log(sheet.evaluate(\"SUM(A1:A3)\"));"),
         ("replace", "sheet.replace(addr, old, new, { matchCase })", "const n = sheet.replace(\"A:A\", \"velho\", \"novo\");"),
         ("getAddress", "sheet.getAddress(range)", "sheet.getAddress(sheet.range(\"B2:C4\"));  // \"B2:C4\""),
         ("autoFill", "sheet.autoFill(source, destination)", "sheet.autoFill(\"A1:A2\", \"A1:A10\");"),
@@ -212,7 +213,7 @@ mod tests {
     use super::*;
     #[test] fn todas_as_funcoes_do_guia_ts_foram_portadas() {
         assert_eq!(GUIA.len(),15);
-        assert_eq!(GUIA.iter().map(|(_,e)|e.len()).sum::<usize>(),155);
+        assert_eq!(GUIA.iter().map(|(_,e)|e.len()).sum::<usize>(),156);
         let j:Value=serde_json::from_str(include_str!("../../../../src/idiomas/pt-BR.json")).unwrap();
         for (_,entries) in GUIA {
             for (nome,_,_) in *entries {

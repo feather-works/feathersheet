@@ -54,8 +54,10 @@ pub(crate) const VARRER_ANTES_DO_INDICE: u32 = 8;
 /// (em ordem e não num mapa: 0,1+0,2 casa com 0,3, a igualdade de 15 dígitos do `compare`).
 #[derive(Debug)]
 struct IndiceExato {
-    textos: HashMap<String, u32>,
-    numeros: Vec<(f64, u32)>,
+    /// A primeira e a última posição de cada texto.
+    textos: HashMap<String, (u32, u32)>,
+    /// Número, primeira e última posição.
+    numeros: Vec<(f64, u32, u32)>,
 }
 
 /// As posições de um tipo de valor em ordem crescente de valor: a ordem da faixa quando ela cresce, a
@@ -95,12 +97,12 @@ impl FaixaLida {
         }).clone()
     }
 
-    /// A posição (no vetor: linha ou coluna, a partir de zero) do primeiro
+    /// A posição (no vetor: linha ou coluna, a partir de zero) do primeiro (do último, `do_fim`)
     /// valor igual a `procurado`, pela regra da busca exata
     /// ([`crate::funcoes::fn_extra::posicao_xmatch`] modo 0: mesmo tipo e `compare` igual). `None` de fora: a
     /// busca não é indexável (procurado vazio, zero, lógico, não finito; faixa com
     /// `NaN`), varrer como sempre. `Some(None)`: não há.
-    pub fn posicao_exata(&self, procurado: &Value) -> Option<Option<u32>> {
+    pub fn posicao_exata(&self, procurado: &Value, do_fim: bool) -> Option<Option<u32>> {
         match procurado {
             Value::Number(y) if y.is_finite() && *y != 0.0 => {}
             Value::Text(t) if !t.is_empty() => {}
@@ -118,25 +120,30 @@ impl FaixaLida {
             for (i, v) in self.valores.iter().enumerate() {
                 match v {
                     Value::Number(x) if x.is_nan() => return None,
-                    Value::Number(x) => numeros.push((*x, i as u32)),
-                    Value::Text(t) => { textos.entry(chave_texto(t)).or_insert(i as u32); }
+                    Value::Number(x) => numeros.push((*x, i as u32, i as u32)),
+                    Value::Text(t) => textos.entry(chave_texto(t)).or_insert((i as u32, i as u32)).1 = i as u32,
                     _ => {}
                 }
             }
-            // Estável: entre números iguais fica primeiro a primeira posição.
+            // Estável: entre números iguais fica primeiro a primeira posição; o que sai deixa a dele como a última.
             numeros.sort_by(|a, b| a.0.total_cmp(&b.0));
-            numeros.dedup_by(|b, a| a.0.total_cmp(&b.0).is_eq());
+            numeros.dedup_by(|depois, antes| {
+                let mesmo = antes.0.total_cmp(&depois.0).is_eq();
+                if mesmo { antes.2 = depois.2; }
+                mesmo
+            });
             Some(IndiceExato { textos, numeros })
         }).as_ref()?;
         Some(match procurado {
             Value::Number(y) => {
                 // Quem casa pelos 15 dígitos está a menos de |y|·1,1e-15 de y; a janela tem folga.
                 let folga = y.abs() * 4e-15;
-                let inicio = indice.numeros.partition_point(|&(x, _)| x < y - folga);
-                indice.numeros[inicio..].iter().take_while(|&&(x, _)| x <= y + folga)
-                    .filter(|&&(x, _)| crate::celulas::values::iguais_15_digitos(x, *y)).map(|&(_, i)| i).min()
+                let inicio = indice.numeros.partition_point(|&(x, _, _)| x < y - folga);
+                let iguais = indice.numeros[inicio..].iter().take_while(|&&(x, _, _)| x <= y + folga)
+                    .filter(|&&(x, _, _)| crate::celulas::values::iguais_15_digitos(x, *y));
+                if do_fim { iguais.map(|&(_, _, u)| u).max() } else { iguais.map(|&(_, p, _)| p).min() }
             }
-            Value::Text(t) => indice.textos.get(&chave_texto(t)).copied(),
+            Value::Text(t) => indice.textos.get(&chave_texto(t)).map(|&(p, u)| if do_fim { u } else { p }),
             _ => unreachable!(),
         })
     }
@@ -293,11 +300,11 @@ mod testes {
             let faixa = FaixaLida::nova(0, 0, linhas, colunas, lista.clone());
             // As primeiras buscas varrem (o índice só sai depois delas).
             for _ in 0..VARRER_ANTES_DO_INDICE {
-                assert_eq!(faixa.posicao_exata(&n(10.0)), None);
+                assert_eq!(faixa.posicao_exata(&n(10.0), false), None);
             }
             for p in &procurados {
                 let varrido = lista.iter().position(|v| mesmo_tipo(v, p) && compare(v, p).is_ok_and(|c| c.is_eq())).map(|i| i as u32);
-                match faixa.posicao_exata(p) {
+                match faixa.posicao_exata(p, false) {
                     Some(achado) => assert_eq!(achado, varrido, "procurando {p:?}"),
                     None => assert!(matches!(p, Value::Empty | Value::Bool(_))
                         || matches!(p, Value::Number(x) if *x == 0.0 || !x.is_finite())
@@ -307,11 +314,11 @@ mod testes {
         }
         // Lista com NaN: casa com qualquer número, o índice se recusa.
         let com_nan = FaixaLida::nova(0, 0, 2, 1, vec![n(f64::NAN), n(1.0)]);
-        for _ in 0..VARRER_ANTES_DO_INDICE { com_nan.posicao_exata(&n(1.0)); }
-        assert_eq!(com_nan.posicao_exata(&n(1.0)), None);
+        for _ in 0..VARRER_ANTES_DO_INDICE { com_nan.posicao_exata(&n(1.0), false); }
+        assert_eq!(com_nan.posicao_exata(&n(1.0), true), None);
         // Área de duas dimensões: sem índice.
         let area = FaixaLida::nova(0, 0, 2, 2, vec![n(1.0), n(2.0), n(3.0), n(4.0)]);
-        assert_eq!(area.posicao_exata(&n(2.0)), None);
+        assert_eq!(area.posicao_exata(&n(2.0), false), None);
     }
 
     /// A busca binária dos aproximados dá o mesmo que a varredura (`posicao_xmatch` modos -1 e 1, do
@@ -358,5 +365,42 @@ mod testes {
         }
         // A busca binária respondeu de fato, e se recusou nas listas fora de ordem.
         assert!(respondidas > 12000 && recusadas > 1000, "{respondidas} respondidas, {recusadas} recusadas");
+    }
+
+    /// O índice exato dá o mesmo que a varredura (`posicao_xmatch` modo 0) do começo e do fim: o primeiro e o
+    /// último igual, com repetidos, maiúsculas, números iguais só pelos 15 dígitos, vazios, erros e lógicos.
+    #[test]
+    fn exata_do_fim_igual_a_varredura() {
+        use crate::funcoes::fn_extra::posicao_xmatch;
+        let mut semente = 11u64;
+        let mut sorteio = |m: u64| { semente = semente.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (semente >> 33) % m };
+        let textos = ["a", "A", "b", "Banana", "BANANA", "ç", "Ç", "zz"];
+        let numeros = [1.0, 2.0, 0.3, 0.1 + 0.2, -7.0, 1e300, 0.0];
+        let mut respondidas = 0;
+        for caso in 0..300 {
+            let tamanho = 1 + sorteio(40) as usize;
+            let lista: Vec<Value> = (0..tamanho).map(|_| match sorteio(8) {
+                0 => Value::Empty,
+                1 => Value::Error(CellError::new(ErrorCode::Na)),
+                2 => Value::Bool(sorteio(2) == 0),
+                3 | 4 => Value::Text(textos[sorteio(textos.len() as u64) as usize].into()),
+                _ => Value::Number(numeros[sorteio(numeros.len() as u64) as usize]),
+            }).collect();
+            let faixa = FaixaLida::nova(0, 0, 1, tamanho as u32, lista.clone());
+            let procurados: Vec<Value> = textos.iter().map(|t| Value::Text((*t).into()))
+                .chain(numeros.iter().map(|&x| Value::Number(x))).chain([Value::Number(99.0), Value::Text("nada".into())]).collect();
+            for _ in 0..VARRER_ANTES_DO_INDICE {
+                faixa.posicao_exata(&procurados[0], false);
+            }
+            for alvo in &procurados {
+                for pesquisa in [1, -1] {
+                    let Some(indice) = faixa.posicao_exata(alvo, pesquisa < 0) else { continue };
+                    respondidas += 1;
+                    let varrida = posicao_xmatch(tamanho, |i| std::borrow::Cow::Borrowed(&lista[i]), alvo, 0, pesquisa).ok().map(|i| i as u32);
+                    assert_eq!(indice, varrida, "caso {caso}, {alvo:?}, pesquisa {pesquisa}, em {lista:?}");
+                }
+            }
+        }
+        assert!(respondidas > 5000, "{respondidas} respondidas");
     }
 }

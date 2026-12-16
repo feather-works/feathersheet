@@ -128,38 +128,66 @@ pub(crate) fn endereco_a1(area: &Rect) -> String {
     else { format!("{inicio}:{}",cell_name(area.r1,area.c1)) }
 }
 
-/// Primeira ocorrência em ordem linha/coluna, igual ao "find" do
+/// Como procurar ([`localizar`]): as opções do `find` das macros.
+#[derive(Default)]
+pub(crate) struct Busca {
+    pub maiusculas: bool,
+    pub inteira: bool,
+    pub formulas: bool,
+    /// `*`, `?` e `~` como no Excel (o `Range.Find` do VBA); sem isto o texto vale literal.
+    pub curinga: bool,
+    /// Do fim para o começo (`xlPrevious`).
+    pub reverso: bool,
+    /// Coluna a coluna (`xlByColumns`), não linha a linha.
+    pub por_colunas: bool,
+    /// Começa depois desta célula e dá a volta (ela fica por último), como o `After` do Excel.
+    pub depois: Option<(u32, u32)>,
+}
+
+/// A primeira ocorrência na ordem pedida (linha a linha, do começo, por padrão), igual ao "find" do
 /// src/macros/api-valores.ts. Não materializa um vetor de resultados.
 pub(crate) fn localizar(
     pasta: &feathersheet_core::planilha::workbook::Workbook,
     aba: usize,
     area: &Rect,
     texto: &str,
-    match_case: bool,
-    whole_cell: bool,
-    in_formulas: bool,
+    b: &Busca,
 ) -> Option<String> {
     use feathersheet_core::celulas::refs::cell_name;
     let sheet = &pasta.aba(aba)?.sheet;
-    let consulta = if match_case { texto.into() } else { texto.to_lowercase() };
-    for r in area.r0..=area.r1 {
-        for c in area.c0..=area.c1 {
-            if !sheet.has_content(r,c) { continue; }
-            let exibido = if in_formulas {
-                sheet.get_raw(r,c)
-            } else {
-                texto_exibido(pasta,aba,r,c)
-            };
-            let comparavel = if match_case { exibido } else { exibido.to_lowercase() };
-            let achou = if whole_cell {
-                comparavel == consulta
-            } else {
-                comparavel.contains(&consulta)
-            };
-            if achou { return Some(cell_name(r,c)); }
+    // shortcut: com curinga a comparação ignora maiúscula mesmo com MatchCase; separar se alguém pedir.
+    let curinga = b.curinga && (texto.contains('*') || texto.contains('?'));
+    let consulta = if b.maiusculas { texto.into() } else { texto.to_lowercase() };
+    let padrao = if b.inteira { texto.to_string() } else { format!("*{texto}*") };
+    let achou = |r: u32, c: u32| {
+        if !sheet.has_content(r,c) { return false; }
+        let exibido = if b.formulas { sheet.get_raw(r,c) } else { texto_exibido(pasta,aba,r,c) };
+        if curinga { return feathersheet_core::funcoes::fn_helpers::casa_curinga(&padrao, &exibido); }
+        let comparavel = if b.maiusculas { exibido } else { exibido.to_lowercase() };
+        if b.inteira { comparavel == consulta } else { comparavel.contains(&consulta) }
+    };
+    let (linhas, colunas) = ((area.r1 - area.r0 + 1) as u64, (area.c1 - area.c0 + 1) as u64);
+    let total = linhas * colunas;
+    let celula = |k: u64| {
+        let k = if b.reverso { total - 1 - k } else { k };
+        if b.por_colunas {
+            (area.r0 + (k % linhas) as u32, area.c0 + (k / linhas) as u32)
+        } else {
+            (area.r0 + (k / colunas) as u32, area.c0 + (k % colunas) as u32)
         }
+    };
+    // A ordem da leitura: linha e coluna (ou coluna e linha), para saber o que vem depois do `depois`.
+    let chave = |(r, c): (u32, u32)| if b.por_colunas { (c, r) } else { (r, c) };
+    let mut primeira = None;
+    for k in 0..total {
+        let (r, c) = celula(k);
+        if !achou(r, c) { continue; }
+        let Some(d) = b.depois else { return Some(cell_name(r,c)) };
+        let adiante = if b.reverso { chave((r, c)) < chave(d) } else { chave((r, c)) > chave(d) };
+        if adiante { return Some(cell_name(r,c)); }
+        primeira.get_or_insert((r, c));
     }
-    None
+    primeira.map(|(r, c)| cell_name(r,c))
 }
 
 #[cfg(test)]
@@ -214,11 +242,21 @@ mod testes {
         pasta.escrever_celula(0,1,1,"Projeto Abril".into());
         pasta.escrever_celula(0,0,2,"=1+2".into());
         let area=Rect::new(0,0,3,3);
-        assert_eq!(localizar(&pasta,0,&area,"3",false,false,false),Some("C1".into()));
-        assert_eq!(localizar(&pasta,0,&area,"=1+2",true,true,true),Some("C1".into()));
-        assert_eq!(localizar(&pasta,0,&area,"abril",false,false,false),Some("B2".into()));
-        assert_eq!(localizar(&pasta,0,&area,"Abril",true,true,false),None);
-        assert_eq!(localizar(&pasta,0,&area,"nada",false,false,false),None);
+        assert_eq!(localizar(&pasta,0,&area,"3",&Busca::default()),Some("C1".into()));
+        assert_eq!(localizar(&pasta,0,&area,"=1+2",&Busca { maiusculas: true, inteira: true, formulas: true, ..Busca::default() }),Some("C1".into()));
+        assert_eq!(localizar(&pasta,0,&area,"abril",&Busca::default()),Some("B2".into()));
+        assert_eq!(localizar(&pasta,0,&area,"Abril",&Busca { maiusculas: true, inteira: true, ..Busca::default() }),None);
+        assert_eq!(localizar(&pasta,0,&area,"nada",&Busca::default()),None);
+        // O `Find` do VBA: curinga, do fim, coluna a coluna e o `After` com volta.
+        pasta.escrever_celula(0,3,0,"fim".into());
+        let vba = |reverso, por_colunas, depois| Busca { curinga: true, reverso, por_colunas, depois, ..Busca::default() };
+        assert_eq!(localizar(&pasta,0,&area,"*",&vba(true,false,Some((0,0)))),Some("A4".into()));
+        assert_eq!(localizar(&pasta,0,&area,"*",&vba(false,false,Some((0,0)))),Some("C1".into()));
+        assert_eq!(localizar(&pasta,0,&area,"*",&vba(false,true,Some((0,0)))),Some("A4".into()));
+        assert_eq!(localizar(&pasta,0,&area,"*",&vba(true,true,Some((0,0)))),Some("C1".into()));
+        assert_eq!(localizar(&pasta,0,&area,"*",&vba(false,false,Some((3,0)))),Some("C1".into()));
+        assert_eq!(localizar(&pasta,0,&area,"pro*abr?l",&Busca { inteira: true, ..vba(false,false,None) }),Some("B2".into()));
+        assert_eq!(localizar(&pasta,0,&area,"*",&Busca::default()),None);
     }
 
     #[test]

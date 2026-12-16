@@ -92,6 +92,10 @@ impl Gerador<'_> {
         if self.p.codenames.contains_key(&chave) || matches!(chave.as_str(), "activesheet" | "application" | "thisworkbook" | "activeworkbook" | "worksheets" | "sheets") {
             return Err(Motivo::novo(format!("{n} usado como valor")));
         }
+        // `[SUM(A1:A3)]`: o atalho do Evaluate (o léxico entrega o miolo dos colchetes como nome).
+        if n.contains(|c: char| "():+-*/&,\"<>=".contains(c)) {
+            return Ok(V::novo(format!("{}.evaluate({n:?})", self.atual), T::Var));
+        }
         // VBA sem `Option Explicit`: nome desconhecido é uma variável que nasce vazia.
         self.escopo.implicitas.insert(chave);
         let js = self.declarar(n, Tipo::Valor(T::Var), false);
@@ -142,7 +146,11 @@ impl Gerador<'_> {
         // `m(1)(2)`: item de matriz dentro de matriz (ou de dicionário) num `Variant`.
         if let Expr::Chamada(g, _) = f {
             let raiz_variant = match &**g {
-                Expr::Nome(n) => self.var(n).or_else(|| self.global(n)).is_some_and(|v| v.matriz || matches!(v.tipo, Tipo::Valor(T::Var | T::Matriz))),
+                Expr::Nome(n) => match self.var(n).or_else(|| self.global(n)) {
+                    Some(v) => v.matriz || matches!(v.tipo, Tipo::Valor(T::Var | T::Matriz)),
+                    // `Split(s, ";")(1)`: o item direto da matriz que a função devolve.
+                    None => self.p.achar(self.modulo, n).is_none() && matches!(n.to_lowercase().as_str(), "split" | "array" | "filter"),
+                },
                 _ => false,
             };
             if raiz_variant {

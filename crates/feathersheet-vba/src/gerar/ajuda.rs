@@ -279,7 +279,7 @@ const AJUDAS: &[(&str, &[&str], &str)] = &[
     ("ccur", &["n"], "  /** CCur: 4 casas, com o arredondamento do banqueiro (0,00005 → 0; 0,00015 → 0,0002), como o Currency do VBA. */\n  ccur(v) { const f = vba.n(v) * 10000; const t = Math.trunc(f); const meio = Math.abs(Math.abs(f - t) - 0.5) < 1e-7; const r = meio ? (t % 2 === 0 ? t : t + Math.sign(f)) : Math.round(f); return r / 10000; },"),
     ("qbcolor", &["n"], "  /** QBColor(0–15): as 16 cores do QuickBASIC, como número RGB do VBA. */\n  qbcolor(i) { const c = [0, 8388608, 32768, 8421376, 128, 8388736, 32896, 12632256, 8421504, 16711680, 65280, 16776960, 255, 16711935, 65535, 16777215][vba.n(i)]; if (c === undefined) throw new RangeError('QBColor: cor fora de 0 a 15'); return c; },"),
     ("textoErro", &["erro", "n"], "  /** Error(n): o texto do erro do VBA; sem número, o do último erro (Err.Description). */\n  textoErro(n) { if (n === undefined) return vba.erroTexto(); return { 3: 'Return sem GoSub', 5: 'Chamada de procedimento ou argumento inválido', 6: 'Estouro', 7: 'Memória insuficiente', 9: 'Subscrito fora do intervalo', 10: 'Esta matriz é fixa ou está temporariamente bloqueada', 11: 'Divisão por zero', 13: 'Tipo incompatível', 28: 'Espaço de pilha insuficiente', 53: 'Arquivo não encontrado', 91: 'Variável de objeto ou variável do bloco With não definida', 92: 'Loop For não inicializado', 94: 'Uso inválido de Nulo', 424: 'Objeto necessário', 438: 'O objeto não aceita esta propriedade ou método', 1004: 'Erro definido pelo aplicativo ou pelo objeto' }[vba.n(n)] ?? 'Erro definido pelo aplicativo ou pelo objeto'; },"),
-    ("achar", &["partes", "letra", "nomeado"], r#"  /** `Range.Find`: depois de `depois` (sem ele, depois da primeira célula, que fica por último, como no Excel), linha a linha, dando a volta. O endereço ou null. */
+    ("achar", &["partes", "letra", "nomeado"], r#"  /** `Range.Find`: depois de `depois` (sem ele, depois da primeira célula, que fica por último, como no Excel), linha a linha ou coluna a coluna, para a frente ou para trás (xlPrevious), dando a volta; `*` e `?` são curinga. O endereço ou null. */
   achar(aba, faixa, texto, op, depois) {
     faixa = vba.nomeado(aba, faixa);
     vba._busca = { aba, faixa, texto, op };
@@ -288,8 +288,7 @@ const AJUDAS: &[(&str, &[&str], &str)] = &[
     if (!r0 || !c0) { const u = aba.getDataRange(); if (!u) return null; const p = vba.partes(u.address); if (!r0) { r0 = 1; r1 = p[2]; } if (!c0) { c0 = 1; c1 = p[3]; } }
     const [lr, lc] = depois ? vba.partes(depois) : [r0, c0];
     const L = vba.letra;
-    const zona = (a, b, c, d) => (a > c || b > d) ? null : aba.find(String(texto ?? ''), { range: `${L(b)}${a}:${L(d)}${c}`, wholeCell: op.inteira, matchCase: op.maiusculas, inFormulas: op.formulas });
-    return zona(lr, lc + 1, lr, c1) ?? zona(lr + 1, c0, r1, c1) ?? zona(r0, c0, lr - 1, c1) ?? zona(lr, c0, lr, lc);
+    return aba.find(String(texto ?? ''), { range: `${L(c0)}${r0}:${L(c1)}${r1}`, after: `${L(lc)}${lr}`, wholeCell: op.inteira, matchCase: op.maiusculas, inFormulas: op.formulas, wildcards: true, reverse: !!op.anterior, byColumns: !!op.colunas });
   },"#),
     ("acharProx", &["achar"], "  /** `Range.FindNext(depois)`: a mesma busca do último `Find`. */\n  acharProx(depois) { const b = vba._busca; if (!b) throw new Error('FindNext sem Find antes'); return vba.achar(b.aba, b.faixa, b.texto, b.op, depois); },"),
     ("corVba", &[], "  /** \"#rrggbb\" → a cor do VBA (r + g·256 + b·65536); sem cor, `padrao`. */\n  corVba(h, padrao) { if (!h) return padrao; const n = parseInt(String(h).slice(1, 7), 16); return ((n >> 16) & 255) + ((n >> 8) & 255) * 256 + (n & 255) * 65536; },"),

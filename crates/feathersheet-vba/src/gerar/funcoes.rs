@@ -216,7 +216,11 @@ impl Gerador<'_> {
             "shell" => V::novo(format!("app.shell({})", a.first().map(|v| self.como_texto(v)).unwrap_or_default()), T::Num),
             "dir" | "freefile" | "eof" | "filelen" | "filedatetime" | "curdir" => return Some(Err(Motivo::novo(feathersheet_core::tr!("acesso a arquivo")))),
             "environ" => return Some(Err(Motivo::novo(feathersheet_core::tr!("variável de ambiente do Windows")))),
-            "evaluate" => return Some(Err(Motivo::novo(feathersheet_core::tr!("Evaluate (avaliar fórmula em texto)")))),
+            // Só o valor: `Evaluate("A1:B2")` como faixa (para `.Value`, `.Select`) não converte.
+            "evaluate" => {
+                let formula = self.como_texto(a.first()?);
+                V::novo(format!("{}.evaluate({formula})", self.atual), T::Var)
+            }
             "typename" => self.chamar_ajuda("typeName", a, T::Texto),
             "vartype" => self.chamar_ajuda("varType", a, T::Num),
             "isobject" => self.chamar_ajuda("isObject", a, T::Bool),

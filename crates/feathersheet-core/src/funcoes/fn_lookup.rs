@@ -159,7 +159,7 @@ pub fn fn_vlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 /// 5 milhões de comparações, o grosso do recálculo; #142). O resto, ou quando a faixa não serve, varre.
 fn buscar<'a>(busca: &'a LeitorFaixa, n: usize, item: impl Fn(usize) -> std::borrow::Cow<'a, Value> + Copy, alvo: &Value, modo: i64) -> Res<usize> {
     let rapido = busca.lida().and_then(|f| match modo {
-        0 => f.posicao_exata(alvo),
+        0 => f.posicao_exata(alvo, false),
         -1 | 1 => f.posicao_ordenada(alvo, n, modo, false),
         _ => None,
     });
@@ -428,10 +428,10 @@ pub fn fn_xlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     // Com a lista lida de uma vez: a exata pelo índice da lista (1 milhão de `PROCX` × 200 produtos eram 200
     // milhões de comparações) e a aproximada, com a lista em ordem, por busca binária (do fim, a varredura
     // lia a coluna inteira). Onde não se aplica, varre como sempre. Só com vetor: numa área de 2D cortada
-    // na borda usada as posições viriam pela outra direção. Do fim para o começo, o índice daria o primeiro.
+    // na borda usada as posições viriam pela outra direção. Do fim, o índice dá o último igual.
     if from_rect.r0 == from_rect.r1 || from_rect.c0 == from_rect.c1 {
         let rapido = de.lida().and_then(|f| match mode {
-            0 if pesquisa > 0 => f.posicao_exata(&lookup_val),
+            0 => f.posicao_exata(&lookup_val, pesquisa < 0),
             -1 | 1 => f.posicao_ordenada(&lookup_val, count as usize, mode, pesquisa < 0),
             _ => None,
         });
@@ -444,8 +444,10 @@ pub fn fn_xlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         }
     }
 
-    // O mesmo miolo do CORRESPX: curinga (modo 2), aproximado (-1/1) e do fim (-1/-2).
-    match posicao_xmatch(count as usize, |i| from_cell(i as u32), &lookup_val, mode, pesquisa) {
+    // O mesmo miolo do CORRESPX: curinga (modo 2), aproximado (-1/1) e do fim (-1/-2). Na coluna, até a última
+    // linha usada, como o PROCV: do fim, `A:A` lia um milhão de vazias antes de chegar aos dados.
+    let n = if is_row_vector { count as usize } else { linhas_para_procurar(ev, &from_rect, &lookup_val, count) };
+    match posicao_xmatch(n, |i| from_cell(i as u32), &lookup_val, mode, pesquisa) {
         Ok(idx) => to_cell(idx as u32),
         Err(_) if has(args, 3) => ev.eval_array(&args[3]),
         Err(e) => Computed::Scalar(Value::Error(e)),
