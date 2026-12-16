@@ -4,6 +4,22 @@
 
 ## Depois da v0.5.3 (para a 0.5.4)
 
+- **PROCV de uma fórmula só e aproximados por busca binária (#142, 16/12/2026):**
+  - Risco da rodada anterior, medido com o exemplo novo `examples/medir_procv_edicao.rs` (200 mil linhas, PROCV
+    exato e aproximado sobre `A:B`): editar a célula procurada refazia a faixa lida e o índice a cada vez. Texto:
+    20,7 ms antes do índice, 117 ms com ele; número 6,6 → 10,6 ms. Editar outra coluna sem dependentes não custa
+    (0,1 ms: o PROCV nem recalcula), então não vale descartar por coluna. Agora o índice exato só é montado depois de
+    `VARRER_ANTES_DO_INDICE` (8) buscas na mesma faixa; antes disso, varre. Resultado: 6,8 ms (número) e 24 ms
+    (texto) por edição, e o recálculo com 61 mil buscas (`medir_recalculo_excel`) segue no índice (~15 ms).
+  - PROCV, PROCH e CORRESP aproximados (crescente) usam busca binária pela `FaixaLida::posicao_crescente`, quando
+    os valores do tipo procurado crescem (vizinhos diferentes fora da tolerância de 15 dígitos; repetidos
+    idênticos, ou texto igual sem maiúsculas). Dá a mesma posição da varredura: o primeiro igual (e o `ultimo_igual`
+    leva ao último repetido vizinho, como o Excel), ou a primeira do maior menor; outros tipos no meio (vazio, erro,
+    lógico) ficam de fora como na varredura. Lista fora de ordem: varre como antes. Teste
+    `faixa_lida::crescente_igual_a_varredura` (300 listas sorteadas contra a varredura). 2000 PROCV aproximados em
+    200 mil linhas: 533 → 7 ms (número), 1292 → 23 ms (texto), mesma conferência.
+  Novidade da 0.5.4 (junta com a de cima): "PROCV, PROCH e CORRESP recalculam bem mais rápido em tabelas grandes."
+
 - **Recálculo: PROCV, PROCH e CORRESP exatos pelo índice (#142, 15/12/2026):**
   - Medido com `examples/medir_recalculo_excel.rs 10000` (61 mil fórmulas: PROCV, PROCX, ÍNDICE+CORRESP numa
     tabela de mil produtos, SOMASE/CONT.SE, soma acumulada encadeada). O perfil (`perf`, novo argumento `vezes` que
@@ -21,8 +37,7 @@
 - **`.fshz` com senha e parte estragada (15/12/2026):** depois de decifrar, o app lê pelo `fshz_read::ler_fshz_recuperando`
   (bytes; mesmo caminho do sem senha) e trata igual: abas antes da quebra inteiras, lista em `ABAS_DANIFICADAS`. Saiu o
   `shortcut`. Teste em `tests/fshz_corrompido.rs` (os mesmos bytes cortados pelas duas leituras).
-  Novidade da 0.5.4: "PROCV, PROCH e CORRESP exatos recalculam bem mais rápido em tabelas grandes." e "Um .fshz com
-  senha que veio cortado também abre as abas inteiras."
+  Novidade da 0.5.4: "Um .fshz com senha que veio cortado também abre as abas inteiras." (a do PROCV está acima).
 
 - **`.fshz` estragado e mais fidelidade do `.xlsx` (15/12/2026):**
   - `.fshz` (FSH3) cortado ou com bloco ruim abre o que dá (`fshz_read::ler_fshz_arquivo_compacto_recuperando`): o

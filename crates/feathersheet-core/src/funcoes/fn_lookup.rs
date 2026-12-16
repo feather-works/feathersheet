@@ -154,16 +154,20 @@ pub fn fn_vlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 
 /// Busca aproximada (CORRESP 1/-1, PROCV/PROCH aproximados): a binária do Excel para no
 /// último de uma sequência de iguais, a varredura daqui acha o primeiro. Anda até o último.
-/// A posição de `alvo` nos `n` primeiros itens da faixa `busca`. Exata com a faixa lida de uma vez: o
-/// índice da faixa responde sem varrer (10 mil `PROCV` numa tabela de mil produtos eram 5 milhões de
-/// comparações, o grosso do recálculo; #142). O resto varre como sempre.
+/// A posição de `alvo` nos `n` primeiros itens da faixa `busca`. Com a faixa lida de uma vez, a exata vai ao
+/// índice da faixa e a aproximada crescente à busca binária (10 mil `PROCV` numa tabela de mil produtos eram
+/// 5 milhões de comparações, o grosso do recálculo; #142). O resto, ou quando a faixa não serve, varre.
 fn buscar<'a>(busca: &'a LeitorFaixa, n: usize, item: impl Fn(usize) -> std::borrow::Cow<'a, Value> + Copy, alvo: &Value, modo: i64) -> Res<usize> {
-    if modo == 0 {
-        if let Some(achado) = busca.lida().and_then(|f| f.posicao_exata(alvo)) {
-            return achado.map(|i| i as usize).filter(|&i| i < n).ok_or_else(crate::funcoes::fn_helpers::e_nd);
-        }
-    }
-    ultimo_igual(posicao_xmatch(n, item, alvo, modo, 1), n, item, alvo, modo)
+    let rapido = busca.lida().and_then(|f| match modo {
+        0 => f.posicao_exata(alvo),
+        -1 => f.posicao_crescente(alvo, n),
+        _ => None,
+    });
+    let achado = match rapido {
+        Some(achado) => achado.map(|i| i as usize).filter(|&i| i < n).ok_or_else(crate::funcoes::fn_helpers::e_nd),
+        None => posicao_xmatch(n, item, alvo, modo, 1),
+    };
+    ultimo_igual(achado, n, item, alvo, modo)
 }
 
 fn ultimo_igual<'a>(achado: Res<usize>, n: usize, item: impl Fn(usize) -> std::borrow::Cow<'a, Value>, alvo: &Value, modo: i64) -> Res<usize> {

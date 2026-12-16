@@ -31,9 +31,14 @@ pub struct FaixaLida {
     valores: Vec<Value>,
     /// Posição do primeiro valor igual a cada chave, para a busca exata
     /// (`PROCX`, `PROCV` e `CORRESP` exatos) não varrer a lista a cada uma do milhão de linhas
-    /// que a consultam. Montado na primeira busca; `None` quando a faixa não
+    /// que a consultam. Montado na busca de número [`VARRER_ANTES_DO_INDICE`] + 1: um PROCV só não paga o
+    /// índice a cada edição da aba (texto de 200 mil linhas: 21 → 108 ms). `None` quando a faixa não
     /// é um vetor ou tem `NaN` (que casa com qualquer número).
     indice_exato: std::sync::OnceLock<Option<IndiceExato>>,
+    buscas_exatas: std::sync::atomic::AtomicU32,
+    /// As posições dos números e as dos textos, na ordem da faixa, quando crescem (busca binária do
+    /// PROCV/PROCH/CORRESP aproximados); `None` na lista que não cresce. Ver [`Self::posicao_crescente`].
+    crescente: std::sync::OnceLock<Option<[Option<Vec<u32>>; 2]>>,
     /// Os números em ordem crescente (PERCENTIL, MED, MAIOR, MENOR), montados uma vez:
     /// `PERCENTIL($B$2:$B$50001;0,9)` em 50 mil linhas ordenava a faixa 50 mil vezes.
     /// `None` quando a faixa tem erro (quem chama lê de novo e devolve o erro).
@@ -41,6 +46,9 @@ pub struct FaixaLida {
 }
 
 static VAZIO: Value = Value::Empty;
+
+/// Buscas exatas que varrem antes de montar o índice: montar custa umas poucas varreduras.
+pub(crate) const VARRER_ANTES_DO_INDICE: u32 = 8;
 
 /// Textos pela chave sem maiúsculas; números distintos em ordem, cada um com a primeira posição
 /// (em ordem e não num mapa: 0,1+0,2 casa com 0,3, a igualdade de 15 dígitos do `compare`).
@@ -58,7 +66,8 @@ fn chave_texto(t: &str) -> String {
 impl FaixaLida {
     pub(crate) fn nova(r0: u32, c0: u32, linhas: u32, colunas: u32, valores: Vec<Value>) -> Self {
         debug_assert_eq!(valores.len() as u64, linhas as u64 * colunas as u64);
-        FaixaLida { r0, c0, linhas, colunas, valores, indice_exato: std::sync::OnceLock::new(), ordenados: std::sync::OnceLock::new() }
+        FaixaLida { r0, c0, linhas, colunas, valores, indice_exato: std::sync::OnceLock::new(), buscas_exatas: Default::default(),
+            crescente: std::sync::OnceLock::new(), ordenados: std::sync::OnceLock::new() }
     }
 
     /// Os números da faixa (texto, lógico e vazio de fora, como um intervalo numa função
@@ -89,6 +98,10 @@ impl FaixaLida {
             Value::Text(t) if !t.is_empty() => {}
             _ => return None,
         }
+        if self.indice_exato.get().is_none()
+            && self.buscas_exatas.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < VARRER_ANTES_DO_INDICE {
+            return None;
+        }
         let indice = self.indice_exato.get_or_init(|| {
             if self.linhas != 1 && self.colunas != 1 {
                 return None;
@@ -118,6 +131,61 @@ impl FaixaLida {
             Value::Text(t) => indice.textos.get(&chave_texto(t)).copied(),
             _ => unreachable!(),
         })
+    }
+
+    /// A posição do PROCV/PROCH/CORRESP aproximados (modo -1 do [`crate::funcoes::fn_extra::posicao_xmatch`]:
+    /// o primeiro igual; sem igual, a primeira do maior menor) nos `n` primeiros, por busca binária. Só
+    /// quando os valores do tipo do procurado crescem pela ordem do `compare` (vizinhos diferentes fora da
+    /// tolerância de 15 dígitos, iguais idênticos); aí ela dá o mesmo que a varredura. `None`: varrer.
+    pub fn posicao_crescente(&self, alvo: &Value, n: usize) -> Option<Option<u32>> {
+        use crate::celulas::values::compare;
+        use std::cmp::Ordering::{Equal, Less};
+        let tipo = match alvo {
+            Value::Number(y) if !y.is_nan() => 0,
+            Value::Text(_) => 1,
+            _ => return None,
+        };
+        let listas = self.crescente.get_or_init(|| {
+            if self.linhas != 1 && self.colunas != 1 {
+                return None;
+            }
+            let mut listas: [Option<Vec<u32>>; 2] = [Some(Vec::new()), Some(Vec::new())];
+            let mut ultimo: [Option<&Value>; 2] = [None, None];
+            for (i, v) in self.valores.iter().enumerate() {
+                let k = match v {
+                    Value::Number(_) => 0,
+                    Value::Text(_) => 1,
+                    _ => continue,
+                };
+                let Some(lista) = &mut listas[k] else { continue };
+                let cresce = match (ultimo[k], v) {
+                    (_, Value::Number(x)) if x.is_nan() => false,
+                    (None, _) => true,
+                    (Some(Value::Number(a)), Value::Number(b)) => a == b || compare(&Value::Number(*a), v) == Ok(Less),
+                    (Some(u), _) => matches!(compare(u, v), Ok(Less | Equal)),
+                };
+                if cresce {
+                    lista.push(i as u32);
+                    ultimo[k] = Some(v);
+                } else {
+                    listas[k] = None;
+                }
+            }
+            Some(listas)
+        }).as_ref()?;
+        let lista = listas[tipo].as_deref()?;
+        let lista = &lista[..lista.partition_point(|&p| (p as usize) < n)];
+        let menor = |p: u32, de: &Value| compare(&self.valores[p as usize], de) == Ok(Less);
+        let k = lista.partition_point(|&p| menor(p, alvo));
+        if k < lista.len() && compare(&self.valores[lista[k] as usize], alvo) == Ok(Equal) {
+            return Some(Some(lista[k]));
+        }
+        if k == 0 {
+            return Some(None);
+        }
+        // O maior menor: a primeira do bloco dele (o bloco é de valores idênticos).
+        let maior_menor = &self.valores[lista[k - 1] as usize];
+        Some(Some(lista[lista[..k].partition_point(|&p| menor(p, maior_menor))]))
     }
 
     /// Cada valor não vazio, com a linha e a coluna dele na aba.
@@ -181,6 +249,10 @@ mod testes {
         ];
         for (linhas, colunas) in [(lista.len() as u32, 1), (1, lista.len() as u32)] {
             let faixa = FaixaLida::nova(0, 0, linhas, colunas, lista.clone());
+            // As primeiras buscas varrem (o índice só sai depois delas).
+            for _ in 0..VARRER_ANTES_DO_INDICE {
+                assert_eq!(faixa.posicao_exata(&n(10.0)), None);
+            }
             for p in &procurados {
                 let varrido = lista.iter().position(|v| mesmo_tipo(v, p) && compare(v, p).is_ok_and(|c| c.is_eq())).map(|i| i as u32);
                 match faixa.posicao_exata(p) {
@@ -193,9 +265,50 @@ mod testes {
         }
         // Lista com NaN: casa com qualquer número, o índice se recusa.
         let com_nan = FaixaLida::nova(0, 0, 2, 1, vec![n(f64::NAN), n(1.0)]);
+        for _ in 0..VARRER_ANTES_DO_INDICE { com_nan.posicao_exata(&n(1.0)); }
         assert_eq!(com_nan.posicao_exata(&n(1.0)), None);
         // Área de duas dimensões: sem índice.
         let area = FaixaLida::nova(0, 0, 2, 2, vec![n(1.0), n(2.0), n(3.0), n(4.0)]);
         assert_eq!(area.posicao_exata(&n(2.0)), None);
+    }
+
+    /// A busca binária do aproximado crescente dá o mesmo que a varredura (`posicao_xmatch` modo -1): listas
+    /// em ordem com repetidos, maiúsculas, vazios, erros e lógicos no meio, números quase iguais, e listas
+    /// fora de ordem (aí ela se recusa).
+    #[test]
+    fn crescente_igual_a_varredura() {
+        use crate::funcoes::fn_extra::posicao_xmatch;
+        let mut semente = 7u64;
+        let mut sorteio = |m: u64| { semente = semente.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (semente >> 33) % m };
+        let textos = ["", "a", "A", "b", "B", "banana", "Banana", "c", "ç", "zz"];
+        let (mut respondidas, mut recusadas) = (0, 0);
+        for caso in 0..300 {
+            let tamanho = 1 + sorteio(40) as usize;
+            let mut numero = -5.0;
+            let mut texto = 0usize;
+            let lista: Vec<Value> = (0..tamanho).map(|_| match sorteio(10) {
+                0 => Value::Empty,
+                1 => Value::Error(CellError::new(ErrorCode::Na)),
+                2 => Value::Bool(sorteio(2) == 0),
+                3 | 4 => { texto = (texto + sorteio(2) as usize).min(textos.len() - 1); Value::Text(textos[texto].into()) }
+                // Fora de ordem de vez em quando (caso ímpar), para a recusa.
+                _ if caso % 2 == 1 && sorteio(8) == 0 => Value::Number(sorteio(20) as f64 - 10.0),
+                _ => { numero += [0.0, 0.0, 1.0, 2.5, 1e-15][sorteio(5) as usize]; Value::Number(numero) }
+            }).collect();
+            let faixa = FaixaLida::nova(0, 0, tamanho as u32, 1, lista.clone());
+            let procurados = (0..12).map(|_| Value::Number(sorteio(40) as f64 / 2.0 - 8.0))
+                .chain(textos.iter().map(|t| Value::Text((*t).into())))
+                .chain([Value::Text("bb".into()), Value::Number(-5.0 + 1e-16), Value::Number(f64::INFINITY)]);
+            for alvo in procurados {
+                for n in [tamanho, tamanho / 2] {
+                    let Some(binaria) = faixa.posicao_crescente(&alvo, n) else { recusadas += 1; continue };
+                    respondidas += 1;
+                    let varrida = posicao_xmatch(n, |i| std::borrow::Cow::Borrowed(&lista[i]), &alvo, -1, 1).ok().map(|i| i as u32);
+                    assert_eq!(binaria, varrida, "caso {caso}, {alvo:?} em {n} de {lista:?}");
+                }
+            }
+        }
+        // A busca binária respondeu de fato, e se recusou nas listas fora de ordem.
+        assert!(respondidas > 3000 && recusadas > 300, "{respondidas} respondidas, {recusadas} recusadas");
     }
 }
