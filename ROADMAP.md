@@ -116,7 +116,7 @@ In order of how much users miss them.
 - [ ] Custom Lists, Data Form.
 
 **Contextual tabs:**
-- [ ] Table Design: Summarize with PivotTable, Insert Slicer, style options
+- [ ] Table Design: Summarize with PivotTable, style options (Insert Slicer done, #145)
       (header row, first and last column).
 - [x] Chart Design: Switch Row/Column (chart panel).
 - [ ] Chart Design: Quick Layout, Styles, Move Chart.

@@ -184,11 +184,11 @@ pub fn nao_convertidos(bytes: Vec<u8>) -> Result<Vec<NaoConvertido>, String> {
         }
         let (pasta, arquivo) = caminho.rsplit_once('/').unwrap_or(("", &caminho));
         for alvo in sheet::read_rels(&entry_text(&mut z, &format!("{pasta}/_rels/{arquivo}.rels")).unwrap_or_default()).values() {
-            // Segmentação de dinâmica converte (#145); a de tabela comum (sem `tabular` no cache), não.
-            let de_tabela = || z.file_names().filter(|n| n.starts_with("xl/slicerCaches/")).map(str::to_owned).collect::<Vec<_>>()
-                .into_iter().any(|n| !entry_text(&mut z.clone(), &n).unwrap_or_default().contains("tabular"));
+            // Segmentação de dinâmica e de tabela comum convertem (#145); outra (de fonte OLAP, sem as duas), não.
+            let de_outra_fonte = || z.file_names().filter(|n| n.starts_with("xl/slicerCaches/")).map(str::to_owned).collect::<Vec<_>>()
+                .into_iter().any(|n| { let t = entry_text(&mut z.clone(), &n).unwrap_or_default(); !t.contains("tabular") && !t.contains("tableSlicerCache") });
             match pelo_alvo(alvo) {
-                Some("Segmentação de dados") if !de_tabela() => {}
+                Some("Segmentação de dados") if !de_outra_fonte() => {}
                 // Linha do tempo de dinâmica converte; conta só a que a leitura deixa de fora.
                 Some("Linha do tempo (filtro de datas)") => {
                     let parte = xml::parse_xml(&entry_text(&mut z, &caminho_relativo(pasta, alvo)).unwrap_or_default());

@@ -217,6 +217,8 @@ fn anexar_elementos(
     // Estilos diferenciais (`dxf`) que os filtros por cor apontam.
     let xfs_dxf = entry_text(archive, "xl/styles.xml").map(|t| styles::read_styles(&t)).unwrap_or_default();
 
+    // (`id` do tableN.xml, aba, posição em `tabelas`, `id` de cada coluna): a segmentação de tabela cita os dois ids.
+    let mut tabelas_xlsx: Vec<(String, usize, usize, Vec<String>)> = Vec::new();
     // Ler tabelas do Excel por aba
     for (i, sheet) in sheets.iter_mut().enumerate() {
         if i >= sheets_xml_por_indice.len() { break; }
@@ -285,6 +287,11 @@ fn anexar_elementos(
                             });
                             if let Some(o) = ordenacao {
                                 tabela["ordenacao"] = o;
+                            }
+                            if let Some(id) = node.attr("id") {
+                                let colunas = node.child("tableColumns").map(|c| c.children_named("tableColumn")
+                                    .map(|t| t.attr("id").unwrap_or_default().to_string()).collect()).unwrap_or_default();
+                                tabelas_xlsx.push((id.to_string(), i, sheet.tabelas.len(), colunas));
                             }
                             sheet.tabelas.push(tabela);
                         }
@@ -600,7 +607,19 @@ fn anexar_elementos(
         .filter_map(|(i, s)| Some((s.attr("sheetId")?.to_string(), i))).collect();
     for fname in zip_names.iter().filter(|n| n.starts_with("xl/slicerCaches/") && n.ends_with(".xml")) {
         let Ok(raiz) = xml::parse_xml(&entry_text(archive, fname)?) else { continue };
-        let Some(lida) = segmentacoes::ler(&raiz) else { continue };
+        let Some(lida) = segmentacoes::ler(&raiz) else {
+            // Segmentação de tabela comum: a escolha já veio como filtro da tabela; aqui só o cartão (`col` relativa).
+            let Some((tabela, coluna)) = segmentacoes::ler_de_tabela(&raiz) else { continue };
+            let Some((_, aba, pos, colunas)) = tabelas_xlsx.iter().find(|t| t.0 == tabela) else { continue };
+            let Some(rel) = colunas.iter().position(|c| *c == coluna) else { continue };
+            let Some(t) = sheets.get_mut(*aba).and_then(|s| s.tabelas.get_mut(*pos)) else { continue };
+            let s = serde_json::json!({ "col": rel });
+            match t["segmentacoes"].as_array_mut() {
+                Some(lista) => if !lista.contains(&s) { lista.push(s) },
+                None => t["segmentacoes"] = serde_json::json!([s]),
+            }
+            continue;
+        };
         // (aba, posição na lista de dinâmicas da aba, cacheId) de cada dinâmica citada.
         let achadas: Vec<(usize, usize, &str)> = lida.dinamicas.iter().filter_map(|(tab, nome)| {
             let aba = *aba_do_tab_id.get(tab)?;

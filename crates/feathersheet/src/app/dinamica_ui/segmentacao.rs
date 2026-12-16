@@ -7,6 +7,9 @@
 //! direita da grade na aba da dinâmica, com o painel de campos fechado.
 //! Conexões de relatório (#145, 24/11/2026): a segmentação também filtra outras dinâmicas da mesma origem
 //! (`liga` no JSON, pelo id da dinâmica); o botão de corrente do cartão escolhe quais.
+//! Segmentação de tabela comum (#145, 16/12/2026): Design da Tabela ▸ Inserir segmentação. O cartão é o mesmo;
+//! fica em `segmentacoes: [{col}]` no JSON da tabela e a escolha é o filtro de lista da coluna (`filtrar`, com
+//! Ctrl+Z), o mesmo do funil do cabeçalho. Sem estilos e sem posição livre (vai na pilha à direita).
 use super::*;
 use std::cell::RefCell;
 use serde_json::Value as Json;
@@ -27,12 +30,16 @@ struct Cartao {
     itens: Vec<(String, String)>,
     /// Quantas outras dinâmicas ela filtra (Conexões de relatório).
     ligadas: usize,
+    /// De tabela comum: `id` é o da tabela e `coluna` é relativa a ela.
+    tabela: bool,
 }
 
 #[derive(Default)]
 pub(in crate::app) struct Segmentacoes {
     /// Escolhendo o campo da segmentação nova: (aba, id da dinâmica, campos).
     escolher: Option<(usize, String, Vec<(usize, String)>)>,
+    /// A escolha aberta é de uma tabela comum (coluna relativa), não de uma dinâmica.
+    escolher_tabela: bool,
     /// Escolhendo o campo de data da linha do tempo nova: (aba, id da dinâmica, campos de data).
     pub(super) escolher_tempo: Option<(usize, String, Vec<(usize, String)>)>,
     /// Conexões de relatório abertas: (aba da dinâmica, id, coluna da segmentação).
@@ -100,8 +107,45 @@ impl App {
                     .map(|(i, n)| (e.origem.c0 as usize + i, n.clone())).collect();
                 let id = meta["id"].as_str().unwrap_or_default().to_owned();
                 self.segmentacao.escolher = Some((destino, id, campos));
+                self.segmentacao.escolher_tabela = false;
             }
-            Evento::SegmentacaoFecharEscolha => self.segmentacao.escolher = None,
+            Evento::SegmentacaoTabelaInserir => {
+                let Some(t) = tabelas::sob_celula(&self.workbook, self.folha, self.linha, self.coluna) else {
+                    self.status = tr!("Selecione uma célula de uma tabela para inserir a segmentação.").into();
+                    return;
+                };
+                let Some(area) = tabelas::area_de(&t) else { return };
+                let campos = (area.c0..=area.c1).enumerate().map(|(k, c)| {
+                    let nome = if t["temCabecalho"] == true { feathersheet_core::celulas::values::to_text(&self.workbook.valor(self.folha, area.r0, c)) } else { String::new() };
+                    (k, if nome.trim().is_empty() { format!("{} {}", tr!("Coluna"), k + 1) } else { nome })
+                }).collect();
+                self.segmentacao.escolher = Some((self.folha, t["id"].as_str().unwrap_or_default().to_owned(), campos));
+                self.segmentacao.escolher_tabela = true;
+            }
+            Evento::SegmentacaoCampo(coluna) if self.segmentacao.escolher_tabela => {
+                let Some((aba, id, _)) = self.segmentacao.escolher.take() else { return };
+                self.segmentacao.escolher_tabela = false;
+                if let Err(erro) = tabelas::segmentacao(&mut self.workbook, aba, &id, coluna as u32, true) { self.status = erro; }
+                self.segmentacao.cache.borrow_mut().take();
+            }
+            Evento::SegmentacaoTabelaItem(aba, id, coluna, chave) => {
+                let mut sel = self.escolha_tabela(aba, &id, coluna);
+                match sel.iter().position(|x| *x == chave) {
+                    Some(i) => { sel.remove(i); }
+                    None => sel.push(chave),
+                }
+                let criterio = (!sel.is_empty()).then(|| Json::Array(sel.iter().map(|s| tabelas::valor_json(s)).collect()));
+                self.filtrar_pela_segmentacao(aba, &id, coluna, criterio);
+            }
+            Evento::SegmentacaoTabelaLimpar(aba, id, coluna) => self.filtrar_pela_segmentacao(aba, &id, coluna, None),
+            Evento::SegmentacaoTabelaRemover(aba, id, coluna) => {
+                // Como a da dinâmica: o cartão apagado leva o filtro dele junto.
+                // shortcut: são dois passos no Ctrl+Z (o filtro volta primeiro, o cartão depois); juntar numa
+                // transação só se alguém estranhar.
+                if let Err(erro) = tabelas::segmentacao(&mut self.workbook, aba, &id, coluna as u32, false) { self.status = erro; }
+                self.filtrar_pela_segmentacao(aba, &id, coluna, None);
+            }
+            Evento::SegmentacaoFecharEscolha => { self.segmentacao.escolher = None; self.segmentacao.escolher_tabela = false; }
             Evento::SegmentacaoCampo(coluna) => {
                 let Some((destino, id, _)) = self.segmentacao.escolher.take() else { return };
                 self.mudar_segmentacao(destino, &id, |e| {
@@ -154,6 +198,45 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// Os itens escolhidos na segmentação da tabela: o filtro de lista da coluna (outro critério = nenhum).
+    fn escolha_tabela(&self, aba: usize, id: &str, coluna: usize) -> Vec<String> {
+        let Ok(t) = tabelas::sob_id(&self.workbook, aba, id) else { return Vec::new() };
+        t["filtros"].as_array().into_iter().flatten()
+            .find(|f| f["col"].as_u64() == Some(coluna as u64))
+            .and_then(|f| f["criterio"].as_array())
+            .map(|a| a.iter().map(tabelas::rotulo_valor).collect()).unwrap_or_default()
+    }
+
+    fn filtrar_pela_segmentacao(&mut self, aba: usize, id: &str, coluna: usize, criterio: Option<Json>) {
+        if let Err(erro) = tabelas::filtrar(&mut self.workbook, aba, id, coluna as u32, criterio) { self.status = erro; }
+        self.segmentacao.cache.borrow_mut().take();
+    }
+
+    /// Os cartões das tabelas comuns da aba ativa.
+    fn cartoes_de_tabela(&self) -> Vec<Cartao> {
+        let Some(aba) = self.workbook.aba(self.folha) else { return Vec::new() };
+        if !aba.sheet.tb.as_deref().is_some_and(|t| t.contains("\"segmentacoes\"")) { return Vec::new(); }
+        let Ok(lista) = tabelas::listar(&aba.sheet) else { return Vec::new() };
+        let mut cartoes = Vec::new();
+        for t in &lista {
+            let (Some(id), Some(area)) = (t["id"].as_str(), tabelas::area_de(t)) else { continue };
+            for s in t["segmentacoes"].as_array().into_iter().flatten() {
+                let Some(rel) = s["col"].as_u64().filter(|r| *r <= u64::from(area.c1 - area.c0)) else { continue };
+                let c = area.c0 + rel as u32;
+                let nome = if t["temCabecalho"] == true { feathersheet_core::celulas::values::to_text(&self.workbook.valor(self.folha, area.r0, c)) } else { String::new() };
+                // shortcut: lê até 100 mil linhas da coluna de uma vez (o cartão fica guardado até a aba mudar); com
+                // tabela maior, os itens das linhas de baixo não aparecem. Ler em lotes como o funil, se alguém sentir.
+                let mut vistos = std::collections::HashSet::new();
+                let itens = tabelas::distintos_lote(&self.workbook, self.folha, t, c, 0, 100_000, &mut vistos)
+                    .map(|(v, _, _)| v).unwrap_or_default();
+                cartoes.push(Cartao { destino: self.folha, id: id.to_owned(), coluna: rel as usize, nome,
+                    selecionados: self.escolha_tabela(self.folha, id, rel as usize),
+                    itens: itens.into_iter().map(|v| (v.clone(), v)).collect(), ligadas: 0, tabela: true });
+            }
+        }
+        cartoes
     }
 
     /// A segmentação da coluna `coluna` da dinâmica `id`.
@@ -248,9 +331,10 @@ impl App {
                 let nome = e.nomes.get(s.coluna.saturating_sub(e.origem.c0 as usize)).cloned().unwrap_or_default();
                 let (itens, _) = avancado::opcoes_de_filtro(self, &e, s.coluna);
                 cartoes.push(Cartao { destino: self.folha, id: id.clone(), coluna: s.coluna, nome, selecionados: s.sel.clone(),
-                    itens, ligadas: s.liga.len() });
+                    itens, ligadas: s.liga.len(), tabela: false });
             }
         }
+        cartoes.extend(self.cartoes_de_tabela());
         let tempos = self.cartoes_tempo(&lista);
         *self.segmentacao.cache.borrow_mut() = Some((chave, cartoes.clone(), tempos.clone()));
         (cartoes, tempos)
@@ -328,24 +412,35 @@ impl App {
 }
 
 fn cartao<'a>(c: Cartao) -> Element<'a, Msg> {
+    let (d, id, col) = (c.destino, c.id.clone(), c.coluna);
+    let item = |chave: String| if c.tabela { Evento::SegmentacaoTabelaItem(d, id.clone(), col, chave) }
+        else { Evento::SegmentacaoItem(d, id.clone(), col, chave) };
     let mut lista = column(Vec::<pelicano::Element<_>>::new()).spacing(3);
     for (chave, rotulo) in &c.itens {
         let escolhido = c.selecionados.contains(chave);
         lista = lista.push(button(text(rotulo.clone()).size(12)).width(Length::FILL).padding([5, 8])
             .style(estilo_botao_pequeno(escolhido))
-            .on_press(Msg::Dinamica(Evento::SegmentacaoItem(c.destino, c.id.clone(), c.coluna, chave.clone()))));
+            .on_press(Msg::Dinamica(item(chave.clone()))));
     }
-    let cabecalho = row![
+    let (limpar, remover) = if c.tabela {
+        (Evento::SegmentacaoTabelaLimpar(d, id.clone(), col), Evento::SegmentacaoTabelaRemover(d, id.clone(), col))
+    } else {
+        (Evento::SegmentacaoLimpar(d, id.clone(), col), Evento::SegmentacaoRemover(d, id.clone(), col))
+    };
+    let mut cabecalho = row![
         icone("slicer", 14.0),
         text(c.nome.clone()).size(12.5).width(Length::FILL),
-        button(icone("link", 13.0)).padding([3, 5]).style(estilo_botao_pequeno(c.ligadas > 0))
-            .on_press(Msg::Dinamica(Evento::SegmentacaoConexoes(c.destino, c.id.clone(), c.coluna))),
-        button(icone("eraser", 13.0)).padding([3, 5]).style(estilo_botao_pequeno(false))
-            .on_press_maybe((!c.selecionados.is_empty())
-                .then(|| Msg::Dinamica(Evento::SegmentacaoLimpar(c.destino, c.id.clone(), c.coluna)))),
-        button(icone("x", 13.0)).padding([3, 5]).style(estilo_botao_pequeno(false))
-            .on_press(Msg::Dinamica(Evento::SegmentacaoRemover(c.destino, c.id.clone(), c.coluna))),
     ].spacing(5).align(pelicano::Align::Center);
+    // Conexões de relatório só ligam dinâmicas.
+    if !c.tabela {
+        cabecalho = cabecalho.push(button(icone("link", 13.0)).padding([3, 5]).style(estilo_botao_pequeno(c.ligadas > 0))
+            .on_press(Msg::Dinamica(Evento::SegmentacaoConexoes(d, id.clone(), col))));
+    }
+    let cabecalho = cabecalho
+        .push(button(icone("eraser", 13.0)).padding([3, 5]).style(estilo_botao_pequeno(false))
+            .on_press_maybe((!c.selecionados.is_empty()).then(|| Msg::Dinamica(limpar))))
+        .push(button(icone("x", 13.0)).padding([3, 5]).style(estilo_botao_pequeno(false))
+            .on_press(Msg::Dinamica(remover)));
     container(column![cabecalho, scrollable(lista).height(Length::Shrink)].spacing(6))
         .padding(8).width(Length::Fixed(LARGURA_CARTAO)).max_height(260.0)
         .style(|_| pelicano::Style {
@@ -389,6 +484,43 @@ mod testes {
         app.evento_dinamica(Evento::SegmentacaoLimpar(destino, id, 0));
         let s = &app.workbook.aba(destino).unwrap().sheet;
         assert!((0..8).any(|r| s.get_raw(r, 0) == "Norte"), "sem escolha, sem filtro");
+    }
+
+    /// #145: segmentação de tabela comum. Design da Tabela ▸ Inserir segmentação abre a escolha da coluna; o
+    /// cartão filtra a tabela (o critério de lista da coluna), Ctrl+Z desfaz, e apagar o cartão tira o filtro.
+    #[test]
+    fn segmentacao_de_tabela_filtra_pela_lista_e_desfaz() {
+        let mut app = App::default();
+        for (r, (a, b)) in [("Região", "Valor"), ("Norte", "10"), ("Sul", "30"), ("Norte", "20")].into_iter().enumerate() {
+            app.workbook.escrever_celula(0, r as u32, 0, a.into());
+            app.workbook.escrever_celula(0, r as u32, 1, b.into());
+        }
+        crate::app::tabelas::criar(&mut app.workbook, 0, feathersheet_core::celulas::refs::Rect::new(0, 0, 3, 1), "Tabela1", true, false).unwrap();
+        let oculta = |app: &App, r: u32| app.workbook.aba(0).unwrap().sheet.row_heights.get(&r) == Some(&0);
+        (app.linha, app.coluna) = (1, 0);
+        app.evento_dinamica(Evento::SegmentacaoTabelaInserir);
+        assert_eq!(app.segmentacao.escolher.as_ref().unwrap().2, vec![(0, "Região".to_owned()), (1, "Valor".to_owned())]);
+        app.evento_dinamica(Evento::SegmentacaoCampo(0));
+        let cartoes = app.cartoes_da_aba();
+        assert_eq!(cartoes.len(), 1);
+        assert!(cartoes[0].tabela && cartoes[0].nome == "Região");
+        assert_eq!(cartoes[0].itens.iter().map(|i| i.0.as_str()).collect::<Vec<_>>(), ["Norte", "Sul"]);
+        let id = cartoes[0].id.clone();
+
+        app.evento_dinamica(Evento::SegmentacaoTabelaItem(0, id.clone(), 0, "Sul".into()));
+        assert!(oculta(&app, 1) && !oculta(&app, 2) && oculta(&app, 3), "só Sul à vista");
+        assert_eq!(app.cartoes_da_aba()[0].selecionados, vec!["Sul".to_owned()]);
+        let _ = app.update(Msg::Desfazer);
+        assert!(!oculta(&app, 1) && !oculta(&app, 3), "Ctrl+Z volta tudo");
+        assert!(app.cartoes_da_aba()[0].selecionados.is_empty());
+
+        app.evento_dinamica(Evento::SegmentacaoTabelaItem(0, id.clone(), 0, "Norte".into()));
+        assert!(oculta(&app, 2) && !oculta(&app, 1));
+        app.evento_dinamica(Evento::SegmentacaoTabelaRemover(0, id, 0));
+        assert!(app.cartoes_da_aba().is_empty());
+        assert!(!oculta(&app, 2), "apagar o cartão tira o filtro");
+        let _: Element<'_, Msg> = cartao(Cartao { destino: 0, id: "t".into(), coluna: 0, nome: "n".into(), selecionados: vec![],
+            itens: vec![], ligadas: 0, tabela: true });
     }
 
     /// #145: Conexões de relatório. A segmentação da dinâmica A, ligada à B (mesma origem), filtra as duas;

@@ -6942,5 +6942,7 @@
  "Aberto com partes danificadas: {}. O que estava nelas pode ter se perdido; salve com outro nome para não apagar o original.": "Abierto con partes dañadas: {}. Lo que había en ellas puede haberse perdido; guarde con otro nombre para no borrar el original.",
  "Aba \"{nome}\": vem depois da parte estragada do arquivo": "Hoja \"{nome}\": viene después de la parte dañada del archivo",
  "O arquivo estava cortado no fim; as partes principais vieram inteiras": "El archivo estaba cortado al final; las partes principales llegaron enteras",
- "O arquivo estava cortado no fim; faltam: {lista}": "El archivo estaba cortado al final; faltan: {lista}"
+ "O arquivo estava cortado no fim; faltam: {lista}": "El archivo estaba cortado al final; faltan: {lista}",
+ "Inserir segmentação": "Insertar segmentación",
+ "Selecione uma célula de uma tabela para inserir a segmentação.": "Seleccione una celda de una tabla para insertar la segmentación."
 }

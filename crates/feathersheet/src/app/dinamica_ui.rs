@@ -162,6 +162,12 @@ pub enum Evento {
     /// Liga ou desliga a dinâmica (id) à segmentação aberta em Conexões.
     SegmentacaoLigar(String),
     SegmentacaoFecharConexoes,
+    /// Segmentação de tabela comum (#145): Design da Tabela ▸ Inserir segmentação, e no cartão
+    /// (aba, id da tabela, coluna relativa[, item]). A escolha é o filtro de lista da coluna.
+    SegmentacaoTabelaInserir,
+    SegmentacaoTabelaItem(usize, String, usize, String),
+    SegmentacaoTabelaLimpar(usize, String, usize),
+    SegmentacaoTabelaRemover(usize, String, usize),
     /// Linha do tempo (#145): inserir, escolher o campo de data, nível, período (de, até), limpar, apagar.
     LinhaTempoInserir,
     LinhaTempoFecharEscolha,
@@ -1068,7 +1074,9 @@ impl App {
             Evento::FiltroNaGrade(r, c, x, y) => self.abrir_filtro_na_grade(r, c, (x, y)),
             evento @ (Evento::SegmentacaoInserir | Evento::SegmentacaoCampo(_) | Evento::SegmentacaoFecharEscolha
                 | Evento::SegmentacaoItem(..) | Evento::SegmentacaoLimpar(..) | Evento::SegmentacaoRemover(..)
-                | Evento::SegmentacaoConexoes(..) | Evento::SegmentacaoLigar(_) | Evento::SegmentacaoFecharConexoes) =>
+                | Evento::SegmentacaoConexoes(..) | Evento::SegmentacaoLigar(_) | Evento::SegmentacaoFecharConexoes
+                | Evento::SegmentacaoTabelaInserir | Evento::SegmentacaoTabelaItem(..) | Evento::SegmentacaoTabelaLimpar(..)
+                | Evento::SegmentacaoTabelaRemover(..)) =>
                 self.evento_segmentacao(evento),
             evento @ (Evento::LinhaTempoInserir | Evento::LinhaTempoFecharEscolha | Evento::LinhaTempoCampo(_)
                 | Evento::LinhaTempoNivel(..) | Evento::LinhaTempoPeriodo(..) | Evento::LinhaTempoLimpar(..)

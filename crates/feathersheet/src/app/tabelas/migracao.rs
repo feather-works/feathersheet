@@ -116,6 +116,18 @@ pub(in crate::app) fn renomear(w: &mut Workbook, aba: usize, id: &str, novo: &st
     Ok(())
 }
 
+/// Põe (`ligar`) ou tira a segmentação da coluna `rel` da tabela `id` (#145), num Ctrl+Z. A escolha dela é o
+/// filtro de lista da própria coluna (`filtrar`).
+pub(in crate::app) fn segmentacao(w: &mut Workbook, aba: usize, id: &str, rel: u32, ligar: bool) -> Result<(), String> {
+    mudar_estilo_com_historico(w, aba, id, |t| {
+        let mut lista = t["segmentacoes"].as_array().cloned().unwrap_or_default();
+        lista.retain(|s| s["col"].as_u64() != Some(u64::from(rel)));
+        if ligar { lista.push(json!({"col": rel})); }
+        t["segmentacoes"] = json!(lista);
+        Ok(())
+    })
+}
+
 pub(in crate::app) fn sob_id(w: &Workbook, aba: usize, id: &str) -> Result<Json, String> {
     listar(&w.aba(aba).ok_or(tr!("Aba ausente."))?.sheet)?
         .into_iter().find(|v| v["id"].as_str() == Some(id))
@@ -724,17 +736,19 @@ pub(in crate::app) fn refluir(
                 true
             });
             t["filtros"]=json!(filtros);
-            let mut totais=t["totais"].as_array().cloned().unwrap_or_default();
-            totais.retain_mut(|v| {
-                let Some(rel)=v["col"].as_u64() else {return false};
-                let abs=area.c0 as i64+rel as i64;
-                let nova=if removendo && abs>=at as i64 && abs<at as i64+count as i64 {
-                    return false;
-                } else if abs>=at as i64 {abs+delta} else {abs};
-                v["col"]=json!(nova-a);
-                true
-            });
-            t["totais"]=json!(totais);
+            // Totais e segmentações (#145) também citam a coluna relativa.
+            for chave in ["totais", "segmentacoes"] {
+                let Some(lista)=t[chave].as_array_mut() else {continue};
+                lista.retain_mut(|v| {
+                    let Some(rel)=v["col"].as_u64() else {return false};
+                    let abs=area.c0 as i64+rel as i64;
+                    let nova=if removendo && abs>=at as i64 && abs<at as i64+count as i64 {
+                        return false;
+                    } else if abs>=at as i64 {abs+delta} else {abs};
+                    v["col"]=json!(nova-a);
+                    true
+                });
+            }
         } else {
             area_nova.r0=a as u32;
             area_nova.r1=b as u32;

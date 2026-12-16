@@ -1,9 +1,15 @@
 //! Segmentação de dados de tabela dinâmica vinda do `.xlsx` (#145): o `xl/slicerCaches/slicerCacheK.xml` diz o
 //! campo (`sourceName`), as dinâmicas que ele filtra (`tabId` + nome) e, item a item do cache, se está escolhido.
 //! O `mod.rs` casa isso com as dinâmicas lidas e grava `segmentacoes` (e `liga`) no JSON da primeira.
-// shortcut: segmentação de tabela comum (`x15:tableSlicerCache`, sem `tabular`) não converte e segue no aviso de
-// "não convertido".
+//! A de tabela comum (Excel 2013, `x15:tableSlicerCache` no `extLst`) só cita a tabela e a coluna: a escolha mora
+//! no filtro da própria tabela (`autoFilter`), que já é lido com ela.
 use super::xml::XmlNode;
+
+/// (`tableId`, `column`) da segmentação de tabela comum: os `id` do `tableN.xml` e da `tableColumn`.
+pub(super) fn ler_de_tabela(raiz: &XmlNode) -> Option<(String, String)> {
+    let t = raiz.child("extLst")?.children_named("ext").find_map(|e| e.child("tableSlicerCache"))?;
+    Some((t.attr("tableId")?.to_string(), t.attr("column")?.to_string()))
+}
 
 pub(super) struct Lida {
     pub campo: String,

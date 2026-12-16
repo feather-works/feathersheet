@@ -2,7 +2,7 @@
 
 > Levantamento realizado em 13/10/2026, conferindo botão por botão da interface Rust/Iced (`feathersheet-gui`). O inventário contém 290 comandos para avaliar a cobertura funcional do FeatherSheet em relação ao Excel. Conta como **implementado** o comando que tem botão, menu, atalho ou botão direito ligado a uma ação de verdade; botão desabilitado ("Em breve") conta como **faltando**. Mede só **amplitude**, não profundidade nem fidelidade. A avaliação geral e o desempenho estão em [`PARIDADE-AVALIACAO.md`](PARIDADE-AVALIACAO.md).
 
-**Geral: 251 / 290 comandos implementados (86,6%)**, recontado em 24/11/2026 lendo o código da faixa (rótulo de cada botão; botão "Em breve" desabilitado não conta). A aba Desenvolvedor (macros) fica à parte: 7 / 19. O que entrou desde 15/10 está anotado em cada item ("24/11", "#83"…); o histórico de cada entrega está no `HISTORICO.md`.
+**Geral: 252 / 290 comandos implementados (86,9%)**, recontado em 24/11/2026 lendo o código da faixa (rótulo de cada botão; botão "Em breve" desabilitado não conta). A aba Desenvolvedor (macros) fica à parte: 7 / 19. O que entrou desde 15/10 está anotado em cada item ("24/11", "#83"…); o histórico de cada entrega está no `HISTORICO.md`.
 
 
 | Aba | Implementados | Total | Paridade |
@@ -17,7 +17,7 @@
 | Revisão | 12 | 18 | 67% |
 | Exibir | 14 | 20 | 70% |
 | Automatizar | 3 | 3 | 100% |
-| Design da Tabela | 8 | 13 | 62% |
+| Design da Tabela | 9 | 13 | 69% |
 | Design do Gráfico | 5 | 8 | 62% |
 | Formatar | 3 | 3 | 100% |
 | Análise de Tabela Dinâmica | 11 | 13 | 85% |
@@ -364,7 +364,7 @@ Implementado:
 Faltando:
 
 
-## Design da Tabela (8 / 13, 62%)
+## Design da Tabela (9 / 13, 69%)
 
 Implementado:
 
@@ -372,6 +372,7 @@ Implementado:
 - `table.resize` Redimensionar tabela (Propriedades) — Redimensionar
 - `table.removeDuplicates` Remover duplicatas (Ferramentas) — Dados → Duplicados
 - `table.convertToRange` Converter em intervalo (Ferramentas) — Converter
+- `table.insertSlicer` Inserir segmentação (Ferramentas) — Inserir segmentação; vai e volta no `.xlsx` (#145, 16/12)
 - `table.totalRow` Linha de totais (Opções de estilo) — Linha de totais
 - `table.bandedRows` Linhas em tiras (Opções de estilo) — Faixas por linha
 - `table.bandedColumns` Colunas em tiras (Opções de estilo) — Faixas por coluna
@@ -380,7 +381,6 @@ Implementado:
 Faltando:
 
 - `table.summarizePivot` Resumir com tabela dinâmica (Ferramentas)
-- `table.insertSlicer` Inserir segmentação (Ferramentas)
 - `table.headerRow` Linha de cabeçalho (Opções de estilo)
 - `table.firstColumn` Primeira coluna (Opções de estilo)
 - `table.lastColumn` Última coluna (Opções de estilo)
@@ -829,7 +829,7 @@ O que ainda falta para a paridade de comandos, por aba (a lista completa está e
   comentários, Pesquisa inteligente e Traduzir.
 - **Exibir**: Normal e Layout da página (modos de exibição), Modos de exibição personalizados, Régua,
   Ocultar e Reexibir janela.
-- **Design da Tabela**: Resumir com tabela dinâmica, Inserir segmentação, Linha de cabeçalho, Primeira e
+- **Design da Tabela**: Resumir com tabela dinâmica, Linha de cabeçalho, Primeira e
   Última coluna. **Design do Gráfico**: Layout rápido, Estilos de gráfico e Mover gráfico.
 - **Tabela Dinâmica**: Classificar e Limpar tudo. **Arquivo**: exportar como página da Web.
 - **Desenvolvedor**: segurança de macro, modo de design e XML.

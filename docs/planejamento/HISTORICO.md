@@ -4,6 +4,17 @@
 
 ## Depois da v0.5.3 (para a 0.5.4)
 
+- **Segmentação de tabela comum (#145, 16/12/2026):** Design da Tabela ▸ Ferramentas ▸ Inserir segmentação escolhe
+  a coluna e põe o cartão da dinâmica na pilha à direita da grade (sem estilos e sem posição livre). Fica em
+  `segmentacoes: [{col}]` no JSON da tabela (coluna relativa, que acompanha inserir/excluir colunas como os totais);
+  a escolha é o filtro de lista da própria coluna (`tabelas::migracao::filtrar`, com Ctrl+Z), o mesmo da seta do
+  cabeçalho, e apagar o cartão tira o filtro. No `.xlsx` vai e volta como o Excel 2013+ grava:
+  `x15:tableSlicerCache tableId/column` no cache, `x15:slicerCaches` no livro e um `slicerTabelaN.xml` com o
+  `slicerList` numa `ext` x15 da aba; a escolha vai no `autoFilter` da tabela. Antes o arquivo do Excel com ela caía
+  em "não convertido" e a segmentação sumia ao salvar. Testes: `tests/segmentacao_tabela_xlsx.rs` (ida e volta, e um
+  `.xlsx` montado à mão no formato do Excel, porque o repositório não tem um gravado por ele) e
+  `segmentacao_de_tabela_filtra_pela_lista_e_desfaz` no app. F1 e textos nas 4 línguas.
+
 - **SUBTOTAL 1–11 soma a linha oculta à mão, como o Excel (16/12/2026):** antes o motor pulava toda linha oculta
   também no 1–11 (só a recolhida de um grupo de tópicos entrava). Agora 1–11 pulam só as filtradas, que são as
   ocultas nos dados de uma tabela ou AutoFiltro com critério ligado (`sheet::linhas_de_filtro`, lido do `tb` sem

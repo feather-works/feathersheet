@@ -6942,5 +6942,7 @@
  "Aberto com partes danificadas: {}. O que estava nelas pode ter se perdido; salve com outro nome para não apagar o original.": "Ouvert avec des parties endommagées : {}. Leur contenu a pu être perdu ; enregistrez sous un autre nom pour ne pas écraser l'original.",
  "Aba \"{nome}\": vem depois da parte estragada do arquivo": "Feuille « {nome} » : vient après la partie endommagée du fichier",
  "O arquivo estava cortado no fim; as partes principais vieram inteiras": "Le fichier était coupé à la fin ; les parties principales sont arrivées entières",
- "O arquivo estava cortado no fim; faltam: {lista}": "Le fichier était coupé à la fin ; il manque : {lista}"
+ "O arquivo estava cortado no fim; faltam: {lista}": "Le fichier était coupé à la fin ; il manque : {lista}",
+ "Inserir segmentação": "Insérer un segment",
+ "Selecione uma célula de uma tabela para inserir a segmentação.": "Sélectionnez une cellule d'un tableau pour insérer le segment."
 }

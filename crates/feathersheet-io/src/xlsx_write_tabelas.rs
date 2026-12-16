@@ -27,16 +27,9 @@ pub(crate) fn tabela_xml(t: &Json, area: (u32, u32, u32, u32), id: usize, titulo
     let (r0, c0, r1, c1) = area;
     let cabecalho = t["temCabecalho"] != false;
     let nome = nome_valido(t["nome"].as_str().unwrap_or(""), id);
-    // Os nomes das colunas são únicos e, com cabeçalho, iguais ao texto da célula (o Excel confere).
-    let mut usados: Vec<String> = Vec::new();
     let mut colunas = String::new();
-    for (k, c) in (c0..=c1).enumerate() {
-        let base = Some(titulo(c)).filter(|s| cabecalho && !s.trim().is_empty()).unwrap_or_else(|| format!("Coluna{}", k + 1));
-        let mut nome_col = base.clone();
-        let mut n = 2;
-        while usados.iter().any(|u| u.eq_ignore_ascii_case(&nome_col)) { nome_col = format!("{base}{n}"); n += 1; }
-        let _ = write!(colunas, "<tableColumn id=\"{}\" name=\"{}\"/>", k + 1, escape_xml(&nome_col));
-        usados.push(nome_col);
+    for (k, nome_col) in nomes_das_colunas(t, area, titulo).iter().enumerate() {
+        let _ = write!(colunas, "<tableColumn id=\"{}\" name=\"{}\"/>", k + 1, escape_xml(nome_col));
     }
     // A linha de total (`mostrarTotais`) é a de baixo da área: entra no `ref` com `totalsRowCount`, senão o
     // `[Coluna]` dela fica fora da tabela e o Excel/LibreOffice não acham a coluna (bateria de 30/11/2026).
@@ -52,6 +45,22 @@ pub(crate) fn tabela_xml(t: &Json, area: (u32, u32, u32, u32), id: usize, titulo
         format!("{}{}", if cabecalho { "" } else { " headerRowCount=\"0\"" }, if totais { " totalsRowCount=\"1\"" } else { "" }),
         c1 - c0 + 1,
     )
+}
+
+/// Os nomes das colunas da tabela (a `k`-ésima é a `tableColumn id="k+1"`): únicos e, com cabeçalho, iguais ao
+/// texto da célula (o Excel confere). A segmentação de tabela cita a coluna por este nome.
+pub(crate) fn nomes_das_colunas(t: &Json, area: (u32, u32, u32, u32), titulo: impl Fn(u32) -> String) -> Vec<String> {
+    let (_, c0, _, c1) = area;
+    let cabecalho = t["temCabecalho"] != false;
+    let mut usados: Vec<String> = Vec::new();
+    for (k, c) in (c0..=c1).enumerate() {
+        let base = Some(titulo(c)).filter(|s| cabecalho && !s.trim().is_empty()).unwrap_or_else(|| format!("Coluna{}", k + 1));
+        let mut nome_col = base.clone();
+        let mut n = 2;
+        while usados.iter().any(|u| u.eq_ignore_ascii_case(&nome_col)) { nome_col = format!("{base}{n}"); n += 1; }
+        usados.push(nome_col);
+    }
+    usados
 }
 
 /// Nome de tabela que o Excel aceita: começa com letra ou `_`, só letras, números, `_` e `.`; sem isso, `TabelaN`.

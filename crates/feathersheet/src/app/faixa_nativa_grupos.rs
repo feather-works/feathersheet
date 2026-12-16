@@ -581,6 +581,10 @@ impl App {
                     grupos.push(self.faixa_grupo(tr!("Propriedades"), self.faixa_pilha(vec![
                         nome, acao_nome, acao_intervalo,
                     ])));
+                    grupos.push(self.faixa_grupo(tr!("Ferramentas"), self.faixa_linha(vec![
+                        self.faixa_grande(tr!("Inserir segmentação"), "slicer",
+                            Some(Msg::Dinamica(dinamica_ui::Evento::SegmentacaoTabelaInserir)), false),
+                    ])));
                     grupos.push(self.faixa_grupo(tr!("Opções de estilo"),self.faixa_pilha(vec![
                         self.faixa_linha(vec![
                             self.faixa_pequeno(tr!("Faixas por linha"),"layout-rows",

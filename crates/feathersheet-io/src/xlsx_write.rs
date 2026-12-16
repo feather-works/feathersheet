@@ -1984,7 +1984,19 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
         let tn = pasta.aba(i).and_then(|a| a.sheet.tn.as_deref());
         let tinta = crate::tinta_aba::desenho_xlsx(tn);
         let mut novas = crate::xlsx_write_dinamica::da_aba(pasta, i, &mut contador_dinamicas);
-        let segmentacoes_da_aba = segmentacoes.da_aba(&mut novas, i + 1);
+        let das_tabelas: Vec<(serde_json::Value, (u32, u32, u32, u32))> = pasta.aba(i).map(|a| lista_json(&a.sheet.tb)).unwrap_or_default()
+            .into_iter().filter(|t| t["soFiltro"] != true).filter_map(|t| { let a = retangulo(t.get("area")?)?; Some((t, a)) }).collect();
+        // Segmentações de tabela comum: a tabela `k` desta aba vai ter o id `tabelas_partes_id + k + 1` (laço das tabelas).
+        let segs_tabela: Vec<crate::xlsx_write_segmentacao::SegmentacaoTabela> = das_tabelas.iter().enumerate().flat_map(|(k, (t, area))| {
+            let nomes = crate::xlsx_write_tabelas::nomes_das_colunas(t, *area,
+                |c| feathersheet_core::celulas::values::to_text(&pasta.valor(i, area.0, c)));
+            t["segmentacoes"].as_array().into_iter().flatten().filter_map(|s| {
+                let rel = s["col"].as_u64()? as usize;
+                Some(crate::xlsx_write_segmentacao::SegmentacaoTabela {
+                    tabela: tabelas_partes_id + k + 1, coluna: rel + 1, campo: nomes.get(rel)?.clone(), area: *area })
+            }).collect::<Vec<_>>()
+        }).collect();
+        let segmentacoes_da_aba = segmentacoes.da_aba(&mut novas, &segs_tabela, i + 1);
         let desenho = crate::xlsx_write_graficos::desenho_da_aba(pasta, i, tinta, &mut contador_graficos, &mut nomes_graficos, &dinamicas_por_id);
         // O cartão da segmentação é uma âncora do desenho da aba; sem desenho, um só com ela.
         let desenho = match (desenho, &segmentacoes_da_aba) {
@@ -2053,11 +2065,7 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
         }
         // Dinâmicas com destino nesta aba: só nas relações (o XML da aba não as cita).
         if !novas.is_empty() {
-            let mut relacao: String = novas.iter().map(crate::xlsx_write_dinamica::relacao_da_aba).collect();
-            if let Some(sg) = &segmentacoes_da_aba {
-                relacao.push_str(&crate::xlsx_write_segmentacao::Livro::relacao_da_aba(sg, i + 1));
-                arquivos_segmentacoes.extend(crate::xlsx_write_segmentacao::Livro::arquivos_da_aba(sg, i + 1));
-            }
+            let relacao: String = novas.iter().map(crate::xlsx_write_dinamica::relacao_da_aba).collect();
             rels = Some(match rels {
                 Some(mut r) => {
                     if let Some(fim) = r.rfind("</Relationships>") {
@@ -2069,9 +2077,16 @@ fn montar_partes_xlsx(pasta: &Workbook, macros: bool) -> Vec<(String, Vec<u8>)> 
             });
             dinamicas.extend(novas);
         }
+        // As segmentações e linhas do tempo da aba (de dinâmica ou de tabela): o `slicerN.xml` e companhia.
+        if let Some(sg) = &segmentacoes_da_aba {
+            let relacao = crate::xlsx_write_segmentacao::Livro::relacao_da_aba(sg, i + 1);
+            arquivos_segmentacoes.extend(crate::xlsx_write_segmentacao::Livro::arquivos_da_aba(sg, i + 1));
+            rels = Some(match rels {
+                Some(mut r) => { if let Some(fim) = r.rfind("</Relationships>") { r.insert_str(fim, &relacao); } r }
+                None => format!("{XML_DECL}<Relationships xmlns=\"{NS_PKG_REL}\">{relacao}</Relationships>"),
+            });
+        }
         // Tabelas: `tableParts` vem depois de `drawing`/`legacyDrawing` e antes do `extLst`.
-        let das_tabelas: Vec<(serde_json::Value, (u32, u32, u32, u32))> = pasta.aba(i).map(|a| lista_json(&a.sheet.tb)).unwrap_or_default()
-            .into_iter().filter(|t| t["soFiltro"] != true).filter_map(|t| { let a = retangulo(t.get("area")?)?; Some((t, a)) }).collect();
         if !das_tabelas.is_empty() {
             let mut lista = String::new();
             let mut relacao = String::new();

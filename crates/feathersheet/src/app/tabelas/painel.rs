@@ -56,7 +56,7 @@ pub(super) const OPERADORES: &[(&str,&str)] = &[
 pub(super) const LINHAS_POR_LOTE: u32 = 8_192;
 
 /// Representação em texto dos valores da lista, inclusive células vazias.
-fn rotulo_valor(v: &serde_json::Value) -> String {
+pub(in crate::app) fn rotulo_valor(v: &serde_json::Value) -> String {
     if v.is_null() {
         "(Vazias)".into()
     } else if let Some(s) = v.as_str() {
@@ -70,7 +70,7 @@ fn rotulo_valor(v: &serde_json::Value) -> String {
     }
 }
 
-fn valor_json(texto: &str) -> serde_json::Value {
+pub(in crate::app) fn valor_json(texto: &str) -> serde_json::Value {
     if texto == "(Vazias)" { serde_json::Value::Null } else { json!(texto) }
 }
 
