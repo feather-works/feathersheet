@@ -2,7 +2,11 @@
 
 > **Decisão atual (12/10/2026):** não desenvolver nem manter o frontend TypeScript/Tauri. A interface oficial é Rust/Iced; uma interface web futura utilizará os motores Rust via WebAssembly. A UI TS histórica está em `descarte/feathersheet/legacy-frontend/src/`. Entradas antigas neste documento servem como referência de migração, não como estado vigente.
 
-## Depois da v0.5.3 (para a 0.5.4)
+## Depois da v0.5.4 (para a 0.5.5)
+
+## v0.5.4 — 16/12/2026 (recálculo mais rápido e arquivos estragados abrem)
+
+Notas em `docs/planejamento/NOTAS-v0.5.4.md`.
 
 - **SOMASES, CONT.SES, MÉDIASES, MÁXIMOSES e MÍNIMOSES com comparação de número (#142, 16/12/2026):** o critério
   `">x"`, `">=x"`, `"<x"`, `"<=x"` varria a coluna em cada fórmula; agora passa pelo agregado que a igualdade já

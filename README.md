@@ -49,6 +49,17 @@ releases list on GitHub; nothing about you or your files is sent) and offers
 The same window opens by itself the first time after an update (and in the
 Help menu, under *What's new*).
 
+### New in v0.5.4
+
+Much faster recalculation, and damaged files open.
+
+- **Much faster recalculation:** VLOOKUP, XLOOKUP, MATCH and SUMIFS with `">x"` on large tables recalculate in milliseconds instead of seconds (#142).
+- **Slicers on tables:** *Table Design ▸ Insert Slicer* filters a table with one click, with Ctrl+Z; Excel files with table slicers open and save without losing them (#145).
+- **Damaged files open:** a cut-off `.xlsx` or `.fshz`, or one with a broken sheet, opens the sheets that came through whole, and Ctrl+S asks for another name.
+- **More Excel macros convert:** Evaluate, Find for the last row, `Split(...)(n)`, Subtotal and `Rows(n).Hidden` after AutoFilter (#143).
+- **Works like Excel:** SUBTOTAL 1–11 counts rows hidden by hand; a name that does not exist in place of a range gives #NAME?.
+- **Closer to `.xlsx`:** borders with a different line on each side, default row height, zoom and hidden headings come back the same.
+
 ### New in v0.5.3
 
 More databases and safer.

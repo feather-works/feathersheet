@@ -10,6 +10,27 @@ pub use feather_ui::novidades::Versao;
 /// Da mais nova para a mais antiga. A primeira é a desta compilação.
 pub const VERSOES: &[Versao] = &[
     Versao {
+        numero: "0.5.4",
+        data: "16/12/2026",
+        resumo: "Recálculo mais rápido e arquivos estragados abrem",
+        ilustracao: Ilustracao::Atualizacao,
+        destaques: &[
+            ("bolt", "Recálculo bem mais rápido", "PROCV, PROCX, CORRESP e SOMASES com \">x\" em tabelas grandes levam milissegundos."),
+            ("filter", "Segmentação em tabelas", "Design da Tabela ▸ Inserir segmentação filtra a tabela num clique, também no .xlsx."),
+            ("device-floppy", "Arquivos estragados abrem", "Um .xlsx ou .fshz cortado ou com uma aba quebrada abre as abas que vieram inteiras."),
+            ("code", "Mais macros do Excel convertem", "Evaluate, Find da última linha, Split(...)(n), Range.Formula e Subtotal convertem."),
+            ("math-function", "SUBTOTAL como no Excel", "SUBTOTAL de 1 a 11 soma a linha oculta à mão e pula só a escondida pelo filtro."),
+            ("columns", "Mais fiel ao .xlsx", "Bordas diferentes por lado, altura padrão das linhas, zoom e cabeçalhos voltam iguais."),
+        ],
+        tambem: &[
+            "Um nome que não existe no lugar do intervalo (CONT.SE, SOMASE, PROCV…) dá #NOME?, como no Excel.",
+            "Um .fshz com senha que veio cortado também abre as abas inteiras.",
+            "Numa macro, Rows(n).Hidden logo depois de um AutoFilter vê a linha escondida pelo filtro.",
+            "O Find das macros com curinga respeita maiúsculas e minúsculas quando pedido.",
+            "Apagar uma segmentação de tabela tira o filtro dela, e um Ctrl+Z devolve os dois.",
+        ],
+    },
+    Versao {
         numero: "0.5.3",
         data: "14/12/2026",
         resumo: "Mais bancos de dados e mais seguro",
