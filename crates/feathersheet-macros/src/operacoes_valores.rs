@@ -155,14 +155,13 @@ pub(crate) fn localizar(
 ) -> Option<String> {
     use feathersheet_core::celulas::refs::cell_name;
     let sheet = &pasta.aba(aba)?.sheet;
-    // shortcut: com curinga a comparação ignora maiúscula mesmo com MatchCase; separar se alguém pedir.
     let curinga = b.curinga && (texto.contains('*') || texto.contains('?'));
     let consulta = if b.maiusculas { texto.into() } else { texto.to_lowercase() };
     let padrao = if b.inteira { texto.to_string() } else { format!("*{texto}*") };
     let achou = |r: u32, c: u32| {
         if !sheet.has_content(r,c) { return false; }
         let exibido = if b.formulas { sheet.get_raw(r,c) } else { texto_exibido(pasta,aba,r,c) };
-        if curinga { return feathersheet_core::funcoes::fn_helpers::casa_curinga(&padrao, &exibido); }
+        if curinga { return feathersheet_core::funcoes::fn_helpers::casa_curinga(&padrao, &exibido, b.maiusculas); }
         let comparavel = if b.maiusculas { exibido } else { exibido.to_lowercase() };
         if b.inteira { comparavel == consulta } else { comparavel.contains(&consulta) }
     };
@@ -257,6 +256,9 @@ mod testes {
         assert_eq!(localizar(&pasta,0,&area,"*",&vba(false,false,Some((3,0)))),Some("C1".into()));
         assert_eq!(localizar(&pasta,0,&area,"pro*abr?l",&Busca { inteira: true, ..vba(false,false,None) }),Some("B2".into()));
         assert_eq!(localizar(&pasta,0,&area,"*",&Busca::default()),None);
+        // Curinga com MatchCase: "Projeto Abril" casa com "Pro*Abr?l", não com "pro*abr?l".
+        assert_eq!(localizar(&pasta,0,&area,"pro*abr?l",&Busca { maiusculas: true, inteira: true, ..vba(false,false,None) }),None);
+        assert_eq!(localizar(&pasta,0,&area,"Pro*Abr?l",&Busca { maiusculas: true, inteira: true, ..vba(false,false,None) }),Some("B2".into()));
     }
 
     #[test]

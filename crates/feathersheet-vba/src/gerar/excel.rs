@@ -114,6 +114,8 @@ impl Gerador<'_> {
             match n.to_lowercase().as_str() {
                 "range" | "cells" | "rows" | "columns" if self.var(n).is_none() => return self.membro_objeto(implicito, n, args),
                 "worksheets" | "sheets" => return self.membro_objeto(Obj::Abas, "item", args),
+                // `Evaluate("A1:B2").Value`: o Evaluate de um endereço é a faixa, na aba ativa.
+                "evaluate" if self.p.achar(self.modulo, n).is_none() => return self.membro_objeto(self.obj_atual(), "range", args),
                 // Na macro só há a pasta aberta: `Workbooks(1)` é ela.
                 "workbooks" if matches!(args, [Arg { nome: None, valor: Some(Expr::Num(x)) }] if *x == 1.0) => return Ok(Obj::Pasta),
                 _ => {}
@@ -193,6 +195,8 @@ impl Gerador<'_> {
             "py" => return Err(Motivo::novo(feathersheet_core::tr!("xlwings (Python chamado pelo Excel — a macro do FeatherSheet ainda não roda Python)"))),
             "activewindow" | "windows" => Obj::Janela,
             _ if self.p.e_externa(n) => return Err(Motivo::novo(feathersheet_core::tr!("API do Windows (Declare)"))),
+            // `[A1:B2].Value`, `[C3]`: o atalho do Evaluate com um endereço é a faixa da aba ativa.
+            _ if feathersheet_core::celulas::refs::parse_range_ref(n).is_some_and(|r| r.sheet.is_none()) => Obj::Faixa(Faixa::fixa(&atual, n)),
             _ => return Err(Motivo::novo(format!("objeto {n} desconhecido"))),
         })
     }
@@ -786,6 +790,19 @@ impl Gerador<'_> {
     /// `WorksheetFunction.Sum(Range("A1:A9"))` → `app.fn.sum(...)`. `lanca`: o `WorksheetFunction` para com o erro
     /// 1004 quando a função dá erro (#N/D do Match); o `Application.Match` devolve o valor de erro.
     fn funcao_da_planilha(&mut self, n: &str, args: &[Arg], lanca: bool) -> R<V> {
+        // `Subtotal(103, faixa)`: pelas células visíveis, que já levam em conta o AutoFilter pedido na macro.
+        if n == "subtotal" {
+            let posicionais: Vec<&Expr> = args.iter().filter_map(|a| a.valor.as_ref()).collect();
+            let Some((funcao, faixas)) = posicionais.split_first() else { return Err(Motivo::novo(feathersheet_core::tr!("Subtotal sem faixa"))) };
+            let funcao = self.valor(funcao)?;
+            let mut js = vec![self.como_num(&funcao)];
+            for e in faixas {
+                let Ok(Obj::Faixa(f)) = self.objeto(e) else { return Err(Motivo::novo(feathersheet_core::tr!("Subtotal sem faixa"))) };
+                js.push(format!("[{}, {}]", f.aba, f.end));
+            }
+            if js.len() == 1 { return Err(Motivo::novo(feathersheet_core::tr!("Subtotal sem faixa"))); }
+            return Ok(V::novo(format!("vba.{}({})", self.ajuda("subtotal"), js.join(", ")), T::Num));
+        }
         let mut vs = Vec::new();
         for a in args.iter().filter_map(|a| a.valor.as_ref()) {
             vs.push(match self.objeto(a) {

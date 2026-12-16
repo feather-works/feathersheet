@@ -290,6 +290,31 @@ const AJUDAS: &[(&str, &[&str], &str)] = &[
     const L = vba.letra;
     return aba.find(String(texto ?? ''), { range: `${L(c0)}${r0}:${L(c1)}${r1}`, after: `${L(lc)}${lr}`, wholeCell: op.inteira, matchCase: op.maiusculas, inFormulas: op.formulas, wildcards: true, reverse: !!op.anterior, byColumns: !!op.colunas });
   },"#),
+    ("subtotal", &["n", "recorte"], r#"  /** `WorksheetFunction.Subtotal(n, faixas…)`: 1 a 11 (ou 101 a 111) sobre as células visíveis, cada faixa como [aba, endereço]. */
+  subtotal(k, ...faixas) {
+    // shortcut: 1 a 11 também pulam linhas ocultas à mão (no Excel só as do filtro); separar se alguém precisar.
+    const f = vba.n(k) % 100, vs = [];
+    // Coluna inteira (`Range("A:A")`) só até o fim da área usada: senão seria um milhão de células.
+    for (const [aba, e] of faixas) for (const a of aba.specialCells(vba.recorte(aba, e), 'visible')) vs.push(aba.get(a));
+    if (vs.some((v) => app.isError(v))) throw new Error('Subtotal: erro numa célula da faixa');
+    const ns = vs.filter((v) => typeof v === 'number'), soma = ns.reduce((a, b) => a + b, 0), m = soma / ns.length;
+    const q = ns.reduce((a, b) => a + (b - m) ** 2, 0);
+    if (ns.length < ([7, 10].includes(f) ? 2 : [1, 8, 11].includes(f) ? 1 : 0)) throw new Error('Subtotal: divisão por zero');
+    switch (f) {
+      case 1: return m;
+      case 2: return ns.length;
+      case 3: return vs.filter((v) => v !== null && v !== undefined).length;
+      case 4: return ns.length ? Math.max(...ns) : 0;
+      case 5: return ns.length ? Math.min(...ns) : 0;
+      case 6: return ns.reduce((a, b) => a * b, 1);
+      case 7: return Math.sqrt(q / (ns.length - 1));
+      case 8: return Math.sqrt(q / ns.length);
+      case 9: return soma;
+      case 10: return q / (ns.length - 1);
+      case 11: return q / ns.length;
+    }
+    throw new Error(`Subtotal: função ${k} inválida`);
+  },"#),
     ("acharProx", &["achar"], "  /** `Range.FindNext(depois)`: a mesma busca do último `Find`. */\n  acharProx(depois) { const b = vba._busca; if (!b) throw new Error('FindNext sem Find antes'); return vba.achar(b.aba, b.faixa, b.texto, b.op, depois); },"),
     ("corVba", &[], "  /** \"#rrggbb\" → a cor do VBA (r + g·256 + b·65536); sem cor, `padrao`. */\n  corVba(h, padrao) { if (!h) return padrao; const n = parseInt(String(h).slice(1, 7), 16); return ((n >> 16) & 255) + ((n >> 8) & 255) * 256 + (n & 255) * 65536; },"),
     ("filtroCrit", &["n"], r#"  /** O critério do `AutoFilter` (Criteria1, Operator, Criteria2) no formato do filtro da planilha: o texto do Excel (">100", "SP", "<>") vale como no CONT.SE; lista para xlFilterValues/Array; top 10; dois critérios com xlAnd (o padrão) ou xlOr. */

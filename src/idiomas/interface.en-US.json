@@ -5942,6 +5942,7 @@
  "automação de outro programa (CreateObject)": "automation of another program (CreateObject)",
  "acesso a arquivo": "file access",
  "variável de ambiente do Windows": "Windows environment variable",
+ "Subtotal sem faixa": "Subtotal without a range",
  "Fórmula do Evaluate inválida": "Invalid Evaluate formula",
  "Evaluate não entendeu a fórmula: {texto}": "Evaluate did not understand the formula: {texto}",
  "Célula de início da busca inválida: {a}": "Invalid search start cell: {a}",

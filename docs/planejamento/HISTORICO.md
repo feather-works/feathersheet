@@ -4,6 +4,19 @@
 
 ## Depois da v0.5.3 (para a 0.5.4)
 
+- **Mais macros VBA de escritório (#143, 16/12/2026):** 12 macros novas na bateria (63 a 74; 88 passam): Find com
+  curinga e MatchCase, Evaluate como faixa, Dictionary (contagem por `d(k) = d(k) + 1`, CompareMode, Keys, Remove),
+  Collection (Before, chave, o "existe?" com On Error), Do While/Until com IsEmpty e Offset, Format de data e número,
+  o bloco ScreenUpdating/Calculation/StatusBar, AutoFilter numérico com xlAnd, Sort com duas chaves, Worksheets.Add/
+  Delete, Copy/PasteSpecial valores e última linha com Trim/UCase. Corrigido:
+  - o `find` com curinga agora respeita o MatchCase (antes ignorava maiúsculas sempre);
+  - `Evaluate("A1:B2").Value`, `[A1].Value` e `[D1:D2].Value = 7`: Evaluate de um endereço vira a faixa da aba ativa;
+  - `WorksheetFunction.Subtotal(103, faixa)` (1 a 11 e 101 a 111) não convertia: agora soma, conta etc. só as
+    células visíveis, coluna inteira até a área usada;
+  - `Rows(n).Hidden` logo depois de um `AutoFilter` da macro dava FALSE: agora vê a linha escondida pelo filtro
+    pedido (como o `SpecialCells(xlCellTypeVisible)` já via).
+  Novidade da 0.5.4: junta com a de cima ("Mais macros do Excel convertem sem ajuste").
+
 - **PROCX exato do fim pelo índice (#142, 16/12/2026):** o índice exato da `FaixaLida` guarda a primeira e a última
   posição de cada valor, e `posicao_exata(alvo, do_fim)` responde também a busca do fim (`PROCX(...;0;-1)`), que
   antes sempre varria. A varredura de PROCX numa coluna agora para na última linha usada (como PROCV já fazia).

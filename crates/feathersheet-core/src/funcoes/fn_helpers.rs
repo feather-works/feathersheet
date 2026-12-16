@@ -342,36 +342,43 @@ pub(crate) enum Pedaco {
     Tudo,
     /// `?` — um caractere qualquer.
     Um,
-    /// Um caractere literal, já em minúscula.
+    /// Um caractere literal, já em minúscula (ou como veio, quando maiúscula conta).
     Igual(char),
 }
 
 /// `~*` e `~?` escapam o curinga, como no Excel.
 pub(crate) fn compilar_curinga(padrao: &str) -> Vec<Pedaco> {
+    pedacos(padrao, minuscula)
+}
+
+/// Os pedaços do curinga, com `caixa` aplicada a cada literal (minúscula, ou nada para casar maiúsculas).
+fn pedacos(padrao: &str, caixa: fn(char) -> char) -> Vec<Pedaco> {
     let cs: Vec<char> = padrao.chars().collect();
     let mut out = Vec::with_capacity(cs.len());
     let mut i = 0;
     while i < cs.len() {
         let c = cs[i];
         if c == '~' && matches!(cs.get(i + 1), Some('*') | Some('?')) {
-            out.push(Pedaco::Igual(minuscula(cs[i + 1])));
+            out.push(Pedaco::Igual(caixa(cs[i + 1])));
             i += 2;
             continue;
         }
         out.push(match c {
             '*' => Pedaco::Tudo,
             '?' => Pedaco::Um,
-            _ => Pedaco::Igual(minuscula(c)),
+            _ => Pedaco::Igual(caixa(c)),
         });
         i += 1;
     }
     out
 }
 
-/// O curinga do Excel (`*`, `?`; `~` escapa) casando o texto inteiro, sem ligar para maiúscula: o
-/// `Range.Find` das macros.
-pub fn casa_curinga(padrao: &str, texto: &str) -> bool {
-    combina_curinga(&compilar_curinga(padrao), texto)
+/// O curinga do Excel (`*`, `?`; `~` escapa) casando o texto inteiro; `maiusculas` (o MatchCase) separa
+/// maiúscula de minúscula. O `Range.Find` das macros.
+pub fn casa_curinga(padrao: &str, texto: &str, maiusculas: bool) -> bool {
+    if !maiusculas { return combina_curinga(&compilar_curinga(padrao), texto); }
+    let t: Vec<char> = texto.chars().collect();
+    combina_chars(&pedacos(padrao, |c| c), &t, false)
 }
 
 fn minuscula(c: char) -> char {
