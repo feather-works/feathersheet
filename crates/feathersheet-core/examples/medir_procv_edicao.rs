@@ -2,7 +2,7 @@
 //! `cargo run --release --example medir_procv_edicao [linhas]` (padrão 200 mil).
 //! A edição muda a geração da aba e a faixa lida (e o índice exato dela) é montada de novo; aqui se mede
 //! quanto isso custa a cada edição, com chave número e texto, exata e aproximada. No fim, 2000 PROCV
-//! aproximados de uma vez (a busca binária).
+//! aproximados de uma vez (a busca binária), e o mesmo com PROCX e CORRESPX aproximados.
 use feathersheet_core::planilha::workbook::Workbook;
 use std::time::Instant;
 
@@ -57,5 +57,29 @@ fn main() {
         }).sum();
         println!("{nome}, {n} linhas · 2000 PROCV aproximados, recalcular tudo: {:.0} ms · conferência {soma}",
             t.elapsed().as_secs_f64() * 1000.0);
+        // PROCX e CORRESPX aproximados: próximo menor, próximo maior, do fim e a binária (±2).
+        let casos = [
+            ("PROCX próximo menor", "=PROCX(G{l};A:A;B:B;;-1)"),
+            ("PROCX próximo maior, do fim", "=PROCX(G{l};A:A;B:B;;1;-1)"),
+            ("PROCX binária crescente", "=PROCX(G{l};A:A;B:B;;-1;2)"),
+            ("CORRESPX próximo maior", "=CORRESPX(G{l};A:A;1)"),
+            ("CORRESPX próximo menor, binária", "=CORRESPX(G{l};A:A;-1;2)"),
+        ];
+        for (rotulo, modelo) in casos {
+            w.definir_calculo_manual(true);
+            for r in 0..2000u32 {
+                w.escrever_celula(0, r, 7, modelo.replace("{l}", &(r + 1).to_string()));
+            }
+            w.definir_calculo_manual(false);
+            w.sujar_tudo();
+            let t = Instant::now();
+            w.calcular_agora();
+            w.calcular_em_paralelo();
+            let soma: f64 = (0..2000).filter_map(|r| match w.valor(0, r, 7) {
+                feathersheet_core::celulas::values::Value::Number(x) => Some(x),
+                _ => None,
+            }).sum();
+            println!("{nome}, {n} linhas · 2000 {rotulo}: {:.0} ms · conferência {soma}", t.elapsed().as_secs_f64() * 1000.0);
+        }
     }
 }

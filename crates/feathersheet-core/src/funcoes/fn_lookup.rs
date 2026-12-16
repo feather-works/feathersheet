@@ -155,12 +155,12 @@ pub fn fn_vlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 /// Busca aproximada (CORRESP 1/-1, PROCV/PROCH aproximados): a binária do Excel para no
 /// último de uma sequência de iguais, a varredura daqui acha o primeiro. Anda até o último.
 /// A posição de `alvo` nos `n` primeiros itens da faixa `busca`. Com a faixa lida de uma vez, a exata vai ao
-/// índice da faixa e a aproximada crescente à busca binária (10 mil `PROCV` numa tabela de mil produtos eram
+/// índice da faixa e a aproximada em ordem à busca binária (10 mil `PROCV` numa tabela de mil produtos eram
 /// 5 milhões de comparações, o grosso do recálculo; #142). O resto, ou quando a faixa não serve, varre.
 fn buscar<'a>(busca: &'a LeitorFaixa, n: usize, item: impl Fn(usize) -> std::borrow::Cow<'a, Value> + Copy, alvo: &Value, modo: i64) -> Res<usize> {
     let rapido = busca.lida().and_then(|f| match modo {
         0 => f.posicao_exata(alvo),
-        -1 => f.posicao_crescente(alvo, n),
+        -1 | 1 => f.posicao_ordenada(alvo, n, modo, false),
         _ => None,
     });
     let achado = match rapido {
@@ -425,13 +425,17 @@ pub fn fn_xlookup(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         }
     };
 
-    // Busca exata com a lista lida de uma vez: o índice da lista responde
-    // sem varrer (1 milhão de `PROCX` × 200 produtos eram 200 milhões de
-    // comparações). Onde o índice não se aplica, varre como sempre. Só com
-    // vetor: numa área de 2D cortada na borda usada o índice contaria
-    // posições pela outra direção. Do fim para o começo, o índice daria o primeiro.
-    if mode == 0 && pesquisa > 0 && (from_rect.r0 == from_rect.r1 || from_rect.c0 == from_rect.c1) {
-        if let Some(achado) = de.lida().and_then(|f| f.posicao_exata(&lookup_val)) {
+    // Com a lista lida de uma vez: a exata pelo índice da lista (1 milhão de `PROCX` × 200 produtos eram 200
+    // milhões de comparações) e a aproximada, com a lista em ordem, por busca binária (do fim, a varredura
+    // lia a coluna inteira). Onde não se aplica, varre como sempre. Só com vetor: numa área de 2D cortada
+    // na borda usada as posições viriam pela outra direção. Do fim para o começo, o índice daria o primeiro.
+    if from_rect.r0 == from_rect.r1 || from_rect.c0 == from_rect.c1 {
+        let rapido = de.lida().and_then(|f| match mode {
+            0 if pesquisa > 0 => f.posicao_exata(&lookup_val),
+            -1 | 1 => f.posicao_ordenada(&lookup_val, count as usize, mode, pesquisa < 0),
+            _ => None,
+        });
+        if let Some(achado) = rapido {
             return match achado {
                 Some(idx) if idx < count => to_cell(idx),
                 _ if has(args, 3) => ev.eval_array(&args[3]),

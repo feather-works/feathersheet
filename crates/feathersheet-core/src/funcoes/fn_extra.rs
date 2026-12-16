@@ -454,6 +454,16 @@ pub fn fn_xmatch(args: &[Node], ev: &Evaluator<'_>) -> Computed {
             if let Value::Error(e) = &alvo {
                 return Err(e.clone());
             }
+            // Aproximada numa faixa em ordem: busca binária na faixa lida, sem copiar a coluna (#142).
+            let opcoes = (if has(args, 2) { arg_int(args, ev, 2) } else { Ok(0) }, if has(args, 3) { arg_int(args, ev, 3) } else { Ok(1) });
+            if let ((Ok(modo @ (-1 | 1)), Ok(pesquisa @ (-2 | -1 | 1 | 2))), Some(rect)) = (opcoes, node_rect(&args[1], ev)) {
+                if rect.r0 == rect.r1 || rect.c0 == rect.c1 {
+                    let n = (rect.r1 - rect.r0 + 1).max(rect.c1 - rect.c0 + 1) as usize;
+                    if let Some(achado) = LeitorFaixa::novo(ev, &rect).lida().and_then(|f| f.posicao_ordenada(&alvo, n, modo, pesquisa < 0)) {
+                        return numero(achado.ok_or_else(e_nd)? as f64 + 1.0);
+                    }
+                }
+            }
             let itens = vetor(&grade(args, ev, 1)?)?;
             let modo = if has(args, 2) { arg_int(args, ev, 2)? } else { 0 };
             let pesquisa = if has(args, 3) { arg_int(args, ev, 3)? } else { 1 };

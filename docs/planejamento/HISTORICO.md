@@ -4,6 +4,20 @@
 
 ## Depois da v0.5.3 (para a 0.5.4)
 
+- **PROCX e CORRESPX aproximados por busca binária (#142, 16/12/2026):** `FaixaLida::posicao_crescente` virou
+  `posicao_ordenada(alvo, n, modo, do_fim)`: lista crescente ou decrescente (por tipo), modos -1 (igual ou o maior
+  menor) e 1 (igual ou o menor maior), do começo ou do fim, com a mesma posição da varredura (`posicao_xmatch`; a
+  busca ±2 lá é a varredura de ±1). Usam: PROCX (vetor; modos -1/1, qualquer busca), CORRESPX (faixa vetor: agora
+  pela faixa lida, sem copiar a coluna), PROCV/PROCH e CORRESP (tipo -1, lista decrescente, também). Lista fora de
+  ordem, modo exato do fim ou curinga: varre como antes. Testes: `faixa_lida::ordenada_igual_a_varredura` (400 listas
+  sorteadas, crescentes e decrescentes, 4 combinações de modo e sentido) e
+  `auditoria_recalculo::procx_e_correspx_aproximados_pela_busca_binaria` (valores do Excel; falha se a busca quebrar).
+  `examples/medir_procv_edicao.rs`, 2000 fórmulas sobre `A:A` com 200 mil linhas (número / texto), mesma conferência:
+  PROCX próximo menor 590 → 16 ms / 1143 → 23 ms; PROCX próximo maior do fim 85 s → 13 ms / 138 s → 26 ms (a varredura
+  do fim lia a coluna inteira); PROCX binária 563 → 17 ms / 1302 → 24 ms; CORRESPX próximo maior 12,5 s → 13 ms /
+  21 s → 24 ms; CORRESPX binária 12,6 s → 9 ms / 21 s → 26 ms.
+  Novidade da 0.5.4: junta com a do PROCV abaixo ("PROCV, PROCX e CORRESP recalculam bem mais rápido em tabelas grandes").
+
 - **PROCV de uma fórmula só e aproximados por busca binária (#142, 16/12/2026):**
   - Risco da rodada anterior, medido com o exemplo novo `examples/medir_procv_edicao.rs` (200 mil linhas, PROCV
     exato e aproximado sobre `A:B`): editar a célula procurada refazia a faixa lida e o índice a cada vez. Texto:
@@ -18,7 +32,7 @@
     lógico) ficam de fora como na varredura. Lista fora de ordem: varre como antes. Teste
     `faixa_lida::crescente_igual_a_varredura` (300 listas sorteadas contra a varredura). 2000 PROCV aproximados em
     200 mil linhas: 533 → 7 ms (número), 1292 → 23 ms (texto), mesma conferência.
-  Novidade da 0.5.4 (junta com a de cima): "PROCV, PROCH e CORRESP recalculam bem mais rápido em tabelas grandes."
+  Novidade da 0.5.4: "PROCV, PROCX, CORRESP e CORRESPX recalculam bem mais rápido em tabelas grandes."
 
 - **Recálculo: PROCV, PROCH e CORRESP exatos pelo índice (#142, 15/12/2026):**
   - Medido com `examples/medir_recalculo_excel.rs 10000` (61 mil fórmulas: PROCV, PROCX, ÍNDICE+CORRESP numa

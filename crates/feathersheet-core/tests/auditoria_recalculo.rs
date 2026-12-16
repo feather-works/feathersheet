@@ -439,3 +439,47 @@ fn exato_pelo_indice_igual_a_varredura() {
         assert_eq!((&preguicoso, &paralelo), (e, e), "{}", formulas[c]);
     }
 }
+
+/// PROCX e CORRESPX aproximados pela busca binária da faixa lida (#142, 16/12/2026): próximo menor/maior, do
+/// fim, binária ±2, repetido (50 em A26 e A27), texto no meio da coluna e coluna decrescente. Os valores são os
+/// do Excel; o paralelo e o preguiçoso dão o mesmo.
+#[test]
+fn procx_e_correspx_aproximados_pela_busca_binaria() {
+    let casos: [(&str, Value); 12] = [
+        ("=PROCX(51;$A$1:$A$300;$B$1:$B$300;;-1)", Value::Number(26.0)),
+        ("=PROCX(51;$A$1:$A$300;$B$1:$B$300;;1)", Value::Number(28.0)),
+        ("=PROCX(51;$A$1:$A$300;$B$1:$B$300;;-1;-1)", Value::Number(27.0)),
+        ("=PROCX(50;$A$1:$A$300;$B$1:$B$300;;1;-1)", Value::Number(27.0)),
+        ("=PROCX(51;$A$1:$A$300;$B$1:$B$300;;-1;2)", Value::Number(26.0)),
+        ("=PROCX(-1;$A$1:$A$300;$B$1:$B$300;\"nada\";-1)", Value::Text("nada".into())),
+        ("=PROCX(999;$A$1:$A$300;$B$1:$B$300;;1)", Value::erro(ErrorCode::Na)),
+        ("=CORRESPX(51;$A$1:$A$300;-1)", Value::Number(26.0)),
+        ("=CORRESPX(53;$A$1:$A$300;1;2)", Value::Number(28.0)),
+        ("=CORRESPX(51;$C$1:$C$300;-1;-2)", Value::Number(276.0)),
+        ("=CORRESPX(51;$C$1:$C$300;1)", Value::Number(275.0)),
+        ("=PROCX(51;$C$1:$C$300;$B$1:$B$300;;1;-2)", Value::Number(275.0)),
+    ];
+    let montar = || {
+        let mut w = Workbook::new();
+        w.definir_calculo_manual(true);
+        for i in 0..300u32 {
+            let a = match i {
+                26 => "50".to_string(),
+                150 => "x".into(),
+                _ => (2 * i).to_string(),
+            };
+            w.escrever_celula(0, i, 0, a);
+            w.escrever_celula(0, i, 1, (i + 1).to_string());
+            w.escrever_celula(0, i, 2, (600 - 2 * i).to_string());
+        }
+        for (c, (f, _)) in casos.iter().enumerate() {
+            coluna(&mut w, 0, 400 + c as u32, 200, f);
+        }
+        w.definir_calculo_manual(false);
+        w
+    };
+    for (c, (f, esperado)) in casos.iter().enumerate() {
+        let (preguicoso, paralelo) = os_dois(montar, 0, 150, 400 + c as u32);
+        assert_eq!((&preguicoso, &paralelo), (esperado, esperado), "{f}");
+    }
+}

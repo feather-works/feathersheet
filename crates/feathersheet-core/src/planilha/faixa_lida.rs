@@ -36,9 +36,9 @@ pub struct FaixaLida {
     /// é um vetor ou tem `NaN` (que casa com qualquer número).
     indice_exato: std::sync::OnceLock<Option<IndiceExato>>,
     buscas_exatas: std::sync::atomic::AtomicU32,
-    /// As posições dos números e as dos textos, na ordem da faixa, quando crescem (busca binária do
-    /// PROCV/PROCH/CORRESP aproximados); `None` na lista que não cresce. Ver [`Self::posicao_crescente`].
-    crescente: std::sync::OnceLock<Option<[Option<Vec<u32>>; 2]>>,
+    /// Os números e os textos, cada tipo em ordem de valor, quando a faixa está em ordem (busca binária dos
+    /// aproximados); `None` no tipo fora de ordem. Ver [`Self::posicao_ordenada`].
+    ordenada: std::sync::OnceLock<Option<[Option<Ordenada>; 2]>>,
     /// Os números em ordem crescente (PERCENTIL, MED, MAIOR, MENOR), montados uma vez:
     /// `PERCENTIL($B$2:$B$50001;0,9)` em 50 mil linhas ordenava a faixa 50 mil vezes.
     /// `None` quando a faixa tem erro (quem chama lê de novo e devolve o erro).
@@ -58,6 +58,14 @@ struct IndiceExato {
     numeros: Vec<(f64, u32)>,
 }
 
+/// As posições de um tipo de valor em ordem crescente de valor: a ordem da faixa quando ela cresce, a
+/// inversa quando decresce (`crescente` falso: aí as posições diminuem).
+#[derive(Debug)]
+struct Ordenada {
+    posicoes: Vec<u32>,
+    crescente: bool,
+}
+
 /// O texto como o `compare` o compara (sem maiúsculas).
 fn chave_texto(t: &str) -> String {
     if t.is_ascii() { t.to_ascii_lowercase() } else { t.to_lowercase() }
@@ -67,7 +75,7 @@ impl FaixaLida {
     pub(crate) fn nova(r0: u32, c0: u32, linhas: u32, colunas: u32, valores: Vec<Value>) -> Self {
         debug_assert_eq!(valores.len() as u64, linhas as u64 * colunas as u64);
         FaixaLida { r0, c0, linhas, colunas, valores, indice_exato: std::sync::OnceLock::new(), buscas_exatas: Default::default(),
-            crescente: std::sync::OnceLock::new(), ordenados: std::sync::OnceLock::new() }
+            ordenada: std::sync::OnceLock::new(), ordenados: std::sync::OnceLock::new() }
     }
 
     /// Os números da faixa (texto, lógico e vazio de fora, como um intervalo numa função
@@ -133,23 +141,29 @@ impl FaixaLida {
         })
     }
 
-    /// A posição do PROCV/PROCH/CORRESP aproximados (modo -1 do [`crate::funcoes::fn_extra::posicao_xmatch`]:
-    /// o primeiro igual; sem igual, a primeira do maior menor) nos `n` primeiros, por busca binária. Só
-    /// quando os valores do tipo do procurado crescem pela ordem do `compare` (vizinhos diferentes fora da
-    /// tolerância de 15 dígitos, iguais idênticos); aí ela dá o mesmo que a varredura. `None`: varrer.
-    pub fn posicao_crescente(&self, alvo: &Value, n: usize) -> Option<Option<u32>> {
+    /// A posição dos aproximados (modos -1 "igual ou o maior menor" e 1 "igual ou o menor maior" do
+    /// [`crate::funcoes::fn_extra::posicao_xmatch`], do começo ou do fim: `do_fim`) nos `n` primeiros, por busca
+    /// binária. PROCV, PROCH, CORRESP, PROCX e CORRESPX. Só quando os valores do tipo do procurado estão em
+    /// ordem, crescente ou decrescente, pelo `compare` (vizinhos diferentes fora da tolerância de 15 dígitos,
+    /// iguais idênticos); aí dá o mesmo que a varredura: o primeiro (o último, do fim) igual, ou do bloco do
+    /// maior menor (menor maior). `None`: varrer.
+    pub fn posicao_ordenada(&self, alvo: &Value, n: usize, modo: i64, do_fim: bool) -> Option<Option<u32>> {
         use crate::celulas::values::compare;
-        use std::cmp::Ordering::{Equal, Less};
+        use std::cmp::Ordering::{Equal, Greater, Less};
         let tipo = match alvo {
             Value::Number(y) if !y.is_nan() => 0,
             Value::Text(_) => 1,
             _ => return None,
         };
-        let listas = self.crescente.get_or_init(|| {
+        if !matches!(modo, -1 | 1) {
+            return None;
+        }
+        let listas = self.ordenada.get_or_init(|| {
             if self.linhas != 1 && self.colunas != 1 {
                 return None;
             }
-            let mut listas: [Option<Vec<u32>>; 2] = [Some(Vec::new()), Some(Vec::new())];
+            // Por tipo: as posições e se ainda pode crescer / decrescer.
+            let mut listas: [Option<(Vec<u32>, bool, bool)>; 2] = [Some((Vec::new(), true, true)), Some((Vec::new(), true, true))];
             let mut ultimo: [Option<&Value>; 2] = [None, None];
             for (i, v) in self.valores.iter().enumerate() {
                 let k = match v {
@@ -157,35 +171,63 @@ impl FaixaLida {
                     Value::Text(_) => 1,
                     _ => continue,
                 };
-                let Some(lista) = &mut listas[k] else { continue };
-                let cresce = match (ultimo[k], v) {
-                    (_, Value::Number(x)) if x.is_nan() => false,
-                    (None, _) => true,
-                    (Some(Value::Number(a)), Value::Number(b)) => a == b || compare(&Value::Number(*a), v) == Ok(Less),
-                    (Some(u), _) => matches!(compare(u, v), Ok(Less | Equal)),
+                let Some((posicoes, sobe, desce)) = &mut listas[k] else { continue };
+                let passo = match (ultimo[k], v) {
+                    (_, Value::Number(x)) if x.is_nan() => None,
+                    (None, _) => Some(Equal),
+                    (Some(Value::Number(a)), Value::Number(b)) if a == b => Some(Equal),
+                    // Números iguais só pela tolerância não entram: o bloco de iguais tem de ser idêntico.
+                    (Some(u @ Value::Number(_)), _) => compare(u, v).ok().filter(|o| o.is_ne()),
+                    (Some(u), _) => compare(u, v).ok(),
                 };
-                if cresce {
-                    lista.push(i as u32);
+                match passo {
+                    Some(Less) => *desce = false,
+                    Some(Greater) => *sobe = false,
+                    Some(Equal) => {}
+                    None => (*sobe, *desce) = (false, false),
+                }
+                if *sobe || *desce {
+                    posicoes.push(i as u32);
                     ultimo[k] = Some(v);
                 } else {
                     listas[k] = None;
                 }
             }
-            Some(listas)
+            Some(listas.map(|l| l.map(|(mut posicoes, sobe, _)| {
+                if !sobe {
+                    posicoes.reverse();
+                }
+                Ordenada { posicoes, crescente: sobe }
+            })))
         }).as_ref()?;
-        let lista = listas[tipo].as_deref()?;
-        let lista = &lista[..lista.partition_point(|&p| (p as usize) < n)];
-        let menor = |p: u32, de: &Value| compare(&self.valores[p as usize], de) == Ok(Less);
-        let k = lista.partition_point(|&p| menor(p, alvo));
-        if k < lista.len() && compare(&self.valores[lista[k] as usize], alvo) == Ok(Equal) {
-            return Some(Some(lista[k]));
+        let Ordenada { posicoes, crescente } = listas[tipo].as_ref()?;
+        // Só as `n` primeiras posições: o começo da lista crescente, o fim da decrescente.
+        let s = if *crescente {
+            &posicoes[..posicoes.partition_point(|&p| (p as usize) < n)]
+        } else {
+            &posicoes[posicoes.partition_point(|&p| p as usize >= n)..]
+        };
+        let ordem = |i: usize, de: &Value| compare(&self.valores[s[i] as usize], de).unwrap_or(Equal);
+        let ponto = |pred: &dyn Fn(usize) -> bool| {
+            let (mut baixo, mut alto) = (0, s.len());
+            while baixo < alto {
+                let meio = (baixo + alto) / 2;
+                if pred(meio) { baixo = meio + 1 } else { alto = meio }
+            }
+            baixo
+        };
+        // O bloco [a, e) da lista com o valor de `de`; a posição que a varredura acharia primeiro nele.
+        let bloco = |de: &Value| (ponto(&|i| ordem(i, de) == Less), ponto(&|i| ordem(i, de) != Greater));
+        let escolher = |(a, e): (usize, usize)| Some(Some(if *crescente != do_fim { s[a] } else { s[e - 1] }));
+        let (a, e) = bloco(alvo);
+        if a < e {
+            return escolher((a, e));
         }
-        if k == 0 {
-            return Some(None);
+        match modo {
+            -1 if a > 0 => escolher(bloco(&self.valores[s[a - 1] as usize])),
+            1 if a < s.len() => escolher(bloco(&self.valores[s[a] as usize])),
+            _ => Some(None),
         }
-        // O maior menor: a primeira do bloco dele (o bloco é de valores idênticos).
-        let maior_menor = &self.valores[lista[k - 1] as usize];
-        Some(Some(lista[lista[..k].partition_point(|&p| menor(p, maior_menor))]))
     }
 
     /// Cada valor não vazio, com a linha e a coluna dele na aba.
@@ -272,21 +314,21 @@ mod testes {
         assert_eq!(area.posicao_exata(&n(2.0)), None);
     }
 
-    /// A busca binária do aproximado crescente dá o mesmo que a varredura (`posicao_xmatch` modo -1): listas
-    /// em ordem com repetidos, maiúsculas, vazios, erros e lógicos no meio, números quase iguais, e listas
-    /// fora de ordem (aí ela se recusa).
+    /// A busca binária dos aproximados dá o mesmo que a varredura (`posicao_xmatch` modos -1 e 1, do
+    /// começo e do fim): listas crescentes e decrescentes com repetidos, maiúsculas, vazios, erros e lógicos
+    /// no meio, números quase iguais, e listas fora de ordem (aí ela se recusa).
     #[test]
-    fn crescente_igual_a_varredura() {
+    fn ordenada_igual_a_varredura() {
         use crate::funcoes::fn_extra::posicao_xmatch;
         let mut semente = 7u64;
         let mut sorteio = |m: u64| { semente = semente.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (semente >> 33) % m };
         let textos = ["", "a", "A", "b", "B", "banana", "Banana", "c", "ç", "zz"];
         let (mut respondidas, mut recusadas) = (0, 0);
-        for caso in 0..300 {
+        for caso in 0..400 {
             let tamanho = 1 + sorteio(40) as usize;
             let mut numero = -5.0;
             let mut texto = 0usize;
-            let lista: Vec<Value> = (0..tamanho).map(|_| match sorteio(10) {
+            let mut lista: Vec<Value> = (0..tamanho).map(|_| match sorteio(10) {
                 0 => Value::Empty,
                 1 => Value::Error(CellError::new(ErrorCode::Na)),
                 2 => Value::Bool(sorteio(2) == 0),
@@ -295,20 +337,26 @@ mod testes {
                 _ if caso % 2 == 1 && sorteio(8) == 0 => Value::Number(sorteio(20) as f64 - 10.0),
                 _ => { numero += [0.0, 0.0, 1.0, 2.5, 1e-15][sorteio(5) as usize]; Value::Number(numero) }
             }).collect();
+            // Metade decrescente.
+            if caso % 4 >= 2 {
+                lista.reverse();
+            }
             let faixa = FaixaLida::nova(0, 0, tamanho as u32, 1, lista.clone());
-            let procurados = (0..12).map(|_| Value::Number(sorteio(40) as f64 / 2.0 - 8.0))
+            let procurados: Vec<Value> = (0..12).map(|_| Value::Number(sorteio(40) as f64 / 2.0 - 8.0))
                 .chain(textos.iter().map(|t| Value::Text((*t).into())))
-                .chain([Value::Text("bb".into()), Value::Number(-5.0 + 1e-16), Value::Number(f64::INFINITY)]);
-            for alvo in procurados {
+                .chain([Value::Text("bb".into()), Value::Number(-5.0 + 1e-16), Value::Number(f64::INFINITY)]).collect();
+            for alvo in &procurados {
                 for n in [tamanho, tamanho / 2] {
-                    let Some(binaria) = faixa.posicao_crescente(&alvo, n) else { recusadas += 1; continue };
-                    respondidas += 1;
-                    let varrida = posicao_xmatch(n, |i| std::borrow::Cow::Borrowed(&lista[i]), &alvo, -1, 1).ok().map(|i| i as u32);
-                    assert_eq!(binaria, varrida, "caso {caso}, {alvo:?} em {n} de {lista:?}");
+                    for (modo, pesquisa) in [(-1, 1), (1, 1), (-1, -1), (1, -1)] {
+                        let Some(binaria) = faixa.posicao_ordenada(alvo, n, modo, pesquisa < 0) else { recusadas += 1; continue };
+                        respondidas += 1;
+                        let varrida = posicao_xmatch(n, |i| std::borrow::Cow::Borrowed(&lista[i]), alvo, modo, pesquisa).ok().map(|i| i as u32);
+                        assert_eq!(binaria, varrida, "caso {caso}, {alvo:?}, modo {modo}, pesquisa {pesquisa}, em {n} de {lista:?}");
+                    }
                 }
             }
         }
         // A busca binária respondeu de fato, e se recusou nas listas fora de ordem.
-        assert!(respondidas > 3000 && recusadas > 300, "{respondidas} respondidas, {recusadas} recusadas");
+        assert!(respondidas > 12000 && recusadas > 1000, "{respondidas} respondidas, {recusadas} recusadas");
     }
 }
