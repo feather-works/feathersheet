@@ -36,6 +36,7 @@ mod validacoes;
 mod vba;
 mod vinculos;
 mod vistas;
+mod zip_cortado;
 pub use vistas::{ler_vistas_arquivo, ler_vistas_bytes, VistaAba};
 pub(crate) mod xml;
 

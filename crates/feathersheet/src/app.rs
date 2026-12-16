@@ -921,6 +921,9 @@ pub struct App {
     grade_extra: std::collections::HashMap<u32, (u32, u32)>,
     /// Abas (id) que mostram célula com zero em branco (Exibir ▸ Zeros, `showZeros="0"` do .xlsx).
     zeros_ocultos: std::collections::HashSet<u32>,
+    /// Abas (id) do .xlsx com cabeçalhos ocultos ou zoom próprio (`showRowColHeaders`, `zoomScale`): voltam ao .xlsx.
+    // shortcut: só ida e volta; a grade não oculta os cabeçalhos nem usa o zoom da aba. Aplicar se pedirem.
+    vista_excel: std::collections::HashMap<u32, (bool, u16)>,
     /// Exibir ▸ Janela ▸ Dividir (#83): o outro painel, com a aba e a rolagem dele.
     painel_dividido: Option<painel_dividido::PainelDividido>,
     /// A vista da Nova janela (#83): aba, rolagem e célula dela.
@@ -1313,7 +1316,7 @@ impl Default for App {
             cenarios: None,
             colar_especial_ultimo: Default::default(),
             congelados: std::collections::HashMap::new(),
-            grade_oculta: std::collections::HashSet::new(), grade_extra: std::collections::HashMap::new(), zeros_ocultos: std::collections::HashSet::new(),
+            grade_oculta: std::collections::HashSet::new(), grade_extra: std::collections::HashMap::new(), zeros_ocultos: std::collections::HashSet::new(), vista_excel: Default::default(),
             painel_dividido: None,
             janela_extra: None,
             foco_na_nova: false,

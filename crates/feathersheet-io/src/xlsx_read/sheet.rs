@@ -100,6 +100,9 @@ pub struct SheetJson {
     /// `sheetFormatPr/@defaultColWidth`, já em pixels.
     #[serde(skip)]
     pub largura_padrao: Option<i64>,
+    /// `sheetFormatPr/@defaultRowHeight` em pixels, quando não é o padrão do Excel (15 pt).
+    #[serde(skip)]
+    pub altura_padrao: Option<u32>,
     /// `sheetFormatPr zeroHeight="1"`: linhas não listadas no arquivo ficam
     /// ocultas; vira "ocultas da linha seguinte à última visível até o fim".
     #[serde(skip)]
@@ -677,6 +680,8 @@ fn aplicar_metadados(
     }
     sheet.validacoes = validacoes;
 
+    sheet.altura_padrao = Some(altura_padrao).filter(|h| *h > 0.0 && (h - 15.0).abs() > 0.01 && *h <= 409.0)
+        .map(|h| (h / PX_TO_PT).round() as u32);
     sheet.largura_padrao = root
         .child("sheetFormatPr")
         .and_then(|f| f.attr("defaultColWidth"))

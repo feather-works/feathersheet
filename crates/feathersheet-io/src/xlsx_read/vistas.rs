@@ -19,11 +19,15 @@ pub struct VistaAba {
     pub congelar: (u32, u32),
     /// `showZeros` (padrão: ligado); desligado, célula com zero aparece em branco.
     pub zeros: bool,
+    /// `showRowColHeaders` (padrão: ligado): números das linhas e letras das colunas.
+    pub cabecalhos: bool,
+    /// `zoomScale` em % (padrão 100; o Excel aceita de 10 a 400).
+    pub zoom: u16,
 }
 
 impl Default for VistaAba {
     fn default() -> Self {
-        Self { linhas_grade: true, congelar: (0, 0), zeros: true }
+        Self { linhas_grade: true, congelar: (0, 0), zeros: true, cabecalhos: true, zoom: 100 }
     }
 }
 
@@ -58,6 +62,8 @@ pub fn vista_do_xml(xml: &str) -> VistaAba {
     let Some(v) = raiz.child("sheetViews").and_then(|s| s.child("sheetView")) else { return vista };
     vista.linhas_grade = !matches!(v.attr("showGridLines"), Some("0") | Some("false"));
     vista.zeros = !matches!(v.attr("showZeros"), Some("0") | Some("false"));
+    vista.cabecalhos = !matches!(v.attr("showRowColHeaders"), Some("0") | Some("false"));
+    vista.zoom = v.attr("zoomScale").and_then(|z| z.parse::<f64>().ok()).map_or(100, |z| z.clamp(10.0, 400.0).round() as u16);
     if let Some(p) = v.child("pane").filter(|p| matches!(p.attr("state"), Some("frozen") | Some("frozenSplit"))) {
         let n = |a: &str| p.attr(a).and_then(|x| x.parse::<f64>().ok()).unwrap_or(0.0).max(0.0) as u32;
         let (mut linhas, mut colunas) = (n("ySplit"), n("xSplit"));
@@ -113,7 +119,7 @@ mod testes {
         assert!(!vista_do_xml(r#"<worksheet><sheetViews><sheetView showZeros="0"/></sheetViews></worksheet>"#).zeros);
         let x = r#"<worksheet><sheetViews><sheetView showGridLines="0" workbookViewId="0">
             <pane xSplit="1" ySplit="4" topLeftCell="B5" activePane="bottomRight" state="frozen"/></sheetView></sheetViews></worksheet>"#;
-        assert_eq!(vista_do_xml(x), VistaAba { linhas_grade: false, congelar: (4, 1), zeros: true });
+        assert_eq!(vista_do_xml(x), VistaAba { linhas_grade: false, congelar: (4, 1), ..VistaAba::default() });
         let sem = r#"<worksheet><sheetViews><sheetView workbookViewId="0"/></sheetViews></worksheet>"#;
         assert_eq!(vista_do_xml(sem), VistaAba::default());
         // Divisão comum (não congelada) não vira painel congelado.

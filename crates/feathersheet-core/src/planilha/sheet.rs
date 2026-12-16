@@ -266,6 +266,9 @@ pub struct Sheet {
     /// Largura das colunas sem largura própria (Formatar ▾ → Largura padrão),
     /// em pixels; `None` = a da grade.
     pub largura_padrao: Option<u32>,
+    /// Altura padrão das linhas, em pixels (`sheetFormatPr/@defaultRowHeight` do .xlsx); `None` = a do app.
+    // shortcut: só vai e volta no arquivo (.xlsx e .fshz); a grade ainda desenha a altura do app. Usar na grade se pedirem.
+    pub altura_padrao: Option<u32>,
     pub row_heights: HashMap<u32, u32>,
     /// Linhas ocultas da `n` até o fim da planilha ("ocultar da 30 até a
     /// última", 16/10/2026): um número só, sem guardar 100 milhões de
@@ -411,6 +414,7 @@ impl Sheet {
             col_widths: HashMap::new(),
             dimensoes_ocultadas: HashMap::new(),
             largura_padrao: None,
+            altura_padrao: None,
             row_heights: HashMap::new(),
             linhas_ocultas_desde: None,
             colunas_ocultas_desde: None,

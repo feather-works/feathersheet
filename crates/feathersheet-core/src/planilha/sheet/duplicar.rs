@@ -34,6 +34,7 @@ impl Sheet {
         copia.col_widths = self.col_widths.clone();
         copia.dimensoes_ocultadas = self.dimensoes_ocultadas.clone();
         copia.largura_padrao = self.largura_padrao;
+        copia.altura_padrao = self.altura_padrao;
         copia.topicos = self.topicos.clone();
         copia.protecao = self.protecao.clone();
         copia.comentarios = self.comentarios.clone();

@@ -81,3 +81,48 @@ fn mudar_a_borda_volta_a_um_traco_so() {
     });
     assert_eq!(tracos(&gerar_xlsx(&wb).unwrap())[2], "medium,medium,medium,medium");
 }
+
+/// Aba com altura padrão de linha, cabeçalhos ocultos e zoom próprio, e outra sem nada disso.
+fn xlsx_vistas() -> Vec<u8> {
+    let mut saida = Cursor::new(Vec::new());
+    {
+        let mut zip = zip::ZipWriter::new(&mut saida);
+        let o = zip::write::SimpleFileOptions::default();
+        let partes = [
+            ("xl/workbook.xml", r#"<workbook xmlns:r="x"><sheets><sheet name="A" sheetId="1" r:id="rId1"/><sheet name="B" sheetId="2" r:id="rId2"/></sheets></workbook>"#),
+            ("xl/_rels/workbook.xml.rels", r#"<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>"#),
+            ("xl/worksheets/sheet1.xml", r#"<worksheet><sheetViews><sheetView showRowColHeaders="0" zoomScale="85" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="21" customHeight="1"/><sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="3" ht="30" customHeight="1"><c r="A3"><v>3</v></c></row></sheetData></worksheet>"#),
+            ("xl/worksheets/sheet2.xml", r#"<worksheet><sheetFormatPr defaultRowHeight="15"/><sheetData><row r="1"><c r="A1"><v>2</v></c></row></sheetData></worksheet>"#),
+        ];
+        for (n, c) in partes { zip.start_file(n, o).unwrap(); zip.write_all(c.as_bytes()).unwrap(); }
+        zip.finish().unwrap();
+    }
+    saida.into_inner()
+}
+
+#[test]
+fn altura_padrao_cabecalhos_e_zoom_por_aba_vao_e_voltam() {
+    use feathersheet_io::xlsx_read::{ler_vistas_bytes, VistaAba};
+    let original = xlsx_vistas();
+    let (wb, _) = ler_xlsx_workbook(original.clone()).unwrap();
+    let vistas = ler_vistas_bytes(original.clone());
+    assert_eq!(wb.aba(0).unwrap().sheet.altura_padrao, Some(28), "21 pt = 28 px");
+    assert_eq!(wb.aba(1).unwrap().sheet.altura_padrao, None);
+    assert_eq!(vistas[0], VistaAba { cabecalhos: false, zoom: 85, ..VistaAba::default() });
+    assert_eq!(vistas[1], VistaAba::default());
+    // .xlsx → .fshz → .xlsx: a altura padrão passa pelo .fshz; as vistas, o app guarda por aba.
+    let fshz = pasta_gravar_bytes(&wb, 0).unwrap();
+    let pelo_fshz = para_workbook(&ler_fshz(&fshz).unwrap());
+    for (w, origem) in [(&wb, ".xlsx"), (&pelo_fshz, ".fshz")] {
+        let gravado = feathersheet_io::xlsx_write::com_vistas(vistas.clone(), || gerar_xlsx(w)).unwrap();
+        let folha = parte(&gravado, "xl/worksheets/sheet1.xml");
+        assert!(folha.contains("defaultRowHeight=\"21\" customHeight=\"1\""), "{origem}: {folha}");
+        assert!(folha.contains("showRowColHeaders=\"0\"") && folha.contains("zoomScale=\"85\""), "{origem}: {folha}");
+        assert!(parte(&gravado, "xl/worksheets/sheet2.xml").contains("defaultRowHeight=\"15\"/>"), "{origem}");
+        let (de_novo, _) = ler_xlsx_workbook(gravado.clone()).unwrap();
+        let s = &de_novo.aba(0).unwrap().sheet;
+        assert_eq!(s.altura_padrao, Some(28), "{origem}");
+        assert_eq!(s.row_heights.get(&2), Some(&40), "{origem}: a linha de 30 pt continua própria");
+        assert_eq!(ler_vistas_bytes(gravado), vistas, "{origem}");
+    }
+}

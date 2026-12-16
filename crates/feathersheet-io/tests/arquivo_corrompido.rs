@@ -49,7 +49,17 @@ fn aba_estragada_fica_vazia_e_as_outras_abrem() {
     let so_ruins = trocar(&trocar(&b, "xl/worksheets/sheet2.xml", "<worksheet><sheetData><row"), "xl/worksheets/sheet1.xml", "<worksheet><sheetData><row");
     let erro = ler_xlsx_recuperando(so_ruins).err().expect("todas estragadas");
     assert!(erro.starts_with("Aba \""), "{erro}");
-    // Cortado no fim (download pela metade).
-    let erro = ler_xlsx_workbook(b[..b.len() * 6 / 10].to_vec()).err().expect("cortado");
-    assert!(erro.contains("cortado no fim"), "{erro}");
+    // Cortado no fim (download pela metade): as partes inteiras do começo abrem, e o aviso diz o que faltou.
+    let mut z = zip::ZipArchive::new(Cursor::new(b.clone())).unwrap();
+    let fim_aba1 = { let f = z.by_name("xl/worksheets/sheet1.xml").unwrap(); (f.data_start() + f.compressed_size()) as usize };
+    let cortado = b[..fim_aba1 + 40].to_vec();
+    let (w, _, perdidas) = ler_xlsx_recuperando(cortado.clone()).unwrap();
+    assert_eq!(w.aba(0).unwrap().sheet.len(), 200, "a primeira aba estava inteira antes do corte");
+    assert!(w.aba(1).unwrap().sheet.is_empty());
+    assert!(perdidas[0].starts_with("O arquivo estava cortado no fim; faltam: ") && perdidas[0].contains("xl/worksheets/sheet2.xml"), "{perdidas:?}");
+    assert!(!perdidas[0].contains("sheet1.xml"), "{perdidas:?}");
+    assert_eq!(ler_xlsx_workbook(cortado).err().as_deref(), Some(perdidas[0].as_str()));
+    // Cortado já no começo: nada a remontar.
+    let erro = ler_xlsx_recuperando(b[..40].to_vec()).err().expect("cortado no começo");
+    assert!(erro.contains("cortado no fim") || erro.contains("ZIP"), "{erro}");
 }

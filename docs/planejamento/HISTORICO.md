@@ -4,6 +4,25 @@
 
 ## Depois da v0.5.3 (para a 0.5.4)
 
+- **`.fshz` estragado e mais fidelidade do `.xlsx` (15/12/2026):**
+  - `.fshz` (FSH3) cortado ou com bloco ruim abre o que dá (`fshz_read::ler_fshz_arquivo_compacto_recuperando`): o
+    gzip não volta a ler depois de um bloco ruim, então as abas antes da quebra vêm inteiras e a quebrada e as
+    seguintes só com o que mora nos metadados (células avulsas, formatação, larguras); soma de conferência do gzip
+    errada no fim entra na lista com os dados mantidos. O app trata igual ao `.xlsx` (`ABAS_DANIFICADAS`: sem
+    `caminho`, status "Aberto com partes danificadas"); `ler_fshz`/`ler_fshz_arquivo`/prévia/MCP recusam como antes.
+    `.fshz` com senha ainda recusa inteiro (`shortcut` no código). Teste `tests/fshz_corrompido.rs`.
+  - `.xlsx`: altura padrão de linha por aba (`Sheet::altura_padrao`, px, `hp` no `.fshz`, incluída no `enxugar`) e
+    `showRowColHeaders`/`zoomScale` da aba (`VistaAba::cabecalhos`/`zoom`, guardados pelo app em `vista_excel`) vão e
+    voltam. Só ida e volta: a grade ainda desenha a altura e o zoom do app e mostra os cabeçalhos (`shortcut` no
+    código). Teste em `tests/fidelidade_linhas_bordas_xlsx.rs` (`.xlsx` → `.xlsx` e `.xlsx` → `.fshz` → `.xlsx`).
+  - `.xlsx` cortado no fim (sem o diretório central do zip): `xlsx_read/zip_cortado.rs` percorre os cabeçalhos locais,
+    para na primeira parte incompleta (ou com tamanho só no fim, bit 3, ou zip64) e escreve um índice novo com as
+    inteiras, sem descompactar; a leitura segue pela recuperação de sempre, e o aviso lista as partes que o livro
+    aponta e não vieram ("faltam: xl/worksheets/sheet2.xml, xl/sharedStrings.xml"). Zip gravado com tamanho só no fim
+    da parte (bit 3) não remonta além da primeira dessas.
+  Novidade da 0.5.4: "Um .fshz ou .xlsx cortado abre as abas que vieram inteiras." e "A altura padrão das linhas, o zoom e
+  os cabeçalhos ocultos de cada aba do .xlsx voltam iguais ao salvar."
+
 - **Fidelidade do `.xlsx` e arquivo estragado (15/12/2026):**
   - Borda com traço diferente por lado (fina à esquerda, grossa embaixo) volta igual ao `.xlsx`: a leitura guarda
     `leftStyle`/`rightStyle`/`topStyle`/`bottomStyle` dentro de `borders` só quando os lados diferem

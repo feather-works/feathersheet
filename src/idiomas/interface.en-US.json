@@ -6936,5 +6936,8 @@
  "No modo micro, o menu Ver passou a se chamar Exibir, como a aba da faixa.": "In micro mode, the View menu is now named like the ribbon tab.",
  "O arquivo parece cortado no fim (cópia ou download incompleto): {m}": "The file looks cut off at the end (incomplete copy or download): {m}",
  "Aba \"{nome}\": {e}": "Sheet \"{nome}\": {e}",
- "Aberto com abas danificadas, que ficaram vazias: {}. Salve com outro nome para não apagar o original.": "Opened with damaged sheets, which were left empty: {}. Save under another name so the original is not overwritten."
+ "Aberto com partes danificadas: {}. O que estava nelas pode ter se perdido; salve com outro nome para não apagar o original.": "Opened with damaged parts: {}. What was in them may be lost; save under another name so the original is not overwritten.",
+ "Aba \"{nome}\": vem depois da parte estragada do arquivo": "Sheet \"{nome}\": comes after the damaged part of the file",
+ "O arquivo estava cortado no fim; as partes principais vieram inteiras": "The file was cut off at the end; the main parts came in whole",
+ "O arquivo estava cortado no fim; faltam: {lista}": "The file was cut off at the end; missing: {lista}"
 }

@@ -471,6 +471,8 @@ impl App {
     }
 
     fn decodificar_sem_calcular(path: &Path, separador: Option<char>) -> Result<(Workbook, usize), String> {
+        // A lista é desta leitura: a de uma abertura que não chegou ao `instalar` não vale para este arquivo.
+        ABAS_DANIFICADAS.lock().unwrap_or_else(|e| e.into_inner()).clear();
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         if ext.eq_ignore_ascii_case("csv") || ext.eq_ignore_ascii_case("tsv") {
             return Ok((feathersheet_io::csv_workbook::importar_csv_tsv_arquivo(
@@ -482,10 +484,15 @@ impl App {
             return Ok((feathersheet_io::parquet_read::ler_parquet_arquivo(path)?, 0));
         }
         if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("fshz")) {
+            // shortcut: o .fshz com senha não recupera parte estragada (recusa inteiro); fazer como o sem senha se aparecer.
             let lida = if senha_abrir::tem_senha(path) {
                 let bytes = senha_abrir::decifrado(path).ok_or(feathersheet_io::xlsx_senha::PEDE_SENHA)??;
                 feathersheet_io::fshz_read::ler_fshz(&bytes)?
-            } else { feathersheet_io::fshz_read::ler_fshz_arquivo_compacto(path)? };
+            } else {
+                let (lida, danificadas) = feathersheet_io::fshz_read::ler_fshz_arquivo_compacto_recuperando(path)?;
+                *ABAS_DANIFICADAS.lock().unwrap_or_else(|e| e.into_inner()) = danificadas;
+                lida
+            };
             let folha = lida.a as usize;
             feathersheet_io::progresso::fase(feathersheet_io::progresso::Fase::Montando);
             return Ok((feathersheet_io::para_workbook::para_workbook_soltando(lida), folha));
@@ -515,6 +522,7 @@ impl App {
     // shortcut: o leitor roda fora da janela e o status é montado no `instalar`; um arquivo por vez, então um
     // contador global basta. Passar junto com a pasta se abrir dois ao mesmo tempo um dia.
     pub(super) fn decodificar_com_separador(path: &Path, bytes: Vec<u8>, separador: Option<char>) -> Result<(Workbook, usize), String> {
+        ABAS_DANIFICADAS.lock().unwrap_or_else(|e| e.into_inner()).clear();
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
         let (workbook, folha) = if ext == "fshz" {
             let lida = feathersheet_io::fshz_read::ler_fshz(&bytes)?;
@@ -572,6 +580,7 @@ impl App {
         self.congelados.clear();
         self.grade_oculta.clear();
         self.zeros_ocultos.clear();
+        self.vista_excel.clear();
         if ext == "xlsx" || ext == "xlsm" { self.aplicar_vistas_excel(&path); }
         self.congelar_menu_aberto = false;
         self.imagem_selecionada = None;
@@ -621,7 +630,7 @@ impl App {
                 let base = trf!("Aberto: {} — do .xlsb vêm valores, fórmulas e nomes; a formatação, as mesclas e os gráficos não. Salve como .xlsx ou .fshz.", path.display());
                 if perdidas == 0 { base } else { format!("{base} {}", trf!("{perdidas} fórmulas não puderam ser lidas e ficaram só com o valor.")) }
             } else if !danificadas.is_empty() {
-                trf!("Aberto com abas danificadas, que ficaram vazias: {}. Salve com outro nome para não apagar o original.", danificadas.join("; "))
+                trf!("Aberto com partes danificadas: {}. O que estava nelas pode ter se perdido; salve com outro nome para não apagar o original.", danificadas.join("; "))
             } else { trf!("Aberto: {}", path.display()) };
             self.registrar_arquivo_recente(&path);
         }
@@ -655,6 +664,8 @@ impl App {
             linhas_grade: !self.grade_oculta.contains(&a.id),
             congelar: self.congelados.get(&a.id).copied().unwrap_or((0, 0)),
             zeros: !self.zeros_ocultos.contains(&a.id),
+            cabecalhos: self.vista_excel.get(&a.id).is_none_or(|v| v.0),
+            zoom: self.vista_excel.get(&a.id).map_or(100, |v| v.1),
         }).collect()
     }
 
@@ -663,6 +674,7 @@ impl App {
             let Some(id) = self.workbook.aba(i).map(|a| a.id) else { break };
             if !v.linhas_grade { self.grade_oculta.insert(id); }
             if !v.zeros { self.zeros_ocultos.insert(id); }
+            if !v.cabecalhos || v.zoom != 100 { self.vista_excel.insert(id, (v.cabecalhos, v.zoom)); }
             let (linhas, colunas) = v.congelar;
             if (linhas > 0 || colunas > 0) && linhas <= 30 && colunas <= 16 {
                 self.congelados.insert(id, (linhas, colunas));
@@ -922,6 +934,7 @@ impl App {
                 self.congelados.clear();
                 self.grade_oculta.clear();
                 self.zeros_ocultos.clear();
+                self.vista_excel.clear();
                 self.congelar_menu_aberto = false;
                 self.imagem_selecionada = None;
                 self.arraste_imagem = None;
@@ -1499,7 +1512,8 @@ mod testes_formato_sugerido {
 
 /// Fórmulas do último `.xlsb` aberto que o calamine não leu (vão só com o valor).
 static XLSB_PERDIDAS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-/// As abas do `.xlsx` aberto que vieram vazias por estarem estragadas (`Aba "X": erro`); o `instalar` lê e esvazia.
+/// As abas do `.xlsx`/`.fshz` aberto que vieram vazias (ou só com os metadados) por estarem estragadas
+/// (`Aba "X": erro`); o `instalar` lê e esvazia.
 /// Só a abertura escreve aqui (o MCP ao vivo lê arquivos pelo `ler_xlsx_workbook`, que recusa aba estragada).
 static ABAS_DANIFICADAS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 

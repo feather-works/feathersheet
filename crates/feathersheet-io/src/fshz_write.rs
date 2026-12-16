@@ -147,6 +147,9 @@ pub struct AbaBruta {
     pub oc: bool,
     #[serde(default)]
     pub wp: Option<u32>,
+    /// Altura padrão das linhas (px), do .xlsx.
+    #[serde(default)]
+    pub hp: Option<u32>,
     /// Estrutura de tópicos (Agrupar): `{l, c, rl, rc}`.
     #[serde(default)]
     pub tp: Option<Json>,
@@ -322,6 +325,8 @@ struct AbaMeta<'a> {
     oc: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     wp: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hp: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     tp: Option<Json>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -671,6 +676,7 @@ fn montar_aba<'a>(aba: &'a AbaBruta, estilos: &mut TabelaDeEstilos) -> (AbaMeta<
         gr: aba.gr.clone(),
         oc: aba.oc,
         wp: aba.wp,
+        hp: aba.hp,
         tp: aba.tp.clone(),
         pt: aba.pt.clone(),
         cm: aba.cm.clone(),
@@ -1019,6 +1025,7 @@ mod testes {
                 gr: None,
                 oc: false,
                 wp: None,
+                hp: None,
                 dh: Vec::new(),
                 tp: None,
                 pt: None,
@@ -1091,6 +1098,7 @@ mod testes {
                 gr: None,
                 oc: false,
                 wp: None,
+                hp: None,
                 dh: Vec::new(),
                 tp: None,
                 pt: None,
@@ -1172,6 +1180,7 @@ mod testes {
                 gr: None,
                 oc: false,
                 wp: None,
+                hp: None,
                 dh: Vec::new(),
                 tp: None,
                 pt: None,
@@ -1238,6 +1247,7 @@ mod testes {
                 gr: None,
                 oc: false,
                 wp: None,
+                hp: None,
                 dh: Vec::new(),
                 tp: None,
                 pt: None,
@@ -1315,6 +1325,7 @@ mod testes {
                 gr: None,
                 oc: false,
                 wp: None,
+                hp: None,
                 dh: Vec::new(),
                 tp: None,
                 pt: None,
@@ -1397,6 +1408,7 @@ mod testes {
                 gr: None,
                 oc: false,
                 wp: None,
+                hp: None,
                 dh: Vec::new(),
                 tp: None,
                 pt: None,

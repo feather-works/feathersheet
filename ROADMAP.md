@@ -50,17 +50,19 @@ What could make someone lose work or give up on day one.
 - [ ] Very large `.fshz`: saving above 4 GB and the 400 MB memory plan
       ([`PLANO-MEMORIA-400MB.md`](docs/planejamento/PLANO-MEMORIA-400MB.md)).
 - [ ] Open large `.xlsx` files faster (measured with real files).
-- [ ] `.xlsx` fidelity: default row height per sheet, hidden row/column headers,
-      zoom per sheet, table `dxf` formats, duplicated waterfall chart title. Zero-height
-      rows and medium/thick borders (also a different line on each side) done 15/12/2026,
-      test `fidelidade_linhas_bordas_xlsx.rs`.
+- [ ] `.xlsx` fidelity: table `dxf` formats, duplicated waterfall chart title. Zero-height
+      rows, medium/thick borders (also a different line on each side), default row height
+      per sheet, hidden row/column headers and zoom per sheet done 15/12/2026 (the last three
+      round-trip only; the grid does not show them yet), test `fidelidade_linhas_bordas_xlsx.rs`.
 - [x] A defined name used as a range in `COUNTIF` and as a list in `MATCH` (checked 15/12/2026, test
       `nome_em_criterio.rs`; a name that does not exist now gives #NAME? there, not #VALUE!).
 - [x] Window title when opening a file that isn't `.fshz` (shows the opened file's name; checked 15/12/2026).
 - [ ] Open and repair a corrupted file. Done 15/12/2026: an `.xlsx` with a broken sheet opens the
       other sheets, leaves that one empty, says which in the status bar and Ctrl+S asks for another
-      name; a file cut at the end says so; a broken `.fshz` names the sheet. Still missing: rebuilding an
-      `.xlsx` cut at the end (zip without its index) and keeping the sheets of a `.fshz` read before the break.
+      name; a file cut at the end says so; a `.fshz` cut or broken in the middle keeps the sheets before the break
+      whole and the rest with their formatting. An `.xlsx` cut at the end opens the parts that came in whole and
+      lists the missing ones. Still missing: a password-protected `.fshz` with a broken part, and zips
+      written with sizes after the data (bit 3).
 - [ ] **Several FeatherSheet windows working together** (references to another
       open workbook, `=[Sales.fshz]Sheet1!A1`, already work):
       - copy and paste between windows keeping formulas, formats and

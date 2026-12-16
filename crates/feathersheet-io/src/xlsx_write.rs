@@ -1706,8 +1706,11 @@ fn aba_xml(
     // Sempre declarada: sem ela o Excel assume 64 px por coluna e 20 px por linha
     // (esta é igual: 15 pt), e gráficos/layout saem mais estreitos que no app.
     let formato = format!(
-        "<sheetFormatPr baseColWidth=\"8\" defaultColWidth=\"{}\" defaultRowHeight=\"15\"{}/>",
+        "<sheetFormatPr baseColWidth=\"8\" defaultColWidth=\"{}\" defaultRowHeight=\"{}\"{}{}/>",
         to_js_string(arredondar(px_para_largura(sheet.largura_padrao.unwrap_or(LARGURA_PADRAO_PX)))),
+        // Altura padrão que veio do .xlsx (`Sheet::altura_padrao`); `customHeight` faz o Excel usá-la.
+        sheet.altura_padrao.map_or("15".into(), |px| to_js_string(arredondar(f64::from(px) * 0.75))),
+        if sheet.altura_padrao.is_some() { " customHeight=\"1\"" } else { "" },
         if linhas_desde.is_some() { " zeroHeight=\"1\"" } else { "" });
     let vista = vista_xml(indice);
     let mut xml = format!("{XML_DECL}<worksheet xmlns=\"{NS}\" xmlns:r=\"{NS_REL}\">{vista}{formato}{cols}<sheetData>");
@@ -2400,11 +2403,12 @@ pub fn com_vistas<R>(vistas: Vec<crate::xlsx_read::VistaAba>, gerar: impl FnOnce
 fn vista_xml(indice: usize) -> String {
     let Some(v) = VISTAS.with(|v| v.borrow().get(indice).copied()) else { return String::new() };
     let (linhas, colunas) = v.congelar;
-    if v.linhas_grade && v.zeros && linhas == 0 && colunas == 0 { return String::new(); }
-    let grade = match (v.linhas_grade, v.zeros) {
-        (true, true) => "", (false, true) => " showGridLines=\"0\"",
-        (true, false) => " showZeros=\"0\"", (false, false) => " showGridLines=\"0\" showZeros=\"0\"",
-    };
+    if v == crate::xlsx_read::VistaAba::default() { return String::new(); }
+    let mut grade = String::new();
+    if !v.linhas_grade { grade.push_str(" showGridLines=\"0\""); }
+    if !v.cabecalhos { grade.push_str(" showRowColHeaders=\"0\""); }
+    if !v.zeros { grade.push_str(" showZeros=\"0\""); }
+    if v.zoom != 100 { let _ = write!(grade, " zoomScale=\"{}\"", v.zoom.clamp(10, 400)); }
     let painel = if linhas == 0 && colunas == 0 { String::new() } else {
         let ativo = match (linhas > 0, colunas > 0) { (true, true) => "bottomRight", (true, false) => "bottomLeft", _ => "topRight" };
         let x = if colunas > 0 { format!(" xSplit=\"{colunas}\"") } else { String::new() };
@@ -2553,7 +2557,7 @@ mod testes {
         let mut pasta = Workbook::new();
         pasta.escrever_celula(0, 0, 0, "Título".into());
         pasta.criar_aba("Outra");
-        let vistas = vec![VistaAba { linhas_grade: false, congelar: (1, 2), zeros: true }, VistaAba { linhas_grade: true, congelar: (0, 0), zeros: true }];
+        let vistas = vec![VistaAba { linhas_grade: false, congelar: (1, 2), ..VistaAba::default() }, VistaAba::default()];
         let bytes = super::com_vistas(vistas.clone(), || gerar_xlsx(&pasta)).unwrap();
         assert_eq!(crate::xlsx_read::ler_vistas_bytes(bytes), vistas);
     }

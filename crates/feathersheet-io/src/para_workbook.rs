@@ -279,6 +279,7 @@ fn carregar_aba(sheet: &mut feathersheet_core::planilha::sheet::Sheet, aba: &Aba
     sheet.grupo = aba.gr.clone();
     sheet.oculta = aba.oc;
     sheet.largura_padrao = aba.wp;
+    sheet.altura_padrao = aba.hp;
     if let Some(tp) = &aba.tp { sheet.topicos = topicos_de_json(tp); }
     sheet.protecao = aba.pt.as_ref().and_then(protecao_de_json);
     sheet.comentarios = aba.cm.as_ref().map(comentarios_de_json).unwrap_or_default();
@@ -735,6 +736,7 @@ mod testes {
                 gr: None,
                 oc: false,
                 wp: None,
+                hp: None,
                 dh: Vec::new(),
                 tp: None,
                 pt: None,
@@ -840,6 +842,7 @@ mod testes {
                 gr: None,
                 oc: false,
                 wp: None,
+                hp: None,
                 dh: Vec::new(),
                 tp: None,
                 pt: None,

@@ -6936,5 +6936,8 @@
  "No modo micro, o menu Ver passou a se chamar Exibir, como a aba da faixa.": "En mode micro, le menu Affichage porte le nom de l'onglet du ruban.",
  "O arquivo parece cortado no fim (cópia ou download incompleto): {m}": "Le fichier semble coupé à la fin (copie ou téléchargement incomplet) : {m}",
  "Aba \"{nome}\": {e}": "Feuille « {nome} » : {e}",
- "Aberto com abas danificadas, que ficaram vazias: {}. Salve com outro nome para não apagar o original.": "Ouvert avec des feuilles endommagées, laissées vides : {}. Enregistrez sous un autre nom pour ne pas écraser l'original."
+ "Aberto com partes danificadas: {}. O que estava nelas pode ter se perdido; salve com outro nome para não apagar o original.": "Ouvert avec des parties endommagées : {}. Leur contenu a pu être perdu ; enregistrez sous un autre nom pour ne pas écraser l'original.",
+ "Aba \"{nome}\": vem depois da parte estragada do arquivo": "Feuille « {nome} » : vient après la partie endommagée du fichier",
+ "O arquivo estava cortado no fim; as partes principais vieram inteiras": "Le fichier était coupé à la fin ; les parties principales sont arrivées entières",
+ "O arquivo estava cortado no fim; faltam: {lista}": "Le fichier était coupé à la fin ; il manque : {lista}"
 }

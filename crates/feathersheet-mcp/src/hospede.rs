@@ -150,7 +150,7 @@ mod testes {
         let (origem, destino) = (pasta.join("a.xlsx"), pasta.join("b.xlsx"));
         let mut w = Workbook::new();
         w.criar_aba("Segunda");
-        let vista = VistaAba { linhas_grade: false, congelar: (2, 1), zeros: true };
+        let vista = VistaAba { linhas_grade: false, congelar: (2, 1), ..VistaAba::default() };
         let bytes = feathersheet_io::xlsx_write::com_vistas(vec![vista, VistaAba::default()], || feathersheet_io::xlsx_write::gerar_xlsx(&w)).unwrap();
         std::fs::write(&origem, bytes).unwrap();
         let mut h = Avulso::default();

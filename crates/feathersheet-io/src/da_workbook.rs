@@ -229,6 +229,7 @@ fn montar_aba_bruta(sheet: &Sheet) -> AbaBruta {
         gr: sheet.grupo.clone(),
         oc: sheet.oculta,
         wp: sheet.largura_padrao,
+        hp: sheet.altura_padrao,
         tp: topicos_para_json(&sheet.topicos),
         pt: sheet.protecao.as_ref().map(protecao_para_json),
         cm: (!sheet.comentarios.is_empty()).then(|| comentarios_para_json(&sheet.comentarios)),

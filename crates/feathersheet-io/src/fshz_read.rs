@@ -75,6 +75,8 @@ struct AbaMetaLida {
     #[serde(default)]
     wp: Option<u32>,
     #[serde(default)]
+    hp: Option<u32>,
+    #[serde(default)]
     tp: Option<Json>,
     #[serde(default)]
     pt: Option<Json>,
@@ -230,6 +232,8 @@ pub struct AbaLida {
     pub gr: Option<String>,
     pub oc: bool,
     pub wp: Option<u32>,
+    /// Altura padrão das linhas (px).
+    pub hp: Option<u32>,
     /// Medida de antes de ocultar (ver `AbaBruta::dh`).
     pub dh: Vec<(bool, u32, u32)>,
     pub tp: Option<Json>,
@@ -469,6 +473,7 @@ fn montar_aba_lida_com_pool(aba: AbaMetaLida, estilos: &std::sync::Arc<Vec<Json>
         gr: aba.gr,
         oc: aba.oc,
         wp: aba.wp,
+        hp: aba.hp,
         dh: aba.dh,
         tp: aba.tp,
         pt: aba.pt,
@@ -553,7 +558,12 @@ fn ler_bloco<R: Read>(leitor: &mut R, len: usize) -> std::io::Result<Vec<u8>> {
 }
 
 fn ler_fluxo<R: Read>(origem: R, versao: u32) -> Result<PastaLida, String> {
-    ler_fluxo_com(origem, versao, false, None).map(|(p, _)| p)
+    ler_fluxo_com(origem, versao, false, None).and_then(sem_danificadas).map(|(p, _)| p)
+}
+
+/// Quem não sabe avisar (MCP, desfazer, prévia) recusa o arquivo com parte estragada, como antes.
+fn sem_danificadas((pasta, totais, danificadas): (PastaLida, Vec<u32>, Vec<String>)) -> Result<(PastaLida, Vec<u32>), String> {
+    match danificadas.into_iter().next() { Some(e) => Err(e), None => Ok((pasta, totais)) }
 }
 
 /// `previa`: só as primeiras linhas de cada aba ficam (o resto é descomprimido e jogado fora);
@@ -583,8 +593,12 @@ fn ler_cabecalho<R: Read>(origem: R, versao: u32) -> Result<(BufReader<GzDecoder
     Ok((leitor, livro))
 }
 
-fn ler_fluxo_com<R: Read>(origem: R, versao: u32, compacto: bool, previa: Option<u32>) -> Result<(PastaLida, Vec<u32>), String> {
+/// Devolve também as abas que vieram sem as colunas por estarem na parte estragada do fluxo (`Aba "X": erro`):
+/// o gzip não volta a ler depois de um bloco ruim, então a aba quebrada e as seguintes ficam só com o que mora nos
+/// metadados (células avulsas, formatação, larguras…), e as anteriores vêm inteiras.
+fn ler_fluxo_com<R: Read>(origem: R, versao: u32, compacto: bool, previa: Option<u32>) -> Result<(PastaLida, Vec<u32>, Vec<String>), String> {
     let (mut leitor, livro) = ler_cabecalho(origem, versao)?;
+    let mut danificadas: Vec<String> = Vec::new();
     let mut deslocamento = 0usize;
     let tabela = std::sync::Arc::new(livro.t);
     let mut sheets = Vec::with_capacity(livro.s.len());
@@ -598,24 +612,40 @@ fn ler_fluxo_com<R: Read>(origem: R, versao: u32, compacto: bool, previa: Option
         }
         let mut colunas = ColunasArrow::default();
         let mut pool = None;
-        if let Some((off, len)) = aba.ar {
+        let antes = danificadas.len();
+        if let Some((off, len)) = aba.ar.filter(|_| danificadas.is_empty()) {
             if off != deslocamento { return Err(feathersheet_core::tr!("Blocos Arrow FSH3 fora de ordem").into()); }
             let planos = if compacto { planos_da_aba(&aba, pool.insert(Default::default())) } else { Default::default() };
             // Direto do gzip para as colunas, sem o bloco inteiro na memória.
-            colunas = crate::arrow_fluxo::ler_colunas_com_plano(&mut leitor, len, aba.len.unwrap_or(0), planos)
-                .map_err(|e| feathersheet_core::trf!("Bloco Arrow FSH3 inválido: {e}"))
-                // Qual aba quebrou: o resto do arquivo vem depois dela no mesmo fluxo e não dá para ler.
-                .map_err(|e| { let nome = &aba.n; feathersheet_core::trf!("Aba \"{nome}\": {e}") })?;
+            match crate::arrow_fluxo::ler_colunas_com_plano(&mut leitor, len, aba.len.unwrap_or(0), planos) {
+                Ok(c) => colunas = c,
+                Err(e) => {
+                    let nome = &aba.n;
+                    let e = feathersheet_core::trf!("Bloco Arrow FSH3 inválido: {e}");
+                    danificadas.push(feathersheet_core::trf!("Aba \"{nome}\": {e}"));
+                    pool = None;
+                }
+            }
             deslocamento = deslocamento.checked_add(len).ok_or("Blocos Arrow grandes demais")?;
+        } else if aba.ar.is_some() {
+            let nome = &aba.n;
+            danificadas.push(feathersheet_core::trf!("Aba \"{nome}\": vem depois da parte estragada do arquivo"));
         }
+        // Sem as colunas (parte estragada): a aba monta só com o que está nos metadados.
+        if danificadas.len() > antes { aba.ar = None; }
         sheets.push(montar_aba_lida_com_pool(aba, &tabela, colunas, pool)?);
     }
-    // Verifica o checksum gzip inclusive quando não há colunas Arrow.
+    // Verifica o checksum gzip inclusive quando não há colunas Arrow; depois de um bloco ruim não há o que conferir.
     let mut extra = [0];
-    if leitor.read(&mut extra).map_err(|e| feathersheet_core::trf!("Compressão FSH3 inválida: {e}"))? != 0 {
-        return Err(feathersheet_core::tr!("Dados extras no fim do FSH3").into());
+    if danificadas.is_empty() {
+        match leitor.read(&mut extra) {
+            Ok(0) => {}
+            Ok(_) => return Err(feathersheet_core::tr!("Dados extras no fim do FSH3").into()),
+            // Tudo lido, mas o fim (soma de conferência) não bate: os dados podem ter bytes trocados.
+            Err(e) => danificadas.push(feathersheet_core::trf!("Compressão FSH3 inválida: {e}")),
+        }
     }
-    Ok((PastaLida { v: versao, a: livro.a, names: livro.names, es: livro.es, pr: livro.pr, mc: livro.mc, ex: livro.ex, fm: livro.fm, tm: livro.tm, vb: livro.vb, sheets }, totais))
+    Ok((PastaLida { v: versao, a: livro.a, names: livro.names, es: livro.es, pr: livro.pr, mc: livro.mc, ex: livro.ex, fm: livro.fm, tm: livro.tm, vb: livro.vb, sheets }, totais, danificadas))
 }
 
 /// A prévia do FeatherQuery (#172): só as primeiras `max_linhas` de cada aba de um `.fshz`
@@ -626,7 +656,7 @@ pub fn ler_fshz_previa(path: &std::path::Path, max_linhas: u32) -> Result<Option
     let mut magic = [0; 4];
     arquivo.read_exact(&mut magic).map_err(|e| e.to_string())?;
     if &magic != b"FSH3" { return Ok(None); }
-    ler_fluxo_com(arquivo, 3, true, Some(max_linhas)).map(Some)
+    ler_fluxo_com(arquivo, 3, true, Some(max_linhas)).and_then(sem_danificadas).map(Some)
 }
 
 /// A carga do FeatherQuery (#172): a aba `nome_aba` de um `.fshz` (FSH3) lida lote a lote, cada
@@ -775,11 +805,19 @@ pub fn ler_fshz_arquivo(path: &std::path::Path) -> Result<PastaLida, String> {
 /// compactadas em blocos ([`AbaLida::prontas`]), e o pico da abertura fica perto do
 /// tamanho final. Usar com [`crate::para_workbook::para_workbook_soltando`].
 pub fn ler_fshz_arquivo_compacto(path: &std::path::Path) -> Result<PastaLida, String> {
+    let (pasta, danificadas) = ler_fshz_arquivo_compacto_recuperando(path)?;
+    match danificadas.into_iter().next() { Some(e) => Err(e), None => Ok(pasta) }
+}
+
+/// [`ler_fshz_arquivo_compacto`] que abre mesmo com parte estragada (FSH3): as abas antes da quebra vêm inteiras,
+/// a quebrada e as seguintes só com os metadados, e a lista diz quais (`Aba "X": erro`). Quem chama não pode
+/// gravar por cima do original sem avisar.
+pub fn ler_fshz_arquivo_compacto_recuperando(path: &std::path::Path) -> Result<(PastaLida, Vec<String>), String> {
     let mut arquivo = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let mut magic = [0; 4];
     arquivo.read_exact(&mut magic).map_err(|e| e.to_string())?;
-    if &magic == b"FSH3" { return ler_fluxo_com(crate::progresso::Contador(arquivo), 3, true, None).map(|(p, _)| p); }
-    ler_fshz_arquivo(path)
+    if &magic == b"FSH3" { return ler_fluxo_com(crate::progresso::Contador(arquivo), 3, true, None).map(|(p, _, d)| (p, d)); }
+    ler_fshz_arquivo(path).map(|p| (p, Vec::new()))
 }
 
 /// Lê um `.fshz`. `bytes` é o arquivo inteiro, como veio do disco — só a
@@ -853,6 +891,7 @@ mod testes {
             gr: None,
             oc: false,
             wp: None,
+            hp: None,
             dh: Vec::new(),
             tp: None,
             pt: None,

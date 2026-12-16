@@ -719,12 +719,35 @@ pub fn ler_xlsx_recuperando(bytes: Vec<u8>) -> Result<(Workbook, usize, Vec<Stri
     if bytes.len() as u64 > LIMITE_XLSX_NATIVO {
         return Err(format!("Arquivo XLSX excede {} MiB compactados", LIMITE_XLSX_NATIVO / 1_048_576));
     }
-    let mut arquivo = ZipArchive::new(Cursor::new(std::sync::Arc::<[u8]>::from(bytes)))
-        .map_err(|e| match e {
-            // Sem o índice do fim do zip: cópia ou download que parou no meio.
-            ZipError::InvalidArchive(m) if m.contains("EOCD") => feathersheet_core::trf!("O arquivo parece cortado no fim (cópia ou download incompleto): {m}"),
-            e => feathersheet_core::trf!("Não parece um arquivo XLSX/ZIP válido: {e}"),
-        })?;
+    let dados = std::sync::Arc::<[u8]>::from(bytes);
+    let mut arquivo = match ZipArchive::new(Cursor::new(dados.clone())) {
+        Ok(a) => a,
+        // Sem o índice do fim do zip: cópia ou download que parou no meio. As partes inteiras do começo abrem.
+        Err(ZipError::InvalidArchive(m)) if m.contains("EOCD") => {
+            // Remontar copia o arquivo: acima de 512 MB a cópia pesaria demais na memória.
+            let remontado = (dados.len() <= 512 << 20).then(|| super::zip_cortado::remontar(&dados)).flatten();
+            let Some((remontado, nomes)) = remontado else {
+                return Err(feathersheet_core::trf!("O arquivo parece cortado no fim (cópia ou download incompleto): {m}"));
+            };
+            drop(dados);
+            // O que o livro aponta (abas, estilos, textos) e não veio: lista para o aviso.
+            let faltam: Vec<String> = ZipArchive::new(Cursor::new(remontado.as_slice())).ok()
+                .and_then(|mut z| { let mut t = String::new(); std::io::Read::read_to_string(&mut z.by_name("xl/_rels/workbook.xml.rels").ok()?, &mut t).ok()?; Some(t) })
+                .map(|t| sheet::read_rels(&t).into_values()
+                    .map(|alvo| alvo.strip_prefix('/').map_or_else(|| format!("xl/{}", alvo.trim_start_matches("./")).replace("xl/../", ""), str::to_owned))
+                    .filter(|c| !nomes.contains(c)).collect())
+                .unwrap_or_default();
+            let (pasta, ativa, mut danificadas) = ler_xlsx_recuperando(remontado)?;
+            danificadas.insert(0, if faltam.is_empty() {
+                feathersheet_core::tr!("O arquivo estava cortado no fim; as partes principais vieram inteiras").to_owned()
+            } else {
+                let lista = faltam.join(", ");
+                feathersheet_core::trf!("O arquivo estava cortado no fim; faltam: {lista}")
+            });
+            return Ok((pasta, ativa, danificadas));
+        }
+        Err(e) => return Err(feathersheet_core::trf!("Não parece um arquivo XLSX/ZIP válido: {e}")),
+    };
     let book_xml = entry_text(&mut arquivo, "xl/workbook.xml")?;
     let book = xml::parse_xml(&book_xml)?;
     if book.name != "workbook" {
@@ -870,6 +893,7 @@ pub fn ler_xlsx_recuperando(bytes: Vec<u8>) -> Result<(Workbook, usize, Vec<Stri
         let Some(viva) = workbook.aba_mut(i) else { continue };
         let folha = &mut viva.sheet;
         folha.largura_padrao = resumo.largura_padrao.filter(|&w| w > 0).map(|w| w as u32);
+        folha.altura_padrao = resumo.altura_padrao;
         folha.linhas_ocultas_desde = resumo.linhas_ocultas_desde;
         folha.colunas_ocultas_desde = resumo.colunas_ocultas_desde;
         folha.topicos = std::mem::take(&mut resumo.topicos);

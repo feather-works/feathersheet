@@ -6936,5 +6936,8 @@
  "No modo micro, o menu Ver passou a se chamar Exibir, como a aba da faixa.": "En el modo micro, el menú Ver se llama como la pestaña de la cinta.",
  "O arquivo parece cortado no fim (cópia ou download incompleto): {m}": "El archivo parece cortado al final (copia o descarga incompleta): {m}",
  "Aba \"{nome}\": {e}": "Hoja \"{nome}\": {e}",
- "Aberto com abas danificadas, que ficaram vazias: {}. Salve com outro nome para não apagar o original.": "Abierto con hojas dañadas, que quedaron vacías: {}. Guarde con otro nombre para no borrar el original."
+ "Aberto com partes danificadas: {}. O que estava nelas pode ter se perdido; salve com outro nome para não apagar o original.": "Abierto con partes dañadas: {}. Lo que había en ellas puede haberse perdido; guarde con otro nombre para no borrar el original.",
+ "Aba \"{nome}\": vem depois da parte estragada do arquivo": "Hoja \"{nome}\": viene después de la parte dañada del archivo",
+ "O arquivo estava cortado no fim; as partes principais vieram inteiras": "El archivo estaba cortado al final; las partes principales llegaron enteras",
+ "O arquivo estava cortado no fim; faltam: {lista}": "El archivo estaba cortado al final; faltan: {lista}"
 }
