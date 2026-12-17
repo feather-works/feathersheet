@@ -150,6 +150,13 @@ JavaScript engine written in Rust (since v0.2.0).
 - [x] **Event macros**: open, before save, before close, cell change, selection change, sheet activate.
 - [x] Form controls (v0.2.8).
 - [ ] Developer tab: macro security and design mode.
+- [ ] **Macro editor with more room for code** (asked on 17/12/2026):
+  - the module tabs (`Painel de Vendas` +) and the `(Geral) … Find · (Declarações)` bar become one row;
+  - the bottom bar (`JAVASCRIPT · MODULE`, Save Ctrl+S, Run F5) moves up into that same row;
+  - the Run / Pause / Step toolbar moves down into the module-tab row, so the Project Explorer grows up to the menu;
+  - the Immediate window gets narrower (only under the code) and Properties grows down into the freed space.
+- [ ] Macro help (F1) lists commands the engine does not have: `sheet.style`, `wb.setTabColor`, `wb.freezePanes`,
+      `sheet.goToSheet` and `sheet.sheets()` without a name. Implement them or take them out of the guide (found 17/12/2026).
 
 ## Phase 5 — Charts
 
