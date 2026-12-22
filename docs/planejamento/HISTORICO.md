@@ -68,8 +68,19 @@
   `ÍNDICE`, `ESCOLHER`, `SE`, as que já devolviam referência (`DESLOC`, `INDIRETO`…) também dentro delas, e nome de
   fórmula. No SOMASE e no MÉDIASE, o que não vira faixa dá erro, nunca a soma de outra coluna. A dependência segue
   (`Node::faixas_possiveis`). Testes `funcao_que_devolve_faixa_*` (`tests/criterios.rs`).
-  Pendente: variável de `LET` com faixa (`LET(r;C1:C9;SOMASE(A1:A9;"x";r))`) dá `#VALOR!`; no Excel funciona.
-  Pendente: SOMASES e as outras de vários critérios com faixas de tamanhos diferentes calculam; o Excel dá `#VALOR!`.
+- **Variável de `LET` com faixa (22/12/2026):** `LET(r;C1:C9;SOMASE(A1:A9;"x";r))` dava `#VALOR!`; a variável agora
+  guarda a referência (`evaluator::Local`), direta, por outra variável, por `LET` aninhado, `ÍNDICE`/`SE`/`DESLOC` ou nome,
+  e vale em todas as funções que leem faixa pelo `node_rect` e no SUBTOTAL. O parâmetro de `LAMBDA` chamada com uma
+  faixa (`f(C1:C9)`) também. Os valores da faixa só são lidos se a conta pedir. Quem usa `LET` recalcula a cada mudança
+  (é fórmula com nome), então a parte estendida do SOMASE também; a de outro arquivo, em `sujar_vinculo`.
+  Testes `variavel_de_let_*`.
+  Pendente: `PORLINHA`, `PORCOL`, `MAP`, `REDUCE` e `VARRER` passam valores, não faixas:
+  `PORLINHA(A1:C9;LAMBDA(l;CONT.SE(l;">1")))` dá `#VALOR!`; no Excel funciona.
+- **SOMASES, CONT.SES, MÉDIASES, MÁXIMOSES e MÍNIMOSES com faixas de tamanhos diferentes (22/12/2026):** calculavam em
+  silêncio; agora dão `#VALOR!` com as duas faixas no motivo, como no Excel (a documentação pede as mesmas linhas e
+  colunas). Podem estar em linhas diferentes. `A1:A1048576` (coluna inteira do Excel) casa com `B:B`.
+  Teste `faixas_de_tamanhos_diferentes_nas_de_varios_criterios_dao_valor`.
+  Pendente para o `VERSOES` da 0.5.5: "SOMASES com faixas de tamanhos diferentes avisa o erro" e "LET com faixa".
 - Pendente (memória): `LIMITE_GRUPOS` conta os grupos, não o índice, e o "~200 MB" do comentário é baixo para chave de
   texto única; medir e contar o índice se aparecer planilha perto do teto.
   - Pendente para o `VERSOES` da 0.5.5: "Fórmulas de critério, totais e acumulados mais rápidos".

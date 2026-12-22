@@ -14,7 +14,12 @@ pub fn fn_if(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     if let Some(err) = arity(args, 2, 3) {
         return Computed::Scalar(Value::Error(err));
     }
-    let cond_val = match ev.eval_array(&args[0]) {
+    se_pelo_teste(ev.eval_array(&args[0]), args, ev)
+}
+
+/// O `SE` com o teste já calculado.
+pub(crate) fn se_pelo_teste(teste: Computed, args: &[Node], ev: &Evaluator<'_>) -> Computed {
+    let cond_val = match teste {
         Computed::Scalar(v) => v,
         // Teste em matriz (`SE(A1:A3>1;…)`): escolhe posição a posição. Só
         // aqui os dois ramos são avaliados; com teste escalar fica preguiçoso.

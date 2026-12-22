@@ -80,15 +80,21 @@ impl Sheet {
                     _ => continue,
                 },
             };
-            let mut le = false;
+            // Com nome na fórmula, uma variável de LET pode ser a faixa curta de um SOMASE, que lê além da escrita.
+            let (mut le, mut cita, mut tem_nome) = (false, false, false);
             no.walk_lidas(&mut |n| match n {
-                Node::Ref { sheet: Some(s), row, col } if casa_aba(s) => le |= toca(*row, *col, *row, *col),
+                Node::Name(_) => tem_nome = true,
+                Node::Ref { sheet: Some(s), row, col } if casa_aba(s) => {
+                    cita = true;
+                    le |= toca(*row, *col, *row, *col);
+                }
                 Node::Range { sheet: Some(s), r0, c0, r1, c1 } if casa_aba(s) => {
+                    cita = true;
                     le |= toca(*r0.min(r1), *c0.min(c1), *r0.max(r1), *c0.max(c1));
                 }
                 _ => {}
             });
-            if le {
+            if le || (cita && tem_nome) {
                 raizes.push(k);
             }
         }

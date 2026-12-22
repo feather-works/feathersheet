@@ -6987,5 +6987,6 @@
  "Casas decimais: use um número inteiro de 0 a 30": "Decimal places: use a whole number from 0 to 30",
  "Chave de estilo desconhecida: {chave}": "Unknown style key: {chave}",
  "Sua opinião": "Your feedback",
- "Conte como está o uso, um defeito ou uma ideia.": "Tell us how it is going, a bug or an idea."
+ "Conte como está o uso, um defeito ou uma ideia.": "Tell us how it is going, a bug or an idea.",
+ "As faixas {} e {} precisam ter o mesmo número de linhas e de colunas": "The ranges {} and {} must have the same number of rows and columns"
 }

@@ -145,8 +145,9 @@ pub fn linhas_com_conteudo<'r>(ev: &Evaluator<'_>, linhas: u32,
 
 /// Os pares `(faixa; critério)` de `args[inicio..]`: as faixas e os
 /// critérios já avaliados. Faixa inválida dá o [`erro_de_faixa`]; erro de
-/// critério passa adiante, como as funções faziam uma a uma.
-pub fn faixas_e_criterios(args: &[Node], inicio: usize, ev: &Evaluator<'_>)
+/// critério passa adiante, como as funções faziam uma a uma. Faixa que não tem
+/// as linhas e colunas da `base` (a somada, ou a do 1º critério) dá `#VALOR!`.
+pub fn faixas_e_criterios(args: &[Node], inicio: usize, base: &crate::celulas::refs::Rect, ev: &Evaluator<'_>)
     -> Result<(Vec<crate::celulas::refs::Rect>, Vec<Value>), CellError> {
     let mut rects = Vec::with_capacity((args.len() - inicio) / 2);
     let mut crits = Vec::with_capacity(rects.capacity());
@@ -157,6 +158,11 @@ pub fn faixas_e_criterios(args: &[Node], inicio: usize, ev: &Evaluator<'_>)
         if let Value::Error(e) = crit {
             return Err(e);
         }
+        if !mesmo_tamanho(base, &rect) {
+            use crate::celulas::refs::format_ref;
+            return Err(CellError::com_motivo(ErrorCode::Value, crate::trf!(
+                "As faixas {} e {} precisam ter o mesmo número de linhas e de colunas", format_ref(base), format_ref(&rect))));
+        }
         rects.push(rect);
         crits.push(crit);
         i += 2;
@@ -164,8 +170,18 @@ pub fn faixas_e_criterios(args: &[Node], inicio: usize, ev: &Evaluator<'_>)
     Ok((rects, crits))
 }
 
-/// Retângulo de um argumento que é referência: célula, intervalo, nome definido (variável de LET/LAMBDA não é
-/// nome) ou função que devolve referência, como no Excel: `ÍNDICE`, `ESCOLHER`, `SE`, `DESLOC`, `INDIRETO`…
+/// Se as duas faixas têm as mesmas linhas e colunas. `A1:A1048576` é a coluna inteira do Excel e casa com `B:B`,
+/// que aqui tem mais linhas.
+fn mesmo_tamanho(a: &crate::celulas::refs::Rect, b: &crate::celulas::refs::Rect) -> bool {
+    const LINHAS_DO_EXCEL: u32 = 1_048_576;
+    let altura = |r: &crate::celulas::refs::Rect| r.r1 - r.r0;
+    let ate_o_fim = |r: &crate::celulas::refs::Rect| r.r1 == LINHAS_DO_EXCEL - 1 || r.r1 == crate::celulas::refs::MAX_ROWS - 1;
+    a.c1 - a.c0 == b.c1 - b.c0 && (altura(a) == altura(b) || (a.r0 == b.r0 && ate_o_fim(a) && ate_o_fim(b)))
+}
+
+/// Retângulo de um argumento que é referência: célula, intervalo, nome definido, variável de LET e parâmetro de
+/// LAMBDA que receberam uma, ou função que devolve referência, como no Excel: `ÍNDICE`, `ESCOLHER`, `SE`, `LET`,
+/// `DESLOC`, `INDIRETO`…
 /// Funções que exigem intervalo (SOMASES, CORRESP…) leem por aqui, para todos valerem igual. Função nova aqui
 /// entra também no [`Node::faixas_possiveis`], que diz de onde a soma estendida depende.
 pub fn node_rect(node: &Node, ev: &crate::formula::evaluator::Evaluator<'_>) -> Option<crate::celulas::refs::Rect> {
@@ -174,10 +190,13 @@ pub fn node_rect(node: &Node, ev: &crate::formula::evaluator::Evaluator<'_>) -> 
     match node {
         Node::Ref { row, col, sheet } => Some(Rect { r0: *row, c0: *col, r1: *row, c1: *col, sheet: sheet.clone() }),
         Node::Range { r0, c0, r1, c1, sheet } => Some(Rect { r0: *r0, c0: *c0, r1: *r1, c1: *c1, sheet: sheet.clone() }),
-        Node::Name(nome) if !ev.env.contains_key(&nome.to_uppercase()) => ev.ctx.resolve_name(nome).or_else(|| {
-            let no = ev.ctx.resolve_name_formula(nome)?;
-            crate::formula::evaluator::no_nome_aberto(ev, |ev| node_rect(&no, ev))?
-        }),
+        Node::Name(nome) => match ev.env.get(&nome.to_uppercase()) {
+            Some(local) => local.faixa.clone(),
+            None => ev.ctx.resolve_name(nome).or_else(|| {
+                let no = ev.ctx.resolve_name_formula(nome)?;
+                crate::formula::evaluator::no_nome_aberto(ev, |ev| node_rect(&no, ev))?
+            }),
+        },
         Node::Call { name, args } if !ev.env.contains_key(functions::maiusculas(name).as_ref()) => {
             let numero = |no: &Node| match ev.eval_array(no) {
                 Computed::Scalar(v) => to_number(&v).ok().map(|n| n.trunc() as i64),
@@ -202,11 +221,31 @@ pub fn node_rect(node: &Node, ev: &crate::formula::evaluator::Evaluator<'_>) -> 
                     Computed::Scalar(v) => node_rect(args.get(if to_boolean(&v).ok()? { 1 } else { 2 })?, ev),
                     _ => None,
                 },
+                // As variáveis só são calculadas aqui se a conta final pode dar uma faixa.
+                "LET" if args.last().is_some_and(pode_ser_faixa) => {
+                    let (ev, conta) = ev.escopo_do_let(args).ok()?;
+                    node_rect(conta, &ev)
+                }
                 _ if fn_referencia::devolve_referencia(name) => node_rect(&fn_referencia::referencia(name, args, ev).ok()?, ev),
                 _ => None,
             }
         }
         _ => None,
+    }
+}
+
+/// Se o [`node_rect`] pode achar uma faixa neste nó, só pela forma dele.
+fn pode_ser_faixa(node: &Node) -> bool {
+    use crate::funcoes::functions;
+    match node {
+        Node::Ref { .. } | Node::Range { .. } | Node::Name(_) => true,
+        Node::Call { name, args } => match functions::maiusculas(functions::canonical(name).unwrap_or(name)).as_ref() {
+            "IF" | "CHOOSE" => args.iter().skip(1).any(pode_ser_faixa),
+            "INDEX" => args.first().is_some_and(pode_ser_faixa),
+            "LET" => args.last().is_some_and(pode_ser_faixa),
+            _ => crate::funcoes::fn_referencia::devolve_referencia(name),
+        },
+        _ => false,
     }
 }
 

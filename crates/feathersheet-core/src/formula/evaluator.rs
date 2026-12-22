@@ -203,11 +203,41 @@ pub(crate) fn no_nome_aberto<T>(ev: &Evaluator<'_>, conta: impl FnOnce(&Evaluato
     r
 }
 
+/// Os nomes locais, sempre em maiúscula: os que o `LET` cria e os parâmetros de uma função da planilha.
+pub type Ambiente = HashMap<String, Rc<Local>>;
+
+/// O que um nome local guarda: a faixa, quando ele aponta para uma referência (`LET(r;C1:C9;…)`), ou o valor. O
+/// valor da faixa só é lido se alguém pedir: `SOMASE(A:A;"x";r)` não monta a matriz de `r`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Local {
+    pub(crate) faixa: Option<Rect>,
+    valor: std::cell::OnceCell<Computed>,
+}
+
+impl From<Computed> for Local {
+    fn from(valor: Computed) -> Local {
+        Local { faixa: None, valor: valor.into() }
+    }
+}
+
+impl From<Rect> for Local {
+    fn from(faixa: Rect) -> Local {
+        Local { faixa: Some(faixa), valor: Default::default() }
+    }
+}
+
+impl Local {
+    fn valor(&self, ev: &Evaluator<'_>) -> &Computed {
+        self.valor.get_or_init(|| match &self.faixa {
+            Some(faixa) => ev.matrix_of(faixa),
+            None => Computed::Scalar(Value::Empty),
+        })
+    }
+}
+
 pub struct Evaluator<'a> {
     pub ctx: &'a dyn EvalContext,
-    /// Nomes locais: os que `LET` cria e os parâmetros de uma função da
-    /// planilha. Sempre em maiúscula.
-    pub env: HashMap<String, Computed>,
+    pub env: Ambiente,
     /// Célula que está sendo calculada agora. É o que `LIN()` e `COL()` sem
     /// argumento devolvem; a planilha marca antes de avaliar e desmarca
     /// depois.
@@ -234,7 +264,7 @@ impl<'a> Evaluator<'a> {
     }
 
     /// Outro avaliador da mesma fórmula (LET, LAMBDA, nome): mesma célula, mesmo corte.
-    fn filho(&self, env: HashMap<String, Computed>) -> Evaluator<'a> {
+    fn filho(&self, env: Ambiente) -> Evaluator<'a> {
         Evaluator { ctx: self.ctx, env, here: self.here, raiz: self.raiz, corte: self.corte.clone(), propria: self.propria }
     }
 
@@ -262,7 +292,7 @@ impl<'a> Evaluator<'a> {
     {
         let mut env = self.env.clone();
         for (k, v) in bindings {
-            env.insert(k.as_ref().to_uppercase(), v);
+            env.insert(k.as_ref().to_uppercase(), Rc::new(v.into()));
         }
         self.filho(env)
     }
@@ -288,12 +318,12 @@ impl<'a> Evaluator<'a> {
         for (i, p) in lambda.params.iter().enumerate() {
             let val = match args.get(i) {
                 Some(ArgOrValue::Node(Node::Blank)) | None => {
-                    env.insert(marca_omitido(p), Computed::Scalar(Value::Bool(true)));
-                    env.insert(p.to_uppercase(), Computed::Scalar(Value::Empty));
+                    env.insert(marca_omitido(p), Rc::new(Computed::Scalar(Value::Bool(true)).into()));
+                    env.insert(p.to_uppercase(), Rc::new(Computed::Scalar(Value::Empty).into()));
                     continue;
                 }
-                Some(ArgOrValue::Node(n)) => self.eval_array(n),
-                Some(ArgOrValue::Value(v)) => v.clone(),
+                Some(ArgOrValue::Node(n)) => self.avaliar_local(n),
+                Some(ArgOrValue::Value(v)) => Rc::new(v.clone().into()),
             };
             env.remove(&marca_omitido(p));
             env.insert(p.to_uppercase(), val);
@@ -414,7 +444,7 @@ impl<'a> Evaluator<'a> {
             Node::Name(name) => {
                 let maiusculo = name.to_uppercase();
                 if let Some(v) = self.env.get(&maiusculo) {
-                    return v.clone();
+                    return v.valor(self).clone();
                 }
                 match self.resolver_nome(name) {
                     Some(rect) => self.matrix_of(&rect),
@@ -438,13 +468,16 @@ impl<'a> Evaluator<'a> {
                 // Sem copiar o nome a cada chamada (já vem em maiúsculas quase sempre) e sem consultar o
                 // `env` vazio: as duas coisas pesavam no cálculo de milhões de fórmulas.
                 let maiusculo = functions::maiusculas(name);
-                if let Some(Computed::Lambda(l)) = (!self.env.is_empty()).then(|| self.env.get(maiusculo.as_ref())).flatten() {
+                if let Some(Computed::Lambda(l)) = (!self.env.is_empty()).then(|| self.env.get(maiusculo.as_ref())).flatten().map(|l| l.valor(self)) {
                     let l = Rc::clone(l);
                     let nos: Vec<ArgOrValue<'_>> = args.iter().map(ArgOrValue::Node).collect();
                     return self.invoke_lambda(&l, &nos);
                 }
                 match maiusculo.as_ref() {
-                    "LET" | "DEIXAR" => self.eval_let(args),
+                    "LET" | "DEIXAR" => match self.escopo_do_let(args) {
+                        Ok((ev, conta)) => ev.eval_array(conta),
+                        Err(e) => Computed::Scalar(Value::Error(e)),
+                    },
                     "LAMBDA" => self.eval_lambda_def(args),
                     "APLICAR.LAMBDA" => match args.first().map(|n| self.eval_array(n)) {
                         Some(Computed::Lambda(l)) => {
@@ -485,12 +518,13 @@ impl<'a> Evaluator<'a> {
         }
     }
 
-    fn eval_let(&self, args: &[Node]) -> Computed {
+    /// O avaliador com as variáveis do `LET` e a conta final dele.
+    pub(crate) fn escopo_do_let<'n>(&self, args: &'n [Node]) -> Result<(Evaluator<'a>, &'n Node), CellError> {
         if args.len() < 3 || args.len() % 2 == 0 {
-            return Computed::Scalar(Value::Error(CellError::com_motivo(
+            return Err(CellError::com_motivo(
                 ErrorCode::Value,
                 &crate::tr!("LET exige número ímpar de argumentos (pelo menos 3)"),
-            )));
+            ));
         }
         let expr_idx = args.len() - 1;
         let mut cur_ev = self.filho(self.env.clone());
@@ -499,16 +533,53 @@ impl<'a> Evaluator<'a> {
                 Node::Name(n) => n.clone(),
                 Node::Str(s) => s.clone(),
                 _ => {
-                    return Computed::Scalar(Value::Error(CellError::com_motivo(
+                    return Err(CellError::com_motivo(
                         ErrorCode::Value,
                         &crate::tr!("Nome de variável inválido no LET"),
-                    )))
+                    ))
                 }
             };
-            let val = cur_ev.eval_array(&args[i + 1]);
-            cur_ev = cur_ev.with_scope([(var_name, val)]);
+            let val = cur_ev.avaliar_local(&args[i + 1]);
+            cur_ev.env.insert(var_name.to_uppercase(), val);
         }
-        cur_ev.eval_array(&args[expr_idx])
+        Ok((cur_ev, &args[expr_idx]))
+    }
+
+    /// O que um nome local recebe deste nó: a faixa, se o [`crate::funcoes::fn_helpers::node_rect`] acha uma, senão o
+    /// valor. `SE` e `LET` entram aqui para o teste e as variáveis deles não serem calculados duas vezes.
+    fn avaliar_local(&self, node: &Node) -> Rc<Local> {
+        use crate::funcoes::{fn_helpers::{has, node_rect}, fn_lookup};
+        match node {
+            // `Jan:Dez!B5` são várias áreas: só o valor.
+            Node::Ref { sheet: Some(s), .. } | Node::Range { sheet: Some(s), .. } if s.contains(':') => {}
+            Node::Name(nome) => {
+                if let Some(l) = self.env.get(&nome.to_uppercase()) { return Rc::clone(l); }
+                if let Some(faixa) = self.resolver_nome(nome) { return Rc::new(faixa.into()); }
+                if let Some(l) = self.ctx.resolve_name_formula(nome).and_then(|no| no_nome_aberto(self, |ev| ev.avaliar_local(&no))) {
+                    return l;
+                }
+            }
+            Node::Call { name, args } if !self.env.contains_key(functions::maiusculas(name).as_ref()) => {
+                match functions::maiusculas(functions::canonical(name).unwrap_or(name)).as_ref() {
+                    "IF" if (2..=3).contains(&args.len()) => {
+                        let teste = self.eval_array(&args[0]);
+                        let ramo = match &teste {
+                            Computed::Scalar(v) => to_boolean(v).ok().map(|sim| if sim { 1 } else { 2 }).filter(|i| has(args, *i)),
+                            _ => None,
+                        };
+                        return match ramo {
+                            Some(i) => self.avaliar_local(&args[i]),
+                            None => Rc::new(fn_lookup::se_pelo_teste(teste, args, self).into()),
+                        };
+                    }
+                    "LET" => if let Ok((ev, conta)) = self.escopo_do_let(args) { return ev.avaliar_local(conta) },
+                    _ => {}
+                }
+                if let Some(faixa) = node_rect(node, self) { return Rc::new(faixa.into()); }
+            }
+            _ => if let Some(faixa) = node_rect(node, self) { return Rc::new(faixa.into()) },
+        }
+        Rc::new(sem_zero_negativo(self.eval_array(node)).into())
     }
 
     fn eval_lambda_def(&self, args: &[Node]) -> Computed {
@@ -860,6 +931,8 @@ impl<'a> Evaluator<'a> {
                 c1: *col,
                 sheet: sheet.clone(),
             }),
+            Node::Name(name) if self.env.contains_key(&name.to_uppercase()) => self.env[&name.to_uppercase()].faixa.clone()
+                .ok_or_else(|| CellError::com_motivo(ErrorCode::Value, crate::tr!("Esperava um intervalo"))),
             Node::Name(name) => self.resolver_nome(name).ok_or_else(|| {
                 CellError::com_motivo(ErrorCode::Name, crate::trf!("\"{name}\" não existe"))
             }),

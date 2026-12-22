@@ -203,7 +203,7 @@ impl Matrix {
 pub struct Lambda {
     pub params: Vec<String>,
     pub body: crate::formula::ast::Node,
-    pub closure: std::collections::HashMap<String, Computed>,
+    pub closure: crate::formula::evaluator::Ambiente,
 }
 
 /// Resultado bruto de uma avaliação: escalar, matriz ou função.

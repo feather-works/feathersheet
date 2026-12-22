@@ -398,4 +398,17 @@ mod testes {
         assert_eq!(livro.atualizado_em, Some(1_760_630_000));
         assert_eq!(livro.caminho.as_deref(), Some("/home/x/Vendas.fshz"));
     }
+
+    /// Faixa de outro arquivo numa variável de LET, mais curta que a do critério: mudar além dela também recalcula.
+    #[test]
+    fn variavel_de_let_segue_a_soma_estendida_de_outro_arquivo() {
+        let dados = |b3: f64| aba_de_valores("Dados", &[(0, 0, Value::Number(5.0)), (2, 0, Value::Number(b3))]);
+        let mut a = Workbook::new();
+        for r in 0..3 { a.escrever_celula(0, r, 0, "x".into()); }
+        a.escrever_celula(0, 0, 1, "=LET(r;[V.fshz]Dados!A1:A2;SOMASE(A1:A3;\"x\";r))".into());
+        a.instalar_externo_com("V.fshz", vec![dados(7.0)], None, None);
+        assert_eq!(a.valor(0, 0, 1), Value::Number(12.0));
+        a.instalar_externo_com("V.fshz", vec![dados(8.0)], None, None);
+        assert_eq!(a.valor(0, 0, 1), Value::Number(13.0));
+    }
 }

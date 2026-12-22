@@ -6987,5 +6987,6 @@
  "Casas decimais: use um número inteiro de 0 a 30": "Décimales : utilisez un nombre entier de 0 à 30",
  "Chave de estilo desconhecida: {chave}": "Clé de style inconnue : {chave}",
  "Sua opinião": "Votre avis",
- "Conte como está o uso, um defeito ou uma ideia.": "Racontez votre expérience, un défaut ou une idée."
+ "Conte como está o uso, um defeito ou uma ideia.": "Racontez votre expérience, un défaut ou une idée.",
+ "As faixas {} e {} precisam ter o mesmo número de linhas e de colunas": "Les plages {} et {} doivent avoir le même nombre de lignes et de colonnes"
 }

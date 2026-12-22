@@ -372,7 +372,7 @@ pub fn fn_averageifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
-    media_do_grupo(faixas_e_criterios(args, 1, ev).and_then(|(rects, crits)| acumular(ev, Some(&avg_rect), &rects, &crits, &avg_rect)))
+    media_do_grupo(faixas_e_criterios(args, 1, &avg_rect, ev).and_then(|(rects, crits)| acumular(ev, Some(&avg_rect), &rects, &crits, &avg_rect)))
 }
 
 /// `=CONT.SES(criterio_faixa1; criterio1; ...)` / `=COUNTIFS(...)`
@@ -385,7 +385,7 @@ pub fn fn_countifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
-    match faixas_e_criterios(args, 0, ev).and_then(|(rects, crits)| acumular(ev, None, &rects, &crits, &base_rect)) {
+    match faixas_e_criterios(args, 0, &base_rect, ev).and_then(|(rects, crits)| acumular(ev, None, &rects, &crits, &base_rect)) {
         Ok(g) => Computed::Scalar(Value::Number(g.linhas as f64)),
         Err(e) => Computed::Scalar(Value::Error(e)),
     }
@@ -401,7 +401,7 @@ pub fn fn_maxifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
-    extremo_do_grupo(faixas_e_criterios(args, 1, ev).and_then(|(rects, crits)| acumular(ev, Some(&max_rect), &rects, &crits, &max_rect)), |g| g.maximo)
+    extremo_do_grupo(faixas_e_criterios(args, 1, &max_rect, ev).and_then(|(rects, crits)| acumular(ev, Some(&max_rect), &rects, &crits, &max_rect)), |g| g.maximo)
 }
 
 /// `=MÍNIMOSES(min_faixa; criterio_faixa1; criterio1; ...)` / `=MINIFS(...)`
@@ -414,7 +414,7 @@ pub fn fn_minifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
-    extremo_do_grupo(faixas_e_criterios(args, 1, ev).and_then(|(rects, crits)| acumular(ev, Some(&min_rect), &rects, &crits, &min_rect)), |g| g.minimo)
+    extremo_do_grupo(faixas_e_criterios(args, 1, &min_rect, ev).and_then(|(rects, crits)| acumular(ev, Some(&min_rect), &rects, &crits, &min_rect)), |g| g.minimo)
 }
 
 /// `=CONTAR.VAZIO(faixa)` / `=COUNTBLANK(...)`

@@ -465,7 +465,7 @@ pub fn fn_sumifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
-    match faixas_e_criterios(args, 1, ev).and_then(|(rects, crits)| acumular(ev, Some(&sum_rect), &rects, &crits, &sum_rect)) {
+    match faixas_e_criterios(args, 1, &sum_rect, ev).and_then(|(rects, crits)| acumular(ev, Some(&sum_rect), &rects, &crits, &sum_rect)) {
         Ok(g) => Computed::Scalar(Value::Number(g.soma)),
         Err(e) => Computed::Scalar(Value::Error(e)),
     }

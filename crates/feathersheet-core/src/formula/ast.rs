@@ -109,7 +109,8 @@ impl Node {
     }
 
     /// As faixas `[r0, c0, r1, c1]`, com a aba, de onde sai a referência que o argumento entrega: as mesmas
-    /// funções que o `fn_helpers::node_rect` resolve. Nome não aparece: quem o usa recalcula a cada mudança.
+    /// funções que o `fn_helpers::node_rect` resolve. Nome (o definido e a variável de LET)
+    /// não aparece: quem o usa recalcula a cada mudança.
     pub(crate) fn faixas_possiveis(&self) -> Vec<([u32; 4], &Option<String>)> {
         match self {
             Node::Ref { row, col, sheet } => vec![([*row, *col, *row, *col], sheet)],

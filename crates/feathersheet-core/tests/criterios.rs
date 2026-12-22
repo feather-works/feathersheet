@@ -403,9 +403,112 @@ fn funcao_que_devolve_faixa_nas_outras_funcoes_e_erro_sem_faixa() {
         ("SOMASE(A1:A500;\"x\";5)", Err("#VALUE!")), ("MÉDIASE(A1:A500;\"x\";\"C\")", Err("#VALUE!")),
         ("SOMASE(A1:A500;\"x\";SE(E1=9;C1:C500))", Err("#VALUE!")), ("SOMASE(A1:A500;\"x\";SE(B1:B500=1;C1:C500;D1:D500))", Err("#VALUE!")),
         ("SOMASE(A1:A500;\"x\";ESCOLHER(9;B1:B500;C1:C500))", Err("#VALUE!")), ("SOMASE(A1:A500;\"x\";ÍNDICE(B1:D500;0;9))", Err("#REF!")),
-        ("MÉDIASE(A1:A500;\"x\";NomeQueNaoExiste)", Err("#NAME?")), ("LET(r;C1:C500;SOMASE(A1:A500;\"x\";r))", Err("#VALUE!")),
+        ("MÉDIASE(A1:A500;\"x\";NomeQueNaoExiste)", Err("#NAME?")),
         ("SOMASE(A1:A500;\"x\";)", n(0.0)),
     ];
+    conferir_casos(casos);
+    // Um nome de fórmula que depende dele mesmo não gira para sempre.
+    let mut w = com_colunas();
+    w.definir_nome_formula("Gira", "=Gira", None);
+    w.escrever_celula(0, 0, 6, "=SOMASE(A1:A500;\"x\";Gira)".into());
+    assert!(matches!(w.valor(0, 0, 6), Value::Error(_)));
+}
+
+/// Variável de LET que aponta para faixa, direta, por outra variável, por LET aninhado, por função, por nome e por
+/// parâmetro de LAMBDA; e a conta segue a faixa (também a parte estendida, C201 em diante) ao editar.
+#[test]
+fn variavel_de_let_com_faixa_recalcula_no_serial_e_no_paralelo() {
+    let formulas = [
+        "LET(r;C$1:C$500;SOMASE(A$1:A$500;\"x\";r))", "LET(r;C$1:C$200;SOMASE(A$1:A$500;\"x\";r))", "LET(r;C$1;SOMASE(A$1:A$500;\"x\";r))",
+        "LET(a;A$1:A$500;s;C$1:C$200;500*MÉDIASE(a;\"x\";s))", "LET(r;C$1:C$200;q;r;SOMASE(A$1:A$500;\"x\";q))",
+        "LET(r;LET(s;C$1:C$200;s);SOMASE(A$1:A$500;\"x\";r))", "SOMASE(A$1:A$500;\"x\";LET(s;C$1:C$200;s))",
+        "LET(r;C$1:C$200;LET(q;r;SOMASE(A$1:A$500;\"x\";q)))",
+        // Nome sombreado: vale o de dentro, também sobre um nome definido.
+        "LET(r;B$1:B$500;LET(r;C$1:C$200;SOMASE(A$1:A$500;\"x\";r)))", "LET(r;B$1:B$500;r;C$1:C$500;SOMASE(A$1:A$500;\"x\";r))",
+        "LET(Criterio;C$1:C$200;SOMASE(A$1:A$500;\"x\";Criterio))",
+        "LET(r;ÍNDICE(B$1:D$200;0;E$1);SOMASE(A$1:A$500;\"x\";r))", "LET(r;SE(E$1=2;C$1:C$200;D$1:D$200);SOMASE(A$1:A$500;\"x\";r))",
+        "LET(r;DESLOC(A$1;0;E$1;500;1);SOMASES(r;A$1:A$500;\"x\"))", "LET(r;ESCOLHER(E$1;B$1:B$200;C$1:C$200);SOMASE(A$1:A$500;\"x\";r))",
+        "LET(r;MinhaFaixa;SOMASE(Criterio;\"x\";r))", "LET(r;Dinamica;SOMASE(Criterio;\"x\";r))",
+        "LET(r;C$1:C$500;SOMASES(r;A$1:A$500;\"x\"))", "LET(r;C$1:C$500;500*MÉDIASES(r;A$1:A$500;\"x\"))", "LET(r;C$1:C$500;SOMARPRODUTO(r))",
+        "LET(r;C$1:C$500;SOMA(r))", "LET(r;C$1:C$500;SUBTOTAL(9;r))",
+        "LET(f;LAMBDA(r;SOMASE(A$1:A$500;\"x\";r));f(C$1:C$200))", "LET(f;LAMBDA(r;SOMASE(A$1:A$500;\"x\";r));q;C$1:C$200;f(q))",
+    ];
+    let mut erros = Vec::new();
+    for formula in formulas {
+        for aba in [0usize, 1] {
+            // Na outra aba a faixa somada é a da aba Dados (o nome definido e o DESLOC são da primeira).
+            if aba == 1 && !formula.contains("C$1") { continue; }
+            let formula = if aba == 1 { formula.replace("C$1", "Dados!C$1").replace("B$1", "Dados!B$1").replace("D$1", "Dados!D$1") } else { formula.to_string() };
+            for paralelo in [false, true] {
+                let mut w = com_colunas();
+                for r in 0..10 { w.escrever_celula(0, r, 6, format!("={formula}")); }
+                let mut confere = |w: &mut Workbook, quando: &str, certo: f64| {
+                    if paralelo { w.calcular_em_paralelo(); }
+                    for r in [0, 1, 9] {
+                        let v = w.valor(0, r, 6);
+                        if !matches!(v, Value::Number(n) if (n - certo).abs() < 1e-6) {
+                            erros.push(format!("={formula} {quando}, paralelo {paralelo}, linha {r}: {v:?} e não {certo}"));
+                            break;
+                        }
+                    }
+                };
+                confere(&mut w, "ao escrever", 5000.0);
+                w.escrever_celula(aba, 299, 2, "1010".into());
+                confere(&mut w, "ao editar C300", 6000.0);
+                w.escrever_celula(aba, 299, 2, "=H1".into());
+                confere(&mut w, "com fórmula em C300", 4990.0);
+                w.escrever_celula(aba, 0, 7, "20".into());
+                confere(&mut w, "ao editar o H1 que C300 lê", 5010.0);
+                w.mover_estrutura(aba, false, 100, 1, true);
+                // Excluída uma linha, a faixa fixa encurta com ela; a curta segue o tamanho do critério.
+                if aba == 0 && !formula.contains("DESLOC") && !formula.contains("500*") { confere(&mut w, "ao excluir a linha 101", 5000.0); }
+            }
+        }
+    }
+    assert!(erros.is_empty(), "{} erros:\n{}", erros.len(), erros.join("\n"));
+}
+
+#[test]
+fn variavel_de_let_com_faixa_nas_outras_funcoes() {
+    let casos: Vec<(&str, Result<f64, &str>)> = vec![
+        ("LET(r;C1:C500;CONT.SE(r;10))", Ok(500.0)), ("LET(r;C1:C500;a;A1:A500;CONT.SES(r;10;a;\"x\"))", Ok(500.0)),
+        ("LET(r;C1:C500;MÁXIMOSES(r;A1:A500;\"x\"))", Ok(10.0)), ("LET(r;C1:C500;MÍNIMOSES(r;A1:A500;\"x\"))", Ok(10.0)),
+        ("LET(t;A1:C500;PROCV(\"x\";t;3;FALSO))", Ok(10.0)), ("LET(l;B1:D1;CORRESP(10;l;0))", Ok(2.0)), ("LET(r;C5:D9;LINS(r))", Ok(5.0)),
+        ("LET(r;C5:D9;COLS(r))", Ok(2.0)), ("LET(r;C5:D5;LIN(r))", Ok(5.0)), ("LET(r;C5;COL(r))", Ok(3.0)), ("LET(r;C1:C501;CONTAR.VAZIO(r))", Ok(1.0)),
+        ("LET(r;C1:C500;ÍNDICE(r;3))", Ok(10.0)), ("LET(r;C1:C500;SOMA(DESLOC(r;0;1)))", Ok(50000.0)),
+        ("LET(r;C1:C500;SOMA(r*2)+MÁXIMO(r))", Ok(10010.0)),
+        // Valor não vira faixa, mesmo com o nome de uma, nem a variável vaza para fora do LET ou para dentro do nome.
+        ("LET(r;C1:C500*1;SOMASE(A1:A500;\"x\";r))", Err("#VALUE!")), ("LET(MinhaFaixa;5;SOMASE(A1:A500;\"x\";MinhaFaixa))", Err("#VALUE!")),
+        ("LET(r;C1:C500;LET(r;5;SOMASE(A1:A500;\"x\";r)))", Err("#VALUE!")), ("LET(r;C1:C500;1)+SOMASE(A1:A500;\"x\";r)", Err("#NAME?")),
+        ("LET(x;SE(E1=9;C1:C500);x*1)", Ok(0.0)), ("LET(x;SE(E1=2;;5);x+1)", Ok(1.0)), ("LET(x;SE(E1=2;-Z1);1/(1+x))", Ok(1.0)),
+        ("LET(r;C1:C500;SOMA(SE(r>5;1;0)))", Ok(500.0)), ("LET(m;SE(C1:C500>5;1;0);SOMA(m))", Ok(500.0)),
+    ];
+    conferir_casos(casos);
+}
+
+/// A documentação do Excel pede as mesmas linhas e colunas em SOMASES, CONT.SES, MÉDIASES, MÁXIMOSES e MÍNIMOSES.
+#[test]
+fn faixas_de_tamanhos_diferentes_nas_de_varios_criterios_dao_valor() {
+    let ruim = Err("#VALUE!");
+    conferir_casos(vec![
+        ("SOMASES(C1:C500;A1:A200;\"x\")", ruim), ("SOMASES(C1:C200;A1:A500;\"x\")", ruim), ("SOMASES(C1:C9;A1:A9;\"x\";B1:B8;1)", ruim),
+        ("SOMASES(C1:C3;A1:C1;\"x\")", ruim), ("SOMASES(C1:D9;A1:A9;\"x\")", ruim), ("SOMASES(C:C;A1:A500;\"x\")", ruim),
+        ("CONT.SES(A1:A9;\"x\";B1:B10;1)", ruim), ("MÉDIASES(C1:C9;A1:A10;\"x\")", ruim), ("MÁXIMOSES(C1:C9;A1:A10;\"x\")", ruim),
+        ("MÍNIMOSES(C1:C9;A1:A10;\"x\")", ruim), ("LET(r;C1:C9;SOMASES(r;A1:A10;\"x\"))", ruim),
+        // Do mesmo tamanho, mas em outras linhas, vale.
+        ("SOMASES(C1:C9;A11:A19;\"x\")", Ok(90.0)), ("CONT.SES(A1:A9;\"x\";B2:B10;1)", Ok(9.0)), ("SOMASES(C1:D9;A1:B9;\"x\")", Ok(90.0)),
+        // A coluna inteira do Excel e a daqui; e a do .xlsx escrita por extenso.
+        ("SOMASES(C:C;A1:A1048576;\"x\")", Ok(5000.0)), ("SOMASES(C2:C1048576;A2:A1048576;\"x\")", Ok(4990.0)), ("CONT.SES(A1:A1048576;\"x\";B:B;1)", Ok(500.0)),
+        // O SOMASE e o MÉDIASE seguem com o tamanho do critério.
+        ("SOMASE(A1:A500;\"x\";C1:C9)", Ok(5000.0)), ("MÉDIASE(A1:A500;\"x\";C1:C9)", Ok(10.0)),
+    ]);
+    let mut w = com_colunas();
+    w.escrever_celula(0, 0, 6, "=SOMASES(C1:C9;Dados!A1:A10;\"x\")".into());
+    let Value::Error(e) = w.valor(0, 0, 6) else { panic!() };
+    assert_eq!(e.detail.as_deref(), Some("As faixas C1:C9 e Dados!A1:A10 precisam ter o mesmo número de linhas e de colunas"));
+}
+
+fn conferir_casos(casos: Vec<(&str, Result<f64, &str>)>) {
     let mut erros = Vec::new();
     for (formula, certo) in casos {
         let mut w = com_colunas();
@@ -414,10 +517,5 @@ fn funcao_que_devolve_faixa_nas_outras_funcoes_e_erro_sem_faixa() {
         let ok = match (&v, certo) { (Value::Number(x), Ok(c)) => *x == c, (Value::Error(e), Err(c)) => e.code.as_str() == c, _ => false };
         if !ok { erros.push(format!("={formula}: {v:?} e não {certo:?}")); }
     }
-    // Um nome de fórmula que depende dele mesmo não gira para sempre.
-    let mut w = com_colunas();
-    w.definir_nome_formula("Gira", "=Gira", None);
-    w.escrever_celula(0, 0, 6, "=SOMASE(A1:A500;\"x\";Gira)".into());
-    if !matches!(w.valor(0, 0, 6), Value::Error(_)) { erros.push("Gira".into()); }
     assert!(erros.is_empty(), "{} erros:\n{}", erros.len(), erros.join("\n"));
 }
