@@ -66,7 +66,7 @@ pub fn maybe_matrix(ast: &Node) -> bool {
 /// outra função não conta: em `=SEERRO(PROCH(C2;$C1:$Q1;1;0);"-")` a tabela do PROCH é consumida por ele, e
 /// contar esse intervalo deixava a fórmula fora da coluna empacotada (+37% de RAM na LOFA_SORTEIOS) e no
 /// caminho lento do cálculo.
-fn espalha(no: &Node) -> bool {
+pub(crate) fn espalha(no: &Node) -> bool {
     match no {
         Node::Range { r0, c0, r1, c1, .. } => r1 > r0 || c1 > c0,
         Node::Binary { left, right, .. } => espalha(left) || espalha(right),

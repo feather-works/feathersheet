@@ -321,3 +321,103 @@ fn total_dentro_da_extensao_so_e_circular_se_o_criterio_casar() {
         }
     }
 }
+
+/// A = "x", B = 1, C = 10, D = 100 em 500 linhas (e na aba Dados); E1 = 2 escolhe a coluna C.
+fn com_colunas() -> Workbook {
+    let mut w = Workbook::new();
+    w.criar_aba("Dados");
+    for aba in 0..2 {
+        for r in 0..500u32 {
+            for (c, v) in ["x", "1", "10", "100"].iter().enumerate() { w.escrever_celula(aba, r, c as u32, v.to_string()); }
+        }
+    }
+    w.escrever_celula(0, 0, 4, "2".into());
+    let plan = w.nomes()[0].clone();
+    w.definir_nome("MinhaFaixa", feathersheet_core::celulas::refs::Rect { sheet: Some(plan.clone()), ..feathersheet_core::celulas::refs::Rect::new(0, 2, 199, 2) });
+    w.definir_nome("Criterio", feathersheet_core::celulas::refs::Rect { sheet: Some(plan.clone()), ..feathersheet_core::celulas::refs::Rect::new(0, 0, 499, 0) });
+    w.definir_nome_formula("Dinamica", &format!("=ÍNDICE('{plan}'!$B$1:$D$200;0;'{plan}'!$E$1)"), None);
+    w
+}
+
+/// Função ou nome que devolve referência no lugar da faixa: lê a coluna escolhida (antes o SOMASE somava calado a do
+/// critério), recalcula ao editar a coluna e o índice, e vale na coluna preenchida, no serial e no paralelo.
+#[test]
+fn funcao_que_devolve_faixa_nas_funcoes_de_criterio() {
+    // (a referência; se segue o E1; a aba da coluna C)
+    let faixas = [
+        ("ÍNDICE(B$1:D$500;0;E$1)", true, 0), ("ÍNDICE($B$1:$D$500;0;$E$1)", true, 0), ("ÍNDICE(Dados!B$1:D$500;0;E$1)", true, 1),
+        ("ESCOLHER(E$1;B$1:B$500;C$1:C$500;D$1:D$500)", true, 0), ("ESCOLHER(E$1;B$1:B$500;Dados!C$1:C$500;D$1:D$500)", true, 1),
+        ("SE(E$1=2;C$1:C$500;D$1:D$500)", true, 0), ("SE(E$1=2;ÍNDICE(B$1:D$500;0;2);D$1:D$500)", true, 0),
+        ("DESLOC(A$1;0;E$1;500;1)", true, 0), ("INDIRETO(ESCOLHER(E$1;\"B1:B500\";\"C1:C500\";\"D1:D500\"))", true, 0),
+    ];
+    // Só o SOMASE e o MÉDIASE estendem a faixa curta.
+    let curtas = [
+        ("ÍNDICE(B$1:D$200;0;E$1)", true, 0), ("ÍNDICE(B$1:D$500;1;E$1)", true, 0), ("ÍNDICE(Dados!B$1:D$200;0;E$1)", true, 1),
+        ("ESCOLHER(E$1;B$1:B$200;Dados!C$1:C$200;D$1:D$200)", true, 1), ("SE(E$1=2;C$1;D$1)", true, 0),
+        ("DESLOC(A$1;0;E$1)", true, 0), ("MinhaFaixa", false, 0), ("Dinamica", true, 0),
+    ];
+    // Com a coluna toda igual a v: soma 500·v, e cada função volta a esse número.
+    let todas = ["SOMASE(A$1:A$500;\"x\";#)", "500*MÉDIASE(A$1:A$500;\"x\";#)", "SOMASES(#;A$1:A$500;\"x\")",
+        "500*MÉDIASES(#;A$1:A$500;\"x\")", "SOMARPRODUTO(#)"];
+    let so_estendem = ["SOMASE(A$1:A$500;\"x\";#)", "500*MÉDIASE(A$1:A$500;\"x\";#)", "SOMASE(Criterio;\"x\";#)"];
+    let casos = todas.iter().flat_map(|f| faixas.iter().map(move |r| (f, r))).chain(so_estendem.iter().flat_map(|f| curtas.iter().map(move |r| (f, r))));
+    let mut erros = Vec::new();
+    for (funcao, (faixa, segue, aba)) in casos {
+        let formula = format!("={}", funcao.replace('#', faixa));
+        for paralelo in [false, true] {
+            let mut w = com_colunas();
+            for r in 0..40 { w.escrever_celula(0, r, 6, formula.clone()); }
+            let mut confere = |w: &mut Workbook, quando: &str, certo: f64| {
+                if paralelo { w.calcular_em_paralelo(); }
+                for r in [0, 1, 39] {
+                    let v = w.valor(0, r, 6);
+                    if !matches!(v, Value::Number(n) if (n - certo).abs() < 1e-6) {
+                        erros.push(format!("{formula} {quando}, paralelo {paralelo}, linha {r}: {v:?} e não {certo}"));
+                        break;
+                    }
+                }
+            };
+            confere(&mut w, "ao escrever", 5000.0);
+            w.escrever_celula(*aba, 299, 2, "1010".into());
+            confere(&mut w, "ao editar C300", 6000.0);
+            if *segue {
+                w.escrever_celula(0, 0, 4, "3".into());
+                confere(&mut w, "ao editar o índice", 50000.0);
+            }
+        }
+    }
+    assert!(erros.is_empty(), "{} erros:\n{}", erros.len(), erros.join("\n"));
+}
+
+#[test]
+fn funcao_que_devolve_faixa_nas_outras_funcoes_e_erro_sem_faixa() {
+    let n = |x: f64| Ok(x);
+    let casos: Vec<(&str, Result<f64, &str>)> = vec![
+        ("CONT.SE(ÍNDICE(B1:D500;0;E1);10)", n(500.0)), ("CONT.SES(ESCOLHER(E1;B1:B500;C1:C500);10;A1:A500;\"x\")", n(500.0)),
+        ("SOMASE(ÍNDICE(A1:D500;0;1);\"x\";C1:C500)", n(5000.0)),
+        ("MÁXIMOSES(ÍNDICE(B1:D500;0;E1);A1:A500;\"x\")", n(10.0)), ("MÍNIMOSES(SE(E1=2;C1:C500;D1:D500);A1:A500;\"x\")", n(10.0)),
+        ("CONTAR.VAZIO(ÍNDICE(B1:D501;0;E1))", n(1.0)),
+        ("PROCV(\"x\";SE(E1=2;A1:C500;A1:D500);3;FALSO)", n(10.0)), ("PROCV(\"x\";ESCOLHER(E1;A1:B500;A1:C500);3;FALSO)", n(10.0)),
+        ("CORRESP(10;ÍNDICE(B1:D500;1;0);0)", n(2.0)), ("LINS(ÍNDICE(B1:D500;0;E1))", n(500.0)), ("COL(ÍNDICE(B1:D500;0;E1))", n(3.0)),
+        ("SOMARPRODUTO(ÍNDICE(B1:D500;0;1);ÍNDICE(B1:D500;0;2))", n(5000.0)), ("SOMARPRODUTO(SE(B1:B500=1;C1:C500;0))", n(5000.0)),
+        ("SOMASE(A1:A500;\"x\";5)", Err("#VALUE!")), ("MÉDIASE(A1:A500;\"x\";\"C\")", Err("#VALUE!")),
+        ("SOMASE(A1:A500;\"x\";SE(E1=9;C1:C500))", Err("#VALUE!")), ("SOMASE(A1:A500;\"x\";SE(B1:B500=1;C1:C500;D1:D500))", Err("#VALUE!")),
+        ("SOMASE(A1:A500;\"x\";ESCOLHER(9;B1:B500;C1:C500))", Err("#VALUE!")), ("SOMASE(A1:A500;\"x\";ÍNDICE(B1:D500;0;9))", Err("#REF!")),
+        ("MÉDIASE(A1:A500;\"x\";NomeQueNaoExiste)", Err("#NAME?")), ("LET(r;C1:C500;SOMASE(A1:A500;\"x\";r))", Err("#VALUE!")),
+        ("SOMASE(A1:A500;\"x\";)", n(0.0)),
+    ];
+    let mut erros = Vec::new();
+    for (formula, certo) in casos {
+        let mut w = com_colunas();
+        w.escrever_celula(0, 0, 6, format!("={formula}"));
+        let v = w.valor(0, 0, 6);
+        let ok = match (&v, certo) { (Value::Number(x), Ok(c)) => *x == c, (Value::Error(e), Err(c)) => e.code.as_str() == c, _ => false };
+        if !ok { erros.push(format!("={formula}: {v:?} e não {certo:?}")); }
+    }
+    // Um nome de fórmula que depende dele mesmo não gira para sempre.
+    let mut w = com_colunas();
+    w.definir_nome_formula("Gira", "=Gira", None);
+    w.escrever_celula(0, 0, 6, "=SOMASE(A1:A500;\"x\";Gira)".into());
+    if !matches!(w.valor(0, 0, 6), Value::Error(_)) { erros.push("Gira".into()); }
+    assert!(erros.is_empty(), "{} erros:\n{}", erros.len(), erros.join("\n"));
+}

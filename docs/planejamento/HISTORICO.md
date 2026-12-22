@@ -63,7 +63,13 @@
   empacotada, a que lê outra aba ou outro arquivo, no serial e no paralelo, depois de inserir ou excluir linhas e
   depois de abrir o `.fshz`. O total logo abaixo da faixa (em B201) continua certo: a célula dele só se lê, e só dá
   `#CIRCULAR!`, se a linha dela casar com o critério. Testes `editar_alem_da_faixa_somada_recalcula*`.
-  Pendente: `SOMASE(A:A;"x";ÍNDICE(B:D;0;2))` não reconhece o `ÍNDICE` como faixa e soma a do critério, sem aviso.
+- **Função que devolve faixa no lugar da faixa (22/12/2026):** `SOMASE(A:A;"x";ÍNDICE(B:D;0;2))` somava, sem aviso, a
+  faixa do critério; SOMASES, CONT.SE(S), MÉDIASES, MÁXIMOSES, PROCV e outras davam `#VALOR!`. O `node_rect` agora resolve
+  `ÍNDICE`, `ESCOLHER`, `SE`, as que já devolviam referência (`DESLOC`, `INDIRETO`…) também dentro delas, e nome de
+  fórmula. No SOMASE e no MÉDIASE, o que não vira faixa dá erro, nunca a soma de outra coluna. A dependência segue
+  (`Node::faixas_possiveis`). Testes `funcao_que_devolve_faixa_*` (`tests/criterios.rs`).
+  Pendente: variável de `LET` com faixa (`LET(r;C1:C9;SOMASE(A1:A9;"x";r))`) dá `#VALOR!`; no Excel funciona.
+  Pendente: SOMASES e as outras de vários critérios com faixas de tamanhos diferentes calculam; o Excel dá `#VALOR!`.
 - Pendente (memória): `LIMITE_GRUPOS` conta os grupos, não o índice, e o "~200 MB" do comentário é baixo para chave de
   texto única; medir e contar o índice se aparecer planilha perto do teto.
   - Pendente para o `VERSOES` da 0.5.5: "Fórmulas de critério, totais e acumulados mais rápidos".

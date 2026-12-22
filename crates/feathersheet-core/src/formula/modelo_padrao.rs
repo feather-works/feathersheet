@@ -226,7 +226,7 @@ pub fn faixas_do_padrao(padrao: &str) -> Option<Vec<FaixaPadrao>> {
     Some(faixas)
 }
 
-/// O que as somas estendidas ([`Node::soma_estendida`]) do padrão leem em outra aba, como as pontas de faixa
+/// O que as somas estendidas ([`Node::somas_estendidas`]) do padrão leem em outra aba, como as pontas de faixa
 /// qualificada do `refs_of_pattern`.
 pub fn pontas_estendidas_de_fora(padrao: &str) -> Vec<crate::formula::formula_pattern::PatternRef> {
     if !padrao.contains('!') || !padrao.contains(':') { return Vec::new(); }
@@ -243,41 +243,37 @@ pub fn pontas_estendidas_de_fora(padrao: &str) -> Vec<crate::formula::formula_pa
 // shortcut: as linhas são a planilha toda, porque a altura pode mudar de uma linha para outra (`A$1:A2`); calcular
 // as linhas certas se uma coluna longa de SOMASE com faixas desiguais recalcular demais.
 fn somas_estendidas(a: &Node, b: &Node) -> Vec<(Option<String>, FaixaPadrao)> {
-    /// Linhas e colunas das referências do critério e da soma, a aba da soma e se os dois são referência simples.
-    type Chamada = ([Vec<u32>; 4], Option<String>, bool);
-    fn chamadas(arvore: &Node) -> Vec<Chamada> {
+    /// Uma faixa que pode ser a somada, com a aba e as do critério, e se está escrita direto (sem função).
+    type Soma = ([u32; 4], Option<String>, Vec<[u32; 4]>, bool);
+    fn somas(arvore: &Node) -> Vec<Soma> {
         let mut v = Vec::new();
         arvore.walk(&mut |n| {
             let Some((criterio, soma)) = n.criterio_e_soma() else { return };
-            let eixo = |no: &Node, i: usize| coordenadas(no).iter()
-                .flat_map(|(faixa, c)| if *faixa { vec![c[i], c[i + 2]] } else { vec![c[i]] }).collect::<Vec<u32>>();
-            let mut aba = None;
-            soma.walk(&mut |n| if let Node::Ref { sheet: Some(s), .. } | Node::Range { sheet: Some(s), .. } = n { aba = Some(s.clone()) });
-            let simples = [criterio, soma].iter().all(|n| matches!(n, Node::Ref { .. } | Node::Range { .. }));
-            v.push(([eixo(criterio, 0), eixo(criterio, 1), eixo(soma, 0), eixo(soma, 1)], aba, simples));
+            let criterios: Vec<[u32; 4]> = criterio.faixas_possiveis().into_iter().map(|(c, _)| c).collect();
+            if criterios.is_empty() { return; }
+            let simples = matches!(soma, Node::Ref { .. } | Node::Range { .. });
+            v.extend(soma.faixas_possiveis().into_iter().map(|(s, aba)| (s, aba.clone(), criterios.clone(), simples)));
         });
         v
     }
-    // Quanto todas as coordenadas andam juntas da célula à vizinha.
-    let anda = |x: &[u32], y: &[u32]| -> Option<bool> {
-        let d = |(p, q): (&u32, &u32)| *q as i64 - *p as i64;
-        let primeira = x.iter().zip(y).map(d).next()?;
-        (x.len() == y.len() && x.iter().zip(y).all(|p| d(p) == primeira) && (0..=1).contains(&primeira)).then_some(primeira == 1)
+    // Se as duas pontas do eixo (0 linhas, 1 colunas) andam juntas da célula à vizinha, e quanto.
+    let anda = |x: &[u32; 4], y: &[u32; 4], eixo: usize| -> Option<bool> {
+        let d = |i: usize| i64::from(y[i]) - i64::from(x[i]);
+        (d(eixo) == d(eixo + 2) && (0..=1).contains(&d(eixo))).then_some(d(eixo) == 1)
     };
-    let pontas = |v: &[u32]| (v.iter().copied().min().unwrap_or(0), v.iter().copied().max().unwrap_or(0));
-    let tamanho = |v: &[u32]| { let (de, ate) = pontas(v); ate - de };
-    chamadas(a).into_iter().zip(chamadas(b)).filter_map(|((xa, aba, simples), (xb, ..))| {
-        if xa.iter().any(Vec::is_empty) { return None; }
-        let cabe = |i: usize| simples && ((xa[i] == xa[i + 2] && xb[i] == xb[i + 2])
-            || (anda(&xa[i], &xb[i]).is_some() && anda(&xa[i + 2], &xb[i + 2]).is_some() && tamanho(&xa[i]) <= tamanho(&xa[i + 2])));
+    somas(a).into_iter().zip(somas(b)).filter_map(|((sa, aba, ca, simples), (sb, _, cb, _))| {
+        // O tamanho do critério no eixo, quando é o mesmo em toda célula.
+        let tamanho = |eixo: usize| ca.iter().zip(&cb).all(|(x, y)| anda(x, y, eixo).is_some())
+            .then(|| ca.iter().map(|c| c[eixo + 2] - c[eixo]).max().unwrap_or(0));
+        let cabe = |eixo: usize| simples && (ca.iter().zip(&cb).all(|(x, y)| [eixo, eixo + 2].iter().all(|&i| x[i] == sa[i] && y[i] == sb[i]))
+            || (anda(&sa, &sb, eixo).is_some() && tamanho(eixo).is_some_and(|t| t <= sa[eixo + 2] - sa[eixo])));
         if cabe(0) && cabe(1) { return None; }
         let ultima = (false, i64::from(MAX_COLS) - 1);
-        let (c0, c1) = match (anda(&xa[1], &xb[1]), anda(&xa[3], &xb[3])) {
-            (Some(_), Some(relativa)) => {
-                let (de, ate) = pontas(&xa[3]);
-                let fim = ate.max(if simples { de } else { ate } + tamanho(&xa[1]));
+        let (c0, c1) = match (tamanho(1), anda(&sa, &sb, 1)) {
+            (Some(largura), Some(relativa)) => {
+                let fim = sa[3].max(sa[if simples { 1 } else { 3 }] + largura);
                 let base = if relativa { i64::from(BASE_COLUNA) } else { 0 };
-                ((relativa, i64::from(de) - base), if fim >= MAX_COLS { ultima } else { (relativa, i64::from(fim) - base) })
+                ((relativa, i64::from(sa[1]) - base), if fim >= MAX_COLS { ultima } else { (relativa, i64::from(fim) - base) })
             }
             _ => ((false, 0), ultima),
         };

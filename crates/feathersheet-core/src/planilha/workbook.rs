@@ -1424,7 +1424,7 @@ fn tem_soma_estendida(raw: &str) -> bool {
     if !["SOMASE", "SUMIF", "MÉDIASE", "MEDIASE", "AVERAGEIF"].iter().any(|n| maiuscula.contains(n)) { return false; }
     let mut tem = false;
     if let Ok(no) = crate::formula::parser::parse_formula(raw.trim_start_matches('=')) {
-        no.walk(&mut |n| tem |= n.soma_estendida().is_some());
+        no.walk(&mut |n| tem |= !n.somas_estendidas().is_empty());
     }
     tem
 }

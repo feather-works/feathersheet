@@ -34,7 +34,7 @@ pub fn fn_sumif(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     };
     let sum_rect = match node_rect(sum_node, ev) {
         Some(r) => r,
-        None => range_rect.clone(),
+        None => return Computed::Scalar(Value::Error(erro_de_faixa(sum_node, ev))),
     };
 
     match acumular(ev, Some(&sum_rect), std::slice::from_ref(&range_rect), std::slice::from_ref(&crit_val), &range_rect) {

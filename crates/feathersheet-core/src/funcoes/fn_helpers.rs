@@ -164,16 +164,48 @@ pub fn faixas_e_criterios(args: &[Node], inicio: usize, ev: &Evaluator<'_>)
     Ok((rects, crits))
 }
 
-/// O retângulo de um nó de referência ou intervalo.
-/// Retângulo de um argumento que é referência: célula, intervalo ou nome
-/// definido (variável de LET/LAMBDA não é nome). Funções que exigem
-/// intervalo (SOMASES, CORRESP…) leem por aqui, para o nome valer igual.
+/// Retângulo de um argumento que é referência: célula, intervalo, nome definido (variável de LET/LAMBDA não é
+/// nome) ou função que devolve referência, como no Excel: `ÍNDICE`, `ESCOLHER`, `SE`, `DESLOC`, `INDIRETO`…
+/// Funções que exigem intervalo (SOMASES, CORRESP…) leem por aqui, para todos valerem igual. Função nova aqui
+/// entra também no [`Node::faixas_possiveis`], que diz de onde a soma estendida depende.
 pub fn node_rect(node: &Node, ev: &crate::formula::evaluator::Evaluator<'_>) -> Option<crate::celulas::refs::Rect> {
     use crate::celulas::refs::Rect;
+    use crate::funcoes::{fn_lookup, fn_referencia, functions};
     match node {
         Node::Ref { row, col, sheet } => Some(Rect { r0: *row, c0: *col, r1: *row, c1: *col, sheet: sheet.clone() }),
         Node::Range { r0, c0, r1, c1, sheet } => Some(Rect { r0: *r0, c0: *c0, r1: *r1, c1: *c1, sheet: sheet.clone() }),
-        Node::Name(nome) if !ev.env.contains_key(&nome.to_uppercase()) => ev.ctx.resolve_name(nome),
+        Node::Name(nome) if !ev.env.contains_key(&nome.to_uppercase()) => ev.ctx.resolve_name(nome).or_else(|| {
+            let no = ev.ctx.resolve_name_formula(nome)?;
+            crate::formula::evaluator::no_nome_aberto(ev, |ev| node_rect(&no, ev))?
+        }),
+        Node::Call { name, args } if !ev.env.contains_key(functions::maiusculas(name).as_ref()) => {
+            let numero = |no: &Node| match ev.eval_array(no) {
+                Computed::Scalar(v) => to_number(&v).ok().map(|n| n.trunc() as i64),
+                _ => None,
+            };
+            match functions::maiusculas(functions::canonical(name).unwrap_or(name)).as_ref() {
+                "INDEX" if (2..=3).contains(&args.len()) => {
+                    let base = node_rect(args.first()?, ev)?;
+                    let (r, c) = (numero(&args[1])?, if has(args, 2) { numero(&args[2])? } else { 1 });
+                    let (altura, largura) = ((base.r1 - base.r0 + 1) as i64, (base.c1 - base.c0 + 1) as i64);
+                    let (r, c) = fn_lookup::posicao_do_indice(args.len(), r, c, altura, largura)?;
+                    let eixo = |de: u32, ate: u32, n: i64| if n == 0 { (de, ate) } else { (de + n as u32 - 1, de + n as u32 - 1) };
+                    let ((r0, r1), (c0, c1)) = (eixo(base.r0, base.r1, r), eixo(base.c0, base.c1, c));
+                    Some(Rect { r0, c0, r1, c1, sheet: base.sheet })
+                }
+                "CHOOSE" => {
+                    let n = usize::try_from(numero(args.first()?)?).ok().filter(|n| *n >= 1)?;
+                    node_rect(args.get(n)?, ev)
+                }
+                // Teste em matriz escolhe posição a posição, não uma faixa: nem calcula (`SOMARPRODUTO(SE(A:A="x";…))`).
+                "IF" if (2..=3).contains(&args.len()) && !crate::planilha::sheet_spill::espalha(&args[0]) => match ev.eval_array(&args[0]) {
+                    Computed::Scalar(v) => node_rect(args.get(if to_boolean(&v).ok()? { 1 } else { 2 })?, ev),
+                    _ => None,
+                },
+                _ if fn_referencia::devolve_referencia(name) => node_rect(&fn_referencia::referencia(name, args, ev).ok()?, ev),
+                _ => None,
+            }
+        }
         _ => None,
     }
 }

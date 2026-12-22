@@ -290,6 +290,13 @@ pub fn fn_match(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
 }
 
+/// A linha e a coluna do ÍNDICE dentro da fonte, a partir de 1 (0 = todas); `None` fora dela.
+pub(crate) fn posicao_do_indice(argumentos: usize, r: i64, c: i64, altura: i64, largura: i64) -> Option<(i64, i64)> {
+    // Uma linha só e dois argumentos: o número é a coluna (`ÍNDICE(A1:E1; 3)`).
+    let (r, c) = if argumentos == 2 && altura == 1 { (1, r) } else { (r, c) };
+    ((0..=altura).contains(&r) && (0..=largura).contains(&c)).then_some((r, c))
+}
+
 /// `=ÍNDICE(matriz; num_linha; [num_coluna])` / `=INDEX(...)`
 pub fn fn_index(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     // Tradução do `INDEX` do `fn-lookup.ts`, na mesma ordem: linha e coluna
@@ -329,15 +336,11 @@ pub fn fn_index(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         (None, None) => unreachable!(),
     };
 
-    let mut r = row_arg.trunc() as i64;
-    let mut c = col_arg.trunc() as i64;
-    // Uma linha só e dois argumentos: o número é a coluna (`ÍNDICE(A1:E1; 3)`).
-    if args.len() == 2 && altura == 1 {
-        c = r;
-        r = 1;
-    }
+    let Some((r, c)) = posicao_do_indice(args.len(), row_arg.trunc() as i64, col_arg.trunc() as i64, altura, largura) else {
+        return Computed::Scalar(Value::erro(ErrorCode::Ref));
+    };
     // Linha 0 ou coluna 0: a coluna (ou linha) inteira, como no Excel (`SOMA(ÍNDICE(B2:D10;0;2))`).
-    if (r == 0 || c == 0) && r <= altura && c <= largura && r >= 0 && c >= 0 {
+    if r == 0 || c == 0 {
         let linhas: Vec<i64> = if r == 0 {
             let usadas = match &rect { Some(rc) => linhas_com_conteudo(ev, altura as u32, [rc]) as i64, None => altura };
             (1..=usadas.max(1).min(altura)).collect()
@@ -349,9 +352,6 @@ pub fn fn_index(args: &[Node], ev: &Evaluator<'_>) -> Computed {
             (None, None) => unreachable!(),
         };
         return Computed::Matrix(Matrix::new(linhas.iter().map(|&r| colunas.iter().map(|&c| ler(r, c)).collect()).collect()));
-    }
-    if r < 1 || r > altura || c < 1 || c > largura {
-        return Computed::Scalar(Value::erro(ErrorCode::Ref));
     }
     let valor = match (&rect, &matriz) {
         (Some(rect), _) => ev.ctx.get_value(rect.r0 + (r - 1) as u32, rect.c0 + (c - 1) as u32, rect.sheet.as_deref()),

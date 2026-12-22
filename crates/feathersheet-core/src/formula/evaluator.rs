@@ -190,14 +190,15 @@ thread_local! {
 /// O valor de um nome de fórmula (`Taxa` = `=0,1`), com o ambiente limpo (o `LET` de quem usa o nome
 /// não vaza para dentro dele) e a mesma célula (`LIN()` sem argumento).
 fn avaliar_nome_formula(ev: &Evaluator<'_>, name: &str, no: &Node) -> Computed {
+    no_nome_aberto(ev, |ev| ev.eval_array(no)).unwrap_or_else(|| Computed::Scalar(Value::Error(CellError::com_motivo(
+        ErrorCode::Name, crate::trf!("o nome \"{name}\" depende dele mesmo")))))
+}
+
+/// Faz a conta dentro de um nome de fórmula; `None` quando o nome depende dele mesmo.
+pub(crate) fn no_nome_aberto<T>(ev: &Evaluator<'_>, conta: impl FnOnce(&Evaluator<'_>) -> T) -> Option<T> {
     const LIMITE: u32 = 64;
     let fundo = NOMES_ABERTOS.with(|n| { let v = n.get() + 1; n.set(v); v });
-    let r = if fundo > LIMITE {
-        Computed::Scalar(Value::Error(CellError::com_motivo(ErrorCode::Name,
-            crate::trf!("o nome \"{name}\" depende dele mesmo"))))
-    } else {
-        ev.filho(HashMap::new()).eval_array(no)
-    };
+    let r = (fundo <= LIMITE).then(|| conta(&ev.filho(HashMap::new())));
     NOMES_ABERTOS.with(|n| n.set(n.get() - 1));
     r
 }

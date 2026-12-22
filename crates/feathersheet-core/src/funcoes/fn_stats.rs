@@ -335,7 +335,7 @@ pub fn fn_averageif(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     let avg_rect = if crate::funcoes::fn_helpers::has(args, 2) {
         match node_rect(&args[2], ev) {
             Some(r) => r,
-            None => test_rect.clone(),
+            None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[2], ev))),
         }
     } else {
         test_rect.clone()

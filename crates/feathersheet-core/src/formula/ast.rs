@@ -74,11 +74,11 @@ impl Node {
     }
 
     /// O [`Self::walk`] de quem quer saber o que a fórmula **lê** (dependência), não o que está escrito nela:
-    /// mostra também a [`Self::soma_estendida`] de cada `SOMASE`/`MÉDIASE`.
+    /// mostra também as [`Self::somas_estendidas`] de cada `SOMASE`/`MÉDIASE`.
     pub fn walk_lidas(&self, visit: &mut impl FnMut(&Node)) {
         self.walk(&mut |n| {
             visit(n);
-            if let Some(faixa) = n.soma_estendida() { visit(&faixa); }
+            n.somas_estendidas().iter().for_each(&mut *visit);
         });
     }
 
@@ -91,31 +91,43 @@ impl Node {
     }
 
     /// `SOMASE(A1:A500;"x";B1:B200)` lê até B500: da faixa somada só vale o canto, com o tamanho da do critério.
-    /// Essa faixa inteira, quando passa da escrita. Argumento que não é faixa (`ÍNDICE(…)`): o maior que pode ser.
-    pub(crate) fn soma_estendida(&self) -> Option<Node> {
-        let (criterio, soma) = self.criterio_e_soma()?;
-        let (c, _) = criterio.caixa_das_referencias()?;
-        let (s, sheet) = soma.caixa_das_referencias()?;
-        let canto = if matches!(soma, Node::Ref { .. } | Node::Range { .. }) { (s[0], s[1]) } else { (s[2], s[3]) };
-        let r1 = (canto.0 + (c[2] - c[0])).min(MAX_ROWS - 1);
-        let c1 = (canto.1 + (c[3] - c[1])).min(MAX_COLS - 1);
-        (r1 > s[2] || c1 > s[3])
-            .then(|| Node::Range { r0: s[0], c0: s[1], r1: r1.max(s[2]), c1: c1.max(s[3]), sheet: sheet.clone() })
+    /// As faixas inteiras que passam das escritas, uma por faixa que o argumento pode entregar
+    /// ([`Self::faixas_possiveis`]); a de uma função (`ÍNDICE(…)`) pode começar em qualquer ponto dela.
+    pub(crate) fn somas_estendidas(&self) -> Vec<Node> {
+        let Some((criterio, soma)) = self.criterio_e_soma() else { return Vec::new() };
+        let criterios = criterio.faixas_possiveis();
+        let Some(altura) = criterios.iter().map(|(c, _)| c[2] - c[0]).max() else { return Vec::new() };
+        let largura = criterios.iter().map(|(c, _)| c[3] - c[1]).max().unwrap_or(0);
+        let simples = matches!(soma, Node::Ref { .. } | Node::Range { .. });
+        soma.faixas_possiveis().into_iter().filter_map(|(s, sheet)| {
+            let canto = if simples { (s[0], s[1]) } else { (s[2], s[3]) };
+            let r1 = (canto.0 + altura).min(MAX_ROWS - 1);
+            let c1 = (canto.1 + largura).min(MAX_COLS - 1);
+            (r1 > s[2] || c1 > s[3])
+                .then(|| Node::Range { r0: s[0], c0: s[1], r1: r1.max(s[2]), c1: c1.max(s[3]), sheet: sheet.clone() })
+        }).collect()
     }
 
-    /// O retângulo `[r0, c0, r1, c1]` que cobre todas as referências do nó, e a aba da primeira.
-    fn caixa_das_referencias(&self) -> Option<([u32; 4], Option<String>)> {
-        let mut caixa: Option<([u32; 4], Option<String>)> = None;
-        self.walk(&mut |n| {
-            let (a, aba) = match n {
-                Node::Ref { row, col, sheet } => ([*row, *col, *row, *col], sheet),
-                Node::Range { r0, c0, r1, c1, sheet } => ([*r0.min(r1), *c0.min(c1), *r0.max(r1), *c0.max(c1)], sheet),
-                _ => return,
-            };
-            let (t, _) = caixa.get_or_insert_with(|| (a, aba.clone()));
-            *t = [t[0].min(a[0]), t[1].min(a[1]), t[2].max(a[2]), t[3].max(a[3])];
-        });
-        caixa
+    /// As faixas `[r0, c0, r1, c1]`, com a aba, de onde sai a referência que o argumento entrega: as mesmas
+    /// funções que o `fn_helpers::node_rect` resolve. Nome não aparece: quem o usa recalcula a cada mudança.
+    pub(crate) fn faixas_possiveis(&self) -> Vec<([u32; 4], &Option<String>)> {
+        match self {
+            Node::Ref { row, col, sheet } => vec![([*row, *col, *row, *col], sheet)],
+            Node::Range { r0, c0, r1, c1, sheet } => vec![([*r0.min(r1), *c0.min(c1), *r0.max(r1), *c0.max(c1)], sheet)],
+            Node::Call { name, args } => {
+                let nome = crate::funcoes::functions::canonical(name).unwrap_or(name).to_uppercase();
+                let (pula, pega) = match nome.as_str() {
+                    "IF" | "CHOOSE" => (1, args.len()),
+                    "INDEX" | "OFFSET" | "TRIMRANGE" | "ANCHORARRAY" => (0, 1),
+                    _ => (0, 0),
+                };
+                let mut v: Vec<_> = args.iter().skip(pula).take(pega).flat_map(Node::faixas_possiveis).collect();
+                // `A1#` tem a altura do derramamento, que a árvore não sabe.
+                if nome == "ANCHORARRAY" { v.iter_mut().for_each(|(f, _)| f[2] = MAX_ROWS - 1); }
+                v
+            }
+            _ => Vec::new(),
+        }
     }
 
     /// Percorre a árvore inteira, deste nó para baixo.
