@@ -84,6 +84,14 @@
 - Pendente (memória): `LIMITE_GRUPOS` conta os grupos, não o índice, e o "~200 MB" do comentário é baixo para chave de
   texto única; medir e contar o índice se aparecer planilha perto do teto.
   - Pendente para o `VERSOES` da 0.5.5: "Fórmulas de critério, totais e acumulados mais rápidos".
+- **Escrita célula a célula e F9 depois de muitas escritas (#142, 22/12/2026):**
+  - No cálculo manual, cada célula escrita guardava uma entrada em `externas_adiadas`, e o F9 percorria todas as fórmulas de
+    fora (outra aba, nome, `LET`) uma vez por entrada. Agora é uma entrada por aba com as colunas mexidas
+    (`Workbook::adiar_externas`). `medir_formulas 20000 "LET com faixa"`, primeira conta: 15 s → 7 ms; `5000 "LET com SE"`: 25 s →
+    4 ms (com 20 mil linhas).
+  - "Mostrar alterações" tirava uma do começo da lista de 5000 a cada célula escrita; agora apara ao dobrar, e
+    `Sheet::alteracoes` mostra as últimas 5000. `medir_recalculo 300000`, escrever 1,2 milhão de células: 14 s → 3,4 s.
+  - Fica: `SUBTOTAL` relê a faixa a cada fórmula (1 ms em 20 mil linhas) e `LET(r;faixa;SOMA(r)…)` copia a faixa (2 ms).
 - **`Sheets("X").Visible` das macros VBA (22/12/2026):** virava `wb.setSheetVisible`, que o motor não tem, e a macro
   parava ao rodar; agora a conversão avisa que falta API para mostrar ou ocultar a aba.
 - **Enviar opinião pedida de novo com a tela aberta (22/12/2026):** ficava em branco; agora mantém o que foi escrito.

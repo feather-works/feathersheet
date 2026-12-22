@@ -2770,7 +2770,7 @@ impl Sheet {
     pub fn por_historico(&mut self, h: Historico) { self.hist = h; }
 
     /// Revisão ▸ Mostrar alterações: as mudanças desta sessão, da mais velha à mais nova.
-    pub fn alteracoes(&self) -> &[Alteracao] { &self.hist.alteracoes }
+    pub fn alteracoes(&self) -> &[Alteracao] { &self.hist.alteracoes[self.hist.alteracoes.len().saturating_sub(LIMITE_ALTERACOES)..] }
 
     /// Só o texto das células conta (estilo sozinho não); muitas células viram um registro.
     fn registrar_alteracoes(&mut self, feitas: &[Passo]) {
@@ -2801,7 +2801,8 @@ impl Sheet {
                 lista.push(Alteracao { area, celulas: mudancas.len(), antes: String::new(), depois: String::new(), quando });
             }
         }
-        if lista.len() > LIMITE_ALTERACOES { lista.drain(..lista.len() - LIMITE_ALTERACOES); }
+        // Só ao dobrar: tirar uma do começo a cada célula escrita movia a lista inteira (um terço do tempo da escrita).
+        if lista.len() >= 2 * LIMITE_ALTERACOES { lista.drain(..lista.len() - LIMITE_ALTERACOES); }
     }
 
     /// Ver `Historico::novas`.

@@ -796,7 +796,7 @@ impl Workbook {
     /// Sem `alcance` (não se sabe o que mudou), todas as que leem de fora.
     pub(crate) fn depois_de_mudar_em(&mut self, mexida: usize, alcance: Option<&[Rect]>) {
         if self.manual {
-            self.externas_adiadas.push((mexida, alcance.map(<[Rect]>::to_vec)));
+            self.adiar_externas(mexida, alcance);
             return;
         }
         // Em cadeia: a aba que ficou suja muda de valor no próximo cálculo, e quem a lê de

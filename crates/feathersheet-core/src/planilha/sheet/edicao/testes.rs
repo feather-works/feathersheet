@@ -781,3 +781,16 @@ fn reexibir_somente_nao_mostra_as_ocultas_encostadas() {
     assert!((5..=9).all(|r| s.row_heights.get(&r) != Some(&0)), "dentro da lista volta");
     assert!((10..=20).all(|r| s.row_heights.get(&r) == Some(&0)), "fora da lista continua oculta");
 }
+
+#[test]
+fn mostrar_alteracoes_guarda_so_as_ultimas_ao_passar_do_limite() {
+    let mut s = Sheet::new("Dados");
+    let total = 2 * super::LIMITE_ALTERACOES + 7;
+    for i in 0..total {
+        s.set_cell(0, 0, &i.to_string());
+        assert_eq!(s.alteracoes().len(), (i + 1).min(super::LIMITE_ALTERACOES));
+    }
+    let v = s.alteracoes();
+    assert_eq!(v.last().unwrap().depois, (total - 1).to_string());
+    assert_eq!(v[0].depois, (total - super::LIMITE_ALTERACOES).to_string());
+}

@@ -5,6 +5,7 @@
 //! depende dela fica guardada: na aba, em `Sheet::adiadas`; entre abas, em
 //! `Workbook::externas_adiadas`. O F9 refaz essas cascatas de uma vez — só o
 //! que mudou, não a pasta inteira.
+use crate::celulas::refs::Rect;
 use crate::planilha::sheet::Sheet;
 use crate::planilha::workbook::Workbook;
 
@@ -43,6 +44,35 @@ impl Workbook {
         }
         if !manual {
             self.calcular_agora();
+        }
+    }
+
+    /// Guarda para o F9 que a aba `mexida` mudou em `alcance` (`None`: não se sabe onde, vale tudo). Uma entrada por
+    /// aba, só com as colunas ([`Sheet::sujar_externas_de`] não olha linha): uma por célula escrita fazia o F9
+    /// percorrer todas as fórmulas de fora uma vez por célula (8 mil escritas com mil `LET`: 5 s).
+    pub(crate) fn adiar_externas(&mut self, mexida: usize, alcance: Option<&[Rect]>) {
+        let i = self.externas_adiadas.iter().position(|(m, _)| *m == mexida).unwrap_or_else(|| {
+            self.externas_adiadas.push((mexida, Some(Vec::new())));
+            self.externas_adiadas.len() - 1
+        });
+        let guardadas = &mut self.externas_adiadas[i].1;
+        let (Some(colunas), Some(novas)) = (guardadas.as_mut(), alcance) else {
+            *guardadas = None;
+            return;
+        };
+        for r in novas {
+            if colunas.iter().any(|x| x.c0 <= r.c0 && r.c1 <= x.c1) {
+                continue;
+            }
+            let (mut c0, mut c1) = (r.c0, r.c1);
+            colunas.retain(|x| {
+                let encosta = x.c0 <= c1.saturating_add(1) && c0 <= x.c1.saturating_add(1);
+                if encosta {
+                    (c0, c1) = (c0.min(x.c0), c1.max(x.c1));
+                }
+                !encosta
+            });
+            colunas.push(Rect::new(0, c0, 0, c1));
         }
     }
 
@@ -124,6 +154,36 @@ mod testes {
         w.calcular_agora();
         assert_eq!(w.valor(0, 0, 1), n(30.0));
         assert!(!w.calculo_pendente_manual());
+    }
+
+    /// Muitas escritas no manual viram uma entrada por aba com as colunas mexidas, e o F9 recalcula quem lê de outra
+    /// aba, quem usa `LET` e só eles.
+    #[test]
+    fn escritas_no_manual_juntam_as_colunas_e_o_f9_recalcula_quem_le_de_fora() {
+        let mut w = Workbook::new();
+        w.inserir_aba("Outra", 1);
+        w.escrever_celula(1, 0, 0, "=SOMA(Planilha1!A1:A50)".into());
+        w.escrever_celula(1, 1, 0, "=Planilha1!C1*2".into());
+        w.escrever_celula(1, 2, 0, "=Planilha1!H1+0".into());
+        w.escrever_celula(0, 0, 9, "=LET(x;C1;x+1)".into());
+        // Lidas antes, como a tela faz: o que nunca foi lido calcula na hora.
+        assert_eq!([w.valor(1, 0, 0), w.valor(1, 1, 0), w.valor(1, 2, 0), w.valor(0, 0, 9)], [n(0.0), n(0.0), n(0.0), n(1.0)]);
+        w.definir_calculo_manual(true);
+        for r in 0..50 {
+            for c in [2, 0, 1, 4] {
+                w.escrever_celula(0, r, c, "3".into());
+            }
+        }
+        let mut colunas: Vec<(u32, u32)> = w.externas_adiadas[0].1.as_ref().unwrap().iter().map(|r| (r.c0, r.c1)).collect();
+        colunas.sort_unstable();
+        assert_eq!((w.externas_adiadas.len(), colunas), (1, vec![(0, 2), (4, 4)]));
+        assert_eq!(w.valor(1, 0, 0), n(0.0), "espera o F9");
+        w.calcular_agora();
+        assert_eq!([w.valor(1, 0, 0), w.valor(1, 1, 0), w.valor(1, 2, 0), w.valor(0, 0, 9)], [n(150.0), n(6.0), n(0.0), n(4.0)]);
+        // Não saber onde mudou vale por tudo, e nada depois estreita isso.
+        w.adiar_externas(0, None);
+        w.adiar_externas(0, Some(&[crate::celulas::refs::Rect::new(0, 0, 0, 0)]));
+        assert!(w.externas_adiadas[0].1.is_none());
     }
 
     #[test]
