@@ -53,7 +53,15 @@
   - Testes: `tests/criterios.rs` compara com a conta célula a célula, bit a bit, antes e depois de editar.
   - Medido e deixado: SUBTOTAL de coluna inteira (cerca de 1 ms por fórmula em 20 mil linhas), FILTRO, ÚNICO,
     CLASSIFICAR, SOMARPRODUTO com condição, TEXTO; o saldo que soma a própria coluna (`SOMA(J$1:J{n-1})` em J) segue
-    quadrático; SOMASE com faixa somada menor que a do critério só lê além dela em faixa pequena.
+    quadrático.
+  - Com 200 mil linhas, da aba: 1000 CONT.SE curinga 8731–9630 → 56–64; CONT.SE `>` 2410–3330 → 289–300; MÉDIA + MÁXIMO
+    1941–1982 → 6; mil CONT.SE `<>` sobre chave única no paralelo não ganham (702–792 → 682–787).
+- **SOMASE e MÉDIASE com a faixa somada mais curta (22/12/2026):** `SOMASE(A1:A500;"x";B1:B200)` somava só até B200,
+  sem aviso, quando a faixa somada tinha 128 células ou mais; agora vale do canto dela com o tamanho do critério, como
+  no Excel e como a faixa curta já fazia. Teste `faixa_somada_curta_segue_o_tamanho_do_criterio`.
+  Pendente: mudar uma célula que só entra por essa extensão (B300) não marca a fórmula para recalcular.
+- Pendente (memória): `LIMITE_GRUPOS` conta os grupos, não o índice, e o "~200 MB" do comentário é baixo para chave de
+  texto única; medir e contar o índice se aparecer planilha perto do teto.
   - Pendente para o `VERSOES` da 0.5.5: "Fórmulas de critério, totais e acumulados mais rápidos".
 - **`Sheets("X").Visible` das macros VBA (22/12/2026):** virava `wb.setSheetVisible`, que o motor não tem, e a macro
   parava ao rodar; agora a conversão avisa que falta API para mostrar ou ocultar a aba.

@@ -211,3 +211,24 @@ fn acumulados_e_totais_iguais_a_percorrer_a_faixa() {
         }
     }
 }
+
+/// A faixa somada mais curta que a do critério vale do canto dela, do tamanho do critério, em faixa curta ou longa.
+#[test]
+fn faixa_somada_curta_segue_o_tamanho_do_criterio() {
+    let mut w = Workbook::new();
+    for r in 0..3000u32 {
+        w.escrever_celula(0, r, 0, "x".into());
+        w.escrever_celula(0, r, 1, (r + 1).to_string());
+    }
+    for (criterio, soma) in [("A1:A100", "B1:B10"), ("A1:A500", "B1:B200"), ("A1:A3000", "B1:B200"), ("A1:A3000", "B1")] {
+        let n: f64 = criterio[4..].parse().unwrap();
+        for i in 0..5 {
+            w.escrever_celula(0, i, 3, format!("=SOMASE({criterio};\"x\";{soma})"));
+            w.escrever_celula(0, i, 4, format!("=MÉDIASE({criterio};\"x\";{soma})"));
+        }
+        for i in 0..5 {
+            assert_eq!(w.valor(0, i, 3), Value::Number(n * (n + 1.0) / 2.0), "{criterio} {soma}");
+            assert_eq!(w.valor(0, i, 4), Value::Number((n + 1.0) / 2.0), "{criterio} {soma}");
+        }
+    }
+}

@@ -186,6 +186,9 @@ pub fn acumular(ev: &Evaluator<'_>, alvo: Option<&crate::celulas::refs::Rect>, f
     criterios: &[Value], forma: &crate::celulas::refs::Rect) -> Result<crate::planilha::agregado::Grupo, CellError> {
     use crate::planilha::agregado::{ChaveCriterio, Grupo, MINIMO};
     let (linhas, colunas) = (forma.r1 - forma.r0 + 1, forma.c1 - forma.c0 + 1);
+    // Como o Excel: da faixa somada só vale o canto; `SOMASE(A1:A500;"x";C1:C200)` soma até C500.
+    let alvo = alvo.map(|a| crate::celulas::refs::Rect { r1: a.r0 + linhas - 1, c1: a.c0 + colunas - 1, ..a.clone() });
+    let alvo = alvo.as_ref();
     let grande = linhas as u64 * colunas as u64 >= MINIMO;
     // A soma de uma chave só sai na ordem das linhas nos dois caminhos; a que junta chaves, compensada.
     let compensar = grande && !criterios.iter().all(|c| ChaveCriterio::alternativas(c).is_some_and(|a| a.len() == 1));
