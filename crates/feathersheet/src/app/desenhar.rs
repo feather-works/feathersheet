@@ -507,6 +507,7 @@ impl App {
             || self.menu_aberto
             || self.nomes_modal.is_some()
             || self.link_modal.is_some()
+            || self.opiniao.is_some()
             || self.dimensao_modal.is_some()
             || self.inserir_varias.is_some()
             || self.gravar_dialogo.is_some()

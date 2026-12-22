@@ -335,7 +335,8 @@
      "En Configuración: tema claro u oscuro, esquema de colores y acento, fuente y tamaño de la cuadrícula, zoom, guardado automático, idioma (que también define el separador de fórmulas) y atajos de teclado. En Vista › Zoom a la selección, el área seleccionada pasa a llenar la pantalla. Vista › Ceros desactivado deja en blanco las celdas con valor cero solo en esta hoja, como la opción de Excel; va y vuelve del .xlsx. Vista › Cuadrícula limitada (o la opción Cuadrícula en los Primeros pasos) muestra solo el área de trabajo: empieza en A–K × 20 (o en el tamaño de Configuración › Hoja › Tamaño inicial de la cuadrícula limitada) y termina ahí, sin letras ni números después. El + tras las letras añade una columna y el + bajo los números, una fila; escribir o moverse con las flechas más allá del borde también hace crecer la cuadrícula. Eliminar columnas o filas la achica, incluso por debajo del tamaño inicial. El archivo no cambia. Para añadir varias de una vez, haga clic derecho en el número de fila (o la letra de columna) ▸ Insertar filas… (Insertar columnas…) e indique cuántas y dónde. Haga clic derecho en el + para indicar cuántas agregar de una vez.",
      "Mostrar → Monitor (o F12) muestra memoria, procesador y la Consola con lo que la aplicación registró — útil para enviar junto con un informe de error.",
      "Actualizaciones: si activa Avisar de versiones nuevas (en Primeros pasos o en Configuración → Acerca de; viene desactivado), al abrir FeatherSheet busca una versión nueva en GitHub (como máximo una vez al día) y, si la hay, muestra una tarjeta en la esquina con Novedades, Después y Actualizar. Desactivado, la app no usa internet por su cuenta; el botón Buscar actualizaciones consulta al momento.",
-     "Configuración ▸ Sus datos: nombre, iniciales y organización, que van como autor, \"modificado por\" y empresa de los archivos guardados y firman los comentarios (los mismos de Primeros pasos)."
+     "Configuración ▸ Sus datos: nombre, iniciales y organización, que van como autor, \"modificado por\" y empresa de los archivos guardados y firman los comentarios (los mismos de Primeros pasos).",
+     "Configuración ▸ Acerca de ▸ Enviar opinión… (o el menú Ayuda): cuenta cómo va el uso, un error o una idea. FeatherSheet solo abre un borrador de correo o de GitHub con tu texto, la versión y el sistema; quien lo envía eres tú (en GitHub, el mensaje es público). Pregunta por sí solo una única vez, la décima vez que se abre en la pantalla de inicio."
     ],
     "legenda": "Configuración: apariencia, guardado, hoja, sistema y más."
    }
@@ -488,12 +489,7 @@
    "wb.addSheet": "Crea una hoja (nombre opcional: Planilha4…) antes o después de otra (hoja o nombre); sin posición, antes de la activa. La hoja nueva queda activa y se devuelve.",
    "wb.deleteSheet": "Elimina la hoja (objeto o nombre). El libro siempre conserva al menos una hoja visible; si la macro falla, la hoja vuelve.",
    "wb.renameSheet": "Cambia el nombre de la hoja (objeto o nombre); las fórmulas que la citan la acompañan. Rechaza un nombre vacío, con ! o repetido.",
-   "wb.copySheet": "Duplica la hoja y devuelve la API de la copia.",
-   "wb.moveSheet": "Mueve la hoja a la posición indicada (la primera es 1).",
-   "wb.setTabColor": "Color de la pestaña de la hoja; `null` lo quita.",
-   "wb.setSheetVisible": "Muestra u oculta la hoja (el libro necesita una visible).",
    "wb.activate": "Trae la hoja al frente.",
-   "wb.freezePanes": "Inmoviliza las filas superiores y las columnas de la izquierda.",
    "wb.addName": "Pone nombre a un rango (en la hoja activa, o escrito como `\"Plan1!A1:A10\"`).",
    "wb.sheetCount": "Cuántas hojas tiene el libro (una propiedad, sin paréntesis).",
    "wb.name": "El nombre del documento abierto (una propiedad, sin paréntesis).",

@@ -155,6 +155,7 @@ pub use comentarios_ui::Evento as EventoComentario;
 mod estilo_novo;
 mod visibilidade_eixos;
 mod openquery_ui;
+mod opiniao;
 mod fuso;
 pub use openquery_ui::Evento as EventoOpenQuery;
 pub use formulas_ui::Seta as SetaRastreio;
@@ -556,6 +557,9 @@ pub enum Msg {
     PrimeirosPassos(primeiros_passos::Evento),
     /// Ajuda ▸ O que há de novo (abre sozinha depois de atualizar).
     NovidadesAbrir,
+    /// Ajuda ▸ Enviar opinião… (pergunta sozinha uma vez).
+    OpiniaoAbrir,
+    Opiniao(feather_ui::opiniao::Msg),
     /// Fecha a faixa "sem salvamento automático" acima da grade.
     FaixaSalvamentoFechar,
     /// Fecha o aviso de funções que o Excel não tem.
@@ -807,6 +811,7 @@ pub struct App {
     openquery: Option<openquery_ui::Estado>,
     nomes_modal: Option<nomes_ui::Estado>,
     link_modal: Option<link_ui::Estado>,
+    opiniao: Option<opiniao::Estado>,
     /// Revisão ▸ Permitir edição de intervalos: o diálogo, a senha pedida e os intervalos
     /// com senha já liberados nesta sessão (id da aba, id do intervalo).
     intervalos_dialogo: Option<intervalos_ui::Estado>,
@@ -1286,6 +1291,7 @@ impl Default for App {
             openquery: None,
             nomes_modal: None,
             link_modal: None,
+            opiniao: None,
             intervalos_dialogo: None, senha_intervalo: None, intervalos_abertos: Default::default(), ortografia: None, alteracoes_painel: None,
             dimensao_modal: None,
             inserir_varias: None,
@@ -1455,7 +1461,9 @@ impl App {
             app.em_tela_inicio = false;
             return (app, tarefa);
         }
-        Self::novo_com(std::env::args_os().nth(1).map(PathBuf::from))
+        let (mut app, tarefa) = Self::novo_com(std::env::args_os().nth(1).map(PathBuf::from));
+        if std::env::var_os("FEATHERSHEET_CAPTURAR").is_none() { app.perguntar_opiniao(); }
+        (app, tarefa)
     }
 
     /// Sem arquivo na linha de comando, a janela abre na tela inicial; com arquivo, vai direto à planilha.
@@ -2025,9 +2033,9 @@ impl App {
             } else { body };
         }
         if self.em_tela_inicio {
-            return self.view_tela_inicio(id);
+            return self.sobrepor_opiniao(self.view_tela_inicio(id));
         }
-        self.view_editor(id)
+        self.sobrepor_opiniao(self.view_editor(id))
     }
 
 }

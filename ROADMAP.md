@@ -155,8 +155,11 @@ JavaScript engine written in Rust (since v0.2.0).
   - the bottom bar (`JAVASCRIPT · MODULE`, Save Ctrl+S, Run F5) moves up into that same row;
   - the Run / Pause / Step toolbar moves down into the module-tab row, so the Project Explorer grows up to the menu;
   - the Immediate window gets narrower (only under the code) and Properties grows down into the freed space.
-- [ ] Macro help (F1) lists commands the engine does not have: `sheet.style`, `wb.setTabColor`, `wb.freezePanes`,
-      `sheet.goToSheet` and `sheet.sheets()` without a name. Implement them or take them out of the guide (found 17/12/2026).
+- [x] Macro help (F1) listed commands the engine did not have (21/12/2026): `style` on a range and on the sheet,
+      `sheet.goToSheet`, `sheet.sheets()` without a name, `setShowGridlines` and `autoFitColumn` now work, and a test
+      checks every command of the guide against the engine.
+- [ ] Macro commands taken out of the guide because the engine never had them: `wb.copySheet`, `wb.moveSheet`,
+      `wb.setTabColor`, `wb.setSheetVisible` and `wb.freezePanes`.
 
 ## Phase 5 — Charts
 

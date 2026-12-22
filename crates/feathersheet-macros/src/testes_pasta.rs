@@ -269,6 +269,28 @@ fn show_gridlines_vale_o_ultimo_por_aba() {
     assert!(r.grades[0].1 == false && r.grades[1].1 == true && r.grades[0].0 != r.grades[1].0);
 }
 
+/// Comandos que a Ajuda F1 ensinava e o motor não tinha.
+#[test]
+fn comandos_curtos_do_guia_funcionam() {
+    let mut wb = pasta_com_dados();
+    let r = executar(&mut wb, 0, r#"sheet.style("A1:B1", { bold: true }).autoFitColumn("A").setShowGridlines(false);
+        const nomes = sheet.sheets();
+        if (nomes.length !== wb.sheetCount || !nomes.includes("Dados")) throw new Error(String(nomes));
+        if (sheet.sheets("Dados").name !== "Dados") throw new Error("sheets(nome)");
+        sheet.range("A2").style({ format: "currency", decimals: 1, align: "center", color: '#c00000', bg: null });
+        sheet.goToSheet("Dados");"#);
+    assert!(r.erro.is_none(), "{:?}", r.erro);
+    let s = wb.aba(0).unwrap().sheet.estilo_resolvido(1, 0).unwrap();
+    assert!(s.format == feathersheet_core::celulas::style::NumberFormat::Currency && s.decimals == Some(1));
+    assert_eq!((s.color.as_deref(), s.bg), (Some("#c00000"), None));
+    for ruim in ["{ negrito: true }", "{ format: 'moeda' }", "{ decimals: 1.5 }", "'bold'", "{ bold: 'sim' }"] {
+        assert!(executar(&mut wb, 0, &format!("sheet.style('A1', {ruim});")).erro.is_some(), "{ruim}");
+    }
+    assert!(wb.aba(0).unwrap().sheet.get_style(0, 1).is_some_and(|s| s.bold));
+    assert_eq!(r.grades.len(), 1);
+    assert_eq!(r.aba_ativa, wb.nomes().iter().position(|n| n == "Dados"));
+}
+
 #[test]
 fn open_url_so_anota_o_link() {
     let mut wb = Workbook::new();

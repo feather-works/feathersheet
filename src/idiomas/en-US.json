@@ -335,7 +335,8 @@
           "In Settings: light or dark theme, color scheme and accent, grid font and size, zoom, autosave, language (which also decides the formula separator) and keyboard shortcuts. In View › Zoom to Selection, the selected area fills the screen. Turning off View › Zeros leaves cells whose value is zero blank on this sheet only, like Excel's option; it goes to and comes back from .xlsx. View › Limited grid (or the Grid choice in Getting started) shows only your working area: it starts at A–K × 20 (or the size in Settings › Sheet › Limited grid starting size) and ends there, with no letters or numbers beyond. The + after the letters adds a column and the + below the numbers adds a row; typing or moving with the arrows past the edge also grows the grid. Deleting columns or rows shrinks it, even below the starting size. The file does not change. To add several at once, right-click the row number (or column letter) ▸ Insert rows… (Insert columns…) and say how many and where. Right-click the + to say how many to add at once.",
           "View → Monitor (or F12) shows memory, processor and the Console with what the app logged — useful to send along with a bug report.",
           "Updates: if you turn on Notify about new versions (in Getting started or Settings → About; it comes off), on startup FeatherSheet checks GitHub for a new version (at most once a day) and, if there is one, shows a card in the corner with What's new, Later and Update. When it is off, the app never goes online on its own; the Check for updates button checks right away.",
-          "Settings ▸ Your details: name, initials and organization, saved as the files' author, \"last modified by\" and company, and used to sign comments (the same as in Getting started)."
+          "Settings ▸ Your details: name, initials and organization, saved as the files' author, \"last modified by\" and company, and used to sign comments (the same as in Getting started).",
+          "Settings ▸ About ▸ Send feedback… (or the Help menu): tell us how it is going, a bug or an idea. FeatherSheet only opens an email or GitHub draft with your text, the version and the system; you are the one who sends it (on GitHub, the report is public). It asks by itself only once, the tenth time it opens on the home screen."
         ],
         "legenda": "Settings: appearance, saving, sheet, system and more."
       }
@@ -488,12 +489,7 @@
       "wb.addSheet": "Creates a sheet (optional name: Planilha4…) before or after another (sheet or name); with no position, before the active one. The new sheet becomes active and is returned.",
       "wb.deleteSheet": "Deletes the sheet (object or name). The workbook always keeps at least one visible sheet; if the macro fails, the sheet comes back.",
       "wb.renameSheet": "Renames the sheet (object or name); formulas that refer to it follow. Rejects an empty name, one with !, or a repeated one.",
-      "wb.copySheet": "Duplicates the sheet and returns the copy's API.",
-      "wb.moveSheet": "Moves the sheet to the position (the first is 1).",
-      "wb.setTabColor": "Sheet tab color; `null` removes it.",
-      "wb.setSheetVisible": "Shows or hides the sheet (the workbook needs one visible).",
       "wb.activate": "Brings the sheet to the front.",
-      "wb.freezePanes": "Freezes the top rows and left columns.",
       "wb.addName": "Names a range (on the active sheet, or written as `\"Plan1!A1:A10\"`).",
       "wb.sheetCount": "How many sheets the workbook has (a property, no parentheses).",
       "wb.name": "The name of the open document (a property, no parentheses).",

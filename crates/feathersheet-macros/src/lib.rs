@@ -1163,6 +1163,7 @@ function __sheet(indice) {
             setNumberFormat(mask){__ft('setNumberFormat',[i,address,mask]);return x;},
             setFontFamily(name){__ft('setFontFamily',[i,address,name]);return x;},
             setFontSize(px){__ft('setFontSize',[i,address,px]);return x;},
+            style(o){__ft('style',[i,address,o]);return x;},
             setBold(v=true){__ft('setBold',[i,address,v]);return x;},
             setItalic(v=true){__ft('setItalic',[i,address,v]);return x;},
             setUnderline(v='single'){__ft('setUnderline',[i,address,v]);return x;},
@@ -1216,6 +1217,7 @@ function __sheet(indice) {
         setRowHeight:(r,px)=>{__ft('setRowHeight',[i,r,px]);return sheet;},
         setColumnWidth:(c,px)=>{__ft('setColumnWidth',[i,c,px]);return sheet;},
         // Largura pelo conteúdo, como o duplo clique na borda: "A:F", "B" ou "B2:D9".
+        autoFitColumn:c=>sheet.autoFitColumns(c),
         autoFitColumns:a=>{a=String(a);__ft('autoFitColumns',[i,/^[A-Z]+$/i.test(a)?a+':'+a:a]);return sheet;},
         hideRow:(r,hide=true)=>{__ft('hideRow',[i,r,hide]);return sheet;},
         hideColumn:(c,hide=true)=>{__ft('hideColumn',[i,c,hide]);return sheet;},
@@ -1300,6 +1302,8 @@ function __sheet(indice) {
         value:a=>__ftRevive(__ft('get',[i,a])),
         // Seleção da macro: não move a tela, só responde a selection()/activeCell().
         select:a=>range(a).select(),
+        style:(a,s)=>{range(a).style(s);return sheet;},
+        goToSheet:name=>{wb.sheet(name).activate();return sheet;},
         selection:()=>range(__sel[i]||'A1'),
         activeCell:()=>range((__sel[i]||'A1').split(':')[0]),
         activate:()=>{__ft('ativar',[i]);return sheet;},
@@ -1311,6 +1315,7 @@ function __sheet(indice) {
         protect:(password=null,opts={})=>{__ft('protecao',[i,true,password==null?null:String(password),
             Object.keys(opts||{}).filter(k=>opts[k])]);return sheet;},
         showGridlines:on=>{__ft('grade',[i,!!on]);return sheet;},
+        setShowGridlines:on=>sheet.showGridlines(on),
         // AutoFiltro: anotado; o aplicativo filtra se a macro terminar bem (as linhas somem no fim).
         autoFilter:(address,field=null,criteria=null)=>{__ft('filtro',[i,'aplicar',String(address),
             field==null?null:Number(field),criteria===undefined?null:criteria]);return sheet;},
@@ -1336,7 +1341,7 @@ function __sheet(indice) {
             set backColor(c){__ft('campoFormulario',[n,'backColor',c==null?'':String(c)]);},set foreColor(c){__ft('campoFormulario',[n,'foreColor',c==null?'':String(c)]);},
             set caption(t){__ft('campoFormulario',[n,'caption',t==null?'':String(t)]);}};},
         log, __id:i, get name(){return __ft('nomeAba',[i]);}};
-    sheet.cells=sheet.cell; sheet.worksheets=wb.sheet; sheet.sheets=wb.sheet; return sheet;
+    sheet.cells=sheet.cell; sheet.worksheets=wb.sheet; sheet.sheets=name=>name===undefined?wb.sheetNames():wb.sheet(name); return sheet;
 }
 const __sel = {};
 const alert = t => { __ft('alerta',[t===undefined?'':String(t)]); };

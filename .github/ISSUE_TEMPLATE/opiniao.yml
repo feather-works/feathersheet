@@ -1,0 +1,11 @@
+name: Opinião / Feedback
+description: Como está sendo usar o app · How using the app is going
+labels: [feedback]
+body:
+  - type: textarea
+    id: relato
+    attributes:
+      label: Seu relato · Your feedback
+      description: O app preenche a versão e o sistema. Este relato é público; não inclua dados pessoais · The app fills in the version and system. This is public; leave out personal data.
+    validations:
+      required: true

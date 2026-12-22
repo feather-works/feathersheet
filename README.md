@@ -461,6 +461,9 @@ Everything runs locally. No spreadsheet content leaves the machine; there is
 no account, login, telemetry or server. Connectors that fetch outside data
 only act on explicit request, and one way only.
 
+*Settings ▸ About ▸ Send feedback…* (or the Help menu) only opens a draft (email or GitHub issue) with what you typed, the app version and
+the system; you review it and send it yourself. It asks by itself once, on the tenth opening.
+
 ## Documentation
 
 - [Roadmap to 1.0](ROADMAP.md) — what is left to be 100% functional

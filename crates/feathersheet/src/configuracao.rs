@@ -104,6 +104,8 @@ pub struct Configuracao {
     /// Última versão cujas novidades a pessoa viu; diferente da atual abre
     /// "O que há de novo" sozinha.
     pub versao_vista: String,
+    /// Aberturas na tela inicial, até a pergunta "Como está sendo usar?" (uma vez só).
+    pub aberturas: u32,
     /// O que aparece na barra de status (chaves de `barra_status::ITENS`),
     /// escolhido pelo botão direito no rodapé.
     pub barra_status: Vec<String>,
@@ -200,6 +202,7 @@ impl Default for Configuracao {
             autor_organizacao: String::new(),
             primeiros_passos_vistos: false,
             versao_vista: String::new(),
+            aberturas: 0,
             barra_status: barra_status_padrao(),
             mcp_ativo: false,
             mcp_so_leitura: false,

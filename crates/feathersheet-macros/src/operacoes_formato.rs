@@ -3,7 +3,7 @@
 //! herdados de aba, linha ou coluna no snapshot da célula.
 use feathersheet_core::{
     celulas::{
-        estilo_parcial::{Campo, EstiloParcial, mesclar},
+        estilo_parcial::{formato_por_nome, mesclar, nome_do_formato, Campo, EstiloParcial},
         refs::Rect,
     },
     planilha::{sheet::{edicao::Snap, Sheet}},
@@ -16,7 +16,7 @@ pub(crate) fn comando(op: &str) -> bool {
         "setFontFamily" | "setFontSize" | "setBold" | "setItalic"
         | "setUnderline" | "setStrikethrough" | "setFontColor"
         | "setBackground" | "setAlignHorizontal" | "setAlignVertical"
-        | "setWrapText" | "setTextRotation" | "setHyperlink")
+        | "setWrapText" | "setTextRotation" | "setHyperlink" | "style")
 }
 
 fn flag(valor: &Json, default: bool) -> Result<bool, String> {
@@ -41,6 +41,7 @@ pub(super) fn cor(valor: &Json) -> Result<String, String> {
 
 /// Valida antes de modificar; erros nunca deixam a macro meio aplicada.
 pub(crate) fn preparar(op: &str, dados: &Json) -> Result<EstiloParcial, String> {
+    if op == "style" { return estilo_do_objeto(&dados[2]); }
     let v = &dados[2];
     let mut patch = EstiloParcial::new();
     let (campo, valor) = match op {
@@ -106,6 +107,43 @@ pub(crate) fn preparar(op: &str, dados: &Json) -> Result<EstiloParcial, String> 
         _ => return Err(feathersheet_core::trf!("Comando de formatação desconhecido: {op}")),
     };
     patch.insert(campo.into(), valor);
+    Ok(patch)
+}
+
+/// `range.style({ bold: true, format: "currency" })`: cada chave passa pela validação do `setX` dela;
+/// `null` tira o campo.
+fn estilo_do_objeto(objeto: &Json) -> Result<EstiloParcial, String> {
+    let campos = objeto.as_object().ok_or_else(|| feathersheet_core::tr!("O estilo deve ser um objeto, como { bold: true }"))?;
+    let mut patch = EstiloParcial::new();
+    for (chave, v) in campos {
+        let op = match chave.as_str() {
+            "bold" => "setBold", "italic" => "setItalic", "underline" => "setUnderline", "strike" => "setStrikethrough",
+            "color" => "setFontColor", "bg" => "setBackground", "fontSize" => "setFontSize", "fontFamily" => "setFontFamily",
+            "align" => "setAlignHorizontal", "vAlign" => "setAlignVertical", "wrap" => "setWrapText", "rotation" => "setTextRotation",
+            "format" => {
+                let nome = v.as_str().unwrap_or("auto");
+                let formato = nome_do_formato(formato_por_nome(nome));
+                if (formato.is_none() && nome != "auto") || !(v.is_null() || v.is_string()) {
+                    return Err(feathersheet_core::trf!("Formato de número desconhecido: {v}"));
+                }
+                patch.insert("format".into(), formato.map_or(Campo::Nulo, |n| Campo::Texto(n.into())));
+                // O código personalizado mandaria sobre o formato pedido.
+                patch.insert("numFmt".into(), Campo::Nulo);
+                continue;
+            }
+            "decimals" => {
+                patch.insert("decimals".into(), if v.is_null() { Campo::Nulo } else {
+                    let casas = v.as_f64().filter(|n| n.fract() == 0.0 && (0.0..=30.0).contains(n))
+                        .ok_or_else(|| feathersheet_core::tr!("Casas decimais: use um número inteiro de 0 a 30"))?;
+                    Campo::Numero(casas)
+                });
+                continue;
+            }
+            _ => return Err(feathersheet_core::trf!("Chave de estilo desconhecida: {chave}")),
+        };
+        if v.is_null() { patch.insert(chave.clone(), Campo::Nulo); }
+        else { patch.extend(preparar(op, &serde_json::json!([null, null, v]))?); }
+    }
     Ok(patch)
 }
 

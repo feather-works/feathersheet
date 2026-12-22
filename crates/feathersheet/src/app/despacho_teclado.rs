@@ -22,6 +22,11 @@ impl App {
                 }
                 self.imagens_importadas.shift.set(mods.shift());
                 self.imagens_importadas.alt.set(mods.alt());
+                // Enviar opinião está por cima de tudo: só o Esc vale, o resto não vaza para a grade.
+                if self.opiniao.is_some() && self.janelas.principal == Some(id) {
+                    if key == keyboard::Key::Named(keyboard::key::Named::Escape) { self.opiniao = None; }
+                    return Task::none();
+                }
                 if self.pendente.is_some() && self.janelas.principal == Some(id) {
                     return if key == keyboard::Key::Named(keyboard::key::Named::Escape) {
                         self.update(Msg::Cancelar)

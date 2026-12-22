@@ -115,6 +115,7 @@ impl App {
             }
             "perfil" => self.update(Msg::PerfilColunaAbrir),
             "link" => self.update(Msg::LinkEditar),
+            "opiniao" => self.update(Msg::OpiniaoAbrir),
             "cenarios" => self.update(Msg::Cenarios(cenarios_ui::Evento::Abrir)),
             "ir_para" => self.update(Msg::IrParaJanela(ir_para::Evento::Abrir)),
             "colar_especial" => {

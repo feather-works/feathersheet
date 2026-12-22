@@ -424,7 +424,7 @@ impl Gerador<'_> {
             let Some(e) = Self::arg_de(args, &[chave], pos) else { continue };
             return match self.objeto(&e)? {
                 Obj::AbaNova(p, i) => Ok(format!("{p}.abas.splice({i}{desloca}, 0, {nome_js});")),
-                _ => Err(Motivo::novo(feathersheet_core::tr!("copiar a aba dentro da mesma pasta (use wb.copySheet)"))),
+                _ => Err(Motivo::novo(feathersheet_core::tr!("copiar a aba dentro da mesma pasta (sem API de macro)"))),
             };
         }
         Err(Motivo::novo(feathersheet_core::tr!("copiar a aba para uma pasta nova sem Workbooks.Add")))

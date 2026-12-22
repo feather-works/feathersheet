@@ -1095,6 +1095,12 @@ impl App {
             Msg::PrimeirosPassos(evento) => self.evento_primeiros_passos(evento),
             Msg::NovidadesAbrir => { self.menu_aberto = false; self.novidades_versao = 0; self.alternar(Auxiliar::Novidades) }
             Msg::Novidades(evento) => self.evento_novidades(evento),
+            Msg::OpiniaoAbrir => {
+                self.abrir_opiniao();
+                // Pedida nas Configurações: a tela abre na janela principal, que ficaria atrás delas.
+                self.janelas.id(Auxiliar::Configuracoes).map_or_else(Task::none, |id| self.update(Msg::Fechar(id)))
+            }
+            Msg::Opiniao(evento) => self.evento_opiniao(evento),
             Msg::FaixaSalvamentoFechar => { self.faixa_salvamento = None; Task::none() }
             Msg::AvisoXlsxFechar => { self.aviso_xlsx = None; Task::none() }
             Msg::AvisoMacrosFechar => { self.aviso_macros = false; Task::none() }
@@ -1966,7 +1972,7 @@ impl App {
                 Task::none()
             }
             Msg::TecladoNoCampo(id,key,mods) => {
-                if self.editando_nome_aba { return self.update(Msg::Teclado(id,key,mods)); }
+                if self.editando_nome_aba || self.opiniao.is_some() { return self.update(Msg::Teclado(id,key,mods)); }
                 if self.editor_formula.ativo && self.edicao.starts_with('=') {
                     self.update(Msg::Teclado(id,key,mods))
                 } else {Task::none()}

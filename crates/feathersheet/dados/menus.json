@@ -3757,6 +3757,19 @@
           "filhos": []
         },
         {
+          "rotulo": "Enviar opinião…",
+          "icone": "message-circle",
+          "dica": "",
+          "atalho": "",
+          "separador": false,
+          "catalogo": false,
+          "acao": {
+            "id": "openOpiniao",
+            "args": []
+          },
+          "filhos": []
+        },
+        {
           "rotulo": "",
           "icone": "",
           "dica": "",

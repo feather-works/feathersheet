@@ -1,4 +1,4 @@
-//! UI-013: guia de 128 comandos do TypeScript src/macros/guia.ts.
+//! UI-013: guia dos comandos do TypeScript src/macros/guia.ts.
 //! Compilado em Rust: sem JS, sem leitura de arquivo em tempo de execução.
 use feather_ui::ajuda::{Topico, Linha};
 use serde_json::Value;
@@ -133,12 +133,7 @@ pub(crate) const GUIA: &[(&str, &[(&str, &str, &str)])] = &[
         ("wb.addSheet", "wb.addSheet(name)", "const vendas = wb.addSheet(\"Vendas\");"),
         ("wb.deleteSheet", "wb.deleteSheet(name)", "wb.deleteSheet(\"Rascunho\");"),
         ("wb.renameSheet", "wb.renameSheet(oldName, newName)", "wb.renameSheet(\"Plan1\", \"Dados\");"),
-        ("wb.copySheet", "wb.copySheet(name, newName?)", "wb.copySheet(\"Modelo\", \"Janeiro\");"),
-        ("wb.moveSheet", "wb.moveSheet(name, position)", "wb.moveSheet(\"Resumo\", 1);"),
-        ("wb.setTabColor", "wb.setTabColor(name, color)", "wb.setTabColor(\"Vendas\", \"#2563eb\");"),
-        ("wb.setSheetVisible", "wb.setSheetVisible(name, visible)", "wb.setSheetVisible(\"Auxiliar\", false);"),
         ("wb.activate", "wb.activate(name)", "wb.activate(\"Resumo\");"),
-        ("wb.freezePanes", "wb.freezePanes({ rows, cols })", "wb.freezePanes({ rows: 1, cols: 0 });"),
         ("wb.addName", "wb.addName(name, address)", "wb.addName(\"Vendas\", \"Plan1!A1:A10\");"),
         ("wb.sheetCount", "wb.sheetCount", "sheet.log(wb.sheetCount);"),
         ("wb.addSheet", "wb.addSheet(name?, { before?, after? })", "const rel = wb.addSheet(\"Fechamento\", { after: sheet });"),
@@ -213,7 +208,7 @@ mod tests {
     use super::*;
     #[test] fn todas_as_funcoes_do_guia_ts_foram_portadas() {
         assert_eq!(GUIA.len(),15);
-        assert_eq!(GUIA.iter().map(|(_,e)|e.len()).sum::<usize>(),156);
+        assert_eq!(GUIA.iter().map(|(_,e)|e.len()).sum::<usize>(),151);
         let j:Value=serde_json::from_str(include_str!("../../../../src/idiomas/pt-BR.json")).unwrap();
         for (_,entries) in GUIA {
             for (nome,_,_) in *entries {
@@ -221,5 +216,37 @@ mod tests {
             }
         }
         assert_eq!(montar(&j).len(),15);
+    }
+
+    /// Todo comando do guia existe no motor: o que falta lá dá "is not a function" a quem copia da Ajuda.
+    #[test] fn todo_comando_do_guia_existe_no_motor() {
+        let mut js = String::from("const f=[];const r=sheet.range('A1');\n");
+        for (_, entradas) in GUIA {
+            for (_, assinaturas, _) in *entradas {
+                for a in assinaturas.split(" · ").map(str::trim).filter(|a| !a.starts_with('{')) {
+                    let cabeca = a.split('(').next().unwrap().trim();
+                    js.push_str(&match cabeca.rsplit_once('.') {
+                        Some((objeto, nome)) => {
+                            let objeto = if objeto == "range" { "r" } else { objeto };
+                            format!("if(!({nome:?} in {objeto}))f.push({a:?});\n")
+                        }
+                        None => format!("if(typeof {cabeca}==='undefined')f.push({a:?});\n"),
+                    });
+                }
+            }
+        }
+        js.push_str("if(f.length)throw new Error(f.join(' | '));");
+        let r = feathersheet_macros::executar(&mut feathersheet_core::planilha::workbook::Workbook::new(), 0, &js);
+        assert!(r.erro.is_none(), "{:?}", r.erro);
+    }
+
+    /// A macro de exemplo do editor é a primeira que a pessoa roda.
+    #[test] fn a_macro_de_exemplo_roda_nas_quatro_linguas() {
+        for origem in [include_str!("../../../../src/idiomas/pt-BR.json"), include_str!("../../../../src/idiomas/en-US.json"),
+                       include_str!("../../../../src/idiomas/es-ES.json"), include_str!("../../../../src/idiomas/fr-FR.json")] {
+            let j: Value = serde_json::from_str(origem).unwrap();
+            let r = feathersheet_macros::executar(&mut feathersheet_core::planilha::workbook::Workbook::new(), 0, j["macros"]["exemplo"].as_str().unwrap());
+            assert!(r.erro.is_none(), "{:?}", r.erro);
+        }
     }
 }

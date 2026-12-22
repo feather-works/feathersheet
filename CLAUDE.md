@@ -11,7 +11,7 @@ Plano da 0.4.2 e do ciclo de robustez (com o filtro para pedidos de fora): `docs
 ## Estado
 
 - Última versão: **v0.5.4** (16/12/2026, recálculo mais rápido e arquivos estragados abrem). O que entrar depois vai para a **0.5.5**: anotar no topo do `HISTORICO.md`. Versão só sai quando o usuário pedir.
-- Dependências só por tag/crates.io: pelicano 0.1.36, feather-ui v0.3.18, feather-charts v0.3.6, feather-io, Falcão
+- Dependências só por tag/crates.io: pelicano 0.1.36, feather-ui v0.3.19, feather-charts v0.3.6, feather-io, Falcão
   (motor das macros). Mexer numa biblioteca junto: `[patch]` local provisório, trocar pela tag antes de lançar.
 - Línguas da interface: pt-BR, en-US, es-ES, fr-FR.
 

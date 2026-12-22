@@ -1481,6 +1481,7 @@ impl App {
             "openHelp" | "showShortcuts" => Msg::Ajuda,
             "openPrimeirosPassos" => Msg::PrimeirosPassosAbrir,
             "openNovidades" => Msg::NovidadesAbrir,
+            "openOpiniao" => Msg::OpiniaoAbrir,
             "fullscreen" => Msg::TelaInteira,
             "renameFile" => Msg::RenomearArquivo,
             "duplicateSheet" => Msg::DuplicarAba,

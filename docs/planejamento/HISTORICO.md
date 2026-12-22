@@ -4,6 +4,26 @@
 
 ## Depois da v0.5.4 (para a 0.5.5)
 
+- **Enviar opinião… (21/12/2026):** Configurações ▸ Sobre e menu Ajuda abrem a tela comum da suíte
+  (`feather_ui::opiniao`, v0.3.19) por `app/opiniao.rs`: rascunho de e-mail ou de relato no GitHub (`opiniao.yml` em
+  `.github/ISSUE_TEMPLATE/`), ou copiar o texto. Nada sai sozinho. Pergunta uma vez, na 10ª abertura pela tela inicial
+  (`config.aberturas`); abertura com arquivo, Primeiros passos, O que há de novo ou planilha para recuperar não conta. O
+  resultado do botão sai no subtítulo do diálogo, porque a tela inicial não tem barra de status. Foto: `_DIALOGO=opiniao`.
+  Pendente para o `VERSOES` da 0.5.5: "Enviar opinião", "ORDEM em tabelas grandes" e "os comandos de macro da Ajuda".
+- **ORDEM, ORDEM.EQ, ORDEM.MÉD e ORDEM.PORCENTUAL em faixa grande (21/12/2026):** cada fórmula relia a coluna inteira
+  (e a ORDEM.PORCENTUAL ainda ordenava); agora usam os números ordenados da faixa lida, como MAIOR e PERCENTIL
+  (`fn_stats::numeros_ordenados` e `crescentes`), e a posição sai por busca binária. PERCENTIL.EXC, QUARTIL.EXC e
+  MÉDIA.INTERNA ganham pelo mesmo ajudante. Medido com `examples/medir_posicao.rs 20000`
+  (1000 fórmulas, 20 mil linhas, 2 rodadas), em ms, da aba / paralelo: ORDEM.EQ 96–108 / 16–24 → 3–5 / 2; ORDEM.MÉD
+  95–97 / 17–21 → 1–3 / 2–4; ORDEM.PORCENTUAL 359–372 / 58–60 → 1–2 / 2; mesma conferência. O exemplo mede também
+  CONT.SE com `>`, `<>` e curinga e SOMASE com `>`, que seguem varrendo a coluna (próximos da lista).
+  Teste `ordem_em_faixa_grande_bate_com_a_contagem`.
+- **Os comandos de macro da Ajuda existem (21/12/2026):** `range.style({…})` e `sheet.style(…)` não existiam no motor, e
+  a macro de exemplo do editor parava neles; também `sheet.goToSheet`, `sheet.sheets()` sem nome, `setShowGridlines` e
+  `autoFitColumn`. O `style` passa cada chave pela validação do `setX` dela (`operacoes_formato::estilo_do_objeto`).
+  Saíram do guia, porque o motor nunca os teve: `wb.copySheet`, `moveSheet`, `setTabColor`, `setSheetVisible` e
+  `freezePanes` (no ROADMAP). Testes: `todo_comando_do_guia_existe_no_motor` e `a_macro_de_exemplo_roda_nas_quatro_linguas`.
+
 ## v0.5.4 — 16/12/2026 (recálculo mais rápido e arquivos estragados abrem)
 
 Notas em `docs/planejamento/NOTAS-v0.5.4.md`.

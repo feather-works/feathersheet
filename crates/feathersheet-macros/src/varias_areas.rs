@@ -10,7 +10,7 @@ use serde_json::{json, Value as Json};
 
 /// Repetidas em cada área.
 const POR_AREA: &[&str] = &["set", "clear", "clearContents", "clearFormats", "setFormula", "setFormulaR1C1",
-    "setNumberFormat", "setFontFamily", "setFontSize", "setBold", "setItalic", "setUnderline", "setStrikethrough",
+    "setNumberFormat", "setFontFamily", "setFontSize", "setBold", "style", "setItalic", "setUnderline", "setStrikethrough",
     "setFontColor", "setBackground", "setAlignHorizontal", "setAlignVertical", "setWrapText", "setTextRotation",
     "setBorder", "setOutline", "setHyperlink", "setDataValidation", "clearDataValidation"];
 

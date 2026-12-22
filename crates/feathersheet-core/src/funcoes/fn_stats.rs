@@ -758,7 +758,7 @@ pub fn fn_rank(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         Ok(n) => n,
         Err(e) => return Computed::Scalar(Value::Error(e)),
     };
-    let ns = match collect(&[args[1].clone()], ev) {
+    let ns = match crescentes(&args[1], ev) {
         Ok(ns) => ns,
         Err(e) => return Computed::Scalar(Value::Error(e)),
     };
@@ -771,16 +771,13 @@ pub fn fn_rank(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         false
     };
 
-    if !ns.iter().any(|&n| (n - val).abs() < 1e-12) {
+    // Em ordem: os menores vêm antes de `menores`, os maiores a partir de `ate`.
+    let menores = ns.partition_point(|&n| n < val);
+    let ate = ns.partition_point(|&n| n <= val);
+    if !ns[menores.saturating_sub(1)..ns.len().min(ate + 1)].iter().any(|&n| (n - val).abs() < 1e-12) {
         return err_na();
     }
-    let mut pos = 1;
-    for &n in &ns {
-        if if ascending { n < val } else { n > val } {
-            pos += 1;
-        }
-    }
-    Computed::Scalar(Value::Number(pos as f64))
+    Computed::Scalar(Value::Number((1 + if ascending { menores } else { ns.len() - ate }) as f64))
 }
 
 /// Os pares (x, y) das duas séries: a linha em que qualquer lado não é
@@ -1408,11 +1405,17 @@ pub fn fn_varpa(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     variancia_a(args, ev, false, false)
 }
 
-/// Números de uma matriz/intervalo, ordenados do menor para o maior.
-fn numeros_ordenados(ev: &Evaluator<'_>, node: &Node) -> Res<Vec<f64>> {
+/// Números de uma matriz/intervalo, ordenados do menor para o maior. Intervalo grande: os da
+/// faixa lida, ordenados uma vez por versão da aba (como em [`crescentes`]).
+fn numeros_ordenados(ev: &Evaluator<'_>, node: &Node) -> Res<std::sync::Arc<Vec<f64>>> {
+    if matches!(node, Node::Range { .. }) {
+        if let Some(v) = node_rect(node, ev).and_then(|r| ev.ctx.faixa_lida(&r)).and_then(|f| f.numeros_ordenados()) {
+            return Ok(v);
+        }
+    }
     let mut v = numeros_de(ev, node)?;
     v.sort_by(|a, b| a.total_cmp(b));
-    Ok(v)
+    Ok(std::sync::Arc::new(v))
 }
 
 fn posto(args: &[Node], ev: &Evaluator<'_>, medio: bool) -> Computed {
@@ -1421,10 +1424,12 @@ fn posto(args: &[Node], ev: &Evaluator<'_>, medio: bool) -> Computed {
             return Err(e);
         }
         let x = ev.number(&args[0])?;
-        let v = numeros_de(ev, &args[1])?;
+        let v = numeros_ordenados(ev, &args[1])?;
         let crescente = if has(args, 2) { ev.number(&args[2])? != 0.0 } else { false };
-        let melhores = v.iter().filter(|&&n| if crescente { n < x } else { n > x }).count();
-        let iguais = v.iter().filter(|&&n| n == x).count();
+        let menores = v.partition_point(|&n| n < x);
+        let ate = v.partition_point(|&n| n <= x);
+        let melhores = if crescente { menores } else { v.len() - ate };
+        let iguais = ate - menores;
         if iguais == 0 {
             return Err(e_nd());
         }
@@ -1889,6 +1894,32 @@ mod testes_reescrita {
 
     fn perto(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-9 * b.abs().max(1.0)
+    }
+
+    /// Faixa grande (números ordenados guardados) contra a contagem direta: empates, texto no meio,
+    /// as duas ordens e valor que não está na faixa.
+    #[test]
+    fn ordem_em_faixa_grande_bate_com_a_contagem() {
+        const N: u32 = 3000;
+        let mut s = Sheet::new("Plan1");
+        let v: Vec<f64> = (0..N).map(|r| ((r * 7919) % 701) as f64 - 300.0).collect();
+        for (r, x) in v.iter().enumerate() { s.set_cell_raw(r as u32, 0, x.to_string(), None); }
+        s.set_cell_raw(N, 0, "texto".into(), None);
+        let mut calc = |f: String| { s.set_cell_raw(0, 5, f, None); s.get_value(0, 5) };
+        for x in [-300.0, -1.0, 0.0, 57.0, 400.0] {
+            let (maiores, menores) = (v.iter().filter(|&&n| n > x).count() as f64, v.iter().filter(|&&n| n < x).count() as f64);
+            let iguais = v.iter().filter(|&&n| n == x).count() as f64;
+            for (ordem, melhores) in [(0, maiores), (1, menores)] {
+                for (f, esperado) in [("RANK", melhores + 1.0), ("RANK.EQ", melhores + 1.0), ("RANK.AVG", melhores + 1.0 + (iguais - 1.0) / 2.0)] {
+                    assert_eq!(calc(format!("={f}({x};A1:A{};{ordem})", N + 1)), Value::Number(esperado), "{f} {x} {ordem}");
+                }
+            }
+        }
+        for f in ["RANK", "RANK.EQ", "RANK.AVG"] {
+            for x in ["0,5", "-999", "999"] {
+                assert!(matches!(calc(format!("={f}({x};A1:A{})", N + 1)), Value::Error(e) if e.code == ErrorCode::Na), "{f} {x}");
+            }
+        }
     }
 
     #[test]

@@ -556,6 +556,8 @@ fn secao_atualizacao(app: &App) -> Element<'_, Msg> {
         linha(tr!("Atualizações"), inst.descricao(), procurar),
         ao_abrir,
         estado,
+        linha(tr!("Sua opinião"), tr!("Conte como está o uso, um defeito ou uma ideia."),
+            opcao(tr!("Enviar opinião…"), "message-circle", false, Msg::OpiniaoAbrir)),
     ].spacing(8).into()
 }
 
