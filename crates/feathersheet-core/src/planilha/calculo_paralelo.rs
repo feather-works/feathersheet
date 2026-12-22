@@ -39,7 +39,7 @@ use crate::formula::modelo_padrao::ModeloPadrao;
 use crate::formula::parser::parse_formula;
 use crate::planilha::data_table::DataTable;
 use crate::planilha::agregado::Agregado;
-use crate::planilha::faixa_lida::{FaixaLida, MAXIMO, MINIMO, TOTAL};
+use crate::planilha::faixa_lida::{Base, FaixaLida, MAXIMO, MINIMO, PESO_DA_VISTA, TOTAL};
 use crate::planilha::sheet::{mesmo_nome, CellData, Sheet};
 use crate::planilha::workbook::AbaViva;
 
@@ -111,10 +111,14 @@ type ChaveFaixa = (usize, u32, u32, u32, u32);
 #[derive(Default)]
 struct Faixas {
     mapa: Mutex<HashMap<ChaveFaixa, Arc<OnceLock<Option<Arc<FaixaLida>>>>>>,
+    /// A maior leitura feita de cada canto `(aba, linha, coluna, colunas)`.
+    bases: Mutex<HashMap<(usize, u32, u32, u32), Arc<Base>>>,
     celulas: AtomicUsize,
     /// Agregados por critério (SOMASES, CONT.SES…), montados das faixas
     /// acima uma vez por conjunto de faixas e usados por todas as threads.
     agregados: Mutex<HashMap<ChaveAgregado, Arc<OnceLock<Option<Arc<Agregado>>>>>>,
+    /// Quantas fórmulas já pediram cada conjunto (`agregado::VARRER_ANTES`).
+    pedidos: Mutex<HashMap<ChaveAgregado, u32>>,
     /// Grupos guardados nos agregados acima; passou do teto, para de agregar (conta direto).
     grupos: AtomicUsize,
 }
@@ -179,12 +183,21 @@ impl Contexto<'_, '_> {
             _ => (0, 0),
         };
         let n = linhas as u64 * colunas as u64;
-        if n > MAXIMO || self.faixas.celulas.fetch_add(n as usize, Ordering::Relaxed) + n as usize > TOTAL {
+        let canto = (aba, rect.r0, rect.c0, colunas);
+        let anterior = self.faixas.bases.lock().expect("bases").get(&canto).cloned();
+        let pronta = anterior.as_ref().filter(|b| b.valores.len() as u64 >= n);
+        let novas = if pronta.is_some() { PESO_DA_VISTA } else { n as usize };
+        if n > MAXIMO || self.faixas.celulas.fetch_add(novas, Ordering::Relaxed) + novas > TOTAL {
             return None;
+        }
+        if let Some(b) = pronta {
+            return Some(Arc::new(FaixaLida::da_base(rect.r0, rect.c0, linhas, colunas, b.clone())));
         }
         let antes = self.falhou.replace(false);
         let mut valores = Vec::with_capacity(n as usize);
-        for r in rect.r0..rect.r0 + linhas {
+        if let Some(b) = &anterior { valores.extend_from_slice(&b.valores); }
+        let lidas = if colunas == 0 { 0 } else { valores.len() as u32 / colunas };
+        for r in rect.r0 + lidas..rect.r0 + linhas {
             for c in rect.c0..rect.c0 + colunas {
                 valores.push(self.ler(aba, r, c));
             }
@@ -192,8 +205,23 @@ impl Contexto<'_, '_> {
         if self.falhou.get() {
             return None;
         }
+        // A segunda faixa do mesmo canto que cresce adianta outro tanto, como no cálculo da aba.
+        if anterior.is_some() {
+            let fim = usado.map_or(0, |u| u.r1).min(rect.r0 + (linhas * 2).min((MAXIMO / colunas as u64) as u32) - 1);
+            for r in rect.r0 + linhas..=fim {
+                valores.extend((rect.c0..rect.c0 + colunas).map(|c| self.ler(aba, r, c)));
+                if self.falhou.get() {
+                    valores.truncate((r - rect.r0) as usize * colunas as usize);
+                    break;
+                }
+            }
+            self.faixas.celulas.fetch_add(valores.len() - n as usize, Ordering::Relaxed);
+        }
         self.falhou.set(antes);
-        Some(Arc::new(FaixaLida::nova(rect.r0, rect.c0, linhas, colunas, valores)))
+        let base = Base::nova(valores);
+        let mut bases = self.faixas.bases.lock().expect("bases");
+        if bases.get(&canto).is_none_or(|b| b.valores.len() < base.valores.len()) { bases.insert(canto, base.clone()); }
+        Some(Arc::new(FaixaLida::da_base(rect.r0, rect.c0, linhas, colunas, base)))
     }
 
     fn ler(&self, aba: usize, row: u32, col: u32) -> Value {
@@ -399,6 +427,14 @@ impl EvalContext for Contexto<'_, '_> {
         let cheio = self.faixas.grupos.load(std::sync::atomic::Ordering::Relaxed) > crate::planilha::agregado::LIMITE_GRUPOS;
         let existente = self.faixas.agregados.lock().expect("agregados").get(&chave).cloned();
         if cheio && existente.is_none() { return None; }
+        if existente.is_none() && (linhas as u64).min(self.abas[aba].usado.as_ref().map_or(0, |u| u.r1 as u64 + 1)) * colunas as u64 <= MAXIMO {
+            use crate::planilha::agregado::{MAX_PEDIDOS, VARRER_ANTES};
+            let mut mapa = self.faixas.pedidos.lock().expect("pedidos");
+            if mapa.len() >= MAX_PEDIDOS { mapa.clear(); }
+            let pedidos = mapa.entry(chave.clone()).or_default();
+            *pedidos += 1;
+            if *pedidos <= VARRER_ANTES { return None; }
+        }
         let celula = existente.unwrap_or_else(|| self.faixas.agregados.lock().expect("agregados").entry(chave).or_default().clone());
         let contar = |a: Option<Arc<Agregado>>| {
             if let Some(a) = &a { self.faixas.grupos.fetch_add(a.len(), std::sync::atomic::Ordering::Relaxed); }

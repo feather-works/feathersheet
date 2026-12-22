@@ -28,7 +28,8 @@ pub struct FaixaLida {
     c0: u32,
     linhas: u32,
     colunas: u32,
-    valores: Vec<Value>,
+    /// Os valores são os `linhas × colunas` primeiros da base.
+    base: Arc<Base>,
     /// Posição do primeiro valor igual a cada chave, para a busca exata
     /// (`PROCX`, `PROCV` e `CORRESP` exatos) não varrer a lista a cada uma do milhão de linhas
     /// que a consultam. Montado na busca de número [`VARRER_ANTES_DO_INDICE`] + 1: um PROCV só não paga o
@@ -44,6 +45,55 @@ pub struct FaixaLida {
     /// `None` quando a faixa tem erro (quem chama lê de novo e devolve o erro).
     ordenados: std::sync::OnceLock<Option<std::sync::Arc<Vec<f64>>>>,
 }
+
+/// As células lidas a partir de um canto, divididas entre as faixas que começam ali com as mesmas colunas:
+/// `A$1:A2`, `A$1:A3`… (o acumulado de cada linha) copiavam a coluna inteira uma vez por fórmula.
+#[derive(Debug, Default)]
+pub(crate) struct Base {
+    pub valores: Vec<Value>,
+    parciais: std::sync::OnceLock<Parciais>,
+}
+
+impl Base {
+    pub(crate) fn nova(valores: Vec<Value>) -> Arc<Self> {
+        Arc::new(Base { valores, parciais: Default::default() })
+    }
+}
+
+/// O que SOMA, MÉDIA, CONT.NÚM, MÁXIMO e MÍNIMO acumulam, na ordem das células.
+#[derive(Clone, Copy, Debug)]
+pub struct Parcial {
+    pub soma: f64,
+    pub numeros: usize,
+    pub maximo: f64,
+    pub minimo: f64,
+}
+
+impl Parcial {
+    fn nova() -> Self {
+        Parcial { soma: std::iter::empty::<f64>().sum(), numeros: 0, maximo: f64::NEG_INFINITY, minimo: f64::INFINITY }
+    }
+
+    fn acrescentar(&mut self, valores: &[Value]) {
+        for v in valores {
+            if let Value::Number(n) = v {
+                self.soma += n;
+                self.numeros += 1;
+                if *n > self.maximo { self.maximo = *n; }
+                if *n < self.minimo { self.minimo = *n; }
+            }
+        }
+    }
+}
+
+/// O parcial antes de cada pedaço de [`MARCO`] células da base, e onde está o primeiro erro.
+#[derive(Debug)]
+struct Parciais {
+    marcos: Vec<Parcial>,
+    erro: Option<usize>,
+}
+
+const MARCO: usize = 64;
 
 static VAZIO: Value = Value::Empty;
 
@@ -74,10 +124,43 @@ fn chave_texto(t: &str) -> String {
 }
 
 impl FaixaLida {
+    #[cfg(test)]
     pub(crate) fn nova(r0: u32, c0: u32, linhas: u32, colunas: u32, valores: Vec<Value>) -> Self {
         debug_assert_eq!(valores.len() as u64, linhas as u64 * colunas as u64);
-        FaixaLida { r0, c0, linhas, colunas, valores, indice_exato: std::sync::OnceLock::new(), buscas_exatas: Default::default(),
+        Self::da_base(r0, c0, linhas, colunas, Base::nova(valores))
+    }
+
+    pub(crate) fn da_base(r0: u32, c0: u32, linhas: u32, colunas: u32, base: Arc<Base>) -> Self {
+        debug_assert!(base.valores.len() as u64 >= linhas as u64 * colunas as u64);
+        FaixaLida { r0, c0, linhas, colunas, base, indice_exato: std::sync::OnceLock::new(), buscas_exatas: Default::default(),
             ordenada: std::sync::OnceLock::new(), ordenados: std::sync::OnceLock::new() }
+    }
+
+    fn valores(&self) -> &[Value] {
+        &self.base.valores[..self.linhas as usize * self.colunas as usize]
+    }
+
+    /// Os números da faixa acumulados na ordem das células, ou o primeiro erro dela. Continua do marco mais
+    /// próximo: a soma é, bit a bit, a de percorrer tudo.
+    pub fn parcial(&self) -> Result<Parcial, crate::celulas::values::CellError> {
+        let p = self.base.parciais.get_or_init(|| {
+            let mut atual = Parcial::nova();
+            let mut marcos = Vec::with_capacity(self.base.valores.len() / MARCO + 1);
+            for pedaco in self.base.valores.chunks(MARCO) {
+                marcos.push(atual);
+                atual.acrescentar(pedaco);
+            }
+            marcos.push(atual);
+            Parciais { marcos, erro: self.base.valores.iter().position(|v| matches!(v, Value::Error(_))) }
+        });
+        let valores = self.valores();
+        if let Some(Value::Error(e)) = p.erro.and_then(|i| valores.get(i)) {
+            return Err(e.clone());
+        }
+        let marco = valores.len() / MARCO;
+        let mut parcial = p.marcos[marco];
+        parcial.acrescentar(&valores[marco * MARCO..]);
+        Ok(parcial)
     }
 
     /// Os números da faixa (texto, lógico e vazio de fora, como um intervalo numa função
@@ -85,7 +168,7 @@ impl FaixaLida {
     pub fn numeros_ordenados(&self) -> Option<std::sync::Arc<Vec<f64>>> {
         self.ordenados.get_or_init(|| {
             let mut v = Vec::new();
-            for valor in &self.valores {
+            for valor in self.valores() {
                 match valor {
                     Value::Number(n) => v.push(*n),
                     Value::Error(_) => return None,
@@ -117,7 +200,7 @@ impl FaixaLida {
                 return None;
             }
             let (mut textos, mut numeros) = (HashMap::new(), Vec::new());
-            for (i, v) in self.valores.iter().enumerate() {
+            for (i, v) in self.valores().iter().enumerate() {
                 match v {
                     Value::Number(x) if x.is_nan() => return None,
                     Value::Number(x) => numeros.push((*x, i as u32, i as u32)),
@@ -172,7 +255,7 @@ impl FaixaLida {
             // Por tipo: as posições e se ainda pode crescer / decrescer.
             let mut listas: [Option<(Vec<u32>, bool, bool)>; 2] = [Some((Vec::new(), true, true)), Some((Vec::new(), true, true))];
             let mut ultimo: [Option<&Value>; 2] = [None, None];
-            for (i, v) in self.valores.iter().enumerate() {
+            for (i, v) in self.valores().iter().enumerate() {
                 let k = match v {
                     Value::Number(_) => 0,
                     Value::Text(_) => 1,
@@ -214,7 +297,7 @@ impl FaixaLida {
         } else {
             &posicoes[posicoes.partition_point(|&p| p as usize >= n)..]
         };
-        let ordem = |i: usize, de: &Value| compare(&self.valores[s[i] as usize], de).unwrap_or(Equal);
+        let ordem = |i: usize, de: &Value| compare(&self.valores()[s[i] as usize], de).unwrap_or(Equal);
         let ponto = |pred: &dyn Fn(usize) -> bool| {
             let (mut baixo, mut alto) = (0, s.len());
             while baixo < alto {
@@ -231,8 +314,8 @@ impl FaixaLida {
             return escolher((a, e));
         }
         match modo {
-            -1 if a > 0 => escolher(bloco(&self.valores[s[a - 1] as usize])),
-            1 if a < s.len() => escolher(bloco(&self.valores[s[a] as usize])),
+            -1 if a > 0 => escolher(bloco(&self.valores()[s[a - 1] as usize])),
+            1 if a < s.len() => escolher(bloco(&self.valores()[s[a] as usize])),
             _ => Some(None),
         }
     }
@@ -242,7 +325,7 @@ impl FaixaLida {
         if self.colunas == 0 {
             return;
         }
-        for (i, v) in self.valores.iter().enumerate() {
+        for (i, v) in self.valores().iter().enumerate() {
             if !matches!(v, Value::Empty) {
                 let (r, c) = (i / self.colunas as usize, i % self.colunas as usize);
                 visit(v, self.r0 + r as u32, self.c0 + c as u32);
@@ -251,6 +334,7 @@ impl FaixaLida {
     }
 
     /// O valor da célula (`row`, `col`) da aba — não da faixa.
+    #[inline]
     pub fn valor(&self, row: u32, col: u32) -> &Value {
         let (Some(r), Some(c)) = (row.checked_sub(self.r0), col.checked_sub(self.c0)) else {
             return &VAZIO;
@@ -258,7 +342,7 @@ impl FaixaLida {
         if r >= self.linhas || c >= self.colunas {
             return &VAZIO;
         }
-        &self.valores[r as usize * self.colunas as usize + c as usize]
+        &self.base.valores[r as usize * self.colunas as usize + c as usize]
     }
 }
 
@@ -269,7 +353,20 @@ pub(crate) struct Faixas {
     pub geracao: u64,
     pub celulas: usize,
     pub mapa: HashMap<(u32, u32, u32, u32), Arc<FaixaLida>>,
+    /// A maior leitura feita de cada canto `(linha, coluna, colunas)`.
+    pub bases: HashMap<(u32, u32, u32), Arc<Base>>,
 }
+
+impl Faixas {
+    pub(crate) fn esvaziar(&mut self) {
+        self.mapa = Default::default();
+        self.bases = Default::default();
+        self.celulas = 0;
+    }
+}
+
+/// O que uma faixa sobre base já lida conta no [`TOTAL`].
+pub(crate) const PESO_DA_VISTA: usize = 8;
 
 #[cfg(test)]
 mod testes {

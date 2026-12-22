@@ -4,7 +4,7 @@
 use crate::funcoes::fn_helpers::{erro_de_faixa, node_rect};
 use crate::formula::ast::Node;
 use crate::formula::evaluator::Evaluator;
-use crate::funcoes::fn_helpers::{arity, collect, err_num, err_value, has, linhas_com_conteudo, make_predicate, LeitorFaixa};
+use crate::funcoes::fn_helpers::{acumular, arity, collect, err_num, err_value, faixas_e_criterios, has, linhas_com_conteudo, parcial_da_faixa, LeitorFaixa};
 use crate::celulas::refs::Rect;
 use crate::funcoes::fn_helpers::{concluir, concluir_matriz, e_div0, e_nd, e_num, e_valor, matriz_de, num, numero, por_elemento, texto, valores_de, Res};
 use crate::celulas::values::to_number;
@@ -13,8 +13,8 @@ use crate::celulas::values::{Computed, ErrorCode, Value};
 
 /// `=SOMA(args...)`
 pub fn fn_sum(args: &[Node], ev: &Evaluator<'_>) -> Computed {
-    match collect(args, ev) {
-        Ok(nums) => Computed::Scalar(Value::Number(nums.iter().sum())),
+    match parcial_da_faixa(args, ev).map(|p| p.map(|p| p.soma)).unwrap_or_else(|| collect(args, ev).map(|nums| nums.iter().sum())) {
+        Ok(soma) => Computed::Scalar(Value::Number(soma)),
         Err(e) => Computed::Scalar(Value::Error(e)),
     }
 }
@@ -26,7 +26,6 @@ pub fn fn_sumif(args: &[Node], ev: &Evaluator<'_>) -> Computed {
     }
     let range_node = &args[0];
     let crit_val = ev.eval(&args[1]);
-    let pred = make_predicate(&crit_val);
     let sum_node = if has(args, 2) { &args[2] } else { range_node };
 
     let range_rect = match node_rect(range_node, ev) {
@@ -38,36 +37,10 @@ pub fn fn_sumif(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         None => range_rect.clone(),
     };
 
-    if let Some(grupo) = crate::funcoes::fn_helpers::grupo_agregado(ev, Some(&sum_rect), std::slice::from_ref(&range_rect), std::slice::from_ref(&crit_val)) {
-        return Computed::Scalar(Value::Number(grupo.soma));
+    match acumular(ev, Some(&sum_rect), std::slice::from_ref(&range_rect), std::slice::from_ref(&crit_val), &range_rect) {
+        Ok(g) => Computed::Scalar(Value::Number(g.soma)),
+        Err(e) => Computed::Scalar(Value::Error(e)),
     }
-
-    let criterio = LeitorFaixa::novo(ev, &range_rect);
-    let soma = LeitorFaixa::novo(ev, &sum_rect);
-    // Depois da última linha usada da faixa somada a soma é vazia e não
-    // acrescenta nada, passe o critério ou não: `A:A` para ali.
-    let linhas = linhas_com_conteudo(ev, range_rect.r1 - range_rect.r0 + 1, [&sum_rect]);
-    let mut sum = 0.0;
-    for r in range_rect.r0..range_rect.r0 + linhas {
-        for c in range_rect.c0..=range_rect.c1 {
-            let val = criterio.valor(ev, r, c);
-            if pred(&val) {
-                let r_offset = r - range_rect.r0;
-                let c_offset = c - range_rect.c0;
-                let sum_r = sum_rect.r0 + r_offset;
-                let sum_c = sum_rect.c0 + c_offset;
-                let sum_val = soma.valor(ev, sum_r, sum_c);
-                match &*sum_val {
-                    Value::Number(n) => sum += n,
-                    // Como o Excel: um erro na linha que casou é o resultado.
-                    Value::Error(e) => return Computed::Scalar(Value::Error(e.clone())),
-                    _ => {}
-                }
-            }
-        }
-    }
-
-    Computed::Scalar(Value::Number(sum))
 }
 
 /// `=ABS(n)`
@@ -492,54 +465,10 @@ pub fn fn_sumifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
-    struct CriteriaPair {
-        rect: Rect,
-        pred: crate::funcoes::fn_helpers::Predicate,
-        leitor: LeitorFaixa,
+    match faixas_e_criterios(args, 1, ev).and_then(|(rects, crits)| acumular(ev, Some(&sum_rect), &rects, &crits, &sum_rect)) {
+        Ok(g) => Computed::Scalar(Value::Number(g.soma)),
+        Err(e) => Computed::Scalar(Value::Error(e)),
     }
-
-    let (rects, crits) = match crate::funcoes::fn_helpers::faixas_e_criterios(args, 1, ev) {
-        Ok(x) => x,
-        Err(e) => return Computed::Scalar(Value::Error(e)),
-    };
-    if let Some(grupo) = crate::funcoes::fn_helpers::grupo_agregado(ev, Some(&sum_rect), &rects, &crits) {
-        return Computed::Scalar(Value::Number(grupo.soma));
-    }
-    let pairs: Vec<CriteriaPair> = rects.into_iter().zip(crits.iter())
-        .map(|(rect, crit)| CriteriaPair { leitor: LeitorFaixa::novo(ev, &rect), rect, pred: make_predicate(crit) })
-        .collect();
-
-    let soma = LeitorFaixa::novo(ev, &sum_rect);
-    // Como no SOMASE: depois da última linha usada da faixa somada não há
-    // o que somar.
-    let linhas = linhas_com_conteudo(ev, sum_rect.r1 - sum_rect.r0 + 1, [&sum_rect]);
-    let mut sum = 0.0;
-    for r in sum_rect.r0..sum_rect.r0 + linhas {
-        for c in sum_rect.c0..=sum_rect.c1 {
-            let r_off = r - sum_rect.r0;
-            let c_off = c - sum_rect.c0;
-            let mut pass = true;
-            for pair in &pairs {
-                let pr = pair.rect.r0 + r_off;
-                let pc = pair.rect.c0 + c_off;
-                let val = pair.leitor.valor(ev, pr, pc);
-                let val: &Value = &val;
-                if !(pair.pred)(&val) {
-                    pass = false;
-                    break;
-                }
-            }
-            if pass {
-                let val = soma.valor(ev, r, c);
-                if let Value::Error(e) = &*val { return Computed::Scalar(Value::Error(e.clone())); }
-                if let Value::Number(n) = *val {
-                    sum += n;
-                }
-            }
-        }
-    }
-
-    Computed::Scalar(Value::Number(sum))
 }
 
 /// `=SOMARPRODUTO(faixa1; faixa2; ...)` / `=SUMPRODUCT(...)`

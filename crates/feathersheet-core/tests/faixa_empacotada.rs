@@ -153,11 +153,13 @@ fn soltar_faixas_nao_joga_fora_o_indice_dos_ses() {
     }
     let soma = Rect::new(0, 1, 4999, 1);
     let criterio = [Rect::new(0, 0, 4999, 0)];
-    let antes = s.agregado(Some(&soma), &criterio, None).expect("índice montado");
+    // Os primeiros pedidos varrem a coluna; o índice só é montado quando muitas fórmulas usam as faixas.
+    let pedir = |s: &Sheet| (0..10).find_map(|_| s.agregado(Some(&soma), &criterio, None)).expect("índice montado");
+    let antes = pedir(&s);
     s.soltar_faixas(); // o pulso do monitor, a cada segundo
     let depois = s.agregado(Some(&soma), &criterio, None).unwrap();
     assert!(std::sync::Arc::ptr_eq(&antes, &depois), "o índice tem de ser o mesmo, sem remontar");
     s.set_cell(3, 1, "-7");
-    let novo = s.agregado(Some(&soma), &criterio, None).unwrap();
+    let novo = pedir(&s);
     assert!(!std::sync::Arc::ptr_eq(&antes, &novo), "a aba mudou: aí sim remonta");
 }

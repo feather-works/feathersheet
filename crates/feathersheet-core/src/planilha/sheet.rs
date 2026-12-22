@@ -1626,9 +1626,7 @@ impl Sheet {
     /// (1 s) refazia o índice do `MÍNIMOSES` de 13,7 milhões de linhas
     /// (1,9 s) a cada segundo — o app "meio lerdo" de 17/10/2026.
     pub fn soltar_faixas(&self) {
-        let mut faixas = self.faixas.borrow_mut();
-        faixas.mapa = Default::default();
-        faixas.celulas = 0;
+        self.faixas.borrow_mut().esvaziar();
     }
 
     /// O agregado por critério das faixas (todas desta aba, de mesmo
@@ -1638,7 +1636,7 @@ impl Sheet {
     /// célula, como antes. Ver [`crate::planilha::agregado`].
     pub fn agregado(&self, soma: Option<&Rect>, criterios: &[Rect], host: Option<&dyn Hospedeiro>)
         -> Option<std::sync::Arc<crate::planilha::agregado::Agregado>> {
-        use crate::planilha::agregado::{Agregado, Area, MINIMO};
+        use crate::planilha::agregado::{Agregado, Area, MAX_PEDIDOS, MINIMO, VARRER_ANTES};
         let primeiro = criterios.first()?;
         if !self.deps.volatiles.is_empty() || corrente::voltando() {
             return None;
@@ -1662,18 +1660,28 @@ impl Sheet {
             let mut agregados = self.agregados.borrow_mut();
             if agregados.geracao != geracao {
                 agregados.mapa.clear();
+                // Faixas que já tiveram muitas fórmulas terão de novo: montar logo, sem varrer antes a cada edição.
+                agregados.pedidos.retain(|_, n| *n > VARRER_ANTES);
                 agregados.grupos = 0;
                 agregados.geracao = geracao;
             }
             if let Some(a) = agregados.mapa.get(&chave) {
-                return Some(a.clone());
+                return a.clone();
             }
             // Sem faixa agregada (`CONT.SES`), a contagem de linhas é a mesma
             // de qualquer agregado com estes critérios: reaproveita.
             if soma.is_none() {
-                if let Some(a) = agregados.mapa.iter().find(|(k, _)| k.1 == chave.1).map(|(_, a)| a.clone()) {
+                if let Some(a) = agregados.mapa.iter().find(|(k, a)| k.1 == chave.1 && a.is_some()).and_then(|(_, a)| a.clone()) {
                     return Some(a);
                 }
+            }
+            // Poucas fórmulas nestas faixas: varrer sai mais barato que montar. Acima do que a faixa lida
+            // guarda a varredura é célula a célula, e aí não compensa esperar.
+            if linhas * colunas <= crate::planilha::faixa_lida::MAXIMO || self.max_row as u64 * colunas <= crate::planilha::faixa_lida::MAXIMO {
+                if agregados.pedidos.len() >= MAX_PEDIDOS { agregados.pedidos.clear(); }
+                let pedidos = agregados.pedidos.entry(chave.clone()).or_default();
+                *pedidos += 1;
+                if *pedidos <= VARRER_ANTES { return None; }
             }
         }
         // Além da área usada tudo é vazio: lê só até onde a faixa que começa mais acima
@@ -1683,7 +1691,7 @@ impl Sheet {
         let r0 = criterios.iter().chain(soma).map(|r| r.r0).min().unwrap_or(primeiro.r0);
         let c0 = criterios.iter().chain(soma).map(|r| r.c0).min().unwrap_or(primeiro.c0);
         if self.is_empty() || r0 > usado.r1 || c0 > usado.c1 {
-            return Some(std::sync::Arc::new(Agregado::so_vazias(linhas * colunas)));
+            return Some(std::sync::Arc::new(Agregado::so_vazias(linhas * colunas, criterios.len())));
         }
         let total = linhas * colunas;
         let mut linhas = (linhas as u32).min(usado.r1 - r0 + 1);
@@ -1705,7 +1713,7 @@ impl Sheet {
                 let (row, col) = (criterios[i].r0 + r, criterios[i].c0 + c);
                 match self.cru_rapido(row, col) {
                     Rapido::Cru(cru, literal) => leitor.borrow_mut().do_cru(cru, literal),
-                    Rapido::Vazia => Ok(Some(leitor.borrow_mut().vazia())),
+                    Rapido::Vazia => Ok(leitor.borrow_mut().vazia()),
                     Rapido::Lento => {
                         let v = self.get_value_em(row, col, host);
                         leitor.borrow_mut().da_celula(&v)
@@ -1727,21 +1735,22 @@ impl Sheet {
                 }
             },
             || std::mem::take(&mut leitor.borrow_mut().chaves),
-        )?;
+        );
         if corrente::voltando() {
             return None;
         }
-        let agregado = std::sync::Arc::new(agregado.com_total(total, linhas as u64 * colunas as u64));
+        let agregado = agregado.map(|a| std::sync::Arc::new(a.com_total(total, linhas as u64 * colunas as u64)));
+        let grupos = agregado.as_ref().map_or(0, |a| a.len());
         if self.geracao.get() == geracao {
             let mut agregados = self.agregados.borrow_mut();
-            if agregados.grupos + agregado.len() > crate::planilha::agregado::LIMITE_GRUPOS {
+            if agregados.grupos + grupos > crate::planilha::agregado::LIMITE_GRUPOS {
                 agregados.mapa.clear();
                 agregados.grupos = 0;
             }
-            agregados.grupos += agregado.len();
+            agregados.grupos += grupos;
             agregados.mapa.insert(chave, agregado.clone());
         }
-        Some(agregado)
+        agregado
     }
 
     /// Algo na aba mudou (ou pode ter mudado): as faixas guardadas não
@@ -1763,7 +1772,7 @@ impl Sheet {
     /// chama lê célula por célula, como antes.
     pub fn faixa_lida(&self, rect: &Rect, host: Option<&dyn Hospedeiro>)
         -> Option<std::sync::Arc<crate::planilha::faixa_lida::FaixaLida>> {
-        use crate::planilha::faixa_lida::{FaixaLida, MAXIMO, MINIMO, TOTAL};
+        use crate::planilha::faixa_lida::{Base, FaixaLida, MAXIMO, MINIMO, PESO_DA_VISTA, TOTAL};
         if !self.deps.volatiles.is_empty() || corrente::voltando() {
             return None;
         }
@@ -1776,8 +1785,7 @@ impl Sheet {
         {
             let mut faixas = self.faixas.borrow_mut();
             if faixas.geracao != geracao {
-                faixas.mapa.clear();
-                faixas.celulas = 0;
+                faixas.esvaziar();
                 faixas.geracao = geracao;
             }
             if let Some(f) = faixas.mapa.get(&chave) {
@@ -1797,26 +1805,52 @@ impl Sheet {
         if n > MAXIMO {
             return None;
         }
-        // O empréstimo do mapa fica solto aqui: ler pode calcular fórmulas
-        // que pedem outras faixas desta mesma aba.
-        let mut valores = Vec::with_capacity(n as usize);
-        for r in rect.r0..rect.r0 + linhas {
-            for c in rect.c0..rect.c0 + colunas {
-                valores.push(self.get_value_em(r, c, host));
+        let n = n as usize;
+        let canto = (rect.r0, rect.c0, colunas);
+        let anterior = self.faixas.borrow().bases.get(&canto).cloned();
+        let (base, novas) = match anterior {
+            Some(b) if b.valores.len() >= n => (b, PESO_DA_VISTA),
+            anterior => {
+                // O empréstimo do mapa fica solto aqui: ler pode calcular fórmulas
+                // que pedem outras faixas desta mesma aba.
+                let mut valores = Vec::with_capacity(n);
+                if let Some(b) = &anterior { valores.extend_from_slice(&b.valores); }
+                let lidas = if colunas == 0 { 0 } else { valores.len() as u32 / colunas };
+                for r in rect.r0 + lidas..rect.r0 + linhas {
+                    for c in rect.c0..rect.c0 + colunas {
+                        valores.push(self.get_value_em(r, c, host));
+                    }
+                }
+                // A segunda faixa do mesmo canto que cresce: adianta outro tanto do que já está pronto (sem
+                // calcular nada), para o acumulado de cada linha não copiar tudo de novo.
+                if anterior.is_some() {
+                    let fim = usado.r1.min(rect.r0 + (linhas * 2).min((MAXIMO / colunas as u64) as u32) - 1);
+                    'adiante: for r in rect.r0 + linhas..=fim {
+                        for c in rect.c0..rect.c0 + colunas {
+                            if matches!(self.cru_rapido(r, c), Rapido::Lento) {
+                                valores.truncate((r - rect.r0) as usize * colunas as usize);
+                                break 'adiante;
+                            }
+                            valores.push(self.get_value_em(r, c, host));
+                        }
+                    }
+                }
+                let novas = valores.len();
+                (Base::nova(valores), novas)
             }
-        }
+        };
         if corrente::voltando() {
             return None;
         }
-        let faixa = std::sync::Arc::new(FaixaLida::nova(rect.r0, rect.c0, linhas, colunas, valores));
+        let faixa = std::sync::Arc::new(FaixaLida::da_base(rect.r0, rect.c0, linhas, colunas, base.clone()));
         if self.geracao.get() == geracao {
             let mut faixas = self.faixas.borrow_mut();
-            if faixas.celulas + n as usize > TOTAL {
-                faixas.mapa.clear();
-                faixas.celulas = 0;
+            if faixas.celulas + novas > TOTAL {
+                faixas.esvaziar();
             }
-            faixas.celulas += n as usize;
+            faixas.celulas += novas;
             faixas.mapa.insert(chave, faixa.clone());
+            faixas.bases.insert(canto, base);
         }
         Some(faixa)
     }

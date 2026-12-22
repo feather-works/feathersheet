@@ -86,6 +86,16 @@ pub fn collect(args: &[Node], ev: &Evaluator<'_>) -> Result<Vec<f64>, CellError>
     Ok(out)
 }
 
+/// O [`collect`] de um intervalo só, já acumulado: `SOMA(C$2:C$200000)` em cada linha (a participação no
+/// total) e `SOMA(C$2:C2)` (o acumulado) não percorrem a coluna a cada fórmula. `None`: usar o `collect`.
+pub fn parcial_da_faixa(args: &[Node], ev: &Evaluator<'_>) -> Option<Result<crate::planilha::faixa_lida::Parcial, CellError>> {
+    let [no @ Node::Range { sheet, .. }] = args else { return None };
+    if sheet.as_deref().is_some_and(|s| s.contains(':')) { return None; }
+    // A pergunta também garante as matrizes derramadas da outra aba, como na leitura célula a célula.
+    ev.ctx.ultima_linha_usada(sheet.as_deref())?;
+    Some(ev.ctx.faixa_lida(&node_rect(no, ev)?)?.parcial())
+}
+
 /// Um critério de `SOMASE`/`CONT.SE` já transformado em pergunta.
 pub type Predicate = Box<dyn Fn(&Value) -> bool>;
 
@@ -108,6 +118,7 @@ impl LeitorFaixa {
     }
 
     /// O valor da célula (`row`, `col`) da aba do intervalo.
+    #[inline]
     pub fn valor(&self, ev: &Evaluator<'_>, row: u32, col: u32) -> std::borrow::Cow<'_, Value> {
         match &self.lida {
             Some(f) => std::borrow::Cow::Borrowed(f.valor(row, col)),
@@ -167,48 +178,99 @@ pub fn node_rect(node: &Node, ev: &crate::formula::evaluator::Evaluator<'_>) -> 
     }
 }
 
-/// O grupo agregado das faixas para estes critérios, quando todos são de
-/// igualdade simples ou de comparação com número (`">10"`, `"<=5"`) e o
-/// contexto tem o agregado montado (ou consegue montar). `None`: a função
-/// varre célula por célula, como sempre. Ver [`crate::planilha::agregado`].
-pub fn grupo_agregado(ev: &Evaluator<'_>, soma: Option<&crate::celulas::refs::Rect>,
-    faixas: &[crate::celulas::refs::Rect], criterios: &[Value]) -> Option<crate::planilha::agregado::Grupo> {
-    use crate::planilha::agregado::ChaveCriterio;
-    if faixas.is_empty() || faixas.len() != criterios.len() {
-        return None;
-    }
-    let grupo = match criterios.iter().map(ChaveCriterio::alternativas).collect::<Option<Vec<_>>>() {
-        Some(alternativas) => ev.ctx.agregado(soma, faixas)?.grupo_de(&alternativas)?,
-        None => {
-            // Com comparação de número a conta passa pelos grupos (um por valor distinto), não pelas linhas:
-            // 2000 SOMASES(...;">x") sobre 200 mil linhas iam de 4,5 s para milissegundos (#142).
-            let testes = criterios.iter().map(teste_de_grupo).collect::<Option<Vec<_>>>()?;
-            ev.ctx.agregado(soma, faixas)?.grupo_filtrado(|tupla| tupla.iter().zip(&testes).all(|(k, t)| t(k)))
+/// O que acumulam as posições que passam em todos os pares `(faixa; critério)`: a conta de SOMASE, CONT.SE,
+/// MÉDIASE, SOMASES, CONT.SES, MÉDIASES, MÁXIMOSES e MÍNIMOSES. `alvo` é a faixa somada (sem ela só se
+/// contam linhas) e `forma` dá as linhas e colunas percorridas. Pelo agregado das faixas quando o contexto
+/// tem ([`crate::planilha::agregado`]), senão célula por célula, com o mesmo resultado.
+pub fn acumular(ev: &Evaluator<'_>, alvo: Option<&crate::celulas::refs::Rect>, faixas: &[crate::celulas::refs::Rect],
+    criterios: &[Value], forma: &crate::celulas::refs::Rect) -> Result<crate::planilha::agregado::Grupo, CellError> {
+    use crate::planilha::agregado::{ChaveCriterio, Grupo, MINIMO};
+    let (linhas, colunas) = (forma.r1 - forma.r0 + 1, forma.c1 - forma.c0 + 1);
+    let grande = linhas as u64 * colunas as u64 >= MINIMO;
+    // A soma de uma chave só sai na ordem das linhas nos dois caminhos; a que junta chaves, compensada.
+    let compensar = grande && !criterios.iter().all(|c| ChaveCriterio::alternativas(c).is_some_and(|a| a.len() == 1));
+    if grande {
+        // A mesma faixa em dois critérios (de uma data até outra) é uma coluna só do agregado.
+        let mut unicas: Vec<crate::celulas::refs::Rect> = Vec::with_capacity(faixas.len());
+        let mut por_faixa: Vec<Vec<&Value>> = Vec::with_capacity(faixas.len());
+        for (f, c) in faixas.iter().zip(criterios) {
+            match unicas.iter().position(|u| u == f) {
+                Some(i) => por_faixa[i].push(c),
+                None => { unicas.push(f.clone()); por_faixa.push(vec![c]); }
+            }
         }
+        // NaN: o grupo pega um erro da faixa agregada; a varredura célula a célula devolve qual.
+        if let Some(g) = ev.ctx.agregado(alvo, &unicas).and_then(|a| a.consultar(&por_faixa))
+            .filter(|g| g.soma.is_finite() && !g.maximo.is_nan()) {
+            return Ok(if compensar { g.compensar() } else { g });
+        }
+    }
+    let pares: Vec<(LeitorFaixa, &crate::celulas::refs::Rect, Predicate)> = faixas.iter().zip(criterios)
+        .map(|(f, c)| (LeitorFaixa::novo(ev, f), f, make_predicate(c))).collect();
+    let somada = alvo.map(|a| (LeitorFaixa::novo(ev, a), a));
+    // Depois da última linha usada da faixa somada nada soma; sem ela, depois da de todas as faixas tudo é
+    // vazio e conta de uma vez, se o vazio passa: `A:A` para ali.
+    let usadas = match alvo {
+        Some(a) => linhas_com_conteudo(ev, linhas, [a]),
+        None => linhas_com_conteudo(ev, linhas, faixas),
     };
-    // NaN: o grupo pega um erro da faixa agregada; a varredura célula a célula devolve qual.
-    Some(grupo).filter(|g| !g.soma.is_nan() && !g.maximo.is_nan())
+    let mut total = Grupo::default();
+    if alvo.is_none() && usadas < linhas && pares.iter().all(|(_, _, casa)| casa(&Value::Empty)) {
+        total.linhas = (linhas - usadas) as u64 * colunas as u64;
+    }
+    for r in 0..usadas {
+        for c in 0..colunas {
+            if !pares.iter().all(|(leitor, f, casa)| casa(&leitor.valor(ev, f.r0 + r, f.c0 + c))) {
+                continue;
+            }
+            total.acrescentar(match &somada {
+                None => None,
+                Some((leitor, a)) => match &*leitor.valor(ev, a.r0 + r, a.c0 + c) {
+                    Value::Number(n) => Some(*n),
+                    // Como o Excel: um erro na linha que casou é o resultado.
+                    Value::Error(e) => return Err(e.clone()),
+                    _ => None,
+                },
+            });
+        }
+    }
+    Ok(if compensar { total.compensar() } else { total })
 }
 
-/// Se a chave de um grupo casa com o critério: igualdade simples pelas alternativas; comparação (`<`, `<=`, `>`,
-/// `>=`) com número só casa número, como o [`make_predicate`]. Vazia nunca casa com a comparação, então as
-/// posições além da área usada não entram. `None`: outro critério (curinga, `<>`, comparação de texto).
-fn teste_de_grupo(criterio: &Value) -> Option<Box<dyn Fn(&crate::planilha::agregado::ChaveCriterio) -> bool + '_>> {
-    use crate::planilha::agregado::ChaveCriterio;
-    if let Some(alternativas) = ChaveCriterio::alternativas(criterio) {
-        return Some(Box::new(move |k| alternativas.contains(k)));
-    }
-    let Value::Text(texto) = criterio else { return None };
-    let (op, resto) = partir_comparacao(texto.trim())?;
-    let Value::Number(x) = alvo_do_criterio(resto) else { return None };
-    let casa: fn(f64, f64) -> bool = match op {
-        Comparacao::Lt => |y, x| y < x,
-        Comparacao::Le => |y, x| y <= x,
-        Comparacao::Gt => |y, x| y > x,
-        Comparacao::Ge => |y, x| y >= x,
-        Comparacao::Eq | Comparacao::Ne => return None,
+/// Onde a resposta de um critério muda numa lista em ordem: fora dali ela é uma só para todos os números e
+/// uma só para todos os textos. Ver [`crate::planilha::agregado`].
+pub(crate) enum Pivo {
+    /// Perto deste número; `true`: qualquer texto pode casar (`"=2"` casa o texto "2").
+    Numero(f64, bool),
+    /// Neste texto, em minúsculas.
+    Texto(String),
+    /// Nos textos que começam assim (o que vem antes do primeiro curinga), em minúsculas.
+    Prefixo(String),
+    Nenhum,
+}
+
+pub(crate) fn pivo_do_criterio(criterio: &Value) -> Pivo {
+    let texto = match criterio {
+        Value::Number(x) => return Pivo::Numero(*x, false),
+        Value::Empty => return Pivo::Numero(0.0, false),
+        Value::Text(t) => t,
+        _ => return Pivo::Nenhum,
     };
-    Some(Box::new(move |k| matches!(k, ChaveCriterio::Numero(b) if casa(f64::from_bits(*b), x))))
+    let partes = partir_comparacao(texto.trim());
+    let igualdade = partes.is_none_or(|(op, _)| matches!(op, Comparacao::Eq | Comparacao::Ne));
+    match alvo_do_criterio(partes.map_or(texto.trim(), |(_, resto)| resto)) {
+        Value::Number(x) => Pivo::Numero(x, igualdade),
+        Value::Text(t) => {
+            // Sem operador o texto vale como veio, com os espaços.
+            let t = if partes.is_some() { t } else { texto.clone() };
+            if igualdade && t.contains(['*', '?']) {
+                Pivo::Prefixo(compilar_curinga(&t).into_iter().map_while(|p| match p { Pedaco::Igual(c) => Some(c), _ => None }).collect())
+            } else {
+                Pivo::Texto(t.to_lowercase())
+            }
+        }
+        _ => Pivo::Nenhum,
+    }
 }
 
 /// Transforma o critério em uma pergunta que se faz a cada valor.
@@ -427,6 +489,10 @@ fn terminador_de_linha_js(c: char) -> bool {
 /// regular porque o crate não tem dependência — e porque transformar texto da
 /// pessoa em expressão regular é como se convida uma injeção para entrar.
 fn combina_curinga(padrao: &[Pedaco], texto: &str) -> bool {
+    if texto.is_ascii() {
+        let t = texto.as_bytes();
+        return combina(padrao, t.len(), |i| t[i].to_ascii_lowercase() as char, false);
+    }
     let t: Vec<char> = texto.chars().map(minuscula).collect();
     combina_chars(padrao, &t, false)
 }
@@ -434,17 +500,22 @@ fn combina_curinga(padrao: &[Pedaco], texto: &str) -> bool {
 /// O mesmo casamento sobre caracteres já em minúscula. `livre`: o curinga atravessa quebra de linha
 /// (LOCALIZAR e o LIKE do =SQL; os critérios seguem o TypeScript, que não atravessava).
 pub(crate) fn combina_chars(padrao: &[Pedaco], t: &[char], livre: bool) -> bool {
+    combina(padrao, t.len(), |i| t[i], livre)
+}
+
+/// `t(i)`: o caractere `i` dos `n` do texto.
+fn combina(padrao: &[Pedaco], n: usize, t: impl Fn(usize) -> char, livre: bool) -> bool {
     let terminador_de_linha_js = |c: char| !livre && terminador_de_linha_js(c);
     let (mut ti, mut pi) = (0usize, 0usize);
     let mut volta: Option<(usize, usize)> = None;
 
-    while ti < t.len() {
+    while ti < n {
         match padrao.get(pi) {
-            Some(Pedaco::Um) if !terminador_de_linha_js(t[ti]) => {
+            Some(Pedaco::Um) if !terminador_de_linha_js(t(ti)) => {
                 ti += 1;
                 pi += 1;
             }
-            Some(Pedaco::Igual(c)) if *c == t[ti] => {
+            Some(Pedaco::Igual(c)) if *c == t(ti) => {
                 ti += 1;
                 pi += 1;
             }
@@ -456,7 +527,7 @@ pub(crate) fn combina_chars(padrao: &[Pedaco], t: &[char], livre: bool) -> bool 
                 Some((p, t0)) => {
                     // Um '*' não pode atravessar o terminador de linha:
                     // no TS ele foi compilado para '.*', não para '[\s\S]*'.
-                    if terminador_de_linha_js(t[t0]) { return false; }
+                    if terminador_de_linha_js(t(t0)) { return false; }
                     pi = p + 1;
                     ti = t0 + 1;
                     volta = Some((p, t0 + 1));

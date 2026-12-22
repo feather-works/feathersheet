@@ -226,7 +226,7 @@ Testes: `feathersheet-core` 839 (829 + 10 do módulo), `feathersheet-io` 229
   de critério (soma, contagem, máximo, mínimo por grupo); `SOMASE(S)`,
   `CONT.SE(S)`, `MÉDIASE(S)`, `MÁXIMOSES`, `MÍNIMOSES` consultam o mapa
   quando todos os critérios são de igualdade simples (número ≠ 0, texto sem
-  operador/curinga). `CONT.SES` reaproveita o agregado de qualquer soma com
+  operador/curinga). Desde a 0.5.5 `>`, `<>` e curinga também (ver o HISTORICO). `CONT.SES` reaproveita o agregado de qualquer soma com
   os mesmos critérios. Guardado em `Sheet::agregados` até a aba mudar
   (mesma `geracao` das faixas lidas); `EvalContext::agregado`. Lê o cru
   colunar (`Sheet::cru_rapido`) e passa cada texto do pool para minúscula

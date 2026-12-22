@@ -16,8 +16,45 @@
   MÉDIA.INTERNA ganham pelo mesmo ajudante. Medido com `examples/medir_posicao.rs 20000`
   (1000 fórmulas, 20 mil linhas, 2 rodadas), em ms, da aba / paralelo: ORDEM.EQ 96–108 / 16–24 → 3–5 / 2; ORDEM.MÉD
   95–97 / 17–21 → 1–3 / 2–4; ORDEM.PORCENTUAL 359–372 / 58–60 → 1–2 / 2; mesma conferência. O exemplo mede também
-  CONT.SE com `>`, `<>` e curinga e SOMASE com `>`, que seguem varrendo a coluna (próximos da lista).
+  CONT.SE com `>`, `<>` e curinga e SOMASE com `>` (consertados no item seguinte).
   Teste `ordem_em_faixa_grande_bate_com_a_contagem`.
+- **Fórmulas de critério e totais de coluna sem reler a faixa (22/12/2026):**
+  - `>`, `<>`, `=` e curinga em SOMASE, SOMASES, CONT.SE, CONT.SES, MÉDIASE, MÉDIASES, MÁXIMOSES e MÍNIMOSES: as oito
+    passam por `fn_helpers::acumular`, e o agregado (`planilha/agregado.rs`) ganhou as chaves em ordem com uma árvore de
+    somas. As 3 primeiras fórmulas sobre as mesmas faixas varrem direto (`VARRER_ANTES`): uma fórmula só não paga o
+    índice a cada edição.
+  - SOMA, MÉDIA, MÁXIMO, MÍNIMO e CONT.NÚM de uma faixa só (128 células ou mais) usam os parciais da faixa lida
+    (`FaixaLida::parcial`), e as faixas que começam na mesma célula dividem a leitura (`C$1:C2`, `C$1:C3`…).
+  - Medido com `examples/medir_formulas.rs 20000`, em ms, 2 rodadas alternadas, recálculo total (da aba / paralelo);
+    mudar uma célula dá as mesmas proporções:
+
+  | Fórmulas | Antes | Depois |
+  |---|---|---|
+  | 1000 CONT.SE `>` | 276–278 / 58–79 | 22–34 / 18–26 |
+  | 1000 CONT.SE `<>` | 655–666 / 100–127 | 11–15 / 4–6 |
+  | 1000 CONT.SE curinga | 1862–2278 / 163–164 | 10–15 / 4–6 |
+  | 1000 SOMASE `>` | 295–312 / 54–59 | 24–31 / 15–22 |
+  | 1000 SOMASE `<>` | 479–792 / 114–115 | 10–13 / 4–7 |
+  | 1000 MÉDIASES `<>` e `>` | 691–1304 / 132–160 | 41–63 / 22–33 |
+  | 1000 MÁXIMOSES curinga | 2496–2573 / 129–223 | 13–24 / 5–8 |
+  | SOMARPRODUTO(1/CONT.SE) | 366–631 / 206–368 | 11–24 / 5–9 |
+  | 5000 CONT.SE acumulado (`A$1:A{n}`) | 1867–2152 / 583–815 | 132–238 / 24–42 |
+  | 5000 SOMA acumulada (`C$1:C{n}`) | 506–782 / 167–261 | 9–19 / 5–7 |
+  | 1000 `C{n}/SOMA(coluna)` | 112–206 / 111–183 | 17–21 / 6–20 |
+  | 1000 MÉDIA + MÁXIMO da coluna | 186–356 / 181–292 | 2–3 / 2–3 |
+
+  - Muda o último algarismo de SOMASE(S)/MÉDIASE(S) em faixa de 2048 células ou mais com `<>`, curinga ou critério que
+    junta valores: a soma é compensada, como a do `">"` já era na 0.5.4 (948719380,0000072 → 948719379,9999999).
+    O `">0,3"` agrupado também passa a respeitar a tolerância de 15 algarismos da comparação, como a varredura.
+  - Memória: o índice só nasce no primeiro critério fora da igualdade e segue o teto de grupos por aba
+    (`LIMITE_GRUPOS`); as leituras divididas seguem o teto das faixas (`TOTAL`).
+    Pico do processo com 200 mil linhas e chave única em cada uma, o pior caso: 180 → 309 MB (antes não havia
+    agregado para `<>`); com 5000 SOMA acumulada, 884 → 181 MB.
+  - Testes: `tests/criterios.rs` compara com a conta célula a célula, bit a bit, antes e depois de editar.
+  - Medido e deixado: SUBTOTAL de coluna inteira (cerca de 1 ms por fórmula em 20 mil linhas), FILTRO, ÚNICO,
+    CLASSIFICAR, SOMARPRODUTO com condição, TEXTO; o saldo que soma a própria coluna (`SOMA(J$1:J{n-1})` em J) segue
+    quadrático; SOMASE com faixa somada menor que a do critério só lê além dela em faixa pequena.
+  - Pendente para o `VERSOES` da 0.5.5: "Fórmulas de critério, totais e acumulados mais rápidos".
 - **Os comandos de macro da Ajuda existem (21/12/2026):** `range.style({…})` e `sheet.style(…)` não existiam no motor, e
   a macro de exemplo do editor parava neles; também `sheet.goToSheet`, `sheet.sheets()` sem nome, `setShowGridlines` e
   `autoFitColumn`. O `style` passa cada chave pela validação do `setX` dela (`operacoes_formato::estilo_do_objeto`).

@@ -3,8 +3,8 @@
 use crate::funcoes::fn_helpers::{erro_de_faixa, node_rect};
 use crate::formula::ast::Node;
 use crate::formula::evaluator::Evaluator;
-use crate::funcoes::fn_helpers::{arity, collect, err_na, err_num, err_value, has, linhas_com_conteudo, make_predicate, LeitorFaixa};
-use crate::celulas::refs::Rect;
+use crate::funcoes::fn_helpers::{acumular, arity, collect, err_na, err_num, err_value, faixas_e_criterios, has, parcial_da_faixa};
+use crate::planilha::agregado::Grupo;
 use crate::funcoes::fn_helpers::{concluir, concluir_matriz, e_div0, e_nd, e_num, e_valor, numero, numeros_de, numeros_de_todos, por_elemento, valores_de, Res};
 use crate::funcoes::fn_math::pares_numericos;
 use crate::celulas::values::to_number;
@@ -29,6 +29,13 @@ pub fn mediana_numerica(nums: &mut [f64]) -> Result<f64, ErrorCode> {
 
 /// `=MÉDIA(args...)` / `=AVERAGE(args...)`
 pub fn fn_average(args: &[Node], ev: &Evaluator<'_>) -> Computed {
+    if let Some(p) = parcial_da_faixa(args, ev) {
+        return Computed::Scalar(match p {
+            Ok(p) if p.numeros == 0 => Value::erro(ErrorCode::Div0),
+            Ok(p) => Value::Number(p.soma / p.numeros as f64),
+            Err(e) => Value::Error(e),
+        });
+    }
     match collect(args, ev) {
         Ok(nums) => match media_numerica(&nums) {
             Ok(n) => Computed::Scalar(Value::Number(n)),
@@ -40,6 +47,9 @@ pub fn fn_average(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 
 /// `=MÁXIMO(args...)` / `=MAX(args...)`
 pub fn fn_max(args: &[Node], ev: &Evaluator<'_>) -> Computed {
+    if let Some(p) = parcial_da_faixa(args, ev) {
+        return concluir(p.map(|p| Value::Number(if p.numeros == 0 { 0.0 } else { p.maximo })));
+    }
     match collect(args, ev) {
         Ok(nums) => {
             if nums.is_empty() {
@@ -60,6 +70,9 @@ pub fn fn_max(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 
 /// `=MÍNIMO(args...)` / `=MIN(args...)`
 pub fn fn_min(args: &[Node], ev: &Evaluator<'_>) -> Computed {
+    if let Some(p) = parcial_da_faixa(args, ev) {
+        return concluir(p.map(|p| Value::Number(if p.numeros == 0 { 0.0 } else { p.minimo })));
+    }
     match collect(args, ev) {
         Ok(nums) => {
             if nums.is_empty() {
@@ -80,6 +93,9 @@ pub fn fn_min(args: &[Node], ev: &Evaluator<'_>) -> Computed {
 
 /// `=CONT.NÚM(args...)` / `=COUNT(args...)`
 pub fn fn_count(args: &[Node], ev: &Evaluator<'_>) -> Computed {
+    if let Some(p) = parcial_da_faixa(args, ev) {
+        return concluir(p.map(|p| Value::Number(p.numeros as f64)));
+    }
     match collect(args, ev) {
         Ok(nums) => Computed::Scalar(Value::Number(nums.len() as f64)),
         Err(e) => Computed::Scalar(Value::Error(e)),
@@ -116,41 +132,21 @@ pub fn fn_countif(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         Some(r) => r,
         None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
-    let criterio = LeitorFaixa::novo(ev, &range_rect);
-    // Coluna inteira: depois da última linha usada tudo é vazio, e conta
-    // de uma vez se o vazio passa no critério (`"<>x"`, `""`).
-    let linhas = range_rect.r1 - range_rect.r0 + 1;
-    let usadas = linhas_com_conteudo(ev, linhas, [&range_rect]);
-    let contar = |crit_val: &Value| -> f64 {
-        let pred = make_predicate(crit_val);
-        let mut count = 0.0;
-        if usadas < linhas && pred(&Value::Empty) {
-            count += (linhas - usadas) as f64 * (range_rect.c1 - range_rect.c0 + 1) as f64;
-        }
-        for r in range_rect.r0..range_rect.r0 + usadas {
-            for c in range_rect.c0..=range_rect.c1 {
-                if pred(&criterio.valor(ev, r, c)) {
-                    count += 1.0;
-                }
-            }
-        }
-        count
+    let contar = |crit_val: &Value| match acumular(ev, None, std::slice::from_ref(&range_rect), std::slice::from_ref(crit_val), &range_rect) {
+        Ok(g) => Value::Number(g.linhas as f64),
+        Err(e) => Value::Error(e),
     };
     // Critério que é faixa ou matriz (`CONT.SE(G2:U2; $B$22:$D$27)`): uma contagem por item,
     // como no Excel — `SOMA(CONT.SE(…))` soma todas. Antes contava só o primeiro (#136).
     if let Computed::Matrix(m) = ev.eval_array(&args[1]) {
         if m.size() > 1 {
             let linhas: Vec<Vec<Value>> = m.rows().iter()
-                .map(|l| l.iter().map(|v| Value::Number(contar(v))).collect())
+                .map(|l| l.iter().map(&contar).collect())
                 .collect();
             return Computed::Matrix(crate::celulas::values::Matrix::new(linhas));
         }
     }
-    let crit_val = ev.eval(&args[1]);
-    if let Some(grupo) = crate::funcoes::fn_helpers::grupo_agregado(ev, None, std::slice::from_ref(&range_rect), std::slice::from_ref(&crit_val)) {
-        return Computed::Scalar(Value::Number(grupo.linhas as f64));
-    }
-    Computed::Scalar(Value::Number(contar(&crit_val)))
+    Computed::Scalar(contar(&ev.eval(&args[1])))
 }
 
 /// `=DESVPAD.P(args...)` / `=STDEV.P(args...)`
@@ -336,7 +332,6 @@ pub fn fn_averageif(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
     let crit_val = ev.eval(&args[1]);
-    let pred = make_predicate(&crit_val);
     let avg_rect = if crate::funcoes::fn_helpers::has(args, 2) {
         match node_rect(&args[2], ev) {
             Some(r) => r,
@@ -346,49 +341,25 @@ pub fn fn_averageif(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         test_rect.clone()
     };
 
-    if let Some(grupo) = crate::funcoes::fn_helpers::grupo_agregado(ev, Some(&avg_rect), std::slice::from_ref(&test_rect), std::slice::from_ref(&crit_val)) {
-        return if grupo.numeros == 0 {
-            Computed::Scalar(Value::erro(ErrorCode::Div0))
-        } else {
-            Computed::Scalar(Value::Number(grupo.soma / grupo.numeros as f64))
-        };
-    }
-
-    let teste = LeitorFaixa::novo(ev, &test_rect);
-    let alvo = LeitorFaixa::novo(ev, &avg_rect);
-    // Depois da última linha usada da faixa da média não há número: nada
-    // entra na soma nem na contagem.
-    let linhas = linhas_com_conteudo(ev, test_rect.r1 - test_rect.r0 + 1, [&avg_rect]);
-    let mut sum = 0.0;
-    let mut count = 0;
-    for r in test_rect.r0..test_rect.r0 + linhas {
-        for c in test_rect.c0..=test_rect.c1 {
-            if pred(&teste.valor(ev, r, c)) {
-                let r_off = r - test_rect.r0;
-                let c_off = c - test_rect.c0;
-                let avg_r = avg_rect.r0 + r_off;
-                let avg_c = avg_rect.c0 + c_off;
-                let v = alvo.valor(ev, avg_r, avg_c);
-                if let Value::Error(e) = &*v { return Computed::Scalar(Value::Error(e.clone())); }
-                if let Value::Number(n) = *v {
-                    sum += n;
-                    count += 1;
-                }
-            }
-        }
-    }
-
-    if count == 0 {
-        Computed::Scalar(Value::erro(ErrorCode::Div0))
-    } else {
-        Computed::Scalar(Value::Number(sum / count as f64))
-    }
+    media_do_grupo(acumular(ev, Some(&avg_rect), std::slice::from_ref(&test_rect), std::slice::from_ref(&crit_val), &test_rect))
 }
 
-struct CriteriaPair {
-    rect: Rect,
-    pred: crate::funcoes::fn_helpers::Predicate,
-    leitor: LeitorFaixa,
+fn media_do_grupo(grupo: Result<Grupo, CellError>) -> Computed {
+    Computed::Scalar(match grupo {
+        Ok(g) if g.numeros == 0 => Value::erro(ErrorCode::Div0),
+        Ok(g) => Value::Number(g.soma / g.numeros as f64),
+        Err(e) => Value::Error(e),
+    })
+}
+
+/// MÁXIMOSES e MÍNIMOSES: sem número nenhum, 0.
+fn extremo_do_grupo(grupo: Result<Grupo, CellError>, qual: fn(&Grupo) -> f64) -> Computed {
+    Computed::Scalar(match grupo {
+        Ok(g) if g.numeros == 0 => Value::Number(0.0),
+        // `+ 0.0`: entre 0 e -0 a ordem das linhas não decide.
+        Ok(g) => Value::Number(qual(&g) + 0.0),
+        Err(e) => Value::Error(e),
+    })
 }
 
 /// `=MEDIASES(media_faixa; criterio_faixa1; criterio1; ...)` / `=AVERAGEIFS(...)`
@@ -401,55 +372,7 @@ pub fn fn_averageifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
-    let (rects, crits) = match crate::funcoes::fn_helpers::faixas_e_criterios(args, 1, ev) {
-        Ok(x) => x,
-        Err(e) => return Computed::Scalar(Value::Error(e)),
-    };
-    if let Some(grupo) = crate::funcoes::fn_helpers::grupo_agregado(ev, Some(&avg_rect), &rects, &crits) {
-        return if grupo.numeros == 0 { Computed::Scalar(Value::erro(ErrorCode::Div0)) } else { Computed::Scalar(Value::Number(grupo.soma / grupo.numeros as f64)) };
-    }
-    let pairs: Vec<CriteriaPair> = rects.into_iter().zip(crits.iter())
-        .map(|(rect, crit)| CriteriaPair { leitor: LeitorFaixa::novo(ev, &rect), rect, pred: make_predicate(crit) })
-        .collect();
-
-    let mut sum = 0.0;
-    let mut count = 0;
-    let alvo = LeitorFaixa::novo(ev, &avg_rect);
-    // Só número da faixa da média conta: depois da última linha usada dela
-    // não há mais nada.
-    let linhas = linhas_com_conteudo(ev, avg_rect.r1 - avg_rect.r0 + 1, [&avg_rect]);
-    for r in avg_rect.r0..avg_rect.r0 + linhas {
-        for c in avg_rect.c0..=avg_rect.c1 {
-            let r_off = r - avg_rect.r0;
-            let c_off = c - avg_rect.c0;
-            let mut pass = true;
-            for pair in &pairs {
-                let pr = pair.rect.r0 + r_off;
-                let pc = pair.rect.c0 + c_off;
-                let val = pair.leitor.valor(ev, pr, pc);
-                let val: &Value = &val;
-                if !(pair.pred)(&val) {
-                    pass = false;
-                    break;
-                }
-            }
-            if pass {
-                let val = alvo.valor(ev, r, c);
-                let val: &Value = &val;
-                if let Value::Error(e) = val { return Computed::Scalar(Value::Error(e.clone())); }
-                if let Value::Number(n) = val {
-                    sum += n;
-                    count += 1;
-                }
-            }
-        }
-    }
-
-    if count == 0 {
-        Computed::Scalar(Value::erro(ErrorCode::Div0))
-    } else {
-        Computed::Scalar(Value::Number(sum / count as f64))
-    }
+    media_do_grupo(faixas_e_criterios(args, 1, ev).and_then(|(rects, crits)| acumular(ev, Some(&avg_rect), &rects, &crits, &avg_rect)))
 }
 
 /// `=CONT.SES(criterio_faixa1; criterio1; ...)` / `=COUNTIFS(...)`
@@ -462,48 +385,10 @@ pub fn fn_countifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
-    let (rects, crits) = match crate::funcoes::fn_helpers::faixas_e_criterios(args, 0, ev) {
-        Ok(x) => x,
-        Err(e) => return Computed::Scalar(Value::Error(e)),
-    };
-    if let Some(grupo) = crate::funcoes::fn_helpers::grupo_agregado(ev, None, &rects, &crits) {
-        return Computed::Scalar(Value::Number(grupo.linhas as f64));
+    match faixas_e_criterios(args, 0, ev).and_then(|(rects, crits)| acumular(ev, None, &rects, &crits, &base_rect)) {
+        Ok(g) => Computed::Scalar(Value::Number(g.linhas as f64)),
+        Err(e) => Computed::Scalar(Value::Error(e)),
     }
-    let pairs: Vec<CriteriaPair> = rects.into_iter().zip(crits.iter())
-        .map(|(rect, crit)| CriteriaPair { leitor: LeitorFaixa::novo(ev, &rect), rect, pred: make_predicate(crit) })
-        .collect();
-
-    // Coluna inteira (`E:E`) varria 1 milhão de linhas por fórmula (92% de
-    // abrir um .xlsx leve, 28/10/2026). Depois da última linha usada de
-    // todas as faixas tudo é vazio: conta de uma vez, se o vazio passa.
-    let linhas = base_rect.r1 - base_rect.r0 + 1;
-    let usadas = linhas_com_conteudo(ev, linhas, pairs.iter().map(|p| &p.rect));
-    let mut count = 0;
-    if usadas < linhas && pairs.iter().all(|p| (p.pred)(&Value::Empty)) {
-        count += (linhas - usadas) as usize * (base_rect.c1 - base_rect.c0 + 1) as usize;
-    }
-    for r in base_rect.r0..base_rect.r0 + usadas {
-        for c in base_rect.c0..=base_rect.c1 {
-            let r_off = r - base_rect.r0;
-            let c_off = c - base_rect.c0;
-            let mut pass = true;
-            for pair in &pairs {
-                let pr = pair.rect.r0 + r_off;
-                let pc = pair.rect.c0 + c_off;
-                let val = pair.leitor.valor(ev, pr, pc);
-                let val: &Value = &val;
-                if !(pair.pred)(&val) {
-                    pass = false;
-                    break;
-                }
-            }
-            if pass {
-                count += 1;
-            }
-        }
-    }
-
-    Computed::Scalar(Value::Number(count as f64))
 }
 
 /// `=MÁXIMOSES(max_faixa; criterio_faixa1; criterio1; ...)` / `=MAXIFS(...)`
@@ -516,56 +401,7 @@ pub fn fn_maxifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
-    let (rects, crits) = match crate::funcoes::fn_helpers::faixas_e_criterios(args, 1, ev) {
-        Ok(x) => x,
-        Err(e) => return Computed::Scalar(Value::Error(e)),
-    };
-    if let Some(grupo) = crate::funcoes::fn_helpers::grupo_agregado(ev, Some(&max_rect), &rects, &crits) {
-        return Computed::Scalar(Value::Number(if grupo.numeros == 0 { 0.0 } else { grupo.maximo }));
-    }
-    let pairs: Vec<CriteriaPair> = rects.into_iter().zip(crits.iter())
-        .map(|(rect, crit)| CriteriaPair { leitor: LeitorFaixa::novo(ev, &rect), rect, pred: make_predicate(crit) })
-        .collect();
-
-    let mut max_val = f64::NEG_INFINITY;
-    let mut count = 0;
-    let alvo = LeitorFaixa::novo(ev, &max_rect);
-    // Só número da faixa do máximo conta: para na última linha usada dela.
-    let linhas = linhas_com_conteudo(ev, max_rect.r1 - max_rect.r0 + 1, [&max_rect]);
-    for r in max_rect.r0..max_rect.r0 + linhas {
-        for c in max_rect.c0..=max_rect.c1 {
-            let r_off = r - max_rect.r0;
-            let c_off = c - max_rect.c0;
-            let mut pass = true;
-            for pair in &pairs {
-                let pr = pair.rect.r0 + r_off;
-                let pc = pair.rect.c0 + c_off;
-                let val = pair.leitor.valor(ev, pr, pc);
-                let val: &Value = &val;
-                if !(pair.pred)(&val) {
-                    pass = false;
-                    break;
-                }
-            }
-            if pass {
-                let val = alvo.valor(ev, r, c);
-                let val: &Value = &val;
-                if let Value::Error(e) = val { return Computed::Scalar(Value::Error(e.clone())); }
-                if let Value::Number(n) = *val {
-                    if n > max_val {
-                        max_val = n;
-                    }
-                    count += 1;
-                }
-            }
-        }
-    }
-
-    if count == 0 {
-        Computed::Scalar(Value::Number(0.0))
-    } else {
-        Computed::Scalar(Value::Number(max_val))
-    }
+    extremo_do_grupo(faixas_e_criterios(args, 1, ev).and_then(|(rects, crits)| acumular(ev, Some(&max_rect), &rects, &crits, &max_rect)), |g| g.maximo)
 }
 
 /// `=MÍNIMOSES(min_faixa; criterio_faixa1; criterio1; ...)` / `=MINIFS(...)`
@@ -578,56 +414,7 @@ pub fn fn_minifs(args: &[Node], ev: &Evaluator<'_>) -> Computed {
         None => return Computed::Scalar(Value::Error(erro_de_faixa(&args[0], ev))),
     };
 
-    let (rects, crits) = match crate::funcoes::fn_helpers::faixas_e_criterios(args, 1, ev) {
-        Ok(x) => x,
-        Err(e) => return Computed::Scalar(Value::Error(e)),
-    };
-    if let Some(grupo) = crate::funcoes::fn_helpers::grupo_agregado(ev, Some(&min_rect), &rects, &crits) {
-        return Computed::Scalar(Value::Number(if grupo.numeros == 0 { 0.0 } else { grupo.minimo }));
-    }
-    let pairs: Vec<CriteriaPair> = rects.into_iter().zip(crits.iter())
-        .map(|(rect, crit)| CriteriaPair { leitor: LeitorFaixa::novo(ev, &rect), rect, pred: make_predicate(crit) })
-        .collect();
-
-    let mut min_val = f64::INFINITY;
-    let mut count = 0;
-    let alvo = LeitorFaixa::novo(ev, &min_rect);
-    // Só número da faixa do mínimo conta: para na última linha usada dela.
-    let linhas = linhas_com_conteudo(ev, min_rect.r1 - min_rect.r0 + 1, [&min_rect]);
-    for r in min_rect.r0..min_rect.r0 + linhas {
-        for c in min_rect.c0..=min_rect.c1 {
-            let r_off = r - min_rect.r0;
-            let c_off = c - min_rect.c0;
-            let mut pass = true;
-            for pair in &pairs {
-                let pr = pair.rect.r0 + r_off;
-                let pc = pair.rect.c0 + c_off;
-                let val = pair.leitor.valor(ev, pr, pc);
-                let val: &Value = &val;
-                if !(pair.pred)(&val) {
-                    pass = false;
-                    break;
-                }
-            }
-            if pass {
-                let val = alvo.valor(ev, r, c);
-                let val: &Value = &val;
-                if let Value::Error(e) = val { return Computed::Scalar(Value::Error(e.clone())); }
-                if let Value::Number(n) = *val {
-                    if n < min_val {
-                        min_val = n;
-                    }
-                    count += 1;
-                }
-            }
-        }
-    }
-
-    if count == 0 {
-        Computed::Scalar(Value::Number(0.0))
-    } else {
-        Computed::Scalar(Value::Number(min_val))
-    }
+    extremo_do_grupo(faixas_e_criterios(args, 1, ev).and_then(|(rects, crits)| acumular(ev, Some(&min_rect), &rects, &crits, &min_rect)), |g| g.minimo)
 }
 
 /// `=CONTAR.VAZIO(faixa)` / `=COUNTBLANK(...)`
