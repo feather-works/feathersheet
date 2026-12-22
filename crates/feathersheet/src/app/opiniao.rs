@@ -12,7 +12,8 @@ pub(super) struct Estado {
 impl App {
     pub(super) fn abrir_opiniao(&mut self) {
         self.menu_aberto = false;
-        self.opiniao = Some(Estado { tela: Opiniao::nova("FeatherSheet", env!("CARGO_PKG_VERSION"), "feathersheet"), aviso: String::new() });
+        // Pedida de novo com a tela aberta: fica o que a pessoa já escreveu.
+        self.opiniao.get_or_insert_with(|| Estado { tela: Opiniao::nova("FeatherSheet", env!("CARGO_PKG_VERSION"), "feathersheet"), aviso: String::new() });
     }
 
     /// Na abertura sem arquivo: pergunta uma vez só. Com boas-vindas, novidades ou planilhas para
@@ -85,6 +86,8 @@ mod testes {
         let _ = app.update(Msg::Opiniao(opiniao::Msg::Nota(2)));
         let _ = app.update(Msg::Opiniao(opiniao::Msg::Copiar));
         assert!(!app.opiniao.as_ref().unwrap().aviso.is_empty());
+        let _ = app.update(Msg::OpiniaoAbrir);
+        assert!(!app.opiniao.as_ref().unwrap().aviso.is_empty(), "pedir de novo não recomeça");
         let id = WindowId::MAIN;
         app.janelas.principal = Some(id);
         for em_inicio in [true, false] {

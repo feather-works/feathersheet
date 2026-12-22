@@ -455,14 +455,7 @@ impl Gerador<'_> {
                 _ if matches!(valor, Expr::Bool(false)) => format!("{aba}.autoFilterOff();"),
                 _ => String::new(),
             },
-            "visible" => {
-                let visivel = match constante(valor) {
-                    Some(0 | 2) => "false".to_string(),
-                    Some(_) => "true".to_string(),
-                    None => self.como_bool(&v),
-                };
-                format!("wb.setSheetVisible({atual}, {visivel});")
-            }
+            "visible" => return Err(Motivo::novo(feathersheet_core::tr!("mostrar ou ocultar a aba (sem API de macro)"))),
             _ => return Err(Motivo::novo(format!("escrever Worksheet.{n}"))),
         })
     }

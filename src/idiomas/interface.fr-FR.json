@@ -5888,6 +5888,7 @@
  "TextToColumns Other:=True sem OtherChar": "TextToColumns Other:=True sans OtherChar",
  "exportar em formato que não é PDF (XPS)": "exporter dans un format autre que PDF (XPS)",
  "ExportAsFixedFormat sem Filename": "ExportAsFixedFormat sans Filename",
+ "mostrar ou ocultar a aba (sem API de macro)": "afficher ou masquer la feuille (sans API de macro)",
  "copiar a aba dentro da mesma pasta (sem API de macro)": "copier la feuille dans le même classeur (sans API de macro)",
  "copiar a aba para uma pasta nova sem Workbooks.Add": "copier la feuille dans un nouveau classeur sans Workbooks.Add",
  "SaveAs sem nome de arquivo": "SaveAs sans nom de fichier",

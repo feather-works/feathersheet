@@ -55,6 +55,9 @@
     CLASSIFICAR, SOMARPRODUTO com condição, TEXTO; o saldo que soma a própria coluna (`SOMA(J$1:J{n-1})` em J) segue
     quadrático; SOMASE com faixa somada menor que a do critério só lê além dela em faixa pequena.
   - Pendente para o `VERSOES` da 0.5.5: "Fórmulas de critério, totais e acumulados mais rápidos".
+- **`Sheets("X").Visible` das macros VBA (22/12/2026):** virava `wb.setSheetVisible`, que o motor não tem, e a macro
+  parava ao rodar; agora a conversão avisa que falta API para mostrar ou ocultar a aba.
+- **Enviar opinião pedida de novo com a tela aberta (22/12/2026):** ficava em branco; agora mantém o que foi escrito.
 - **Os comandos de macro da Ajuda existem (21/12/2026):** `range.style({…})` e `sheet.style(…)` não existiam no motor, e
   a macro de exemplo do editor parava neles; também `sheet.goToSheet`, `sheet.sheets()` sem nome, `setShowGridlines` e
   `autoFitColumn`. O `style` passa cada chave pela validação do `setX` dela (`operacoes_formato::estilo_do_objeto`).

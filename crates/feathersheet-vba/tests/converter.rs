@@ -295,3 +295,14 @@ fn divisao_e_resume_so_custam_onde_precisam() {
     let com = macro_("Sub R()\n  On Error GoTo T\n  x = 1\n  Exit Sub\nT:\n  Resume Next\nEnd Sub\n", "R");
     assert!(com.contains("try { x = 1; } catch ($e) { const $k = $trata($e); if ($k !== 1) return; }"), "{com}");
 }
+
+/// O motor de macros não tem como mostrar ou ocultar a aba: vai o aviso, não um comando que falharia ao rodar.
+#[test]
+fn visible_da_aba_nao_vira_comando_que_nao_existe() {
+    for valor in ["False", "True", "xlSheetVeryHidden", "x > 1"] {
+        let js = macro_(&format!("Sub Ocultar()\n  Sheets(\"MAIN\").Visible = {valor}\n  Range(\"A1\").Value = 1\nEnd Sub\n"), "Ocultar");
+        assert!(!js.contains("setSheetVisible"), "{js}");
+        assert!(js.contains("// VBA não convertido (mostrar ou ocultar a aba (sem API de macro))"), "{js}");
+        assert!(js.contains("sheet.set(\"A1\", 1);"), "o resto segue: {js}");
+    }
+}
