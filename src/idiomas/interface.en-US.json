@@ -6974,6 +6974,7 @@
  "Dá para usar": "Usable",
  "Está ruim": "Bad",
  "Está bom": "Good",
+ "O texto é longo e não cabe inteiro no rascunho. Use Copiar texto e cole lá.": "The text is long and does not fully fit in the draft. Use Copy text and paste it there.",
  "Está ótimo": "Great",
  "Abre um rascunho para você conferir e enviar. Vão só este texto, a versão do app e o sistema; no GitHub, o relato é público.": "Opens a draft for you to check and send. Only this text, the app version and the system go in it; on GitHub, the report is public.",
  "Copiar texto": "Copy text",
