@@ -690,7 +690,7 @@ impl App {
 
     /// Recentes em lista com busca. Na tela inicial cheia mostra todos; no backstage, seis e "Ver todos".
     fn inicio_recentes(&self, largura: f32, tela_cheia: bool) -> Element<'_, Msg> {
-        let busca = self.busca_recentes.trim().to_lowercase();
+        let busca = feather_ui::ajuda::normalizar(self.busca_recentes.trim());
         let mut titulo = pelicano::row![
             text(tr!("Recentes")).size(16).font(negrito()),
             Space::new(Length::FILL, 0.0),
@@ -736,7 +736,7 @@ impl App {
         let indices: Vec<usize> = self.recentes.ordem().into_iter()
             .filter(|&i| busca.is_empty() || {
                 let a = &self.recentes.arquivos[i];
-                a.nome.to_lowercase().contains(&busca) || a.caminho.to_lowercase().contains(&busca)
+                feather_ui::ajuda::normalizar(&a.nome).contains(&busca) || feather_ui::ajuda::normalizar(&a.caminho).contains(&busca)
             })
             .take(limite).collect();
         let rotulo_coluna = |s: &'static str| text(s).size(11).color(COR_TEXTO_MUTED());

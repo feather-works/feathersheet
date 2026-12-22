@@ -4,6 +4,8 @@
 
 ## Depois da v0.5.4 (para a 0.5.5)
 
+- **Buscas sem acento (22/12/2026):** os recentes e "Pesquisar comandos" (Alt+Q) comparam com `feather_ui::ajuda::normalizar`:
+  "grafico" acha "Gráfico". Os filtros de valores (tabela e FeatherQuery) ficam como estavam: ali a busca decide que linhas entram.
 - **Enviar opinião… (21/12/2026):** Configurações ▸ Sobre e menu Ajuda abrem a tela comum da suíte
   (`feather_ui::opiniao`, v0.3.19) por `app/opiniao.rs`: rascunho de e-mail ou de relato no GitHub (`opiniao.yml` em
   `.github/ISSUE_TEMPLATE/`), ou copiar o texto. Nada sai sozinho. Pergunta uma vez, na 10ª abertura pela tela inicial

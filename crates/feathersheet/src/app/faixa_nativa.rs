@@ -669,7 +669,7 @@ impl App {
     }
 
     pub(super) fn resultados_faixa(&self) -> Vec<(String, menu_nativo::Acao)> {
-        let busca = self.busca_comandos.trim().to_lowercase();
+        let busca = feather_ui::ajuda::normalizar(self.busca_comandos.trim());
         if busca.is_empty() { return vec![]; }
         fn percorrer(app: &App, itens: &[menu_nativo::Item], busca: &str, saida: &mut Vec<(String, menu_nativo::Acao)>) {
             for item in itens {
@@ -677,7 +677,7 @@ impl App {
                     // Acha pelo texto mostrado (idioma atual) ou pelo português.
                     let exibido = crate::idioma::tr(&item.rotulo);
                     if !item.rotulo.trim().is_empty() &&
-                        (exibido.to_lowercase().contains(busca) || item.rotulo.to_lowercase().contains(busca)) &&
+                        (feather_ui::ajuda::normalizar(exibido).contains(busca) || feather_ui::ajuda::normalizar(&item.rotulo).contains(busca)) &&
                         app.evento_menu(acao).is_some() &&
                         !saida.iter().any(|(nome, _)| nome == exibido)
                     {
@@ -1311,7 +1311,10 @@ mod testes {
     pub(super) fn pesquisa_de_comandos_nao_expoe_acoes_sem_motor() {
         let mut app = App::default();
         app.busca_comandos = "gráfico".into();
-        assert!(!app.resultados_faixa().is_empty());
+        let com_acento = app.resultados_faixa().len();
+        assert!(com_acento > 0);
+        app.busca_comandos = "grafico".into();
+        assert_eq!(app.resultados_faixa().len(), com_acento);
         app.busca_comandos = "salvar".into();
         assert!(!app.resultados_faixa().is_empty());
     }
