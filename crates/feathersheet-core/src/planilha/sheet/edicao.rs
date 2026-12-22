@@ -3236,7 +3236,7 @@ impl Sheet {
         let avulsas: Vec<CellKey> = self.externas.iter().copied().filter(|k| {
             self.cells.get(k).and_then(|c| c.formula.as_ref()).is_none_or(|n| {
                 let mut le = false;
-                n.walk(&mut |no| match no {
+                n.walk_lidas(&mut |no| match no {
                     Node::Name(_) => le = true,
                     Node::Call { name, .. } if crate::funcoes::functions::pode_ser_lambda_com_nome(name)
                         || super::monta_referencia(name) => le = true,

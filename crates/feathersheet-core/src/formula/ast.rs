@@ -2,6 +2,8 @@
 //!
 //! Tradução de `src/core/ast.ts`.
 
+use crate::celulas::refs::{MAX_COLS, MAX_ROWS};
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Node {
     Num(f64),
@@ -69,6 +71,51 @@ impl Node {
             }
             _ => {}
         }
+    }
+
+    /// O [`Self::walk`] de quem quer saber o que a fórmula **lê** (dependência), não o que está escrito nela:
+    /// mostra também a [`Self::soma_estendida`] de cada `SOMASE`/`MÉDIASE`.
+    pub fn walk_lidas(&self, visit: &mut impl FnMut(&Node)) {
+        self.walk(&mut |n| {
+            visit(n);
+            if let Some(faixa) = n.soma_estendida() { visit(&faixa); }
+        });
+    }
+
+    /// O critério e a faixa somada de um `SOMASE`/`MÉDIASE` de três argumentos.
+    pub(crate) fn criterio_e_soma(&self) -> Option<(&Node, &Node)> {
+        let Node::Call { name, args } = self else { return None };
+        let [criterio, _, soma] = &args[..] else { return None };
+        let nome = crate::funcoes::functions::canonical(name).unwrap_or(name);
+        (nome.eq_ignore_ascii_case("SUMIF") || nome.eq_ignore_ascii_case("AVERAGEIF")).then_some((criterio, soma))
+    }
+
+    /// `SOMASE(A1:A500;"x";B1:B200)` lê até B500: da faixa somada só vale o canto, com o tamanho da do critério.
+    /// Essa faixa inteira, quando passa da escrita. Argumento que não é faixa (`ÍNDICE(…)`): o maior que pode ser.
+    pub(crate) fn soma_estendida(&self) -> Option<Node> {
+        let (criterio, soma) = self.criterio_e_soma()?;
+        let (c, _) = criterio.caixa_das_referencias()?;
+        let (s, sheet) = soma.caixa_das_referencias()?;
+        let canto = if matches!(soma, Node::Ref { .. } | Node::Range { .. }) { (s[0], s[1]) } else { (s[2], s[3]) };
+        let r1 = (canto.0 + (c[2] - c[0])).min(MAX_ROWS - 1);
+        let c1 = (canto.1 + (c[3] - c[1])).min(MAX_COLS - 1);
+        (r1 > s[2] || c1 > s[3])
+            .then(|| Node::Range { r0: s[0], c0: s[1], r1: r1.max(s[2]), c1: c1.max(s[3]), sheet: sheet.clone() })
+    }
+
+    /// O retângulo `[r0, c0, r1, c1]` que cobre todas as referências do nó, e a aba da primeira.
+    fn caixa_das_referencias(&self) -> Option<([u32; 4], Option<String>)> {
+        let mut caixa: Option<([u32; 4], Option<String>)> = None;
+        self.walk(&mut |n| {
+            let (a, aba) = match n {
+                Node::Ref { row, col, sheet } => ([*row, *col, *row, *col], sheet),
+                Node::Range { r0, c0, r1, c1, sheet } => ([*r0.min(r1), *c0.min(c1), *r0.max(r1), *c0.max(c1)], sheet),
+                _ => return,
+            };
+            let (t, _) = caixa.get_or_insert_with(|| (a, aba.clone()));
+            *t = [t[0].min(a[0]), t[1].min(a[1]), t[2].max(a[2]), t[3].max(a[3])];
+        });
+        caixa
     }
 
     /// Percorre a árvore inteira, deste nó para baixo.

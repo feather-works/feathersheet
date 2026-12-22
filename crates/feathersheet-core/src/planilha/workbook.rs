@@ -1187,6 +1187,13 @@ impl Workbook {
                 if proximo != raw || nr != row || nc != col {
                     alvo.sheet.set_cell(nr, nc, &proximo);
                 }
+                // O texto pode ficar igual com a soma estendida mexida (`SOMASE(Dados!A1:A500;"x";B1:B200)`, linha
+                // 300): apagar e regravar refaz a dependência e recalcula.
+                if proximo == raw && tem_soma_estendida(&raw) {
+                    let foto = alvo.sheet.snapshot(nr, nc);
+                    alvo.sheet.apply(nr, nc, None, true);
+                    alvo.sheet.apply(nr, nc, foto, true);
+                }
             }
             alvo.sheet.soltar_cascata();
             alvo.sheet.fechar_transacao();
@@ -1409,6 +1416,17 @@ impl Workbook {
         }
         self.mudar(indice, vec![sujo], |_| {})
     }
+}
+
+/// Se a fórmula tem um `SOMASE`/`MÉDIASE` que lê além da faixa somada escrita.
+fn tem_soma_estendida(raw: &str) -> bool {
+    let maiuscula = raw.to_uppercase();
+    if !["SOMASE", "SUMIF", "MÉDIASE", "MEDIASE", "AVERAGEIF"].iter().any(|n| maiuscula.contains(n)) { return false; }
+    let mut tem = false;
+    if let Ok(no) = crate::formula::parser::parse_formula(raw.trim_start_matches('=')) {
+        no.walk(&mut |n| tem |= n.soma_estendida().is_some());
+    }
+    tem
 }
 
 /// Uma fórmula anotada para conserto: linha, coluna e o texto de antes.

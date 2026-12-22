@@ -232,3 +232,92 @@ fn faixa_somada_curta_segue_o_tamanho_do_criterio() {
         }
     }
 }
+
+fn com_dados(aba_dos_dados: usize) -> Workbook {
+    let mut w = Workbook::new();
+    if aba_dos_dados == 1 { w.criar_aba("Dados"); }
+    for r in 0..500u32 {
+        w.escrever_celula(aba_dos_dados, r, 0, "x".into());
+        w.escrever_celula(aba_dos_dados, r, 1, "1".into());
+    }
+    w
+}
+
+/// `SOMASE(A1:A500;"x";B1:B200)` soma até B500: mudar B300 tem de recalcular, avulsa, empacotada, em outra aba,
+/// no serial e no paralelo, com função no lugar da faixa e depois de inserir ou excluir linha.
+#[test]
+fn editar_alem_da_faixa_somada_recalcula() {
+    let n = |w: &Workbook, a: usize, r: u32, c: u32| match w.valor(a, r, c) { Value::Number(n) => n, v => panic!("{v:?}") };
+    for paralelo in [false, true] {
+        for formula in ["=SOMASE(A$1:A$500;\"x\";B$1:B$200)", "=SOMASE(A1:A500;\"x\";B1:B200)", "=SOMASE(A$1:A$500;\"x\";B$1)",
+            "=SUMIF(A$1:A$500,\"x\",B$1:B$200)", "=500*MÉDIASE(A$1:A$500;\"x\";B$1:B$200)", "=SOMASE(A$1:A$500;\"x\";AJUSTARINTERVALO(B$1:B$200))",
+            "=SOMASE(Dados!A$1:A$500;\"x\";Dados!B$1:B$200)", "=500*MÉDIASE(Dados!A$1:A$500;\"x\";Dados!B$1)",
+            "=SOMASE(A$1:A$500;\"x\";Plan1!B$1:B$200)", "=SOMASE(A$1:B$500;\"x\";B$1:B$200)"] {
+            let fora = formula.contains("Dados!") as usize;
+            let mut w = com_dados(fora);
+            let formula = formula.replace("Plan1", &w.nomes()[0]);
+            // Uma avulsa e uma coluna preenchida (empacotada).
+            for r in 0..40u32 {
+                w.escrever_celula(0, r, 5, if r == 0 { formula.clone() } else { formula.replace("A1:A500", &format!("A{}:A{}", r + 1, r + 500)).replace("B1:B200", &format!("B{}:B{}", r + 1, r + 200)) });
+            }
+            if paralelo { w.calcular_em_paralelo(); }
+            let antes: Vec<f64> = (0..40).map(|r| n(&w, 0, r, 5)).collect();
+            assert_eq!(antes[0], 500.0, "{formula}");
+            w.escrever_celula(fora, 299, 1, "11".into());
+            if paralelo { w.calcular_em_paralelo(); }
+            for r in 0..40 { assert_eq!(n(&w, 0, r, 5), antes[r as usize] + 10.0, "paralelo {paralelo} linha {r}: {formula}"); }
+        }
+    }
+}
+
+#[test]
+fn inserir_e_excluir_linha_na_extensao_da_soma() {
+    // Critério em D1:D500 da outra aba: inserir na aba da soma não muda o texto da fórmula, só o que a extensão pega.
+    for (aba_da_formula, criterio, soma) in [(0usize, "Dados!D$1:D$500", "B$1:B$200"), (1, "D$1:D$500", "Plan1!B$1:B$200")] {
+        for fixa in [true, false] {
+            let mut w = com_dados(0);
+            w.criar_aba("Dados");
+            for r in 0..500 { w.escrever_celula(1, r, 3, "x".into()); }
+            let f = format!("=SOMASE({criterio};\"x\";{soma})").replace("Plan1", &w.nomes()[0]);
+            let f = if fixa { f } else { f.replace('$', "") };
+            // Com `$`, também uma coluna preenchida (empacotada).
+            let ultima = if fixa { 39 } else { 0 };
+            for r in 0..=ultima { w.escrever_celula(aba_da_formula, r, 6, f.clone()); }
+            let v = |w: &Workbook| {
+                let valor = w.valor(aba_da_formula, 0, 6);
+                for r in 0..=ultima { assert_eq!(w.valor(aba_da_formula, r, 6), valor, "linha {r}"); }
+                valor
+            };
+            assert_eq!(v(&w), Value::Number(500.0));
+            w.mover_estrutura(0, false, 299, 1, false);
+            assert_eq!(v(&w), Value::Number(499.0), "linha vazia inserida em B300");
+            w.escrever_celula(0, 299, 1, "5".into());
+            assert_eq!(v(&w), Value::Number(504.0));
+            w.mover_estrutura(0, false, 299, 2, true);
+            assert_eq!(v(&w), Value::Number(499.0), "duas excluídas, sobra B500 vazia");
+            w.escrever_celula(0, 499, 1, "7".into());
+            assert_eq!(v(&w), Value::Number(506.0), "B500 continua na soma");
+        }
+    }
+}
+
+/// O total embaixo da faixa somada fica dentro da extensão, mas só se lê quando o critério casa na linha dele.
+#[test]
+fn total_dentro_da_extensao_so_e_circular_se_o_criterio_casar() {
+    for ultima in [50u32, 200] {
+        for paralelo in [false, true] {
+            let mut w = Workbook::new();
+            for r in 0..ultima {
+                w.escrever_celula(0, r, 0, "x".into());
+                w.escrever_celula(0, r, 1, "1".into());
+            }
+            w.escrever_celula(0, ultima, 1, format!("=SOMASE(A$1:A$500;\"x\";B$1:B${ultima})"));
+            if paralelo { w.calcular_em_paralelo(); }
+            assert_eq!(w.valor(0, ultima, 1), Value::Number(ultima as f64), "total na linha {}", ultima + 1);
+            w.escrever_celula(0, 9, 1, "2".into());
+            assert_eq!(w.valor(0, ultima, 1), Value::Number(ultima as f64 + 1.0));
+            w.escrever_celula(0, ultima, 0, "x".into());
+            assert!(matches!(w.valor(0, ultima, 1), Value::Error(_)), "{:?}", w.valor(0, ultima, 1));
+        }
+    }
+}

@@ -58,7 +58,7 @@ fn retangulos(celulas: &[(u32, u32, Value)]) -> Vec<Rect> {
 /// Percorre as referências a outro arquivo de uma fórmula: (nome da aba como
 /// escrito, área normalizada).
 fn refs_externas(no: &Node, visitar: &mut dyn FnMut(&str, Rect)) {
-    no.walk(&mut |n| match n {
+    no.walk_lidas(&mut |n| match n {
         Node::Ref { sheet: Some(s), row, col } if vinculo::e_externa(s) => {
             visitar(s, Rect::new(*row, *col, *row, *col));
         }

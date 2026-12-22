@@ -59,7 +59,11 @@
 - **SOMASE e MÉDIASE com a faixa somada mais curta (22/12/2026):** `SOMASE(A1:A500;"x";B1:B200)` somava só até B200,
   sem aviso, quando a faixa somada tinha 128 células ou mais; agora vale do canto dela com o tamanho do critério, como
   no Excel e como a faixa curta já fazia. Teste `faixa_somada_curta_segue_o_tamanho_do_criterio`.
-  Pendente: mudar uma célula que só entra por essa extensão (B300) não marca a fórmula para recalcular.
+  A dependência acompanha (`Node::walk_lidas` e `soma_estendida`): mudar B300 recalcula a fórmula avulsa, a coluna
+  empacotada, a que lê outra aba ou outro arquivo, no serial e no paralelo, depois de inserir ou excluir linhas e
+  depois de abrir o `.fshz`. O total logo abaixo da faixa (em B201) continua certo: a célula dele só se lê, e só dá
+  `#CIRCULAR!`, se a linha dela casar com o critério. Testes `editar_alem_da_faixa_somada_recalcula*`.
+  Pendente: `SOMASE(A:A;"x";ÍNDICE(B:D;0;2))` não reconhece o `ÍNDICE` como faixa e soma a do critério, sem aviso.
 - Pendente (memória): `LIMITE_GRUPOS` conta os grupos, não o índice, e o "~200 MB" do comentário é baixo para chave de
   texto única; medir e contar o índice se aparecer planilha perto do teto.
   - Pendente para o `VERSOES` da 0.5.5: "Fórmulas de critério, totais e acumulados mais rápidos".

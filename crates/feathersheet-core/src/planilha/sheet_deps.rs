@@ -417,7 +417,7 @@ impl DependencyGraph {
         let mut rects: Vec<Rect> = Vec::new();
         let mut external = false;
 
-        ast.walk(&mut |n| match n {
+        ast.walk_lidas(&mut |n| match n {
             Node::Ref { row, col, sheet } => {
                 if is_self(sheet.as_deref()) {
                     cell_deps.push(crate::celulas::refs::key(*row, *col));

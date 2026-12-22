@@ -25,7 +25,7 @@ impl Sheet {
             let mut v = Vec::new();
             let Some(raw) = self.formulas.raw_at(r, col) else { return v };
             let Ok(no) = parse_formula(raw.strip_prefix('=').unwrap_or(&raw)) else { return v };
-            no.walk(&mut |n| match n {
+            no.walk_lidas(&mut |n| match n {
                 Node::Ref { sheet: Some(s), row, col } if vinculo::e_externa(s) => v.push((s.clone(), Rect::new(*row, *col, *row, *col))),
                 Node::Range { sheet: Some(s), r0, c0, r1, c1 } if vinculo::e_externa(s) => {
                     v.push((s.clone(), Rect::new(*r0.min(r1), *c0.min(c1), *r0.max(r1), *c0.max(c1))));
@@ -81,7 +81,7 @@ impl Sheet {
                 },
             };
             let mut le = false;
-            no.walk(&mut |n| match n {
+            no.walk_lidas(&mut |n| match n {
                 Node::Ref { sheet: Some(s), row, col } if casa_aba(s) => le |= toca(*row, *col, *row, *col),
                 Node::Range { sheet: Some(s), r0, c0, r1, c1 } if casa_aba(s) => {
                     le |= toca(*r0.min(r1), *c0.min(c1), *r0.max(r1), *c0.max(c1));

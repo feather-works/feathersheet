@@ -291,7 +291,9 @@ impl FormulaTable {
     /// Referências locais são deduzidas por subtração; as qualificadas são
     /// conservadas por padrão para invalidação e edição estrutural.
     fn refs_aceitas(pattern: &str) -> Option<Vec<PatternRef>> {
-        refs_of_pattern(pattern)
+        let mut refs = refs_of_pattern(pattern)?;
+        refs.extend(crate::formula::modelo_padrao::pontas_estendidas_de_fora(pattern));
+        Some(refs)
     }
 
     pub fn tem_externas(&self) -> bool {
@@ -1121,7 +1123,7 @@ impl FormulaTable {
             if self.pattern_ids.contains_key(pattern) {
                 continue;
             }
-            let refs = refs_of_pattern(pattern);
+            let refs = Self::refs_aceitas(pattern);
             self.pattern_ids.insert(pattern.clone(), self.patterns.len() as i32);
             self.patterns.push(pattern.clone());
             // Um padrão que o arquivo trouxe mas que hoje não se deduz
