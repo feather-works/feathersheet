@@ -564,6 +564,7 @@ impl App {
         let tentada = self.senha_tentada.take();
         self.senha_documento = tentada.filter(|_| (ext == "xlsx" || ext == "xlsm" || ext == "fshz") && senha_abrir::tem_senha(&path));
         self.workbook = workbook;
+        self.acoes_ia.clear();
         // As fotos de inserir/excluir linha são da pasta anterior: Ctrl+Z aqui traria o conteúdo dela.
         self.desfazer_estrutura.clear();
         self.refazer_estrutura.clear();
@@ -916,6 +917,7 @@ impl App {
                 self.estatisticas_geracao = self.estatisticas_geracao.wrapping_add(1);
                 self.estatisticas = None;
                 self.workbook = Self::pasta_nova();
+                self.acoes_ia.clear();
                 self.desfazer_estrutura.clear();
                 self.refazer_estrutura.clear();
                 self.vinculos_novo_documento();
@@ -976,6 +978,7 @@ impl App {
                     // Mesmo fluxo de Novo (zera estado da pasta); depois entra o conteúdo do modelo.
                     let _ = self.executar_pendente(Pendente::Novo);
                     self.workbook = modelo;
+                    self.acoes_ia.clear();
                     self.vinculos_novo_documento();
                     self.recarregar_macros();
                     for &(aba, linhas, colunas) in super::menu_principal::modelos::congelamento(id) {

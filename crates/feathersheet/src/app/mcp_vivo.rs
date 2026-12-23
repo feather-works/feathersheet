@@ -735,17 +735,18 @@ impl App {
     /// A IA mudou um intervalo: a grade mostra onde por alguns segundos e a barra de status diz (#9).
     /// Ferramenta que só lê, ou sem intervalo no pedido, não marca.
     fn marcar_ia(&mut self, nome: &str, args: &Json) {
-        if nome == "sheet_selecionar" || feathersheet_mcp::permissoes::so_le(nome, args) { return; }
+        if matches!(nome, "sheet_selecionar" | "sheet_mouse") || args["comando"] == "listar" || args["acao"] == "ativar" || feathersheet_mcp::permissoes::so_le(nome, args) { return; }
         let campo = ["celula", "intervalo", "destino"].into_iter().find(|c| args[*c].is_string());
         let h = HospedeApp { app: self, tarefas: Vec::new(), foto: None };
-        let Some(Ok((aba, mut area))) = campo.map(|c| feathersheet_mcp::texto::intervalo(&h, args, c)) else { return };
+        let Some(Ok((aba, mut area))) = campo.map(|c| feathersheet_mcp::texto::intervalo(&h, args, c)) else { return self.anotar_acao_ia(nome, args, None) };
         // `sheet_escrever` recebe só a primeira célula: o tamanho vem dos valores.
         if let Some(linhas) = args["valores"].as_array().filter(|l| !l.is_empty()) {
             let largura = linhas.iter().map(|l| l.as_array().map_or(1, Vec::len)).max().unwrap_or(1).max(1);
             area = Rect::new(area.r0, area.c0, area.r0 + linhas.len() as u32 - 1, area.c0 + largura as u32 - 1);
         }
-        if let Some(a) = self.workbook.aba(aba) {
-            self.status = trf!("A IA mexeu em {}!{}", a.sheet.name, feathersheet_mcp::texto::nome_area(&area));
+        if let Some(nome_aba) = self.workbook.aba(aba).map(|a| a.sheet.name.clone()) {
+            self.status = trf!("A IA mexeu em {}!{}", nome_aba, feathersheet_mcp::texto::nome_area(&area));
+            self.anotar_acao_ia(nome, args, Some((nome_aba, area.clone())));
         }
         self.marca_ia = Some((aba, area, std::time::Instant::now()));
     }
@@ -1062,6 +1063,17 @@ mod testes {
         if let Some(m) = &mut app.marca_ia { m.2 -= Duration::from_secs(5); }
         let _ = app.update(Msg::MonitorPulso);
         assert!(app.marca_ia.is_none(), "some sozinha");
+        // O painel guarda as ações, sem as leituras nem as que falharam, e leva à célula em qualquer aba.
+        pedir(&mut app, "sheet_aba", json!({ "acao": "criar", "nome": "Outra" }));
+        let acoes: Vec<_> = app.acoes_ia.iter().map(|a| (a.o_que.as_str(), a.onde.as_ref().map(|o| o.1.clone()))).collect();
+        assert_eq!(acoes, [("Escreveu", Some(Rect::new(1, 1, 3, 3))), ("Mudou as abas", None)]);
+        let primeira = app.workbook.aba(0).unwrap().sheet.name.clone();
+        let _ = app.update(Msg::Aba(1));
+        use super::super::alteracoes_ui::Evento;
+        let _ = app.update(Msg::Alteracoes(Evento::IrNaAba(primeira, 1, 1)));
+        assert_eq!((app.folha, app.linha, app.coluna), (0, 1, 1));
+        let _ = app.update(Msg::Alteracoes(Evento::IrNaAba("Sumiu".into(), 5, 5)));
+        assert_eq!((app.folha, app.linha), (0, 1));
     }
 
     #[test]

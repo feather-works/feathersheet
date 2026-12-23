@@ -823,6 +823,10 @@ pub struct App {
     ortografia: Option<ortografia_ui::Estado>,
     /// Revisão ▸ Mostrar alterações: `None` fechado; `Some(true)` só as da seleção.
     alteracoes_painel: Option<bool>,
+    /// O painel mostra as ações da IA (de todas as abas) em vez das mudanças da aba.
+    alteracoes_da_ia: bool,
+    /// O que a IA fez pelo MCP nesta sessão, da mais velha à mais nova.
+    acoes_ia: std::collections::VecDeque<alteracoes_ui::AcaoIa>,
     dimensao_modal: Option<dimensao_dialogo::Estado>,
     inserir_varias: Option<inserir_varias::Estado>,
     gravar_dialogo: Option<gravador_macro::Dialogo>,
@@ -1422,6 +1426,8 @@ impl Default for App {
             area_copiada: None,
             marca_copia: None,
             marca_ia: None,
+            alteracoes_da_ia: false,
+            acoes_ia: Default::default(),
             colar_menu_aberto: false,
             edicao_menu: None,
             edicao_popup_x: 1120.0,

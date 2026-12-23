@@ -1314,7 +1314,7 @@ fn com_ingles_as_telas_principais_nao_pedem_texto_sem_traducao() {
 }
 
 /// Os diálogos que `preparar_captura_dialogo` abre sozinho.
-const DIALOGOS: &[&str] = &["mais_abas", "nomes", "aviso_xlsx", "nomes_novo", "nomes_exemplo", "criar_tabela", "marca_ia", "puxar_tabela", "erro", "estatisticas",
+const DIALOGOS: &[&str] = &["mais_abas", "acoes_ia", "nomes", "aviso_xlsx", "nomes_novo", "nomes_exemplo", "criar_tabela", "marca_ia", "puxar_tabela", "erro", "estatisticas",
     "puxar_ate", "crescer", "gravar_macro", "perfil", "link", "opiniao", "cenarios", "ir_para", "colar_especial", "classificar",
     "classificar_cor", "classificar_intervalo", "atingir_meta", "tabela_dados", "avaliar", "celulas", "dimensao", "protecao", "senha",
     "criptografar", "subtotal", "consolidar", "filtro_avancado", "novo_estilo", "serie", "serie_data", "validacao", "validacao_entrada",

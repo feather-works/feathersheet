@@ -73,6 +73,15 @@ impl App {
                 Task::none()
             }
             "nomes_novo" => self.update(Msg::NomesAbrir(true)),
+            "acoes_ia" => {
+                let aba = self.workbook.aba(self.folha).map(|a| a.sheet.name.clone()).unwrap_or_default();
+                for (nome, area) in [("sheet_escrever", Rect::new(1, 1, 3, 3)), ("sheet_formatar", Rect::new(0, 0, 0, 5)), ("sheet_estrutura", Rect::new(4, 0, 6, 0))] {
+                    self.anotar_acao_ia(nome, &serde_json::Value::Null, Some((aba.clone(), area)));
+                }
+                self.anotar_acao_ia("sheet_salvar", &serde_json::Value::Null, None);
+                (self.alteracoes_painel, self.alteracoes_da_ia) = (Some(false), true);
+                Task::none()
+            }
             "mais_abas" => {
                 (self.ponteiro_x, self.ponteiro_y) = (450.0, 70.0);
                 self.update(Msg::AlternarMenuEdicao("abas"))

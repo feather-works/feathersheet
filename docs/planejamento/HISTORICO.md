@@ -7,7 +7,9 @@
 - **A grade mostra onde a IA mexeu (#9, 23/12/2026):** depois de uma ferramenta do MCP ao vivo que muda a pasta, o
   intervalo dela ganha contorno roxo com a etiqueta "IA" por uns 4 s (`marca_ia`, `marcar_ia` no `mcp_vivo.rs`,
   `desenhar_marca_ia` na grade) e a barra de status diz "A IA mexeu em Plan1!B2:D4". Só com `celula`, `intervalo` ou
-  `destino` no pedido; macro, leitura e seleção não marcam. Fica do #9: o botão que pisca e o histórico das ações.
+  `destino` no pedido; macro, leitura e seleção não marcam. Revisão ▸ Mostrar alterações ▸ "Só as da IA"
+  lista o que ela fez em todas as abas, com hora e lugar (`acoes_ia`, `alteracoes_ui.rs`; foto `_DIALOGO=acoes_ia`). Fica do #9:
+  o botão que pisca.
   Pendente para o `VERSOES` da 0.5.5. Foto: `_DIALOGO=marca_ia`.
 - **Abas da faixa sem barra de rolagem (23/12/2026):** as que não cabem na janela ficam no botão "Mais ▾"
   (`abas_repartidas` em `visoes_planilha.rs`, menu `"abas"` do `menu_edicao.rs`); a ativa e as contextuais aparecem
