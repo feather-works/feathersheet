@@ -103,7 +103,7 @@ impl Grade<'_> {
 
     /// Onde a IA mexeu: contorno roxo e a etiqueta "IA" no canto de cima, dentro da área (#9).
     pub(super) fn desenhar_marca_ia(&self, f: &mut Frame, colunas: &[Faixa], linhas: &[Faixa]) {
-        const ROXO: Color = Color::rgb8(0x7c, 0x3a, 0xed);
+        const ROXO: Color = super::ROXO_IA;
         let Some(a) = self.marca_ia.as_ref().map(|a| self.no_limite(a.clone())) else { return };
         let mut cols = colunas.iter().filter(|c| c.0 >= a.c0 && c.0 <= a.c1);
         let mut rows = linhas.iter().filter(|r| r.0 >= a.r0 && r.0 <= a.r1);

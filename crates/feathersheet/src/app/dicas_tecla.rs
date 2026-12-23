@@ -91,6 +91,14 @@ fn sobrepor<'a>(el: Element<'a, Msg>, letra: &str) -> Element<'a, Msg> {
         .align_x(pelicano::Align::Center).align_y(pelicano::Align::End)].fit_base().into()
 }
 
+/// O contorno roxo do botão que a IA acionou, a mesma cor da marca na grade.
+fn contornar_ia(el: Element<'_, Msg>) -> Element<'_, Msg> {
+    stack![el, container(Space::new(Length::FILL, Length::FILL)).width(Length::FILL).height(Length::FILL).style(|_| pelicano::Style {
+        border: pelicano::Border { color: crate::grade::ROXO_IA, width: 2.0, radius: [5.0; 4] },
+        ..Default::default()
+    })].fit_base().into()
+}
+
 impl App {
     fn ingles(&self) -> bool { self.config.idioma != "pt-BR" }
 
@@ -116,6 +124,11 @@ impl App {
         letras.into_iter().enumerate().map(|(i, l)| (i.checked_sub(1), l)).collect()
     }
 
+    /// A IA acabou de acionar o botão desta mensagem?
+    pub(super) fn acionado_pela_ia(&self, msg: Option<&Msg>) -> bool {
+        self.botao_ia.as_ref().zip(msg).is_some_and(|((m, _), msg)| *m == format!("{msg:?}"))
+    }
+
     /// Botão de comando com selo (no nível dos comandos) ou só anotado (enquanto se monta a lista).
     pub(super) fn com_dica<'a>(&self, el: Element<'a, Msg>, nome: &str, msg: Option<&Msg>) -> Element<'a, Msg> {
         self.com_dica_em(el, nome, nome, msg)
@@ -127,6 +140,7 @@ impl App {
             if let Some(m) = msg { coleta.push((nome.to_owned(), chave.to_owned(), m.clone())); }
             return el;
         }
+        let el = if self.acionado_pela_ia(msg) { contornar_ia(el) } else { el };
         if self.dicas.nivel != Some(Nivel::Comandos) { return el; }
         match self.dicas.comandos.iter().find(|(l, c, _)| c == chave && l.starts_with(&self.dicas.digitado)) {
             Some((letra, _, _)) => sobrepor(el, letra),

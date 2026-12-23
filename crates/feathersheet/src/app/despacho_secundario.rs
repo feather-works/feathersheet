@@ -1801,6 +1801,7 @@ impl App {
             Msg::CopiaPulso => Task::none(),
             Msg::MonitorPulso => {
                 if self.marca_ia.as_ref().is_some_and(|m| m.2.elapsed() > Duration::from_secs(4)) { self.marca_ia = None; }
+                if self.botao_ia.as_ref().is_some_and(|b| b.1.elapsed() > Duration::from_secs(4)) { self.botao_ia = None; }
                 if std::mem::take(&mut self.zoom_por_gravar) { self.config.gravar(); }
                 self.recolher_diario_motor();
                 // O horário de verão pode mudar com o app aberto: AGORA()/HOJE() seguem o fuso do sistema.

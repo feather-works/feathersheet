@@ -73,6 +73,11 @@ impl App {
                 Task::none()
             }
             "nomes_novo" => self.update(Msg::NomesAbrir(true)),
+            "botao_ia" => {
+                let msg = Msg::Formulas(formulas_ui::Evento::CalcularAgora);
+                self.botao_ia = Some((format!("{msg:?}"), std::time::Instant::now()));
+                self.update(Msg::AbaFaixa(AbaFaixa::Formulas))
+            }
             "acoes_ia" => {
                 let aba = self.workbook.aba(self.folha).map(|a| a.sheet.name.clone()).unwrap_or_default();
                 for (nome, area) in [("sheet_escrever", Rect::new(1, 1, 3, 3)), ("sheet_formatar", Rect::new(0, 0, 0, 5)), ("sheet_estrutura", Rect::new(4, 0, 6, 0))] {

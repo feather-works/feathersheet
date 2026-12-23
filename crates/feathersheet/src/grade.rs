@@ -121,6 +121,8 @@ impl ArrastoDimensao {
 }
 
 /// Folga em pixels lógicos para acertar a divisória entre cabeçalhos.
+/// A cor do que a IA faz na tela: a marca na grade e o contorno do botão.
+pub(crate) const ROXO_IA: Color = Color::rgb8(0x7c, 0x3a, 0xed);
 const FOLGA_DIVISORIA: f32 = 4.0;
 const INTERVALO_DUPLO_CLIQUE: std::time::Duration = std::time::Duration::from_millis(450);
 

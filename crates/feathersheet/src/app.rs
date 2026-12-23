@@ -1188,6 +1188,8 @@ pub struct App {
     marca_copia: Option<(usize, Rect)>,
     /// Onde a IA mexeu por último pelo MCP (aba, área) e quando: some sozinho (#9).
     marca_ia: Option<(usize, Rect, std::time::Instant)>,
+    /// A mensagem do botão que a IA acabou de acionar (em texto, `Msg` não se compara), para contorná-lo na faixa (#9).
+    botao_ia: Option<(String, std::time::Instant)>,
     colar_menu_aberto: bool,
     edicao_menu: Option<&'static str>,
     edicao_popup_x: f32,
@@ -1426,6 +1428,7 @@ impl Default for App {
             area_copiada: None,
             marca_copia: None,
             marca_ia: None,
+            botao_ia: None,
             alteracoes_da_ia: false,
             acoes_ia: Default::default(),
             colar_menu_aberto: false,

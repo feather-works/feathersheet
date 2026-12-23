@@ -251,6 +251,7 @@ pub(super) struct HospedeApp<'a> {
 
 impl HospedeApp<'_> {
     fn enviar(&mut self, msg: Msg) {
+        self.app.botao_ia = Some((format!("{msg:?}"), std::time::Instant::now()));
         let t = self.app.update(msg);
         self.tarefas.push(t);
     }
@@ -1074,6 +1075,20 @@ mod testes {
         assert_eq!((app.folha, app.linha, app.coluna), (0, 1, 1));
         let _ = app.update(Msg::Alteracoes(Evento::IrNaAba("Sumiu".into(), 5, 5)));
         assert_eq!((app.folha, app.linha), (0, 1));
+    }
+
+    /// #9: o botão da faixa que a IA aciona ganha contorno, só ele, e some sozinho.
+    #[test]
+    fn o_botao_que_a_ia_aciona_fica_contornado() {
+        let mut app = App::default();
+        let msg = Msg::Formulas(super::super::formulas_ui::Evento::RastrearPrecedentes);
+        assert!(!app.acionado_pela_ia(Some(&msg)));
+        let _ = chamar(&mut app, "sheet_comando", json!({ "comando": "rastrear_precedentes" }));
+        assert!(app.acionado_pela_ia(Some(&msg)));
+        assert!(!app.acionado_pela_ia(Some(&Msg::Formulas(super::super::formulas_ui::Evento::RemoverSetas))) && !app.acionado_pela_ia(None));
+        if let Some(b) = &mut app.botao_ia { b.1 -= Duration::from_secs(5); }
+        let _ = app.update(Msg::MonitorPulso);
+        assert!(!app.acionado_pela_ia(Some(&msg)));
     }
 
     #[test]
