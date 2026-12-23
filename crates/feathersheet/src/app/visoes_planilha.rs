@@ -2,6 +2,56 @@
 use super::*;
 
 impl App {
+    /// As abas da faixa na ordem do Excel, com as contextuais do que está selecionado.
+    fn abas_existentes(&self) -> Vec<(AbaFaixa, &'static str)> {
+        let mut v = vec![
+            (AbaFaixa::Inicio, tr!("Página Inicial")), (AbaFaixa::Inserir, tr!("Inserir")),
+            (AbaFaixa::Desenhar, tr!("Desenhar")), (AbaFaixa::Layout, tr!("Layout da Página")),
+            (AbaFaixa::Formulas, tr!("Fórmulas")), (AbaFaixa::Dados, tr!("Dados")),
+            (AbaFaixa::Revisao, tr!("Revisão")), (AbaFaixa::Exibir, tr!("Exibir")),
+            (AbaFaixa::Macros, tr!("Macros")), (AbaFaixa::Ferramentas, tr!("Ferramentas")),
+        ];
+        if tabelas::sob_celula(&self.workbook, self.folha, self.linha, self.coluna).is_some() { v.push((AbaFaixa::Tabela, tr!("Design da Tabela"))); }
+        if self.dinamica_na_faixa() { v.push((AbaFaixa::Dinamica, tr!("Tabela Dinâmica"))); }
+        if self.minigrafico_na_celula().is_some() { v.push((AbaFaixa::Minigrafico, tr!("Minigráfico"))); }
+        if self.tem_forma_selecionada() { v.push((AbaFaixa::EditarForma, tr!("Editar forma"))); }
+        v
+    }
+
+    /// As abas à vista e as que ficam no "Mais". A ativa e as contextuais aparecem antes das outras.
+    pub(super) fn abas_repartidas(&self) -> (Vec<(AbaFaixa, &'static str)>, Vec<(AbaFaixa, &'static str)>) {
+        // Larguras estimadas pela letra (13 px dão ~6 por caractere), com a margem do botão e o vão.
+        let largura = |t: &str| t.chars().count() as f32 * 6.2 + 28.0;
+        let recolher = if self.config.faixa_recolhida { tr!("Expandir faixa") } else { tr!("Recolher faixa") };
+        let espaco = self.tamanho_principal.width - self.largura_pesquisa() - largura(recolher) - 120.0;
+        let abas = self.abas_existentes();
+        if abas.iter().map(|(_, t)| largura(t)).sum::<f32>() <= espaco { return (abas, Vec::new()); }
+        let contextual = |a: AbaFaixa| a.chave_persistencia().is_none();
+        let mut ordem: Vec<usize> = (0..abas.len()).collect();
+        ordem.sort_by_key(|&i| if abas[i].0 == self.faixa_ativa { 0 } else if contextual(abas[i].0) { 1 } else { 2 });
+        let mut sobra = espaco - largura(tr!("Mais")) - 16.0;
+        let mut cabe: Vec<usize> = ordem.into_iter().enumerate()
+            .take_while(|&(n, i)| { sobra -= largura(abas[i].1); n == 0 || sobra >= 0.0 }).map(|(_, i)| i).collect();
+        cabe.sort_unstable();
+        let (vistas, resto): (Vec<_>, Vec<_>) = abas.into_iter().enumerate().partition(|(i, _)| cabe.contains(i));
+        (vistas.into_iter().map(|a| a.1).collect(), resto.into_iter().map(|a| a.1).collect())
+    }
+
+    /// As abas da faixa sem barra de rolagem: o que não cabe na janela fica no "Mais".
+    pub(super) fn abas_da_faixa(&self) -> Element<'_, Msg> {
+        let (vistas, resto) = self.abas_repartidas();
+        let mut linha = pelicano::row(vistas.into_iter().map(|(aba, titulo)| match aba {
+            AbaFaixa::EditarForma => self.aba_editar_forma(),
+            _ => self.aba_faixa(titulo, aba),
+        })).spacing(4).align(pelicano::Align::Center);
+        if !resto.is_empty() {
+            linha = linha.push(button(row![text(tr!("Mais")).size(13).no_wrap(), feather_ui::icones::icone("chevron-down", 12.)]
+                .spacing(4).align(pelicano::Align::Center)).padding([7, 10])
+                .style(estilo_botao_pequeno(self.edicao_menu == Some("abas"))).on_press(Msg::AlternarMenuEdicao("abas")));
+        }
+        linha.into()
+    }
+
     pub(super) fn aba_faixa(&self, titulo: &'static str, aba: AbaFaixa) -> Element<'_, Msg> {
         // Contrato visual e callbacks comuns; enum e comandos permanecem no Sheet.
         self.com_dica_aba(feather_ui::ribbon::aba_com_padding(

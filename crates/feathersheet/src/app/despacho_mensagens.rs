@@ -779,7 +779,7 @@ impl App {
                     // Botões pequenos (AutoSoma, Preencher, Limpar) ficam nas
                     // linhas de cima da faixa: o menu cola na borda do botão.
                     // Os botões grandes e as setas de baixo ficam na base da faixa.
-                    self.edicao_popup_y = if matches!(tipo, "autosoma" | "preencher" | "limpar" | "validacao" | "sublinhado") {
+                    self.edicao_popup_y = if matches!(tipo, "autosoma" | "preencher" | "limpar" | "validacao" | "sublinhado" | "abas") {
                         self.ponteiro_y + 14.0
                     } else {
                         43.0 + 52.0 + faixa_nativa::ALTURA_FAIXA_NATIVA - 4.0

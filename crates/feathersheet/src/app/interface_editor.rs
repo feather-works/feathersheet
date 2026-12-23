@@ -73,37 +73,10 @@ impl App {
             row![botao_menu, self.barra_menu_classico(LARGURA_TITULO_MENU)].spacing(4).align(pelicano::Align::Center).into()
         } else { row![
             self.com_dica_menu(botao_menu.into()),
-            self.aba_faixa(tr!("Página Inicial"), AbaFaixa::Inicio),
-            self.aba_faixa(tr!("Inserir"), AbaFaixa::Inserir),
-            self.aba_faixa(tr!("Desenhar"), AbaFaixa::Desenhar),
-            self.aba_faixa(tr!("Layout da Página"), AbaFaixa::Layout),
-            self.aba_faixa(tr!("Fórmulas"), AbaFaixa::Formulas),
-            self.aba_faixa(tr!("Dados"), AbaFaixa::Dados),
-            self.aba_faixa(tr!("Revisão"), AbaFaixa::Revisao),
-            self.aba_faixa(tr!("Exibir"), AbaFaixa::Exibir),
-            self.aba_faixa(tr!("Macros"), AbaFaixa::Macros),
-            self.aba_faixa(tr!("Ferramentas"), AbaFaixa::Ferramentas),
-            // Contextual: visível só quando a seleção está dentro de uma tabela,
-            // como em ribbon-tabela.ts. Não cria aba permanente.
-            if tabelas::sob_celula(&self.workbook,self.folha,self.linha,self.coluna).is_some() {
-                self.aba_faixa(tr!("Design da Tabela"), AbaFaixa::Tabela)
-            } else { Space::new(0, 0.0).into() },
-            // Contextual: "Tabela Dinâmica" com a célula numa dinâmica (ou o painel aberto).
-            if self.dinamica_na_faixa() {
-                self.aba_faixa(tr!("Tabela Dinâmica"), AbaFaixa::Dinamica)
-            } else { Space::new(0, 0.0).into() },
-            // Contextual: "Minigráfico" com a célula ativa num minigráfico.
-            if self.minigrafico_na_celula().is_some() {
-                self.aba_faixa(tr!("Minigráfico"), AbaFaixa::Minigrafico)
-            } else { Space::new(0, 0.0).into() },
-            // Contextual: "Editar forma" só enquanto houver forma selecionada.
-            if self.tem_forma_selecionada() { self.aba_editar_forma() }
-            else { Space::new(0, 0.0).into() },
+            self.abas_da_faixa(),
         ].spacing(4).align(pelicano::Align::Center).into() };
         let abas = row![
-            // Reservar altura própria para a rolagem das abas: não cobrir os títulos.
-            scrollable(abas_escolha).direction(pelicano::Direction::Horizontal)
-                .height(Length::Fixed(44.)).width(Length::FILL),
+            container(abas_escolha).height(Length::Fixed(44.)).width(Length::FILL),
             // Salvar, Desfazer e Refazer já estão na barra superior do editor.
             // Evitar duplicá-los libera espaço para as abas e para a pesquisa.
             self.faixa_pesquisa(),

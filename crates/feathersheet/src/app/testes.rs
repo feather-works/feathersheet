@@ -1314,7 +1314,7 @@ fn com_ingles_as_telas_principais_nao_pedem_texto_sem_traducao() {
 }
 
 /// Os diálogos que `preparar_captura_dialogo` abre sozinho.
-const DIALOGOS: &[&str] = &["nomes", "aviso_xlsx", "nomes_novo", "nomes_exemplo", "criar_tabela", "marca_ia", "puxar_tabela", "erro", "estatisticas",
+const DIALOGOS: &[&str] = &["mais_abas", "nomes", "aviso_xlsx", "nomes_novo", "nomes_exemplo", "criar_tabela", "marca_ia", "puxar_tabela", "erro", "estatisticas",
     "puxar_ate", "crescer", "gravar_macro", "perfil", "link", "opiniao", "cenarios", "ir_para", "colar_especial", "classificar",
     "classificar_cor", "classificar_intervalo", "atingir_meta", "tabela_dados", "avaliar", "celulas", "dimensao", "protecao", "senha",
     "criptografar", "subtotal", "consolidar", "filtro_avancado", "novo_estilo", "serie", "serie_data", "validacao", "validacao_entrada",
@@ -1351,6 +1351,46 @@ fn os_botoes_dos_dialogos_cabem_na_janela_minima() {
             .unwrap_or_else(|| panic!("{nome}: sem {botao}"));
         assert!(b.y1 <= limite && b.y1 - b.y0 > 26.0, "{nome}: {botao} {b:?}");
     }
+}
+
+/// As abas da faixa sem barra de rolagem: as que aparecem cabem antes da pesquisa, as outras estão no "Mais", em toda
+/// largura e idioma, e nenhuma some.
+#[test]
+fn as_abas_da_faixa_cabem_ou_ficam_no_mais() {
+    let id = crate::compat::window::novo_id();
+    for lingua in ["pt-BR", "en-US", "es-ES", "fr-FR"] {
+        crate::idioma::definir_na_thread(lingua);
+        for largura in [760.0, 1024.0, 1300.0, 1900.0] {
+            for ativa in [AbaFaixa::Inicio, AbaFaixa::Ferramentas] {
+                let janela = Size::new(largura, 600.0);
+                let mut app = App::default();
+                app.janelas.principal = Some(id);
+                app.tamanho_principal = janela;
+                app.faixa_ativa = ativa;
+                let (vistas, resto) = app.abas_repartidas();
+                assert_eq!(vistas.len() + resto.len(), 10);
+                assert!(vistas.iter().any(|a| a.0 == ativa) && (largura < 1900.0 || resto.is_empty()), "{lingua} {largura}");
+                let (mut r, st, tema) = (pelicano::Renderer::new(), pelicano::States::default(), tema());
+                let el = app.view(id);
+                r.begin(janela, 1.0, tema.background);
+                let no = pelicano::layout(&el, janela, &mut r, &st, &tema);
+                let arvore = pelicano::access_tree(&el, &no, &mut r, &st, &tema, "");
+                let caixa = |t: &str| arvore.nodes.iter().filter(|(_, n)| n.label() == Some(t)).filter_map(|(_, n)| n.bounds()).find(|b| b.y0 > 40.0 && b.y1 < 100.0);
+                let recolher = caixa(tr!("Recolher faixa")).unwrap();
+                let limite = recolher.x0 - f64::from(app.largura_pesquisa()) - 13.0;
+                let ultima = if resto.is_empty() { vistas.last().unwrap().1 } else { tr!("Mais") };
+                let b = caixa(ultima).unwrap_or_else(|| panic!("{lingua} {largura}: sem {ultima}"));
+                assert!(b.x1 <= limite && recolher.x1 <= f64::from(largura), "{lingua} {largura} {ativa:?}: {ultima} {b:?} passa de {limite}");
+                drop(el);
+                let _ = app.update(Msg::AlternarMenuEdicao("abas"));
+                if let Some((aba, _)) = resto.first() {
+                    let _ = app.update(Msg::EdicaoMenuAcao(Box::new(Msg::AbaFaixa(*aba))));
+                    assert!(app.abas_repartidas().0.iter().any(|a| a.0 == *aba), "a escolhida no Mais aparece");
+                }
+            }
+        }
+    }
+    crate::idioma::definir_na_thread("pt-BR");
 }
 
 /// Um PNG por diálogo, na janela mínima e em 1024×600, e o que cai fora dela:

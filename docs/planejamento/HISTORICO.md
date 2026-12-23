@@ -9,6 +9,9 @@
   `desenhar_marca_ia` na grade) e a barra de status diz "A IA mexeu em Plan1!B2:D4". Só com `celula`, `intervalo` ou
   `destino` no pedido; macro, leitura e seleção não marcam. Fica do #9: o botão que pisca e o histórico das ações.
   Pendente para o `VERSOES` da 0.5.5. Foto: `_DIALOGO=marca_ia`.
+- **Abas da faixa sem barra de rolagem (23/12/2026):** as que não cabem na janela ficam no botão "Mais ▾"
+  (`abas_repartidas` em `visoes_planilha.rs`, menu `"abas"` do `menu_edicao.rs`); a ativa e as contextuais aparecem
+  primeiro. Foto: `_DIALOGO=mais_abas`.
 - **Criar tabela no diálogo comum (23/12/2026):** nome ou intervalo inválido aparece no próprio diálogo
   (`tabela_erro`; antes só na barra de status), Esc e clicar fora fecham, Enter no nome cria, e a tecla solta não cai na
   célula por trás. O estilo escolhido na galeria não se perde quando o nome está errado.

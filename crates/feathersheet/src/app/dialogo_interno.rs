@@ -73,6 +73,10 @@ impl App {
                 Task::none()
             }
             "nomes_novo" => self.update(Msg::NomesAbrir(true)),
+            "mais_abas" => {
+                (self.ponteiro_x, self.ponteiro_y) = (450.0, 70.0);
+                self.update(Msg::AlternarMenuEdicao("abas"))
+            }
             "criar_tabela" => {
                 let _ = self.update(Msg::TabelaAbrir);
                 let _ = self.update(Msg::TabelaNome("Vendas 2026".into()));

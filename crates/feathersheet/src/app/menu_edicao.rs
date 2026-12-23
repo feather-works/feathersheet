@@ -226,6 +226,8 @@ impl App {
                 v.extend(self.itens_menu_tema(tipo).into_iter().map(|(rotulo, icone, msg)| Item::Dinamico(rotulo, icone, msg)));
                 return v;
             }
+            // As abas da faixa que não cabem na janela.
+            "abas" => return self.abas_repartidas().1.into_iter().map(|(aba, titulo)| Item::Acao(titulo, "chevron-right", Msg::AbaFaixa(aba))).collect(),
             "moeda" => {
                 use feathersheet_core::celulas::moedas::MOEDAS;
                 let mut v = vec![Item::Titulo(tr!("MOEDA DA CÉLULA"))];
