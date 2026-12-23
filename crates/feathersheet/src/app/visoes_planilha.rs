@@ -360,6 +360,7 @@ impl App {
             areas_extras: &self.selecoes_extras,
             impressao: self.impressao_visual(),
             copiada: self.marca_copia.as_ref().filter(|(aba, _)| *aba == self.folha).map(|(_, area)| area.clone()),
+            marca_ia: self.marca_ia.as_ref().filter(|m| m.0 == self.folha).map(|m| m.1.clone()),
             setas: self.setas_visiveis(),
             comentarios: self.visao_comentarios(),
             circulos_validacao: self.circulos_visiveis(),

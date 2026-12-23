@@ -109,6 +109,8 @@ pub struct Grade<'a> {
     pub impressao: Option<super::ImpressaoVisual>,
     /// Área do Ctrl+C nesta aba: contorno tracejado.
     pub copiada: Option<Rect>,
+    /// Onde a IA acabou de mexer pelo MCP, nesta aba: contorno roxo com a etiqueta (#9).
+    pub marca_ia: Option<Rect>,
     /// Setas de Fórmulas → Rastrear precedentes/dependentes da aba ativa.
     pub setas: &'a [crate::app::SetaRastreio],
     /// Balões de comentário à mostra (mouse, Mostrar todos, editor aberto).

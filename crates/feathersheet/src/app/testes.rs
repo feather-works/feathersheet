@@ -236,12 +236,30 @@ fn modelo_orcamento_domestico_preenche_pasta_pelo_motor_real() {
         app.update(Msg::TabelaIntervaloCriar("B2:Z".into()));
         app.update(Msg::TabelaConfirmar);
         assert!(app.tabela_area.is_some(), "inválido mantém o diálogo aberto");
+        assert!(app.tabela_erro.is_some(), "e diz por quê no próprio diálogo");
         assert!(app.workbook.aba(0).unwrap().sheet.tb.is_none());
         app.update(Msg::TabelaIntervaloCriar("B2:D9".into()));
+        assert!(app.tabela_erro.is_none(), "corrigir apaga o aviso");
+        app.update(Msg::TabelaNome("1 2".into()));
+        app.update(Msg::TabelaConfirmar);
+        assert!(app.tabela_area.is_some() && app.tabela_erro.is_some(), "nome inválido também");
+        app.update(Msg::TabelaNome("Vendas".into()));
         app.update(Msg::TabelaConfirmar);
         assert!(app.tabela_area.is_none());
         let t = tabelas::sob_celula(&app.workbook, 0, 8, 3).expect("tabela em B2:D9");
         assert_eq!((t["area"]["r0"].clone(), t["area"]["c1"].clone()), (1.into(), 3.into()));
+    }
+
+    #[test]
+    fn esc_fecha_criar_tabela_e_tecla_solta_nao_vai_para_a_celula() {
+        let mut app = App::default();
+        let id = crate::compat::window::novo_id();
+        app.janelas.principal = Some(id);
+        app.update(Msg::TabelaAbrir);
+        app.update(Msg::Teclado(id, keyboard::Key::Character("x".into()), keyboard::Modifiers::default()));
+        assert!(app.edicao_inline.is_none(), "a letra não cai na célula por trás");
+        app.update(Msg::Teclado(id, keyboard::Key::Named(keyboard::key::Named::Escape), keyboard::Modifiers::default()));
+        assert!(app.tabela_area.is_none());
     }
 
     #[test]
@@ -1296,7 +1314,7 @@ fn com_ingles_as_telas_principais_nao_pedem_texto_sem_traducao() {
 }
 
 /// Os diálogos que `preparar_captura_dialogo` abre sozinho.
-const DIALOGOS: &[&str] = &["nomes", "aviso_xlsx", "nomes_novo", "nomes_exemplo", "criar_tabela", "puxar_tabela", "erro", "estatisticas",
+const DIALOGOS: &[&str] = &["nomes", "aviso_xlsx", "nomes_novo", "nomes_exemplo", "criar_tabela", "marca_ia", "puxar_tabela", "erro", "estatisticas",
     "puxar_ate", "crescer", "gravar_macro", "perfil", "link", "opiniao", "cenarios", "ir_para", "colar_especial", "classificar",
     "classificar_cor", "classificar_intervalo", "atingir_meta", "tabela_dados", "avaliar", "celulas", "dimensao", "protecao", "senha",
     "criptografar", "subtotal", "consolidar", "filtro_avancado", "novo_estilo", "serie", "serie_data", "validacao", "validacao_entrada",
@@ -1318,7 +1336,7 @@ fn fora_da_janela(app: &App, id: window::Id, janela: Size) -> Vec<String> {
 #[test]
 fn os_botoes_dos_dialogos_cabem_na_janela_minima() {
     let (id, janela) = (crate::compat::window::novo_id(), Size::new(760.0, 520.0));
-    for (nome, botao, limite) in [("atingir_meta", "OK", 477.0), ("tabela_dados", "OK", 477.0), ("cenarios", "Mostrar", 477.0),
+    for (nome, botao, limite) in [("atingir_meta", "OK", 477.0), ("criar_tabela", "Criar tabela", 520.0), ("tabela_dados", "OK", 477.0), ("cenarios", "Mostrar", 477.0),
         ("protecao", "OK", 520.0), ("classificar_cor", "OK", 520.0), ("novo_estilo", "OK", 520.0), ("validacao", "OK", 520.0)] {
         let mut app = App::default();
         app.janelas.principal = Some(id);

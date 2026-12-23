@@ -4,6 +4,14 @@
 
 ## Depois da v0.5.4 (para a 0.5.5)
 
+- **A grade mostra onde a IA mexeu (#9, 23/12/2026):** depois de uma ferramenta do MCP ao vivo que muda a pasta, o
+  intervalo dela ganha contorno roxo com a etiqueta "IA" por uns 4 s (`marca_ia`, `marcar_ia` no `mcp_vivo.rs`,
+  `desenhar_marca_ia` na grade) e a barra de status diz "A IA mexeu em Plan1!B2:D4". Só com `celula`, `intervalo` ou
+  `destino` no pedido; macro, leitura e seleção não marcam. Fica do #9: o botão que pisca e o histórico das ações.
+  Pendente para o `VERSOES` da 0.5.5. Foto: `_DIALOGO=marca_ia`.
+- **Criar tabela no diálogo comum (23/12/2026):** nome ou intervalo inválido aparece no próprio diálogo
+  (`tabela_erro`; antes só na barra de status), Esc e clicar fora fecham, Enter no nome cria, e a tecla solta não cai na
+  célula por trás. O estilo escolhido na galeria não se perde quando o nome está errado.
 - **Buscas sem acento (22/12/2026):** os recentes e "Pesquisar comandos" (Alt+Q) comparam com `feather_ui::ajuda::normalizar`:
   "grafico" acha "Gráfico". Os filtros de valores (tabela e FeatherQuery) ficam como estavam: ali a busca decide que linhas entram.
 - **Enviar opinião… (21/12/2026):** Configurações ▸ Sobre e menu Ajuda abrem a tela comum da suíte

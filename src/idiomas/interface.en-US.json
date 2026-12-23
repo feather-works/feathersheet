@@ -2784,6 +2784,8 @@
  "O intervalo cruza outra tabela ou uma linha de totais.": "The range crosses another table or a total row.",
  "O intervalo está fora dos limites da grade.": "The range is outside the grid limits.",
  "O intervalo será preservado. O estilo azul e as faixas são visuais.": "The range will be kept. The blue style and bands are visual only.",
+ "IA": "AI",
+ "A IA mexeu em {}!{}": "The AI changed {}!{}",
  "O limite de 64 imagens por aba foi excedido.": "The limit of 64 images per sheet was exceeded.",
  "O limite padrão de pré-visualização será configurável quando o executor de consultas estiver disponível. Nenhuma consulta será modificada por esta tela.": "The default preview limit will be configurable when the query runner is available. No query is changed by this screen.",
  "O local reservado cruza outra tabela dinâmica. Use Nova aba.": "The reserved area crosses another PivotTable. Use New sheet.",

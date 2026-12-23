@@ -2784,6 +2784,8 @@
  "O intervalo cruza outra tabela ou uma linha de totais.": "La plage croise un autre tableau ou une ligne de total.",
  "O intervalo está fora dos limites da grade.": "La plage est en dehors des limites de la grille.",
  "O intervalo será preservado. O estilo azul e as faixas são visuais.": "La plage sera conservée. Le style bleu et les bandes sont uniquement visuels.",
+ "IA": "IA",
+ "A IA mexeu em {}!{}": "L’IA a modifié {}!{}",
  "O limite de 64 imagens por aba foi excedido.": "La limite de 64 images par feuille a été dépassée.",
  "O limite padrão de pré-visualização será configurável quando o executor de consultas estiver disponível. Nenhuma consulta será modificada por esta tela.": "La limite d'aperçu par défaut sera configurable quand l'exécuteur de requêtes sera disponible. Aucune requête n'est modifiée par cet écran.",
  "O local reservado cruza outra tabela dinâmica. Use Nova aba.": "L'emplacement réservé croise un autre tableau croisé dynamique. Utilisez Nouvelle feuille.",

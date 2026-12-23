@@ -534,34 +534,35 @@ impl App {
         } else { base };
 
         let base: Element<'_, Msg> = if self.tabela_area.is_some() {
-            let proposta = column![
-                text(tr!("Criar tabela")).size(18),
+            // O erro vem primeiro: na janela baixa o fim do corpo fica abaixo da rolagem.
+            let mut corpo = column![].spacing(10);
+            if let Some(erro) = &self.tabela_erro {
+                corpo = corpo.push(row![
+                    feather_ui::icones::icone("info-circle", 15.0),
+                    text(erro.clone()).size(12).color(COR_ERRO()).width(Length::FILL),
+                ].spacing(6).align(pelicano::Align::Center));
+            }
+            let corpo = corpo.push(column![
                 text(tr!("Intervalo da tabela")).size(12),
                 text_input("A1:C20", &self.tabela_area_texto)
                     .on_input(Msg::TabelaIntervaloCriar).on_submit(Msg::TabelaConfirmar).padding(8),
                 text(tr!("Nome da tabela")).size(12),
                 text_input("Tabela1", &self.tabela_nome)
-                    .on_input(Msg::TabelaNome).padding(8),
+                    .on_input(Msg::TabelaNome).on_submit(Msg::TabelaConfirmar).padding(8),
                 row![
                     text(tr!("Minha tabela tem cabeçalhos")).size(12),
                     toggler("", self.tabela_cabecalho).on_toggle(Msg::TabelaCabecalho),
                 ].spacing(12).align(pelicano::Align::Center),
+            ].spacing(10));
+            self.dialogo(tr!("Criar tabela"), corpo.push(
                 text(tr!("O intervalo será preservado. O estilo azul e as faixas são visuais."))
-                    .size(11),
-                row![
-                    button(tr!("Cancelar")).on_press(Msg::TabelaCancelar)
-                        .style(estilo_botao_secundario),
-                    button(tr!("Criar tabela")).on_press(Msg::TabelaConfirmar)
-                        .style(estilo_botao_primario),
-                ].spacing(10),
-            ].spacing(10);
-            // No meio da tela, como os outros diálogos (antes ficava preso sob a faixa).
-            stack![
-                base,
-                container(container(proposta).width(Length::Fixed(380.))
-                    .padding(16).style(estilo_painel_faixa))
-                    .center(),
-            ].height(Length::FILL).into()
+                    .size(11).color(COR_TEXTO_MUTED())))
+                .icone("table")
+                .largura(400.0)
+                .ao_fechar(Msg::TabelaCancelar)
+                .secundario(tr!("Cancelar"), Some(Msg::TabelaCancelar))
+                .primario(tr!("Criar tabela"), Some(Msg::TabelaConfirmar))
+                .sobre(base)
         } else { base };
         // Dois popups independentes: o principal preserva valores e ações
         // enquanto "Filtrar por condição" abre um flyout separado na frente.

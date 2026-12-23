@@ -101,6 +101,31 @@ impl Grade<'_> {
         if c1.0 == a.c1 { lado(f, Point::new(x1 - e, y0), Point::new(x1 - e, y1)); }
     }
 
+    /// Onde a IA mexeu: contorno roxo e a etiqueta "IA" no canto de cima, dentro da área (#9).
+    pub(super) fn desenhar_marca_ia(&self, f: &mut Frame, colunas: &[Faixa], linhas: &[Faixa]) {
+        const ROXO: Color = Color::rgb8(0x7c, 0x3a, 0xed);
+        let Some(a) = self.marca_ia.as_ref().map(|a| self.no_limite(a.clone())) else { return };
+        let mut cols = colunas.iter().filter(|c| c.0 >= a.c0 && c.0 <= a.c1);
+        let mut rows = linhas.iter().filter(|r| r.0 >= a.r0 && r.0 <= a.r1);
+        let (Some(c0), Some(r0)) = (cols.next(), rows.next()) else { return };
+        let (c1, r1) = (cols.last().unwrap_or(c0), rows.last().unwrap_or(r0));
+        let (x0, y0, x1, y1) = (c0.1, r0.1, c1.1 + c1.2, r1.1 + r1.2);
+        let e = 1.0 / self.zoom.max(0.25);
+        f.stroke(&canvas::Path::rectangle(Point::new(x0 + e, y0 + e), Size::new(x1 - x0 - 2.0 * e, y1 - y0 - 2.0 * e)),
+            canvas::Stroke::default().with_color(ROXO).with_width(2.0 * e));
+        let etiqueta = Size::new(20.0 * e, 13.0 * e);
+        f.fill_rectangle(Point::new(x1 - etiqueta.width, y0), etiqueta, ROXO);
+        f.fill_text(canvas::Text {
+            content: crate::tr!("IA").into(),
+            position: Point::new(x1 - etiqueta.width / 2.0, y0 + etiqueta.height / 2.0),
+            color: Color::WHITE,
+            size: crate::compat::Pixels(10.0 * e),
+            horizontal_alignment: pelicano::Align::Center,
+            vertical_alignment: pelicano::Align::Center,
+            ..canvas::Text::default()
+        });
+    }
+
     /// O quadradinho e, durante o arrasto, o destino tracejado.
     pub(super) fn desenhar_alca(
         &self, f: &mut Frame, viewport: Size, arrasto: Option<&ArrastoAlca>,

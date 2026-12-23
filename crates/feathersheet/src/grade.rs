@@ -1161,6 +1161,7 @@ impl canvas::Program<Msg> for Grade<'_> {
         self.desenhar_impressao(&mut f, bounds, &colunas_visiveis, &linhas_visiveis);
         self.desenhar_alca(&mut f, bounds.size(), state.alca.as_ref(), &colunas_visiveis, &linhas_visiveis, ativo, bg);
         self.desenhar_copiada(&mut f, &colunas_visiveis, &linhas_visiveis, ativo);
+        self.desenhar_marca_ia(&mut f, &colunas_visiveis, &linhas_visiveis);
         if let Some(a) = state.dimensao { desenhar_guia_dimensao(&mut f, bounds, a, ativo, self.zoom); }
         f.fim();
         }

@@ -721,11 +721,33 @@ impl App {
             self.mcp_abrindo = Some(pedido);
             return Task::batch(tarefas);
         }
+        if msg.get("method").and_then(Json::as_str) == Some("tools/call")
+            && resposta.as_ref().is_some_and(|r| r.get("error").is_none() && r["result"]["isError"] != true) {
+            self.marcar_ia(params["name"].as_str().unwrap_or(""), &params["arguments"]);
+        }
         if let (Some((inicio, alterado_antes)), Some(r)) = (macro_mcp, &resposta) {
             self.anotar_macro_mcp(&params["arguments"], r, inicio.elapsed().as_millis(), alterado_antes);
         }
         if let Some(r) = resposta { pedido.responder(r); }
         Task::batch(tarefas)
+    }
+
+    /// A IA mudou um intervalo: a grade mostra onde por alguns segundos e a barra de status diz (#9).
+    /// Ferramenta que só lê, ou sem intervalo no pedido, não marca.
+    fn marcar_ia(&mut self, nome: &str, args: &Json) {
+        if nome == "sheet_selecionar" || feathersheet_mcp::permissoes::so_le(nome, args) { return; }
+        let campo = ["celula", "intervalo", "destino"].into_iter().find(|c| args[*c].is_string());
+        let h = HospedeApp { app: self, tarefas: Vec::new(), foto: None };
+        let Some(Ok((aba, mut area))) = campo.map(|c| feathersheet_mcp::texto::intervalo(&h, args, c)) else { return };
+        // `sheet_escrever` recebe só a primeira célula: o tamanho vem dos valores.
+        if let Some(linhas) = args["valores"].as_array().filter(|l| !l.is_empty()) {
+            let largura = linhas.iter().map(|l| l.as_array().map_or(1, Vec::len)).max().unwrap_or(1).max(1);
+            area = Rect::new(area.r0, area.c0, area.r0 + linhas.len() as u32 - 1, area.c0 + largura as u32 - 1);
+        }
+        if let Some(a) = self.workbook.aba(aba) {
+            self.status = trf!("A IA mexeu em {}!{}", a.sheet.name, feathersheet_mcp::texto::nome_area(&area));
+        }
+        self.marca_ia = Some((aba, area, std::time::Instant::now()));
     }
 
     /// O `sheet_abrir` que esperava: o arquivo abriu (ou não).
@@ -1021,6 +1043,25 @@ mod testes {
         assert_eq!(r["result"]["isError"], true);
         assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains("arquivo estragado"), "{r}");
         let _ = std::fs::remove_file(&arquivo);
+    }
+
+    /// #9: a escrita marca o intervalo inteiro na grade; ler ou errar não marca.
+    #[test]
+    fn a_grade_mostra_onde_a_ia_escreveu() {
+        let mut app = App::default();
+        let pedir = |app: &mut App, nome: &str, args: Json| {
+            let msg = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": nome, "arguments": args } });
+            let _ = app.atender_mcp(PedidoMcp(Arc::new((msg, Mutex::new(None)))));
+        };
+        pedir(&mut app, "sheet_ler", json!({ "intervalo": "A1:B2" }));
+        pedir(&mut app, "sheet_escrever", json!({ "celula": "Nada!A1", "valores": [[1]] }));
+        assert!(app.marca_ia.is_none());
+        pedir(&mut app, "sheet_escrever", json!({ "celula": "B2", "valores": [[1, 2], [3], [4, 5, 6]] }));
+        assert_eq!(app.grade().marca_ia, Some(Rect::new(1, 1, 3, 3)));
+        assert!(app.status.contains("B2:D4"), "{}", app.status);
+        if let Some(m) = &mut app.marca_ia { m.2 -= Duration::from_secs(5); }
+        let _ = app.update(Msg::MonitorPulso);
+        assert!(app.marca_ia.is_none(), "some sozinha");
     }
 
     #[test]

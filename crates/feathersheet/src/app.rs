@@ -749,6 +749,8 @@ pub struct App {
     tabela_area: Option<Rect>,
     /// O intervalo escrito no diálogo Criar tabela (#198), começa com o sugerido.
     tabela_area_texto: String,
+    /// Por que a tabela não foi criada, escrito no próprio diálogo.
+    tabela_erro: Option<String>,
     /// A última expansão automática de tabela (aba, célula digitada, o que mudou), para desfazer (#195).
     tabela_expansao: Option<(usize, (u32, u32), tabelas::Expansao)>,
     tabela_nome: String,
@@ -1180,6 +1182,8 @@ pub struct App {
     /// Área do último Ctrl+C (aba, retângulo): a grade marca com tracejado,
     /// como no Excel, até Esc, outra cópia ou uma edição (17/10/2026).
     marca_copia: Option<(usize, Rect)>,
+    /// Onde a IA mexeu por último pelo MCP (aba, área) e quando: some sozinho (#9).
+    marca_ia: Option<(usize, Rect, std::time::Instant)>,
     colar_menu_aberto: bool,
     edicao_menu: Option<&'static str>,
     edicao_popup_x: f32,
@@ -1245,7 +1249,7 @@ impl Default for App {
             evento_livre: Default::default(),
             graficos: graficos::Estado::default(),
             dinamica: None,
-            tabela_area: None, tabela_area_texto: String::new(), tabela_expansao: None,
+            tabela_area: None, tabela_area_texto: String::new(), tabela_erro: None, tabela_expansao: None,
             tabela_nome: String::new(),
             tabela_cabecalho: false,
             tabela_branca: false,
@@ -1417,6 +1421,7 @@ impl Default for App {
             arraste_botao_macro: None,
             area_copiada: None,
             marca_copia: None,
+            marca_ia: None,
             colar_menu_aberto: false,
             edicao_menu: None,
             edicao_popup_x: 1120.0,

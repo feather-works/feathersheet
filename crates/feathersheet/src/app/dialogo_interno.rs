@@ -73,7 +73,16 @@ impl App {
                 Task::none()
             }
             "nomes_novo" => self.update(Msg::NomesAbrir(true)),
-            "criar_tabela" => self.update(Msg::TabelaAbrir),
+            "criar_tabela" => {
+                let _ = self.update(Msg::TabelaAbrir);
+                let _ = self.update(Msg::TabelaNome("Vendas 2026".into()));
+                self.update(Msg::TabelaConfirmar)
+            }
+            // A IA acabou de escrever em B3:D6 (#9).
+            "marca_ia" => {
+                self.marca_ia = Some((self.folha, Rect::new(2, 1, 5, 3), std::time::Instant::now()));
+                Task::none()
+            }
             // #195: tabela em A1:B3, "x" digitado em C2 (ela cresce e mostra o raio); ou o
             // "Puxar tabela até" aberto no canto dela.
             "tabela_expandida" | "puxar_tabela" => {

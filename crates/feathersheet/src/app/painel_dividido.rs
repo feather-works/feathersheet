@@ -193,6 +193,7 @@ impl App {
             areas_extras: &[],
             impressao: None,
             copiada: None,
+            marca_ia: None,
             setas: &[],
             comentarios: Default::default(),
             circulos_validacao: &[],

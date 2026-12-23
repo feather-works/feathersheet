@@ -2780,6 +2780,8 @@
  "O intervalo cruza outra tabela ou uma linha de totais.": "El rango cruza otra tabla o una fila de totales.",
  "O intervalo está fora dos limites da grade.": "El rango está fuera de los límites de la cuadrícula.",
  "O intervalo será preservado. O estilo azul e as faixas são visuais.": "Se conservará el rango. El estilo azul y las bandas son solo visuales.",
+ "IA": "IA",
+ "A IA mexeu em {}!{}": "La IA cambió {}!{}",
  "O limite de 64 imagens por aba foi excedido.": "Se superó el límite de 64 imágenes por hoja.",
  "O limite padrão de pré-visualização será configurável quando o executor de consultas estiver disponível. Nenhuma consulta será modificada por esta tela.": "El límite predeterminado de vista previa será configurable cuando el ejecutor de consultas esté disponible. Esta pantalla no modifica ninguna consulta.",
  "O local reservado cruza outra tabela dinâmica. Use Nova aba.": "La ubicación reservada cruza otra tabla dinámica. Use Nueva hoja.",

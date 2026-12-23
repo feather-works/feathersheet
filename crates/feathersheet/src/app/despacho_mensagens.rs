@@ -121,6 +121,7 @@ impl App {
                         self.tabela_cabecalho = cab;
                         self.tabela_branca = branca;
                         self.tabela_nome = nome;
+                        self.tabela_erro = None;
                     }
                     Err(erro) => self.status = erro,
                 }
@@ -150,8 +151,8 @@ impl App {
                 self.status = tr!("Copiado para a área de transferência.").into();
                 Task::write_clipboard(texto)
             }
-            Msg::TabelaNome(nome) => { self.tabela_nome = nome; Task::none() }
-            Msg::TabelaIntervaloCriar(texto) => { self.tabela_area_texto = texto; Task::none() }
+            Msg::TabelaNome(nome) => { self.tabela_nome = nome; self.tabela_erro = None; Task::none() }
+            Msg::TabelaIntervaloCriar(texto) => { self.tabela_area_texto = texto; self.tabela_erro = None; Task::none() }
             // O botão de raio ao lado da célula: a tabela volta ao tamanho de antes (#195).
             Msg::TabelaDesfazerExpansao => {
                 if let Some((folha, _, e)) = self.tabela_expansao.take() {
@@ -184,6 +185,7 @@ impl App {
                         Some(a) => self.tabela_area = Some(a),
                         None => {
                             self.status = tr!("Intervalo inválido. Use A1:C20, por exemplo.").into();
+                            self.tabela_erro = Some(self.status.clone());
                             return Task::none();
                         }
                     }
@@ -216,7 +218,8 @@ impl App {
                                 let _ = self.acao_tabela(tabelas::Acao::Tema(tema));
                             }
                         }
-                        Err(erro) => { self.tabela_estilo_pendente = None; self.status = erro; },
+                        // O estilo escolhido na galeria fica guardado: a pessoa conserta o nome e cria.
+                        Err(erro) => { self.tabela_erro = Some(erro.clone()); self.status = erro; },
                     }
                 }
                 Task::none()
