@@ -40,6 +40,12 @@ impl App {
             + 8.0
     }
 
+    /// O teto do diálogo não modal que abre 14 px abaixo do alto da grade: até a barra de status.
+    pub(super) fn teto_sobre_a_grade(&self) -> f32 {
+        if self.tamanho_principal.height <= 0.0 { return 300.0; }
+        (self.tamanho_principal.height - self.origem_da_grade().1 - 44.0 - 28.0).max(160.0)
+    }
+
     /// Diálogo já posicionado e limitado ao tamanho da janela principal.
     pub(super) fn dialogo<'a>(
         &self,

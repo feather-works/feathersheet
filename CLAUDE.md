@@ -91,6 +91,9 @@ Modificadores mais usados (lista completa no `HISTORICO.md`, seção "Conferir a
 
 - `_CELULA=B5:D9`, `_CELULAS='A1==SOMA(B1:B3)|E1=30'`, `_ABA=2`, `_ZOOM=75`, `_CLIQUE=A1`
 - `_FAIXA=formulas|exibir|micro`, `_MENU_CLASSICO=2`, `_MENU=Lógica`
+- `CAPTURA_TELAS=pasta cargo test fotografar_dialogos -- --ignored --nocapture`: um PNG por diálogo em 760×520 (a janela
+  mínima) e 1024×600, sem abrir janela. Diálogo não modal sobre a grade usa `App::teto_sobre_a_grade`; subtítulo só de uma
+  linha (o `Dialogo` reserva uma), senão os botões são empurrados para fora.
 - `_DIALOGO=<nome>` (diálogos internos: `colar_especial`, `filtro_avancado`, `validacao`…), `_JANELA=<nome>`
   (`informacoes`, `condicional`, `openquery[:etapa]`, `busca_macros`…)
 - `_GRAFICO=painel:<tipo>`, `_DINAMICA=filtro|menu|resumir`, `_AJUDA=SOMA` (ou `uso:dados`), `_TINTA=1`, `_COMENTARIOS=…`

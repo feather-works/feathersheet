@@ -1295,6 +1295,65 @@ fn com_ingles_as_telas_principais_nao_pedem_texto_sem_traducao() {
     assert!(faltas.is_empty(), "{} texto(s) sem tradução em inglês:\n{}", faltas.len(), faltas.join("\n"));
 }
 
+/// Os diálogos que `preparar_captura_dialogo` abre sozinho.
+const DIALOGOS: &[&str] = &["nomes", "aviso_xlsx", "nomes_novo", "nomes_exemplo", "criar_tabela", "puxar_tabela", "erro", "estatisticas",
+    "puxar_ate", "crescer", "gravar_macro", "perfil", "link", "opiniao", "cenarios", "ir_para", "colar_especial", "classificar",
+    "classificar_cor", "classificar_intervalo", "atingir_meta", "tabela_dados", "avaliar", "celulas", "dimensao", "protecao", "senha",
+    "criptografar", "subtotal", "consolidar", "filtro_avancado", "novo_estilo", "serie", "serie_data", "validacao", "validacao_entrada",
+    "validacao_alerta_aba", "validacao_listas", "macro"];
+
+/// Os rótulos do que está na tela e caem fora dela (inclui o que uma rolagem esconde).
+fn fora_da_janela(app: &App, id: window::Id, janela: Size) -> Vec<String> {
+    let (mut r, st, tema) = (pelicano::Renderer::new(), pelicano::States::default(), tema());
+    let el = app.view(id);
+    r.begin(janela, 1.0, tema.background);
+    let no = pelicano::layout(&el, janela, &mut r, &st, &tema);
+    pelicano::access_tree(&el, &no, &mut r, &st, &tema, "").nodes.iter()
+        .filter_map(|(_, n)| Some((n.label()?.to_string(), n.bounds()?)))
+        .filter(|(_, b)| b.x1 > janela.width as f64 + 1.0 || b.y1 > janela.height as f64 + 1.0 || b.x0 < -1.0 || b.y0 < -1.0)
+        .map(|(t, b)| format!("{t} ({:.0},{:.0} a {:.0},{:.0})", b.x0, b.y0, b.x1, b.y1)).collect()
+}
+
+/// Na janela mínima os botões do rodapé aparecem inteiros: os não modais param na barra de status.
+#[test]
+fn os_botoes_dos_dialogos_cabem_na_janela_minima() {
+    let (id, janela) = (crate::compat::window::novo_id(), Size::new(760.0, 520.0));
+    for (nome, botao, limite) in [("atingir_meta", "OK", 477.0), ("tabela_dados", "OK", 477.0), ("cenarios", "Mostrar", 477.0),
+        ("protecao", "OK", 520.0), ("classificar_cor", "OK", 520.0), ("novo_estilo", "OK", 520.0), ("validacao", "OK", 520.0)] {
+        let mut app = App::default();
+        app.janelas.principal = Some(id);
+        app.tamanho_principal = janela;
+        app.preparar_captura_dialogo(nome);
+        let (mut r, st, tema) = (pelicano::Renderer::new(), pelicano::States::default(), tema());
+        let el = app.view(id);
+        r.begin(janela, 1.0, tema.background);
+        let no = pelicano::layout(&el, janela, &mut r, &st, &tema);
+        let arvore = pelicano::access_tree(&el, &no, &mut r, &st, &tema, "");
+        let b = arvore.nodes.iter().rev().find(|(_, n)| n.label() == Some(botao)).and_then(|(_, n)| n.bounds())
+            .unwrap_or_else(|| panic!("{nome}: sem {botao}"));
+        assert!(b.y1 <= limite && b.y1 - b.y0 > 26.0, "{nome}: {botao} {b:?}");
+    }
+}
+
+/// Um PNG por diálogo, na janela mínima e em 1024×600, e o que cai fora dela:
+/// `CAPTURA_TELAS=pasta cargo test fotografar_dialogos -- --ignored --nocapture`.
+#[test]
+#[ignore = "imagens: rode à mão"]
+fn fotografar_dialogos() {
+    let pasta = PathBuf::from(std::env::var_os("CAPTURA_TELAS").expect("CAPTURA_TELAS=pasta"));
+    let id = crate::compat::window::novo_id();
+    for janela in [Size::new(760.0, 520.0), Size::new(1024.0, 600.0)] {
+        for nome in DIALOGOS {
+            let mut app = App::default();
+            app.janelas.principal = Some(id);
+            app.tamanho_principal = janela;
+            app.preparar_captura_dialogo(nome);
+            for t in fora_da_janela(&app, id, janela) { println!("FORA {}x{} {nome}: {t}", janela.width, janela.height); }
+            std::fs::write(pasta.join(format!("{}-{nome}.png", janela.height)), app.fotografar(id).png.as_slice()).unwrap();
+        }
+    }
+}
+
 #[test]
 fn grade_limitada_tem_minimo_e_cresce_com_dados_selecao_e_mais() {
     let mut app = App::default();

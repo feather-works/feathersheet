@@ -147,11 +147,12 @@ impl App {
             ].spacing(6).align(pelicano::Align::Center));
         }
         // Não modal, à direita: os cliques na planilha preenchem os campos.
+        // No corpo, e não no subtítulo: sobre a grade, na janela mínima, o espaço dele empurrava os botões.
+        let corpo = pelicano::column![text(trf!("Tabela {}:{}", cell_name(e.area.r0, e.area.c0), cell_name(e.area.r1, e.area.c1))).size(12).color(COR_TEXTO_MUTED()), corpo].spacing(10);
         self.dialogo(tr!("Tabela de dados"), corpo)
             .icone("table")
-            .subtitulo(trf!("Tabela {}:{}", cell_name(e.area.r0, e.area.c0), cell_name(e.area.r1, e.area.c1)))
             .topo(14.0)
-            .altura_maxima((self.tamanho_principal.height - self.topo_dialogo() - 28.0).max(300.0))
+            .altura_maxima(self.teto_sobre_a_grade())
             .largura(470.0)
             .nao_modal()
             .a_direita()

@@ -223,7 +223,7 @@ impl App {
         let d = self.dialogo(tr!("Atingir meta"), corpo)
             .icone("math-function")
             .topo(14.0)
-            .altura_maxima((self.tamanho_principal.height - self.topo_dialogo() - 28.0).max(300.0))
+            .altura_maxima(self.teto_sobre_a_grade())
             .largura(440.0)
             .nao_modal()
             .a_direita()

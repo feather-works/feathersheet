@@ -324,9 +324,10 @@ impl App {
             (tr!("Proteger planilha"), tr!("Células bloqueadas não mudam. Desbloqueie antes as que devem aceitar \
                 digitação (menu Formatar, Bloquear célula)."))
         };
+        // No corpo, e não no subtítulo: o diálogo reserva uma linha só para ele, e as duas empurravam os botões.
+        let painel = pelicano::column![text(sub).size(12).color(COR_TEXTO_MUTED()), painel].spacing(10);
         self.dialogo(titulo, painel)
             .icone("lock")
-            .subtitulo(sub)
             .largura(460.0)
             .ao_fechar(Msg::Protecao(Evento::Fechar))
             .secundario(tr!("Cancelar"), Some(Msg::Protecao(Evento::Fechar)))

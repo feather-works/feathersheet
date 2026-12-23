@@ -327,7 +327,7 @@ impl App {
         // Não modal e à direita: a pessoa clica na planilha para escolher células.
         self.dialogo(tr!("Gerenciador de cenários"), corpo)
             .topo(14.0)
-            .altura_maxima((self.tamanho_principal.height - self.topo_dialogo() - 28.0).max(320.0))
+            .altura_maxima(self.teto_sobre_a_grade())
             .largura(640.0)
             .nao_modal()
             .a_direita()
