@@ -180,8 +180,9 @@ pub fn formula_to_excel(raw: &str) -> String {
                 out.push_str(feathersheet_core::ErrorCode::from_code(&t.text).map(|e| e.as_str()).unwrap_or_default());
             }
             // `'São Paulo'!A:A` e `'São Paulo'!Nome`: o tokenizador entrega como nome e já sem as aspas da aba.
+            // Com colchete no alvo é tabela (`Vendas[Oba!]`), onde o `!` faz parte do nome da coluna.
             TokenType::Ident if seguinte != Some(TokenType::LParen)
-                && t.text.rsplit_once('!').is_some_and(|(aba, alvo)| !aba.is_empty() && !aba.starts_with('\'') && !alvo.is_empty() && !alvo.contains('[')) => {
+                && t.text.rsplit_once('!').is_some_and(|(aba, alvo)| !aba.is_empty() && !aba.starts_with('\'') && !alvo.is_empty() && !alvo.contains(['[', ']'])) => {
                 out.push_str(&ref_to_excel(&t.text));
             }
             TokenType::Ident => {
@@ -2789,6 +2790,9 @@ mod testes {
         assert_eq!(formula_to_excel("='Meu Plano'!A1+Dados!B2"), "'Meu Plano'!A1+Dados!B2");
         // Coluna ou linha inteira e nome de outra aba também levam as aspas (perdiam, e o arquivo reabria com #NAME?).
         for f in ["'São Paulo'!A:A", "'2024'!$A:$B", "'Jan 2024'!1:1", "'D''Ávila (1)'!C:C", "'São Paulo'!Tot", "Dados!A:A"] {
+            assert_eq!(formula_to_excel(&format!("=SOMA({f})")), format!("SUM({f})"));
+        }
+        for f in ["Vendas[Oba!]", "Vendas[a!b]", "Vendas[[#Tudo],[a!b]]"] {
             assert_eq!(formula_to_excel(&format!("=SOMA({f})")), format!("SUM({f})"));
         }
         assert_eq!(formula_to_excel("={1\\2;3\\4}"), "{1,2;3,4}");
