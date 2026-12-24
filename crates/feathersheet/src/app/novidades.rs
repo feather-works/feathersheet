@@ -10,6 +10,26 @@ pub use feather_ui::novidades::Versao;
 /// Da mais nova para a mais antiga. A primeira é a desta compilação.
 pub const VERSOES: &[Versao] = &[
     Versao {
+        numero: "0.5.5",
+        data: "24/12/2026",
+        resumo: "Contas certas, mais rápidas, e a IA mostra onde mexeu",
+        ilustracao: Ilustracao::Atualizacao,
+        destaques: &[
+            ("bolt", "Fórmulas de critério mais rápidas", "SOMASE, CONT.SE, totais, acumulados e ORDEM em tabelas grandes levam milissegundos."),
+            ("math-function", "SOMASE como no Excel", "A faixa somada mais curta segue o critério, e ÍNDICE, SE e DESLOC valem como faixa."),
+            ("columns", "Veja onde a IA mexeu", "A grade contorna o trecho, e Revisão ▸ Mostrar alterações lista tudo o que ela fez."),
+            ("device-floppy", ".xlsx com aba de nome composto", "Coluna inteira de outra aba, como 'São Paulo'!A:A, é gravada certa e abre no Excel."),
+        ],
+        tambem: &[
+            "SOMASES com faixas de tamanhos diferentes avisa o erro, como no Excel.",
+            "Uma variável de LET pode guardar uma faixa.",
+            "As abas da faixa que não cabem na janela ficam no botão Mais.",
+            "Os recentes e a pesquisa de comandos ignoram acento.",
+            "Os comandos de macro mostrados na Ajuda funcionam todos.",
+            "Ajuda ▸ Enviar opinião abre um rascunho no e-mail ou no GitHub; nada sai sozinho.",
+        ],
+    },
+    Versao {
         numero: "0.5.4",
         data: "16/12/2026",
         resumo: "Recálculo mais rápido e arquivos estragados abrem",

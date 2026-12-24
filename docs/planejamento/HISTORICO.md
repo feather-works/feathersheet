@@ -2,7 +2,9 @@
 
 > **Decisão atual (12/10/2026):** não desenvolver nem manter o frontend TypeScript/Tauri. A interface oficial é Rust/Iced; uma interface web futura utilizará os motores Rust via WebAssembly. A UI TS histórica está em `descarte/feathersheet/legacy-frontend/src/`. Entradas antigas neste documento servem como referência de migração, não como estado vigente.
 
-## Depois da v0.5.4 (para a 0.5.5)
+## v0.5.5 — 24/12/2026 (contas certas, mais rápidas, e a IA mostra onde mexeu)
+
+Notas em `docs/planejamento/NOTAS-v0.5.5.md`.
 
 - **A grade mostra onde a IA mexeu (#9, 23/12/2026):** depois de uma ferramenta do MCP ao vivo que muda a pasta, o
   intervalo dela ganha contorno roxo com a etiqueta "IA" por uns 4 s (`marca_ia`, `marcar_ia` no `mcp_vivo.rs`,

@@ -7011,5 +7011,20 @@
  "Chave de estilo desconhecida: {chave}": "Clé de style inconnue : {chave}",
  "Sua opinião": "Votre avis",
  "Conte como está o uso, um defeito ou uma ideia.": "Racontez votre expérience, un défaut ou une idée.",
- "As faixas {} e {} precisam ter o mesmo número de linhas e de colunas": "Les plages {} et {} doivent avoir le même nombre de lignes et de colonnes"
+ "As faixas {} e {} precisam ter o mesmo número de linhas e de colunas": "Les plages {} et {} doivent avoir le même nombre de lignes et de colonnes",
+ "Contas certas, mais rápidas, e a IA mostra onde mexeu": "Des calculs justes, plus rapides, et l'IA montre ce qu'elle a modifié",
+ "Fórmulas de critério mais rápidas": "Formules à critères plus rapides",
+ "SOMASE, CONT.SE, totais, acumulados e ORDEM em tabelas grandes levam milissegundos.": "SOMME.SI, NB.SI, totaux, cumuls et RANG sur de grands tableaux prennent des millisecondes.",
+ "SOMASE como no Excel": "SOMME.SI comme dans Excel",
+ "A faixa somada mais curta segue o critério, e ÍNDICE, SE e DESLOC valem como faixa.": "Une plage de somme plus courte suit le critère ; INDEX, SI et DECALER valent comme plage.",
+ "Veja onde a IA mexeu": "Voyez ce que l'IA a modifié",
+ "A grade contorna o trecho, e Revisão ▸ Mostrar alterações lista tudo o que ela fez.": "La grille entoure les cellules, et Révision ▸ Afficher les modifications liste tout.",
+ ".xlsx com aba de nome composto": ".xlsx avec espaces dans la feuille",
+ "Coluna inteira de outra aba, como 'São Paulo'!A:A, é gravada certa e abre no Excel.": "Une colonne entière d'une autre feuille, comme 'São Paulo'!A:A, s'enregistre bien.",
+ "SOMASES com faixas de tamanhos diferentes avisa o erro, como no Excel.": "SOMME.SI.ENS avec des plages de tailles différentes signale l'erreur, comme dans Excel.",
+ "Uma variável de LET pode guardar uma faixa.": "Une variable de LET peut contenir une plage.",
+ "As abas da faixa que não cabem na janela ficam no botão Mais.": "Les onglets du ruban qui ne tiennent pas dans la fenêtre vont dans le bouton Plus.",
+ "Os recentes e a pesquisa de comandos ignoram acento.": "Les fichiers récents et la recherche de commandes ignorent les accents.",
+ "Os comandos de macro mostrados na Ajuda funcionam todos.": "Toutes les commandes de macro présentées dans l'Aide fonctionnent.",
+ "Ajuda ▸ Enviar opinião abre um rascunho no e-mail ou no GitHub; nada sai sozinho.": "Aide ▸ Envoyer un avis ouvre un brouillon dans votre messagerie ou sur GitHub ; rien ne part tout seul."
 }

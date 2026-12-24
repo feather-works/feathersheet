@@ -7011,5 +7011,20 @@
  "Chave de estilo desconhecida: {chave}": "Unknown style key: {chave}",
  "Sua opinião": "Your feedback",
  "Conte como está o uso, um defeito ou uma ideia.": "Tell us how it is going, a bug or an idea.",
- "As faixas {} e {} precisam ter o mesmo número de linhas e de colunas": "The ranges {} and {} must have the same number of rows and columns"
+ "As faixas {} e {} precisam ter o mesmo número de linhas e de colunas": "The ranges {} and {} must have the same number of rows and columns",
+ "Contas certas, mais rápidas, e a IA mostra onde mexeu": "Right results, faster, and the AI shows what it changed",
+ "Fórmulas de critério mais rápidas": "Faster criteria formulas",
+ "SOMASE, CONT.SE, totais, acumulados e ORDEM em tabelas grandes levam milissegundos.": "SUMIF, COUNTIF, totals, running sums and RANK on large tables take milliseconds.",
+ "SOMASE como no Excel": "SUMIF as in Excel",
+ "A faixa somada mais curta segue o critério, e ÍNDICE, SE e DESLOC valem como faixa.": "A shorter sum range follows the criteria, and INDEX, IF and OFFSET work as ranges.",
+ "Veja onde a IA mexeu": "See what the AI changed",
+ "A grade contorna o trecho, e Revisão ▸ Mostrar alterações lista tudo o que ela fez.": "The grid outlines the cells, and Review ▸ Show Changes lists all it did.",
+ ".xlsx com aba de nome composto": ".xlsx with spaces in sheet names",
+ "Coluna inteira de outra aba, como 'São Paulo'!A:A, é gravada certa e abre no Excel.": "A whole column of another sheet, like 'São Paulo'!A:A, is saved correctly for Excel.",
+ "SOMASES com faixas de tamanhos diferentes avisa o erro, como no Excel.": "SUMIFS with ranges of different sizes shows the error, as in Excel.",
+ "Uma variável de LET pode guardar uma faixa.": "A LET variable can hold a range.",
+ "As abas da faixa que não cabem na janela ficam no botão Mais.": "Ribbon tabs that do not fit in the window go to the More button.",
+ "Os recentes e a pesquisa de comandos ignoram acento.": "Recent files and command search ignore accents.",
+ "Os comandos de macro mostrados na Ajuda funcionam todos.": "All the macro commands shown in Help work.",
+ "Ajuda ▸ Enviar opinião abre um rascunho no e-mail ou no GitHub; nada sai sozinho.": "Help ▸ Send feedback opens a draft in your e-mail or on GitHub; nothing is sent by itself."
 }

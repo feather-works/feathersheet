@@ -7011,5 +7011,20 @@
  "Chave de estilo desconhecida: {chave}": "Clave de estilo desconocida: {chave}",
  "Sua opinião": "Tu opinión",
  "Conte como está o uso, um defeito ou uma ideia.": "Cuenta cómo va el uso, un error o una idea.",
- "As faixas {} e {} precisam ter o mesmo número de linhas e de colunas": "Los rangos {} y {} deben tener el mismo número de filas y columnas"
+ "As faixas {} e {} precisam ter o mesmo número de linhas e de colunas": "Los rangos {} y {} deben tener el mismo número de filas y columnas",
+ "Contas certas, mais rápidas, e a IA mostra onde mexeu": "Cuentas correctas, más rápidas, y la IA muestra qué cambió",
+ "Fórmulas de critério mais rápidas": "Fórmulas con criterios más rápidas",
+ "SOMASE, CONT.SE, totais, acumulados e ORDEM em tabelas grandes levam milissegundos.": "SUMAR.SI, CONTAR.SI, totales, acumulados y JERARQUIA en tablas grandes tardan milisegundos.",
+ "SOMASE como no Excel": "SUMAR.SI como en Excel",
+ "A faixa somada mais curta segue o critério, e ÍNDICE, SE e DESLOC valem como faixa.": "El rango de suma más corto sigue al criterio, e INDICE, SI y DESREF valen como rango.",
+ "Veja onde a IA mexeu": "Vea qué cambió la IA",
+ "A grade contorna o trecho, e Revisão ▸ Mostrar alterações lista tudo o que ela fez.": "La cuadrícula marca las celdas, y Revisar ▸ Mostrar cambios lista todo lo que hizo.",
+ ".xlsx com aba de nome composto": ".xlsx con espacios en la hoja",
+ "Coluna inteira de outra aba, como 'São Paulo'!A:A, é gravada certa e abre no Excel.": "Una columna entera de otra hoja, como 'São Paulo'!A:A, se guarda bien para Excel.",
+ "SOMASES com faixas de tamanhos diferentes avisa o erro, como no Excel.": "SUMAR.SI.CONJUNTO con rangos de tamaños distintos avisa del error, como en Excel.",
+ "Uma variável de LET pode guardar uma faixa.": "Una variable de LET puede guardar un rango.",
+ "As abas da faixa que não cabem na janela ficam no botão Mais.": "Las pestañas de la cinta que no caben en la ventana van al botón Más.",
+ "Os recentes e a pesquisa de comandos ignoram acento.": "Los recientes y la búsqueda de comandos ignoran los acentos.",
+ "Os comandos de macro mostrados na Ajuda funcionam todos.": "Todos los comandos de macro que muestra la Ayuda funcionan.",
+ "Ajuda ▸ Enviar opinião abre um rascunho no e-mail ou no GitHub; nada sai sozinho.": "Ayuda ▸ Enviar opinión abre un borrador en el correo o en GitHub; nada se envía solo."
 }
