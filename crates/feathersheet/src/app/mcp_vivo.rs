@@ -714,9 +714,7 @@ impl App {
             && params["name"] == "sheet_macro" && params["arguments"]["acao"] == "executar")
             .then(|| (std::time::Instant::now(), self.alterado));
         let abrir = msg.get("method").and_then(Json::as_str) == Some("tools/call") && params["name"] == "sheet_abrir";
-        let mut h = HospedeApp { app: self, tarefas: Vec::new(), foto: None };
-        let resposta = rpc::atender(&mut h, &msg);
-        let tarefas = std::mem::take(&mut h.tarefas);
+        let (resposta, tarefas) = self.rodar_mcp(&msg);
         // Abrindo de verdade: a resposta espera o arquivo terminar (`responder_abertura`), para a IA não ler a pasta velha.
         if abrir && self.carregando && resposta.as_ref().is_some_and(|r| r["result"]["isError"] != true) {
             self.mcp_abrindo = Some(pedido);
@@ -731,6 +729,20 @@ impl App {
         }
         if let Some(r) = resposta { pedido.responder(r); }
         Task::batch(tarefas)
+    }
+
+    /// Roda o pedido; a barra de fórmulas acompanha se a IA mudou a célula ativa. Texto que a pessoa (ou a própria IA,
+    /// pelo teclado) está digitando fica como está.
+    fn rodar_mcp(&mut self, msg: &Json) -> (Option<Json>, Vec<Task<Msg>>) {
+        let antes = self.edicao.clone();
+        self.recarregar_barra_fx();
+        let intacta = self.edicao_inline.is_none() && self.edicao == antes;
+        self.edicao = antes.clone();
+        let mut h = HospedeApp { app: self, tarefas: Vec::new(), foto: None };
+        let resposta = rpc::atender(&mut h, msg);
+        let tarefas = std::mem::take(&mut h.tarefas);
+        if intacta && self.edicao_inline.is_none() && self.edicao == antes { self.recarregar_barra_fx(); }
+        (resposta, tarefas)
     }
 
     /// A IA mudou um intervalo: a grade mostra onde por alguns segundos e a barra de status diz (#9).
@@ -822,6 +834,23 @@ mod testes {
         let (erro, t) = chamar(&mut app, "sheet_macro", json!({ "acao": "executar", "codigo": "sheet.set('A1', 7)" }));
         assert!(!erro, "{t}");
         assert_eq!(app.workbook.aba(0).unwrap().sheet.get_raw(0, 0), "7");
+    }
+
+    /// A barra mostrava o conteúdo velho da célula ativa depois de a IA escrever nela; F2 partia dele.
+    #[test]
+    fn barra_de_formulas_acompanha_a_escrita_da_ia() {
+        let mut app = App::default();
+        app.janelas.principal = Some(window::novo_id());
+        let escrever = |app: &mut App, v: &str| {
+            let r = app.rodar_mcp(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": { "name": "sheet_escrever", "arguments": { "celula": "A1", "valores": [[v]] } } })).0.unwrap();
+            assert!(r["result"]["isError"] != true, "{r}");
+        };
+        escrever(&mut app, "novo");
+        assert_eq!(app.edicao, "novo");
+        app.edicao = "a pessoa digita".into();
+        escrever(&mut app, "outro");
+        assert_eq!(app.edicao, "a pessoa digita");
     }
 
     #[test]
